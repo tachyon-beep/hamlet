@@ -21,6 +21,7 @@ import msgpack
 import pytest
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
 from tests.test_townlet.utils.recording_config import recording_config
@@ -88,9 +89,9 @@ class _Harness:
                 # An uncaught writer error is evidence, never a successful receipt.
                 self.loop_errors.append(error)
 
-        def observed_write(writer, metadata):
+        def observed_write(writer, metadata, start):
             try:
-                return original_write(writer, metadata)
+                return original_write(writer, metadata, start)
             finally:
                 self.write_finished.set()
 
@@ -152,7 +153,7 @@ def harness_factory(tmp_path, monkeypatch):
 
 def _step(recorder, step, done, *, episode=7):
     if step == 0:
-        recorder.begin_episode(episode)
+        recorder.begin_episode(episode, start=torch.tensor([0, 0]), position_dtype=torch.long)
     return recorder.record_bound_step(**_capture_args(step, done))
 
 
@@ -171,6 +172,7 @@ def _capture_args(step, done):
         done=done,
         q_values=None,
         epsilon=0.1,
+        **step_facts(step, done, 1.0, intrinsic=0.25, shaping=0.25),
         action_masks=torch.ones(6, dtype=torch.bool),
         time_of_day=None,
         interaction_progress=None,
@@ -179,10 +181,13 @@ def _capture_args(step, done):
 
 def _metadata(episode):
     return EpisodeMetadata(
+        world_id="w0",
+        world_episode_seq=1,
+        measurements=None,
+        adjustment_reward=0.0,
         episode_id=episode,
-        survival_steps=2,
+        live_transitions=2,
         terminal_id=None,
-        terminal_outcome=None,
         completion_reason="cap",
         total_reward=2.0,
         extrinsic_reward=1.0,
@@ -216,7 +221,7 @@ def _assert_persisted(harness, episode):
     assert [step["step"] for step in decoded["steps"]] == [0, 1]
     assert [step["done"] for step in decoded["steps"]] == [False, False]
     assert decoded["metadata"]["completion_reason"] == "cap"
-    assert decoded["metadata"]["survival_steps"] == 2
+    assert decoded["metadata"]["live_transitions"] == 2
     assert [step["reward"] for step in decoded["steps"]] == [1.0, 1.0]
     assert decoded["metadata"]["total_reward"] == 2.0
     assert decoded["metadata"]["extrinsic_reward"] == 1.0
@@ -498,7 +503,7 @@ def test_closed_associated_index_export_and_fail_closed_admission(harness_factor
     inspect_recording_index(index, binding)
     if invalid == "active":
         Path(str(index) + "-wal").write_bytes(b"")
-        with pytest.raises(ValueError, match="stopped companion-free"):
+        with pytest.raises(ValueError, match="needs a closed database"):
             inspect_recording_index(index, binding)
         with DemoDatabase(metric) as recovered:
             assert recovered.get_scoped_recording(run_id=harness.recorder.run_id, episode_id=7, lane=0) is not None
@@ -567,7 +572,7 @@ def test_bound_frame_ticket_requires_real_binding_and_resolves_with_end(harness_
     recorder = harness.recorder
     with pytest.raises(ValueError):
         recorder.record_bound_step(**_capture_args(0, False))
-    recorder.begin_episode(7)
+    recorder.begin_episode(7, start=torch.tensor([0, 0]), position_dtype=torch.long)
     frame_ticket = recorder.record_bound_step(**_capture_args(0, False))
     second_ticket = _step(recorder, 1, False)
     with pytest.raises(ValueError):
@@ -650,12 +655,13 @@ def test_publication_requires_committed_binding_and_retains_failed_association(t
 
 def _queue_repeat(recorder, total, *, episode=7):
     frames = []
-    recorder.begin_episode(episode)
+    recorder.begin_episode(episode, start=torch.tensor([0, 0]), position_dtype=torch.long)
     for step in (0, 1):
         capture = _capture_args(step, False)
         capture.update(
             reward=total / 2, extrinsic_reward=total / 4, intrinsic_reward=total / 8, shaping_reward=total / 8, composition_reward=0.0
         )
+        capture.update(step_facts(step, False, total / 2, intrinsic=total / 8, shaping=total / 8))
         frames.append(recorder.record_bound_step(**capture))
     metadata = replace(
         _metadata(episode),
@@ -674,7 +680,8 @@ def _assert_immutable(receipt, total, *, episode=7):
     assert path.is_absolute() and path.is_file()
     raw = path.read_bytes()
     payload = msgpack.unpackb(lz4.frame.decompress(raw), raw=False)
-    assert set(payload) == {"version", "metadata", "steps", "affordances"} and payload["version"] == RECORDING_FORMAT_VERSION
+    assert set(payload) == {"version", "metadata", "start_position", "steps", "affordances"}
+    assert payload["version"] == RECORDING_FORMAT_VERSION
     assert payload["metadata"]["episode_id"] == episode and payload["metadata"]["total_reward"] == total
     assert len(payload["steps"]) == 2 and sum(frame["reward"] for frame in payload["steps"]) == total
     return raw

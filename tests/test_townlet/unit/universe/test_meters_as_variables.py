@@ -690,13 +690,15 @@ def test_fraction_reads_in_an_action_legality_predicate(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("initial", "apples"), [(1.0, 3), (0.25, 0)])
-def test_fraction_reads_in_an_item_spawn_predicate(tmp_path: Path, initial: float, apples: int) -> None:
+@pytest.mark.parametrize("fraction", ["fraction(energy)", "charge"])
+def test_fraction_reads_in_an_item_spawn_predicate(tmp_path: Path, initial: float, apples: int, fraction: str) -> None:
     pack = _copy(tmp_path, ITEMS)
     _edit_variable(pack, "energy", initial_value=initial)
+    _add_variables(pack, _decl("charge", lifetime="tick", expression="fraction(energy)"))
     path = pack / "levels" / ITEMS_LEVEL / "items.yaml"
     appearance = _yaml(path)
     (apple,) = [rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "apple"]
-    apple["when"] = "fraction(energy) > 0.5"
+    apple["when"] = f"{fraction} > 0.5"
     _dump(path, appearance)
     env, _ = start_vector_action_episode(_compile(pack), level=ITEMS_LEVEL, worlds=("a",))
     assert env.item_manager is not None
@@ -841,7 +843,7 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
             "writes": [
                 {
                     "variable_id": "occupied_by",
-                    "expression": "agent_id",
+                    "expression": "1",
                     "condition": None,
                     "composition": "claim_if_free",
                     "phase": "resolve_affordance_access_and_occupancy",
@@ -875,15 +877,14 @@ def _claim(universe: CompiledUniverse, worlds: int, claimers: set[int]) -> tuple
 def test_an_occupancy_claim_on_a_bounded_affordance_variable_clamps_its_own_cell_only(
     claim_universe: CompiledUniverse, worlds: int
 ) -> None:
-    """The claim's payload (the claimant's agent_id) is held to the bounds at the phase commit, in the claimed
+    """The claim's payload is held to the bounds at the phase commit, in the claimed
     cell only: a later phase reads it inside the bounds, and world 0's claim changes no other world (the
     world-0 differential)."""
     sleep = claim_universe.get_level(WITNESS_LEVEL).affordance_metadata.affordances[0].name
     assert sleep == "SLEEP"
     last = worlds - 1
     seen, occupied = _claim(claim_universe, worlds, {last})
-    expected = min(float(last), 0.5)
-    assert seen[last, 0].item() == occupied[last, 0].item() == expected
+    assert seen[last, 0].item() == occupied[last, 0].item() == 0.5
     assert bool((seen[last, 1:] == -1.0).all())
     if worlds > 1:
         seen_with_0, occupied_with_0 = _claim(claim_universe, worlds, {0, last})
@@ -922,6 +923,24 @@ def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_ef
     assert conditions == [90.0, 100.0]
     # The effect read the medkit before wearing it: (100 - 90) / (110 - 90).
     assert env.vfs_registry.get("worn", reader="engine").tolist() == [0.5, 0.0]
+
+
+def test_same_effect_reads_the_bounds_of_each_bound_item(tmp_path: Path) -> None:
+    pack = _item_pack(tmp_path, ("apple", "medkit", "coin"))
+    groups = _yaml(pack / "groups.yaml")
+    apple = next(group for group in groups["groups"]["groups"] if group["name"] == "apple")
+    condition = next(row for row in apple["members"] if row["id"] == "condition")
+    condition["bounds"] = [0.0, 100.0]
+    _dump(pack / "groups.yaml", groups)
+    env, step = start_vector_action_episode(_compile(pack), level=ITEMS_LEVEL, worlds=("a", "b"))
+    for world, kind in enumerate(("medkit", "apple")):
+        item = next(item for item in env.item_manager.worlds[world].active.values() if item.item_type == kind)
+        env.effect_manager.spawn_effect(
+            "wear_and_tear", item.vfs_index, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=env.item_manager
+        )
+    step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
+    # Both start at 100. The shared expression scales by [90, 110] and [0, 100] respectively.
+    assert env.vfs_registry.get("worn", reader="engine").tolist() == [0.5, 1.0]
 
 
 def test_the_item_clamp_gathers_rows_once_per_row_map_change(tmp_path: Path) -> None:

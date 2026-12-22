@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from . import migrate, migrate_4_to_5
+from .current import remaining
 
 
 def main() -> None:
@@ -17,7 +18,15 @@ def main() -> None:
         convert(args.source, args.destination)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print(f"Migrated configurations to {args.destination}. Validate each pack before training.")
+    print(f"Migrated configurations to {args.destination}.")
+    if unsettled := remaining(args.destination):
+        print("Settle these by hand. The converter does not choose them for you:")
+        for pack, fields in unsettled.items():
+            print(f"\n{pack}")
+            for field in fields:
+                print(f"  {field}")
+        print()
+    print("Validate each pack before training.")
 
 
 if __name__ == "__main__":

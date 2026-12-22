@@ -22,20 +22,32 @@ cannot be inlined is refused, because tick state is reset before any consumer ru
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from copy import copy
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import torch
 
 from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.schema import VariableScope, VariableShape, variable_element_shape
-from townlet.world.expression.ast_nodes import ASTNode, OperatorType, PathAccess, UnaryOp, Variable, read_paths
+from townlet.world.expression.ast_nodes import (
+    ASTNode,
+    OperatorType,
+    PathAccess,
+    UnaryOp,
+    Variable,
+    children,
+    read_paths,
+    rewrite,
+    walk_nodes,
+)
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
+    EVERY_REQUIREMENT,
     REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
     REQUIRES_COLLECTIONS,
@@ -51,6 +63,7 @@ from townlet.world.expression.functions import (
 from townlet.world.expression.references import (
     EFFECT_LOCALS,
     ENGINE_AGENT_ID,
+    ENGINE_STRIDE,
     ENGINE_TICK,
     ENTITY_NAMES,
     ENTITY_SELF,
@@ -62,14 +75,20 @@ from townlet.world.expression.references import (
     parse_reference,
     split_collection_path,
 )
+from townlet.world.expression.sharing import DEPTH_REASON
 from townlet.world.expression.types import element_rank
 
+if TYPE_CHECKING:
+    from townlet.vfs.functions import FunctionLibrary
+
 __all__ = [
+    "AFTER_MOVE_FUNCTION",
     "AGENT_EXPRESSION",
     "ANY_ITEM",
     "EFFECT_LOCALS",
     "EFFECT_DURATION",
     "ENGINE_AGENT_ID",
+    "ENGINE_STRIDE",
     "RESERVED_NAMES",
     "EFFECT_PIPELINE",
     "ENGINE_TICK",
@@ -77,6 +96,8 @@ __all__ = [
     "INTERACTION_PIPELINE",
     "AFFORDANCE_PIPELINE",
     "ItemBinding",
+    "MOVE_FUNCTION",
+    "PURE_FUNCTION",
     "SPAWN_PREDICATE",
     "SPELLING_RULE",
     "TRANSITION_WRITE",
@@ -88,6 +109,7 @@ __all__ = [
     "SpellingError",
     "Symbol",
     "SymbolKind",
+    "action_write_context",
     "expression_sources",
     "inline_expression_reads",
 ]
@@ -106,7 +128,7 @@ class ExpansionDepthError(SpellingError):
     """A read would exceed the consumer's AST depth budget after substitution."""
 
     def __init__(self) -> None:
-        super().__init__(f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH} after expression variable substitution")
+        super().__init__(f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH} after expression variable substitution. {DEPTH_REASON}")
 
 
 class SymbolKind(StrEnum):
@@ -132,8 +154,7 @@ class Symbol:
     world value, ``agent_id`` an agent row); None for item state or a local.
     ``stored`` says the value lives in registry storage (a write-free engine
     name such as ``tick`` is stored; ``agent_id`` and the locals are bound per evaluation).
-    ``own_row`` marks an affordance-scope variable read inside one affordance's pipeline:
-    the read is that affordance's row, one value per world.
+    ``own_row`` marks a read of one bound affordance's row, one value per world.
     """
 
     kind: SymbolKind
@@ -196,8 +217,7 @@ class ReadContext:
     locals: Mapping[str, str]
     carries: frozenset[str]
     draw_rows: str
-    #: An affordance's own pipeline (its commands, ``available_when`` and ``requires``): a bare
-    #: affordance-scope read there is the row of the affordance being evaluated.
+    #: An affordance's pipeline or a source-bound action write reads the bound row by bare name.
     affordance_row: bool
 
     def with_item(self, item: ItemBinding | None) -> ReadContext:
@@ -254,7 +274,7 @@ TRANSITION_WRITE = ReadContext(
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
     item=None,
     self_item=None,
-    engine={ENGINE_AGENT_ID: "int"},
+    engine={ENGINE_AGENT_ID: "agent_ref"},
     locals={},
     carries=_LEVEL_REQUIREMENTS | {REQUIRES_RANDOM},
     draw_rows="scalar",
@@ -272,6 +292,16 @@ TRANSITION_RULE = replace(
 (``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
 interaction of this step yet. A rule may reduce over this world's agents (``sum_over``); the
 compiler admits that only where the rule's target is global or affordance scope."""
+_SOURCE_ACTION_WRITE = replace(TRANSITION_WRITE, label="a source-bound action write", affordance_row=True)
+
+
+def action_write_context(*, source_bound: bool) -> ReadContext:
+    """With a declared source, both operands can read a single affordance row per world."""
+    if source_bound:
+        return _SOURCE_ACTION_WRITE
+    return TRANSITION_WRITE
+
+
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -348,6 +378,66 @@ EFFECT_PIPELINE = ReadContext(
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
 EFFECT_DURATION = replace(EFFECT_PIPELINE, label="an effect duration", locals={"intensity": "float"})
 """The incoming intensity is available before an instance has timers or any hook has run."""
+MOVE_FUNCTION = ReadContext(
+    label="a move function",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
+    item=None,
+    self_item=None,
+    engine={ENGINE_AGENT_ID: "agent_ref", ENGINE_STRIDE: "float"},
+    locals={},
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_ACTIONS},
+    draw_rows="agent",
+    affordance_row=False,
+)
+"""A function run on every live agent's move. It reads committed state, this step's actions and the
+position the agent starts from. Interactions have not resolved yet, and it keeps no history and draws nothing."""
+AFTER_MOVE_FUNCTION = replace(MOVE_FUNCTION, label="an after-move function")
+"""A function run once the agent has moved. Its positions are the new ones: the travelled vector it
+receives already says how the agent got there."""
+PURE_FUNCTION = ReadContext(
+    label="a function body",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
+    item=ANY_ITEM,
+    self_item=ANY_ITEM,
+    engine={ENGINE_AGENT_ID: "agent_ref", ENGINE_STRIDE: "float"},
+    locals={},
+    carries=EVERY_REQUIREMENT - {REQUIRES_RANDOM},
+    draw_rows="agent",
+    affordance_row=False,
+)
+"""Everything some caller of a pure function could serve. Each call is checked again in its own context."""
+
+
+def _record_context(label: str, locals: Mapping[str, str]) -> ReadContext:
+    """A decision over named facts alone. The compiler also refuses the clock, which every context can spell."""
+    return ReadContext(
+        label=label,
+        variable_scopes=frozenset(),
+        item=None,
+        self_item=None,
+        engine={},
+        locals=locals,
+        carries=frozenset(),
+        draw_rows="scalar",
+        affordance_row=False,
+    )
+
+
+PRACTICE_TRANSITION = _record_context(
+    "a practice transition",
+    {"stage": "int", "window_count": "int", "window_sum": "float", "batches_at_stage": "int", "samples_at_stage": "int"},
+)
+REPLAY_ELIGIBILITY = _record_context("a replay eligibility rule", {"collected_stage": "int", "active_stage": "int"})
+REPLAY_PRIORITY = _record_context(
+    "a replay priority rule", {"priority": "float", "max_priority": "float", "collected_stage": "int", "active_stage": "int"}
+)
+REWARD_SCALE_RULE = _record_context("a reward scale rule", {"previous_stage": "int", "active_stage": "int"})
+CANDIDATE_RULE = _record_context(
+    "a candidate rule",
+    {"score": "float", "samples": "int", "best_score": "float", "best_samples": "int", "stage": "int", "best_stage": "int"},
+)
+RECORD_CONTEXTS = (PRACTICE_TRANSITION, REPLAY_ELIGIBILITY, REPLAY_PRIORITY, REWARD_SCALE_RULE, CANDIDATE_RULE)
+"""Contexts that read a training record and never a world."""
 
 _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 """What a write may target: state. An engine name or a pipeline local is read-only."""
@@ -397,6 +487,12 @@ class Namespace:
         self.item_groups: tuple[str, ...] = ()
         self.write_target: Symbol | None = None
         self.widths: dict[str, int] = {}
+        #: The pack's authored functions, expanded wherever this namespace checks an expression.
+        self.functions: FunctionLibrary | None = None
+        #: The names a function body or a lowered program adds, by spelling.
+        self.bindings: Mapping[str, Symbol] = {}
+        #: The bindings whose value only a caller knows. A rule about literals waits for the call.
+        self.open_names: frozenset[str] = frozenset()
         self._variables: dict[str, Symbol] = {}
         for name, scope, declared_type, shape in variables:
             if name == ENGINE_TICK:
@@ -422,6 +518,36 @@ class Namespace:
         namespace = copy(self)
         namespace.function_facts = facts
         return namespace
+
+    def with_functions(self, functions: FunctionLibrary | None) -> Namespace:
+        namespace = copy(self)
+        namespace.functions = functions
+        return namespace
+
+    def with_bindings(self, bindings: Mapping[str, Symbol], widths: Mapping[str, int], *, open_names: frozenset[str]) -> Namespace:
+        """Serve ``bindings`` beside the declared state, in whatever context reads it."""
+        namespace = copy(self)
+        namespace.bindings = bindings
+        namespace.widths = {**self.widths, **widths}
+        namespace.open_names = open_names
+        return namespace
+
+    def item_state_names(self) -> frozenset[str]:
+        return frozenset(name for state in self._item_profiles.values() for name in state)
+
+    def agreed_item_state(self) -> dict[str, Symbol]:
+        """Item state by spelling, where every group that declares a name gives it one type."""
+        kinds: defaultdict[str, set[str]] = defaultdict(set)
+        for state in self._item_profiles.values():
+            for name, kind in state.items():
+                kinds[name].add(kind)
+        found = {}
+        for name, declared in kinds.items():
+            if len(declared) == 1:
+                (kind,) = declared
+                symbol = Symbol(SymbolKind.ITEM_STATE, name, kind, None, True, element_rank(kind, ()), False)
+                found[symbol.spelling] = symbol
+        return found
 
     def with_collections(self, *, collections: tuple[CollectionSpec, ...], item_groups: tuple[str, ...]) -> Namespace:
         """Bind all possible owners, including groups that have no variable members."""
@@ -499,7 +625,7 @@ class Namespace:
     # -- enumeration ------------------------------------------------------------------
 
     def _engine(self, context: ReadContext) -> dict[str, Symbol]:
-        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "float", VariableScope.GLOBAL, True, 0, False)}
+        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "int", VariableScope.GLOBAL, True, 0, False)}
         for name, engine_type in context.engine.items():
             found[name] = Symbol(SymbolKind.ENGINE, name, engine_type, VariableScope.AGENT, False, 0, False)
         return found
@@ -534,6 +660,7 @@ class Namespace:
             found[name] = Symbol(SymbolKind.LOCAL, name, local_type, None, False, 0, False)
         if context.item is not None:
             found.update({symbol.spelling: symbol for symbol in self.item_state(context.item).values()})
+        found.update(self.bindings)
         return found
 
     @staticmethod
@@ -658,7 +785,8 @@ class Namespace:
         if symbol.scope == VariableScope.AFFORDANCE:
             refused += (
                 " An affordance-scope variable is one value per affordance: an affordance's own commands, "
-                "available_when and requires read it as that affordance's row, and a transition rule reads it row by row."
+                "available_when and requires read it as that affordance's row. An action write reads its declared "
+                "source_affordance row and a transition rule reads it row by row."
             )
         return refused
 
@@ -822,9 +950,9 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
         for variable in profile.variables:
             if variable.ast is None:
                 continue
-            # Every consumer runs on the same level clock as the profile. A window
-            # can therefore expand at the read site like any other pure expression.
-            context_call = unserved_requirement(variable.ast, frozenset({REQUIRES_DAY_LENGTH}))
+            # Bounds and day length are level metadata. Every consumer has them,
+            # so a fraction or window can read the consumer's current state.
+            context_call = unserved_requirement(variable.ast, _LEVEL_REQUIREMENTS)
             expansion = None
             if context_call is None:
                 try:
@@ -841,50 +969,65 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
 
 
 def _expand_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, enclosing_depth: int) -> _Expansion:
-    """Only visit authored nodes. Reuse each substituted tree and its measured depth."""
-    deepest = 0
+    """Visit each authored node once, however many calls share it. Reuse each substituted tree and its measured depth."""
+    expanded: dict[int, _Expansion] = {}
 
-    def account(depth: int) -> None:
-        nonlocal deepest
-        if depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
-            raise ExpansionDepthError()
-        deepest = max(deepest, depth)
+    def visit(node: ASTNode) -> _Expansion:
+        key = id(node)
+        if key not in expanded:
+            expanded[key] = replaced(node)
+        return expanded[key]
 
-    def substitute(value: Any, depth: int) -> Any:
-        if isinstance(value, ASTNode):
-            return visit(value, depth)
-        if isinstance(value, list | tuple):
-            items = [substitute(item, depth) for item in value]
-            if any(old is not new for old, new in zip(value, items, strict=True)):
-                return tuple(items) if isinstance(value, tuple) else items
-        return value
-
-    def visit(node: ASTNode, depth: int) -> ASTNode:
-        account(depth)
+    def replaced(node: ASTNode) -> _Expansion:
         source = None
         if isinstance(node, Variable):
             source = sources.get(node.name)
         elif isinstance(node, PathAccess):
             source = sources.get(".".join(node.segments))
         if source is not None and source.stored_because is None:
-            expansion = source.expansion
-            if expansion is None:
+            if source.expansion is None:
                 raise ExpansionDepthError()
-            account(depth - 1 + expansion.depth)
-            return expansion.ast
-        changes = {}
-        for ast_field in fields(node):
-            value = getattr(node, ast_field.name)
-            updated = substitute(value, depth + 1)
-            if updated is not value:
-                changes[ast_field.name] = updated
-        return replace(node, **changes) if changes else node
+            return source.expansion
+        depth = 1 + max((0, *(visit(operand).depth for operand in children(node))))
+        if depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
+            raise ExpansionDepthError()
+        return _Expansion(rewrite(node, lambda operand: visit(operand).ast), depth)
 
-    result = visit(ast, 1)
-    return _Expansion(result, deepest)
+    result = visit(ast)
+    if result.depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
+        raise ExpansionDepthError()
+    return result
 
 
-def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
+def bind_expression_reuse(root: ASTNode, sources: Mapping[str, ExpressionSource]) -> ASTNode:
+    """Count edges to pure substituted roots, not paths through a repeated parent.
+
+    Object identity distinguishes occurrences of the same definition from unrelated
+    calls with equal syntax. A parent reused twice evaluates its own operands only once.
+    A call to an authored function marked its own shared nodes when it was checked.
+    """
+    incoming = Counter(id(child) for node in walk_nodes((root,)) for child in children(node))
+    if not any(count > 1 for count in incoming.values()):
+        return root
+    shared = {
+        id(source.expansion.ast) for source in sources.values() if source.expansion is not None and incoming[id(source.expansion.ast)] > 1
+    }
+    shared |= {id(node) for node in walk_nodes((root,)) if node.reuse_count}
+    bound: dict[int, ASTNode] = {}
+
+    def visit(node: ASTNode) -> ASTNode:
+        key = id(node)
+        if key not in bound:
+            if key in shared:
+                bound[key] = rewrite(node, visit, reuse_count=incoming[key] - 1)
+            else:
+                bound[key] = rewrite(node, visit)
+        return bound[key]
+
+    return visit(root)
+
+
+def substitute_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
     """``ast`` with every inlinable expression variable it reads substituted by its function.
 
     Raises ``SpellingError`` when ``ast`` reads (directly or through an inlined
@@ -902,3 +1045,9 @@ def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource
             f"runs, so it would only ever see its declared literal. Declare '{path}' with lifetime episode."
         )
     return substituted
+
+
+def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
+    """Substitute and bind a complete consumer. Combine separately checked operands before binding."""
+    substituted = substitute_expression_reads(ast, sources, consumer=consumer, enclosing_depth=enclosing_depth)
+    return bind_expression_reuse(substituted, sources) if substituted is not ast else ast

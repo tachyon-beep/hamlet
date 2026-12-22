@@ -12,17 +12,21 @@ from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
-from townlet.config.arena_config import ArenaConfig, GridArena
+from townlet.config.arena_config import SPARSE_GRID_DOMAIN, ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
+from townlet.config.candidate_config import CandidateConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
+from townlet.config.functions_config import FunctionsConfig
 from townlet.config.groups_config import GroupsConfig, WorldVariablesConfig
-from townlet.config.items_config import AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
-from townlet.config.measures_config import MeasuresConfig
+from townlet.config.measures_config import FinalExpression, MeasureConfig, MeasuresConfig
+from townlet.config.movement_config import MovementConfig
+from townlet.config.practice_config import PracticeConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -34,7 +38,7 @@ from townlet.universe.source_map import validation_pointer, variable_location_ke
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
-    from townlet.vfs.vtc import VTCTransitionRuleProgram
+    from townlet.vfs.transition_schedule import VTCTransitionSchedule
     from townlet.world.expression.checked import Expr, Origin
 
 FamilyValues = dict[str, BaseModel | None]
@@ -128,9 +132,13 @@ def lowered_items(values: FamilyValues) -> ItemsCatalogConfig | None:
 
 
 PACK_EFFECTS = OptionalConfig("effects", EffectsConfig)
+PACK_FUNCTIONS = OptionalConfig("functions", FunctionsConfig)
 AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
 LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
 LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
+LEVEL_MOVEMENT = OptionalConfig("movement", MovementConfig)
+LEVEL_PRACTICE = OptionalConfig("practice", PracticeConfig)
+LEVEL_CANDIDATE = OptionalConfig("candidate", CandidateConfig)
 
 
 class HashLookup(Protocol):
@@ -172,6 +180,8 @@ class MemberIdentity:
 class Catalog:
     """Declare how each list independently identifies and merges its members.
 
+    Lists keep authored order unless the schema explicitly treats their members
+    as unordered (for example, effects indexed by id).
     ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
     fragments is refused, naming both."""
 
@@ -189,8 +199,10 @@ class HashContext:
     level: Mapping[str, Expr]
     #: The level being hashed; None for pack-scope families, whose operands carry no level prefix.
     level_name: str | None
-    #: The level's lowered rule program: the ``rules`` identity (None outside a level).
-    rule_program: VTCTransitionRuleProgram | None
+    #: The level's lowered programs: the ``rules`` and ``movement`` identities (None outside a level).
+    schedule: VTCTransitionSchedule | None
+    #: What a drive or learner expression that calls a function stands for (``CompiledRewards.written_as``).
+    texts: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -206,6 +218,8 @@ class Family[M: BaseModel]:
     dto_wrapper: bool = False
     pack_field: str | None = None
     project_identity: Callable[[M, HashContext], object | None] | None = None
+    # Names how the engine carries out this declaration, when that can change while the text stays.
+    semantics: str | None = None
     verify_on_export: bool = False
     validate: Callable[[Decl[M], DeclarationStore], None] | None = None
     lower: (
@@ -248,17 +262,20 @@ class Family[M: BaseModel]:
         if level:
             assert ctx.level_name is not None, f"level-scope {self.key} identity needs its level"
             scoped = f"levels/{ctx.level_name}/{scoped}"
-        operands = {key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)}
+        operands: dict[str, Expr | str] = {key: text for key, text in ctx.texts.items() if key.startswith(scoped)}
+        operands.update({key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)})
         projected: object = value
-        if self.dto_wrapper:
-            projected = getattr(value, self.key)
-        elif self.project_identity is not None:
+        if self.project_identity is not None:
             projected = self.project_identity(value, ctx)
+        elif self.dto_wrapper:
+            projected = getattr(value, self.key)
         if projected is None:
             return None
-        if isinstance(projected, ResolvedValue):
-            return identity(projected)
-        return identity(resolve_value(projected, site=scoped, operands=operands))
+        if not isinstance(projected, ResolvedValue):
+            projected = resolve_value(projected, site=scoped, operands=operands)
+        if self.semantics is not None:
+            projected = (self.semantics, projected)
+        return identity(projected)
 
     def input_value(self, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         return {self.key: payload} if self.dto_wrapper else dict(payload)
@@ -268,6 +285,18 @@ class Family[M: BaseModel]:
         if self.merge is not None:
             return self.merge.identity
         return self.aliases if self.aliases is not None else {}
+
+    @property
+    def ordered_lists(self) -> frozenset[str]:
+        """Array positions are part of identity unless the DTO explicitly says otherwise."""
+        if self.merge is None:
+            return frozenset()
+        ordered = set()
+        for field in self.merge.identity:
+            metadata = self.schema.model_fields[field].json_schema_extra
+            if not isinstance(metadata, dict) or metadata.get("identity_unordered") is not True:
+                ordered.add(field)
+        return frozenset(ordered)
 
 
 class CustomActionLabels(BaseModel):
@@ -295,8 +324,14 @@ def _rule_id(value: Any) -> str | None:
 
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
     # Lowering has already bound the operands and ordered writes by resolved phase and priority.
-    assert ctx.rule_program is not None
-    return resolve_value((value.version, ctx.rule_program), site="", operands={})
+    assert ctx.schedule is not None
+    return resolve_value((value.version, ctx.schedule.transition_rule_program), site="", operands={})
+
+
+def _movement_identity(value: MovementConfig, ctx: HashContext) -> ResolvedValue:
+    # The declaration only names functions. Two spellings that run the same programs are one movement.
+    assert ctx.schedule is not None
+    return resolve_value((value.version, ctx.schedule.movement_program), site="", operands={})
 
 
 _TRAIT_ENTITIES: Mapping[str, tuple[str, str, Identity]] = {
@@ -524,9 +559,20 @@ FAMILIES: tuple[Family[Any], ...] = (
         EffectsConfig,
         Scope.PACK,
         False,
-        Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"}), frozenset({"traits"})),
+        Catalog(
+            {"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects", "execution_limits"}), frozenset({"traits"})
+        ),
         Role.GATES_RESUME,
         validate_input=_check_traits,
+    ),
+    # Each expression's identity already holds what its calls mean, so a name or a file moves no hash.
+    Family(
+        "functions",
+        FunctionsConfig,
+        Scope.PACK,
+        False,
+        Catalog({"functions": _field("name")}, frozenset({"version"}), frozenset()),
+        Role.NONE,
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
@@ -549,10 +595,30 @@ FAMILIES: tuple[Family[Any], ...] = (
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),
+    # Optional here because an aspatial pack has none. A pack with space must declare it.
+    Family(
+        "movement",
+        MovementConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.GATES_RESUME,
+        project_identity=_movement_identity,
+    ),
     Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
     Family("drive", DriveConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),
     Family(
-        "arena", ArenaConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True
+        "arena",
+        ArenaConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.GATES_RESUME,
+        dto_wrapper=True,
+        verify_on_export=True,
+        project_identity=lambda value, _: (
+            (SPARSE_GRID_DOMAIN, value.arena) if isinstance(value.arena, GridArena) and value.arena.sparse_placement else value.arena
+        ),
     ),
     Family("learner", LearnerConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
     Family(
@@ -596,6 +662,8 @@ FAMILIES: tuple[Family[Any], ...] = (
         stamp_checkpoint=False,
         verify_on_export=True,
     ),
+    Family("practice", PracticeConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
+    Family("candidate", CandidateConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.RECORDED, verify_on_export=True),
     Family(
         "items_appearance",
         ItemsAppearanceConfig,
@@ -606,6 +674,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         # One appearance rule per item type: respawn timers, rule cursors and the despawn
         # re-arm are keyed by item type, so a second rule could never govern respawn.
         aliases={"items": _field("item_type")},
+        semantics=SPAWN_SEMANTICS_VERSION,
     ),
 )
 
@@ -655,19 +724,31 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
     }
 
 
-def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
+def measure_as_written(measure: MeasureConfig, name: str, level_name: str | None, checked: Mapping[str, Expr]) -> MeasureConfig:
+    """The measure with what its expressions stand for, so that moving a formula into a function changes nothing."""
+    key = f"levels/{level_name}/measures:{name}"
+    select, source = checked[f"{key}.select"], measure.source
+    if select.written_as is not None:
+        measure = measure.model_copy(update={"select": select.written_as})
+    if isinstance(source, FinalExpression) and (text := checked[f"{key}.source.expression"].written_as) is not None:
+        measure = measure.model_copy(update={"source": source.model_copy(update={"expression": text})})
+    return measure
+
+
+def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, ctx: HashContext) -> None:
     """Only the selected declaration feeds training. Reporting-only changes allow resume."""
     selected = AUTHORED_LEVEL.read(values).progress_measure
     if selected is not None:
         measures = LEVEL_MEASURES.read(values)
         if measures is None or selected not in measures.measures:
-            raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
-        hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))
+            raise ValueError(f"Missing progress_measure {selected!r} for level {ctx.level_name!r}")
+        measure = measure_as_written(measures.measures[selected], selected, ctx.level_name, ctx.level)
+        hashes["level_hash"] = identity((hashes["level_hash"], measure))
 
 
 def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
     hashes = _scope_hashes(values, ctx, level=True)
-    bind_progress_measure(values, hashes, ctx.level_name)
+    bind_progress_measure(values, hashes, ctx)
     return hashes
 
 
@@ -803,12 +884,14 @@ def checkpoint_fields(level: bool) -> Iterable[CheckpointField]:
 
 
 def resume_gate_hash(stamped_hashes: Mapping[str, str | None]) -> str:
-    """Hash the same registered identities for a compiled level or its checkpoint."""
-    return identity(
-        {
-            field.key: stamped_hashes[field.key]
-            for scoped_to_level in (False, True)
-            for field in checkpoint_fields(scoped_to_level)
-            if field.role is Role.GATES_RESUME
-        }
-    )
+    """Bind both declared inputs and how a world evaluates and samples them."""
+    from townlet.effects import streams
+    from townlet.vfs import schema_hashes
+
+    declarations = {
+        field.key: stamped_hashes[field.key]
+        for scoped_to_level in (False, True)
+        for field in checkpoint_fields(scoped_to_level)
+        if field.role is Role.GATES_RESUME
+    }
+    return identity((schema_hashes.EXPRESSION_SEMANTICS_VERSION, streams.COMMAND_DRAW_DOMAIN, declarations))

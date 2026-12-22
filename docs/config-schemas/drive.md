@@ -1,57 +1,48 @@
-# Drive: a level's reward as authored terms
+# Drive and the reward a brain receives
 
----
-## AI-Friendly Frontmatter
+Every [brain](brain.md#bind-a-reward) selects a reward by name. Declare that
+name as `drive.id` and set `brain.reward` to the same value. Each level
+uses its own effective pair after [declaration discovery](declarations.md).
+Replacing a pack drive at level scope replaces it in full.
 
-**Purpose**: The authoring reference for the `drive:` declaration, the reward a level pays.
+Write ordinary and ending payments in `extrinsic` or `shaping`. The
+[learner](learner.md#curiosity) supplies the novelty provider. Choose which
+transitions earn each payment, then write a final `delivery` expression.
+[Events and stops](terminals.md) describe the world. [Measures](measures.md)
+report the questions you ask about it. Neither needs to assign a value
+judgement to a stop.
 
-**When to Read**: Writing or changing a reward, reading a reward diagnostic, or porting a
-reward idea from another framework.
-
-**AI-Friendly Summary**:
-A drive has two ordered lists of terms, `extrinsic` and `shaping`.
-The [learner](learner.md#curiosity) supplies the intrinsic bonus. A term is a checked expression pair: `when` gates it and `value` is what it pays.
-`kind: step` pays on every live transition that no terminal ended; `kind: terminal` pays on the
-transition its named authored terminal wins; `kind: potential` (shaping only, no `when`) pays
-`γ·Φ(s′) − Φ(s)` with γ the level learner's discount, policy-invariant shaping. The compiler
-lowers each level's drive to a reward program and checks every term at its authored line. There is no strategy menu: the reward
-formulas the engine once offered as types are recipes in this document (§6), written as terms.
-`configs/test/drive_recipes` authors every recipe, and a test steps it.
-
-**Reading Strategy**: §1 for the shape, §3 for what a term may read, §5 for the diagnostics,
-§6 for the recipe you want, §6.6 for potential-based shaping.
-
----
-
-**Scope**: Required for every level. A pack-scope `drive:` declaration serves every level that
-does not declare its own; a level's own declaration replaces it whole. The file is
-conventionally `drive.yaml`; see [declaration discovery](declarations.md).
-
-**Sources**: DTO `src/townlet/config/drive_config.py`; lowering and runtime
-`src/townlet/universe/compilers/rewards.py`; evaluation point
-`src/townlet/environment/reward_calculator.py`.
-
-**Old names**: the [concept index](../concepts-index.md#rewards-drive) maps each former
-strategy, shaping type and modifier to the recipe that replaces it.
+The [concept index](../concepts-index.md#rewards-drive) maps former strategies,
+shaping types and modifiers to recipes below. See
+`src/townlet/config/drive_config.py` for the declaration,
+`src/townlet/universe/compilers/rewards.py` for lowering and execution and
+`src/townlet/environment/reward_calculator.py` for the evaluation point.
 
 ## 1. Shape
 
 ```yaml
-# doc-guard: skip
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
   - id: alive
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.01 + 0.5 * energy + 0.5 * health'
   - id: arrived
     kind: terminal
+    weight: "1.0"
     terminal: goal
     when: 'true'
     value: '1.0 + 0.25 * fuel'
   shaping:
   - id: slept
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'completed("SLEEP")'
     value: '0.1'
   - id: toward_eat
@@ -59,60 +50,82 @@ drive:
     value: '-distance_to_affordance("EAT")'
 ```
 
-Every field is required; nothing has a default. `extrinsic: []` and `shaping: []` are valid.
+Supply every field for the chosen kind. Empty lists are valid. A brain
+can receive zero throughout an experiment with `extrinsic: []`,
+`shaping: []`, `delivery: "combined"` and `learner.intrinsic: {strategy: none}`.
+Declare `novelty` even with the provider disabled.
 
 | Field | Meaning |
 |---|---|
+| `drive.id` | The name selected by `brain.reward`. |
+| `novelty` | `live` pays on all transitions including an authored stop. `continuing` excludes the selected stop. |
+| `delivery` | Numeric expression over realised `combined`, `extrinsic`, `intrinsic` and `shaping`. |
 | `extrinsic`, `shaping` | Ordered term lists. Each term is booked to the ledger column its list names; the lists are summed in authored order. |
-| `id` | Identifier (`[A-Za-z_][A-Za-z0-9_]*`), unique across both lists. It names the term in diagnostics and in the term's random-draw sites. |
+| Term `id` | Identifier (`[A-Za-z_][A-Za-z0-9_]*`), unique across both lists. It names the term in diagnostics and in the term's random-draw sites. |
 | `kind` | `step`, `terminal`, or `potential` (in `shaping` only). |
-| `terminal` | Terminal terms only: the id of an authored terminal of this level ([terminals](terminals.md)). |
+| `terminal` | Terminal terms only: the ID of a declared stop on this level ([terminals](terminals.md)). |
+| `eligibility` | Step terms only. Choose `live` or `continuing` as for novelty. |
+| `weight` | Required numeric multiplier on step and terminal terms. Use `"1.0"` for unit weight. |
 | `when` | Step and terminal terms only: a bool expression. `'true'` means unconditional. A potential has none. |
-| `value` | A numeric expression: what the term pays where `when` holds. For a potential, Φ itself (§6.6). |
+| `value` | A numeric expression: the amount before weighting where `when` holds. For a potential, Φ itself (§6.6). |
 
 Expressions are YAML strings. Quote them: a bare `true` or `0.1` is a YAML bool or number, and
 is refused.
 
 ## 2. Semantics
 
-A transition takes world *w* from instant *k* to *k+1*. Terms are evaluated once, at the step's
-reward point, over the successor state *k+1*, after the step's terminal winner is decided.
+A transition takes each live world from tick *k* to *k + 1*. Event
+predicates read the committed successor. The first matching ID in
+`terminals.stops` selects the ending. The reward program then reads
+those same facts.
 
-- A **step** term pays `value` in each world that was live on entry, that no terminal ended on
-  this transition, and where `when` holds.
-- A **terminal** term pays `value` in each world whose transition the named authored terminal
-  wins, where `when` holds. Several terminal terms may pay one terminal; they add.
-- A **potential** term pays `γ·Φ(s′) − Φ(s)` in each world that was live on entry, on every
-  transition, including the one a terminal ends; there `Φ(s′)` is `0`, so it pays `−Φ(s)`. Φ is
-  its `value`, evaluated over the entry state *k* and over the successor *k+1*; γ is the level
-  learner's `learner.algorithm.gamma` (§6.6).
-- A world not live on entry is paid nothing.
-- A term that does not pay contributes exactly `0.0`. Its `value` is computed for every world and
-  masked, and a domain error in a world it does not pay cannot fail the run.
+- A **step** term with `eligibility: live` can pay on every live transition,
+  including the final one. With `continuing` it skips a selected stop.
+  Both include a step cut only by the time limit.
+- A **terminal** term can pay when its named stop wins. Any number of
+  terms can pay for one stop, including none.
+- On an eligible step or terminal term, `when` gates the product
+  `value × weight`. Zero weight retains a fired term and its original
+  value. A false guard excludes the term, including domain errors on
+  that row.
+- A **potential** always contributes `γ × Φ(successor) − Φ(entry)` on a
+  live transition. Only an authored stop sets successor Φ to zero.
+  See [potential shaping](#66-potential-based-shaping).
+- Inactive worlds receive zero even when `delivery` is a constant.
 
-The delivered reward is the float32 sum
+The program adds terms in declaration order within each ledger and
+calculates the following once per transition.
 
+```text
+intrinsic  = provider novelty × runtime scale × base_weight × weight
+combined   = (extrinsic + intrinsic) + shaping
+delivered  = delivery(combined, extrinsic, intrinsic, shaping)
+adjustment = delivered − combined
+rounding   = delivered − extrinsic − intrinsic − shaping − adjustment
 ```
-delivered = extrinsic + intrinsic + shaping
-intrinsic = provider novelty × runtime intrinsic scale × base_weight × weight
-```
 
-The intrinsic term is paid only on step transitions. Each step publishes the components
-`extrinsic`, `intrinsic`, `shaping` and `composition`. `composition` carries only the float32
-rounding of the delivered sum (delivered minus the other three, in float64). A non-finite term
-or delivered reward raises `NonFiniteRewardError` naming the term and the world, and fails the run.
+`delivery` reads only these four realised inputs. It cannot read the
+world, draw again or update curiosity. The component sums and payment
+are float32. The ledger keeps `adjustment` separate from the rounding
+residual named `composition`. A bad live intermediate fails the run with
+`NonFiniteRewardError` even when a final cap could hide it. The fault
+identifies the site and world, preserving the underlying operands.
 
-Each term's own per-step contribution is also published, by term id. Training publishes each
-term's episode sum and fire rate to TensorBoard (`Drive/<ledger>/<id>`, `Drive/Fire_Rate/<id>`,
-see [TensorBoard](../manual/TENSORBOARD_INTEGRATION.md)). The evaluation report
-(`policy-evaluation-v9`) includes each world's `reward_terms`, with the sum of each extrinsic
-and shaping term plus the weighted intrinsic term. Each ledger's terms sum to its reported
-component, to float32 rounding. [Declared measures](measures.md) score world outcomes
-separately and never contribute to the reward.
+[TensorBoard](../manual/TENSORBOARD_INTEGRATION.md) reports episode sums
+and fire rates under `Drive/<ledger>/<id>` and `Drive/Fire_Rate/<id>`.
+[Evaluation](evaluation.md) includes each world's `reward_terms`. Replay
+retains the ordered inputs, including fired flags, weights, pre-weight
+values and original contributions. The [learner's transform](learner.md#reward-transforms)
+acts only when constructing a training target.
 
 ## 3. What a term may read
 
-`when`, `value` and `learner.intrinsic.weight` read the successor state:
+Step and terminal `when`, `value`, `weight` and `learner.intrinsic.weight`
+can read the following successor facts.
+
+- `event.<id>` is true for every matching predicate. `rose.<id>` marks a
+  transition from false to true. `selected.<id>` names the winning stop.
+  These facts share the evaluation used for reports.
 
 - global and agent registry variables (meters included), by bare id, at the values stored by
   instant *k+1*'s profile evaluation;
@@ -123,15 +136,18 @@ separately and never contribute to the reward.
 - `completed("A")`, true where an interaction with A completed on this transition (an instant
   success or the last tick of a multi-tick interaction), and `interacted("A")`, true on every
   successful interaction tick with A, including each progress tick of a multi-tick interaction;
+- `interrupted("A")`, true on the tick that ended unfinished work on A,
 - `interaction_progress("A")`, the fraction of an unfinished interaction with A. It reads zero at
   completion, after interruption or when A is absent. Use `completed("A")` for the final tick;
 - `tick`, which is already *k+1*;
-- random draws, one stream per site: `drive:<term id>:when`, `drive:<term id>:value` and
+- random draws, one stream per site: `drive:<term id>:when`, `drive:<term id>:value`,
+  `drive:<term id>:weight` and
   `learner:intrinsic.weight`.
 
 A potential's `value` reads the same, over the entry state and over the successor, except that
 it may not draw (`uniform`, `normal_dist`) or call `completed()`, `interacted()` or
-`interaction_progress()`. Φ is a function of state. At step entry no interaction of the step
+`interaction_progress()`. Interaction, interruption and event facts belong to
+a transition. Φ is a function of state. At step entry no interaction of the step
 has happened yet. A declared variable's stored value is part of the state.
 
 A term may not read:
@@ -151,8 +167,9 @@ Declare `intrinsic` on the [learner](learner.md#curiosity). Its
 `weight` expression has the same successor reads as a step term.
 The compiler checks it at its own source line. The learner reference
 explains provider scaling, the three weights and the [annealing
-rule](learner.md#annealing). The drive accepts only `extrinsic` and
-`shaping`.
+rule](learner.md#annealing). Set `drive.novelty` to `live` to include an
+authored stop, or `continuing` to exclude that step. In either case a cap
+alone leaves novelty eligible.
 
 ## 5. Compile refusals
 
@@ -171,7 +188,9 @@ separately against every level that inherits it, so a term can be refused for on
 | A term id used twice across both lists | `DRIVE-TERM` |
 | A `when` that folds to `false`: the term can never pay | `DRIVE-TERM` |
 | A `terminal:` that names an unknown terminal, or anything on a level with no terminals | `TERMINAL-REWARD` |
-| An authored terminal that no `kind: terminal` term pays. Paying at an episode end is an authored choice: author `value: '0.0'` to pay nothing | `TERMINAL-REWARD` |
+| A terminal term names an event omitted from `stops` | `TERMINAL-REWARD` |
+| `brain.reward` differs from the effective `drive.id` | `DRIVE-TERM` |
+| `delivery` reads world state, produces a boolean or requests a draw | `DRIVE-TERM` |
 | A position function on an aspatial substrate | `EXPRESSION-POSITION-ASPATIAL` |
 | A call to `distance_to_affordance` or `direction_to_affordance` without a [fallback](expressions.md#affordance) where the level omits the affordance. `in_range`, `completed` and `interacted` read false there. | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
 | `fraction()` of an unbounded variable (`bounds: null`) or of anything but a variable id | `EXPRESSION-FRACTION-UNBOUNDED` |
@@ -185,9 +204,10 @@ with the recipes below.
 
 ## 6. Recipes
 
-Each recipe is one term, or one term plus declared variables. `configs/test/drive_recipes` authors
-every one of them, and `tests/test_townlet/integration/test_drive_recipes.py` steps that pack and
-checks that each term pays exactly when its condition holds.
+`configs/test/drive_recipes` contains the term recipes. The integration tests
+in `test_drive_recipes.py` also use the editable transaction example to
+check event payments. Use `eligibility: continuing` and `weight: "1.0"`
+for the shorthand ordinary terms in the tables unless you choose otherwise.
 
 Meters are read raw. For a meter bounded to `[0, 1]`, `m` is already a fraction; for any other
 bounds, write `fraction(m)` (any bounded variable) where the recipe means "how full". Below, `n(m)` stands for
@@ -196,7 +216,7 @@ says so.
 
 ### 6.1 Extrinsic formulas
 
-Each is a `kind: step` term with `when: 'true'`.
+Each is a `kind: step` term with `when: "true"`.
 
 | Recipe | `value` |
 |---|---|
@@ -210,9 +230,10 @@ Each is a `kind: step` term with `when: 'true'`.
 | a variable | `v`, or `where(v, 1.0, 0.0)` for a bool variable |
 
 ```yaml
-# doc-guard: skip
 - id: alive
   kind: step
+  eligibility: continuing
+  weight: "1.0"
   when: 'true'
   value: '0.01 + 0.5 * energy + 0.5 * health'
 ```
@@ -226,11 +247,10 @@ their lower bound become nested `where`s, highest first:
 where(x >= rk.min, rk.m, ... where(x >= r1.min, r1.m, r0.m))
 ```
 
-Apply it to a term by multiplying it in, or to curiosity by making it the intrinsic `weight`.
+Apply it as the term’s `weight` or as the curiosity provider’s `weight`.
 Several modifiers multiply. The Delirium fix uses these fields in its learner.
 
 ```yaml
-# doc-guard: skip
 intrinsic:
   strategy: adaptive_rnd
   base_weight: 0.1
@@ -240,16 +260,23 @@ intrinsic:
 ### 6.3 Terminal rewards
 
 ```yaml
-# doc-guard: skip
 - id: arrived
   kind: terminal
+  weight: "1.0"
   terminal: goal
   when: 'true'
   value: '1.0 + 0.25 * fuel'
 ```
 
 Terminal terms sit in `extrinsic` by convention; a terminal term in `shaping` is booked to
-shaping. Every authored terminal needs at least one.
+shaping. Omit terminal terms to make no additional ending payment.
+For a report-only event `tired`, the following two terms can both fire
+on the first match. Only the second keeps firing while the event persists.
+
+```yaml
+- {id: onset, kind: step, eligibility: live, when: "rose.tired", value: "3.0", weight: "1.0"}
+- {id: current, kind: step, eligibility: live, when: "event.tired", value: "1.0", weight: "1.0"}
+```
 
 ### 6.4 Shaping
 
@@ -282,7 +309,6 @@ successful tick with the same affordance and breaks on any other tick: a wait, a
 interaction or another affordance. Every progress tick of a multi-tick interaction counts.
 
 ```yaml
-# doc-guard: skip
 # Append to the agent group’s members
 - id: sleep_streak
   type: scalar
@@ -296,6 +322,8 @@ interaction or another affordance. Every progress tick of a multi-tick interacti
 # drive
 - id: sleep_streak_bonus
   kind: step
+  eligibility: continuing
+  weight: "1.0"
   when: 'sleep_streak >= 2'
   value: '0.25'
 ```
@@ -309,6 +337,8 @@ interaction or another affordance. Every progress tick of a multi-tick interacti
 # drive
 - id: diversity
   kind: step
+  eligibility: continuing
+  weight: "1.0"
   when: 'used_eat + used_sleep + used_work >= 2'
   value: '0.15'
 ```
@@ -324,6 +354,8 @@ one past the tick the action was taken in, so declare the clock and its previous
 # drive: one term per window; a window past midnight uses `or`
 - id: timing_work
   kind: step
+  eligibility: continuing
+  weight: "1.0"
   when: 'interacted("WORK") and (prev_hour >= 23 or prev_hour <= 4)'
   value: '0.2 * 2.0'
 ```
@@ -356,20 +388,32 @@ shaping:
 - **Refused:** a potential in `extrinsic`, a `when`, a non-numeric value, a draw, `completed()`,
   `interacted()` or `interaction_progress()` (§5).
 
-Use a potential when the shaping must not change which policy is optimal. The discounted sum of
+To preserve the potential argument, use `delivery: "combined"` and an
+identity learner transform. A different delivery formula can break the
+telescoping sum. Compilation and the trainer’s pre-run report emit a
+located `POTENTIAL-DELIVERY` warning and allow the experiment to proceed. The discounted sum of
 everything it pays over an episode that ends is `−Φ(s₀)`, the same for every policy from a given
 start; an episode cut at the time limit adds `γ^T·Φ(s_T)`, which the learner's bootstrap from
 `s_T` cancels.
 Use step shaping (§6.4) when you want the shaping to be able to change the optimal policy, for
 example to keep reward hacking teachable: the approach recipe there pays for hovering near the
-target, and an agent will learn to hover. `configs/test/drive_recipes` level `L1_potential`
+target, and an agent may learn to hover. `configs/test/drive_recipes` level `L1_potential`
 authors this recipe on its own level.
 
-### 6.7 What is not a recipe
+### 6.7 Cap delivery or the training target
 
-- **Normalizing or clipping the total.** Clip a term with `clamp(...)`. For clipping or running
-  scaling at target construction, see [learner transforms](learner.md#reward-transforms).
-  They preserve the delivered reward in logs and evaluation.
+Keep a work payment of 2, curiosity of 1 and shaping of zero. With no
+discounted future term the same play gives these three results.
+
+| `drive.delivery` | `learner.reward_transform` | Delivered | Adjustment | Target |
+| --- | --- | ---: | ---: | ---: |
+| `"combined"` | `{type: none}` | 3 | 0 | 3 |
+| `"clamp(combined, -2.0, 2.0)"` | `{type: none}` | 2 | −1 | 2 |
+| `"combined"` | `{type: clip, min: -2.0, max: 2.0}` | 3 | 0 | 2 |
+
+The [launcher test](../../tests/test_townlet/regressions/bac/test_reward_transform_resume.py)
+checks the delivered ledger, retained reward and learning target for
+all three runs. A cap on the total keeps the per-term evidence available.
 
 ## 7. The Delirium pair
 
@@ -389,7 +433,7 @@ the contrast had no room to appear: it is untested, not refuted.
 
 ## 8. Identity
 
-The resolved declaration's hash is the level's `drive_hash`, which gates checkpoint resume. The
+The binding name contributes to `brain_hash`. The resolved declaration's hash is the level's `drive_hash`, which gates checkpoint resume. The
 compiled `reward_program` is re-lowered from the drive and learner when an artifact is loaded and must
 match. The learner's intrinsic block feeds the exploration policy identity.
 

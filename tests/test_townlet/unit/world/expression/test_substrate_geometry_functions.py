@@ -2,7 +2,7 @@
 
 `distance_to_affordance`, `in_range` and `direction_to_affordance` take the level
 substrate's declared metric and boundary (toroidal on `wrap`, world units on a continuous
-substrate) and no metric argument. `completed`, `interacted` and `fraction` are checked at
+substrate). A distance reading may name another metric. `completed`, `interacted` and `fraction` are checked at
 compile like every other function. An affordance the level does not deploy has no position,
 so `distance_to_affordance` and `direction_to_affordance` need a fallback there, while `in_range`,
 `completed` and `interacted` read it as never true; `fraction` of an unbounded value refuses.
@@ -67,6 +67,15 @@ def test_distance_wraps_across_the_seam() -> None:
     # (0, 0) and (7, 0) are one cell apart across the seam of an 8-wide wrap axis.
     assert _evaluate('distance_to_affordance("A")', _grid("wrap", "manhattan"), [[0, 0], [6, 0]], [7, 0]).tolist() == [1.0, 1.0]
     assert _evaluate('distance_to_affordance("A")', _grid("clamp", "manhattan"), [[0, 0], [6, 0]], [7, 0]).tolist() == [7.0, 1.0]
+
+
+def test_sparse_grid_seam_keeps_the_last_cell_distinct() -> None:
+    width = 2**24 + 1
+    grid = Grid2DSubstrate(width, 2, ("wrap", "clamp"), "manhattan", "square", False, blocked=())
+    start = torch.tensor([[0, 0]])
+    target = torch.tensor([[width - 1, 0]])
+    assert grid.displacement(start, target).tolist() == [[-1, 0]]
+    assert grid.compute_distance(start, target).item() == 1
 
 
 def test_distance_uses_the_declared_metric() -> None:
@@ -187,12 +196,22 @@ def _refusal(source: str, context=AGENT_EXPRESSION, facts: FunctionFacts = FACTS
 
 @pytest.mark.parametrize(
     "source",
-    ['distance_to_affordance("A", "euclidean")', 'in_range("A", 1.0, "manhattan")', 'direction_to_affordance("A", "chebyshev")'],
+    ['in_range("A", 1.0, "manhattan")', 'direction_to_affordance("A", "chebyshev")'],
 )
 def test_a_metric_argument_is_refused_at_its_origin(source: str) -> None:
     error = _refusal(source)
     assert all(message.startswith("declarations[0].expression: ") for _, message in error.problems)
     assert any("measures with the substrate's declared distance metric" in message for _, message in error.problems), error
+
+
+def test_metric_selection_keeps_undeployed_fallback_and_validates_literal() -> None:
+    assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in _refusal('distance_to_affordance("B", "euclidean")').problems}
+    assert "metric" in str(_refusal('distance_to_affordance("A", "unknown")'))
+    assert "fallback" in str(_refusal('distance_to_affordance("B", "euclidean", true)'))
+    source = 'distance_to_affordance("B", "euclidean", -1)'
+    assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace()).type == "float"
+    assert _measurements().settled(PARSER.parse(source)).tolist() == [-1, -1]
+    assert _evaluate('distance_to_affordance("A", "chebyshev")', _continuous("wrap"), [[0, 0]], [7, 4]).tolist() == [4]
 
 
 @pytest.mark.parametrize("source", ["fraction(score)", "fraction(0.5)", "fraction(energy + 1.0)"])

@@ -1,5 +1,6 @@
 ---
 brain:
+  reward: reward
   description: L1_attention level override with an attention aggregator
   encoder:
     item_join: coordinates

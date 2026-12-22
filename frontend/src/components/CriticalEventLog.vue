@@ -4,17 +4,12 @@
       <h4>Critical Events</h4>
     </div>
 
-    <!-- Health status indicator (always visible, aligned with MeterPanel) -->
-    <div
-      class="health-status"
-      :data-urgency="healthUrgency"
-      :role="events.length > 0 ? 'alert' : 'status'"
-    >
-      <span class="status-icon">{{ healthIcon }}</span>
-      <span class="status-text">
-        <div class="status-title">{{ healthTitle }}</div>
-        <div class="status-message">{{ healthMessage }}</div>
-      </span>
+    <div class="log-status" role="status">
+      <strong>
+        {{ events.length ? `${events.length} logged alert${events.length === 1 ? '' : 's'}` : 'No logged alerts' }}
+      </strong>
+      <span v-if="events.length > 10">Showing the latest 10.</span>
+      <span>One entry for each supplied meter past a declared threshold at each decision. See Agent Meters for current readings.</span>
     </div>
 
     <!-- Event log (below status indicator) -->
@@ -33,7 +28,7 @@
               <span class="event-meter">{{ event.label }}</span>
               <span class="event-value">{{ event.display }}</span>
             </div>
-            <div class="event-timestamp">{{ formatTimestamp(event.timestamp) }}</div>
+            <div class="event-timestamp">Episode {{ event.episode }} · tick {{ event.tick }}<span v-if="event.withdrawn"> · withdrawn</span></div>
             <div v-if="event.note" class="event-note">{{ event.note }}</div>
           </div>
         </div>
@@ -53,7 +48,7 @@
 </template>
 
 <script setup>
-import { computed, shallowRef, watch } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   events: {
@@ -64,66 +59,8 @@ const props = defineProps({
 
 defineEmits(['clear'])
 
-// Use shallowRef to avoid deep reactivity for sorted events
-const sortedEvents = shallowRef([])
-
-// Watch events and update sortedEvents only when needed
-watch(
-  () => props.events,
-  (newEvents) => {
-    // Sort and slice in one operation, store result
-    const sorted = [...newEvents].sort((a, b) => b.timestamp - a.timestamp)
-    sortedEvents.value = sorted.slice(0, 10) // Keep only last 10
-  },
-  { immediate: true, deep: true }
-)
-
-// Calculate health urgency level (matching MeterPanel logic)
-const healthUrgency = computed(() => {
-  const count = props.events.length
-  if (count === 0) return 'none'
-  if (count <= 2) return 'low'
-  if (count <= 4) return 'medium'
-  return 'high'
-})
-
-// Get icon based on urgency - memoized with v-memo in template would be better,
-// but keep computed for simplicity
-const healthIcon = computed(() => {
-  return healthUrgency.value === 'none' ? '✅' : '⚠️'
-})
-
-// Get title based on urgency
-const healthTitle = computed(() => {
-  if (healthUrgency.value === 'none') return 'All meters healthy'
-  const count = props.events.length
-  return `${count} critical meter${count > 1 ? 's' : ''}`
-})
-
-// Get detailed message based on urgency
-const healthMessage = computed(() => {
-  const urgency = healthUrgency.value
-
-  if (urgency === 'none') {
-    return 'Every meter is inside its declared critical thresholds.'
-  } else if (urgency === 'low') {
-    return 'One or two meters have crossed their declared critical thresholds.'
-  } else if (urgency === 'medium') {
-    return 'Three or four meters have crossed their declared critical thresholds.'
-  } else { // high
-    return 'Five or more meters have crossed their declared critical thresholds.'
-  }
-})
-
-function formatTimestamp(timestamp) {
-  const date = new Date(timestamp)
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  })
-}
+// Order by decision. Repeated readings of one meter are separate entries.
+const sortedEvents = computed(() => [...props.events].sort((a, b) => b.cursor - a.cursor).slice(0, 10))
 </script>
 
 <style scoped>
@@ -153,96 +90,20 @@ function formatTimestamp(timestamp) {
   color: var(--color-text-primary);
 }
 
-/* Health status indicator (aligned with MeterPanel critical-alert style) */
-.health-status {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md);
-  background: var(--color-success);
-  color: white;
-  border-radius: var(--border-radius-md);
-  margin-bottom: var(--spacing-md);
-  font-weight: var(--font-weight-semibold);
-  transition: background var(--transition-base), color var(--transition-base);
-  min-height: 90px;
-
-  /* GPU acceleration - use transform for animations */
-  will-change: transform;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-}
-
-/* Escalating urgency levels (matching MeterPanel) */
-.health-status[data-urgency="low"] {
-  animation: alert-pulse-gentle 2s ease-in-out infinite;
-  background: var(--color-warning);
-}
-
-.health-status[data-urgency="medium"] {
-  animation: alert-pulse-moderate 1.5s ease-in-out infinite;
-  background: linear-gradient(135deg, var(--color-warning), var(--color-error));
-}
-
-.health-status[data-urgency="high"] {
-  animation: alert-pulse-urgent 1s ease-in-out infinite;
-  background: var(--color-error);
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
-}
-
-@keyframes alert-pulse-gentle {
-  0%, 100% { transform: scale3d(1, 1, 1); }
-  50% { transform: scale3d(1.01, 1.01, 1); }
-}
-
-@keyframes alert-pulse-moderate {
-  0%, 100% { transform: scale3d(1, 1, 1); }
-  50% { transform: scale3d(1.015, 1.015, 1); }
-}
-
-@keyframes alert-pulse-urgent {
-  0%, 100% { transform: scale3d(1, 1, 1) rotate(0deg); }
-  25% { transform: scale3d(1.02, 1.02, 1) rotate(-0.5deg); }
-  75% { transform: scale3d(1.02, 1.02, 1) rotate(0.5deg); }
-}
-
-.status-icon {
-  font-size: var(--font-size-xl);
-  animation: shake 0.5s ease-in-out infinite;
-
-  /* GPU acceleration for icon animation */
-  will-change: transform;
-  transform: translateZ(0);
-}
-
-/* Don't shake when healthy */
-.health-status[data-urgency="none"] .status-icon {
-  animation: none;
-}
-
-@keyframes shake {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  25% { transform: translate3d(-4px, 0, 0); }
-  75% { transform: translate3d(4px, 0, 0); }
-}
-
-.status-text {
-  flex: 1;
+.log-status {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.status-title {
+  gap: var(--spacing-xs);
+  padding: var(--spacing-md);
+  background: var(--color-bg-tertiary);
+  border-radius: var(--border-radius-md);
+  margin-bottom: var(--spacing-md);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  color: white;
 }
 
-.status-message {
-  font-size: var(--font-size-xs);
-  color: rgba(255, 255, 255, 0.9);
-  line-height: 1.4;
+.log-status strong {
+  color: var(--color-text-primary);
 }
 
 .event-list {

@@ -65,6 +65,7 @@ def _push_recorded(buffer, rows, selection):
         rows["next_observations"][selection],
         rows["dones"][selection],
         rows["next_action_masks"][selection],
+        collected_stage=0,
     )
 
 
@@ -199,6 +200,7 @@ def test_uniform_reward_survives_overwrite_restore_and_aliasing():
         rows["next_observations"][3:],
         rows["dones"][3:],
         rows["next_action_masks"][3:],
+        collected_stage=0,
     )
     rows["rewards"].fill_(777)
     snapshot = copy.deepcopy(buffer.serialize())

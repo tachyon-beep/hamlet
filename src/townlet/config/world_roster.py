@@ -82,6 +82,8 @@ class WorldEpisodeReservation:
     world_ids: tuple[str, ...]
     world_episode_seqs: tuple[int, ...]
     batch_episode: int
+    #: The stage every world of this batch practises. 0 on a level without a practice plan.
+    practice_stage: int
     _owner: object
     _generation: int
     _release: WorldRecord

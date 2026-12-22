@@ -1,20 +1,18 @@
 # Strata: the space subsystem
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
+**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+· [Declaration contract](../config-schemas/declarations.md#level-arenas)
 
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
-notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current.
+Strata defines space, resolves movement and supplies the geometry used by
+masks, expressions and observations. [UAC](UAC.md) defines what an action
+does, [VFS](VFS.md) controls publication and [BAC](BAC.md) chooses through
+the compiled interface. [Visualisation](VISUALISATION.md) uses the reported
+geometry. Moving a label in the viewer cannot change a distance or a legal move.
 
-Strata declares **space**: what kind of it exists, how it connects, what happens at its edges,
-how far apart two things are, and how position enters the observation. It is the smallest of the
-five pillars (VFS, UAC, BAC, Strata, compiler) and the one with the sharpest boundary: everything
-here is a property of *where things can be*, never of what they are or what they do.
-
-`README.md` is the status authority for what ships. Where this document and README disagree,
-README wins; where either disagrees with `src/townlet/`, the source wins.
+The [four Strata decisions](../../openspec/recovery/strata-review.md#what-belongs-in-the-design)
+distinguish the core design from extensions. The table separates both from
+the current implementation. Older file and line citations refer to the
+December design reviews at `07b865072` or `00f971ec`.
 
 ---
 
@@ -26,16 +24,20 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | Five substrate families: `grid`, `gridnd`, `continuous`, `continuousnd`, `aspatial` | Built | `stratum_config.py:121`, `substrate/factory.py:16` |
 | Boundary modes `clamp`, `wrap`, `bounce`, `sticky`, per axis on grids | Built | `arena_config.py:9`, per-substrate `apply_movement` |
 | Blocked cells and character maps (grids only) | Built | `arena_config.py:78-105, 115-118`; `substrate/grid_geometry.py:89-93, 117-127` |
-| Zones (placement and spawn regions only) | Built | `arena_config.py:55-75`; no expression reads a zone |
+| Zones for placement and spawn | Built | [Current arena](../../src/townlet/config/arena_config.py). Expressions cannot yet read a zone. |
+| Spatial queries, weighted starts and per-actor reach and sensing rules in VFS | Target | [Experiment values](VFS.md#experiment-values), §§2, 6 and 7.3 |
 | Partial visibility on every spatial family | Built | `SpatialSubstrate.visible` (`substrate/base.py:419`) |
 | 0-D (`aspatial`) stratum | Built | `substrate/aspatial.py`; runnable pack `configs/aspatial_test` |
-| Time support flag (`temporal_support`) | Built | `stratum_config.py:181`, `environment/vectorized_env.py:418-431` |
-| Opening hours on a day of any length | Built (#121), not as ruled: `opening_hours` is removed; hours are an `available_when` conjunct, and `time_in_window` takes an explicit period. q32 rules the period comes from `day_length` (not built yet) | At 00f971ec: `config/affordances_v2_config.py:35-39`; `world/expression/functions.py:2408-2420`; §9 |
-| Walls in the observation (`structure` token) | Built in 0.2.1 (q30) | One slot per connected blocked region, subject to `arena.max_structure_regions` (§7.4) |
-| Mixed discrete/continuous axes | Target (not built) | README "Mixed discrete and continuous axes: Intended" |
-| Authored position writes (lift, teleport) | Not a target: q31 rules that only the stratum's movement rules change location | No rule, write or effect sets a position; §8 |
-| Position as a read-only agent variable, keyed by instance (q31) | Target (not built) | Position is environment state (`environment/vectorized_env.py:586` at 00f971ec), see §8 |
-| Several agents per world on one stratum | Target (not built) | Blocked by the S1 ruling; `agent` token capacity is 0 (`environment/token_publishers.py:597-605`) |
+| `temporal_support` | Current switch | Separately permits delayed commands and participates in the legacy clock wiring (§9). |
+| Time of day and dates | Authored with VFS | Current window and display consumers still depend on the level period (§9). |
+| Walls in the observation (`structure` token) | Built | Whole regions or local fragments (§7.4) |
+| Discrete line | Core design, pending | Grids start at two axes today (§3). |
+| One author-written [move function](#61-move-functions) per command, and a second that sees the result | Built | [`movement`](../config-schemas/movement.md), `SpatialSubstrate.resolve_move`, runnable pack `examples/side_view` (§6.1) |
+| Direct continuous control and authored responses along a path | Core design, pending | The current policy selects from a finite menu (§6). |
+| Location per instance, exposed read-only (q31) | Accepted design, pending | Strata retains movement authority (§8). |
+| Several agents per world and participants without a location in a spatial world | Accepted design, pending | One agent per world today (§10). |
+| Authored networks as space | Extended design, pending | Directed and two-way connections (§5) |
+| Continuous walls and mixed discrete/continuous axes | Deferred | q30 and q63 (§11) |
 
 ---
 
@@ -43,27 +45,30 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 
 | pillar | question | authored in | doc |
 | --- | --- | --- | --- |
-| **Strata** | *Where can things be?* Space (and the clock's switch) | `stratum` (pack) + `arena` (level) | this document |
+| **Strata** | *Where can things be?* Geometry, movement and reach | `stratum` (pack) + `arena` (level) | this document |
 | **UAC**, Universe as Code | *What exists, and how does it change?* | the rest of the world declarations | `UAC.md` |
-| **VFS** | *What is the typed state and what does the agent see?* | `variables` | `VFS.md` |
-| **BAC**, Brain as Code | *How does a brain decide and learn?* | `brain`, `learner` | `BAC.md` |
+| **VFS** | *What is the typed state and what does the agent see?* | Compiled from `variables`, `groups` and other declarations | `VFS.md` |
+| **BAC**, Brain as Code | *How does a brain decide and learn?* | `brain`, `drive`, `learner` | `BAC.md` |
+| **CAC**, Curriculum as Code | *What changes as practice progresses?* | `practice`, `candidate` | [CAC](CAC.md) |
 | **Compiler** | *Is the pack coherent, and what is its identity?* | (all of the above) | `COMPILER.md` |
 
-Space is a separate pillar because it is a different kind of declaration from world rules,
-compiled against its own DTOs, and consumed before any world rule is resolved: the action
-compiler and the observation compiler both ask the substrate directly.
-
-Strata is also the clearest demonstration of the product thesis. Moving a universe from an 8×8
-grid to a seven-dimensional hypercube changes the pack's `stratum` and its levels' arenas, and
-nothing else. Resizing a level of the same topology changes only its arena.
+The action and observation compilers both query the level's substrate.
+Moving from a square grid to seven axes changes the movement vocabulary
+and spatial bindings. Check enabled actions, labels, coordinates, vector
+expressions and the brain interface when changing rank. Even resizing the
+same grid can change reach, travel time and how many wall fragments fit in
+sight. Read the compiled level before transferring a policy.
 
 **Settings tier.** In the three-tier model (define / operator config / user settings, see
-`EXPERIMENTS.md`), `stratum` and `arena` are both "the physics of the world": defines.
+`EXPERIMENTS.md`), `stratum` and `arena` are defines. A
+[lesson](CAC.md) can select a declared task without changing the
+geometry. A [move function](#61-move-functions) can change a requested
+movement within that geometry from live VFS readings.
 
 **Built in 0.2.1 (q46, q62).** The four space-and-time facts in
 [`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
 `active_vision` and `vision_range` determine visibility. `active_temporal` and `day_length`
-determine whether the clock runs and how many ticks make a day. The authored settings
+control the level period used by `time_in_window` (§9). The authored settings
 contribute to `level_hash`, which gates resume.
 
 ---
@@ -71,14 +76,22 @@ contribute to `level_hash`, which gates resume.
 ## 2. Pack stratum and level arena
 
 `stratum` is a required pack declaration. Its `substrate` block fixes the family, rank, metric and
-movement scheme. It also carries `temporal_support`, which permits a clock: a level's clock runs
-only when the stratum says `enabled` **and** the level sets `active_temporal: true`,
-and then `day_length` is required (`vectorized_env.py:418-431`).
+movement scheme. Today `temporal_support` also gates delayed commands
+and participates in the clock settings (§9).
 
-`arena` is required at each spatial level (or once at pack scope and shared by every level) and
-refused on aspatial packs. The two declare different facts, with no override. The compiler
-locates a missing or invalid arena at its level and a misplaced declaration at its source. See
-[declarations](../config-schemas/declarations.md#level-arenas).
+Each spatial level needs an `arena`. A pack can supply a default that a
+level replaces in full. Aspatial packs cannot declare one. An arena must
+match the pack's stratum. See [declarations](../config-schemas/declarations.md#level-arenas).
+
+**Accepted design for fixed inputs.** [VFS constants](COMPILER.md#constants-and-level-overrides)
+can supply rank, dimensions, direction and magnitude counts, sizes,
+limits and coordinates where the field admits them. For example,
+`ROOMS * CELLS_PER_ROOM` can size a grid axis. Resolve and check it
+before placement and allocation. The arena is a level product, so
+one level can vary the room count. Changing the rank of the shared
+stratum requires explicit level specialisation and a fresh check of
+the affected action and observation layouts. A live reading can change
+which cells are eligible within that geometry.
 
 A square grid declares the kind in `stratum.yaml` and its axes, walls, zones, placement and spawn
 in `arena.yaml`. Every field below is required (there are no defaults; `zone: null` means "the
@@ -95,6 +108,7 @@ stratum:
   temporal_support: disabled
 ---
 arena:
+  structure_disclosure: local
   max_structure_regions: 0
   axes: [{size: 8, boundary: wrap}, {size: 6, boundary: clamp}]
   blocked: []
@@ -108,29 +122,75 @@ arena:
 - **Grid arenas** declare one positive cell count and boundary mode per axis, the `blocked`
   cells (walls) and named `zones` (a `box` or a list of `cells`). A 2-D grid may instead declare
   a character `map` with a `legend` (`blocked`, `free`, or `{zone: name}`) and a pair of boundary
-  modes. Both spellings require `max_structure_regions` (§7.4). The parser lowers maps to
+  modes. Both spellings require `structure_disclosure` and `max_structure_regions` (§7.4). The parser lowers maps to
   axes, walls and zones before counting regions.
 - **Continuous arenas** declare `bounds` (one `[low, high]` pair per axis, in coordinate order),
-  a single `boundary` mode and box `zones`. They have no walls.
+  a single `boundary` mode and `zones: {}`. They have no walls.
 - **Placement** puts each deployed affordance at a `fixed` position or `random` in a zone, and
   `resample` says whether that happens every episode or once. **Spawn** is `fixed` or `random`
   in a zone, optionally avoiding affordance cells.
 - **Walls** are enforced by movement and the action mask: a move into a blocked cell leaves the
   agent where it was (`grid_geometry.py:89-93`) and is masked (`grid_geometry.py:117-127`, called
-  from `environment/action_mask_builder.py:137`). Each blocked region publishes one
-  `structure` token (§7.4).
-- **Zones** are placement and spawn regions only. No expression reads "this agent is in zone
-  Z"; a rule that depends on a region has to be written another way today.
+  from `environment/action_mask_builder.py:137`). A `structure` row describes the whole
+  region or a visible fragment as declared in §7.4.
+- **Zones** currently serve placement and spawn only. A rule cannot
+  directly query whether the actor is inside a named region.
 
 Shipped examples: `configs/default_curriculum/arena.yaml` (pack scope),
 `configs/test/gridnd_4d_pack/`, `configs/test/action_space/`, `configs/test/two_zones/`,
 `configs/test/two_rooms/`.
 
 `stratum_hash` gates pack identity and `arena_hash` gates the selected level's resume identity.
-Arena size does not change the token layout or position rank, although it changes the scale of
-normalised positions.
+Resizing an empty grid with the same rank and entities can leave its
+observation width unchanged. In [two layouts](../../openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
+the targets occupied matching normalised positions despite journeys of
+four and 49 steps. Expose a permitted distance if the distinction matters.
 
 ---
+
+### Drawing a layout
+
+Within a world, the ordered random placements consult the same random
+ranking. They skip walls, fixed offers and cells already used. For two
+offers drawing from {A, B} then {B, C}, the six rankings yield (A, B)
+once, (A, C) twice and (B, C) three times. Drawing each offer uniformly
+from its remaining candidates would change this experiment.
+
+The [grid capacity check](../../src/townlet/universe/validation/semantics.py) (`_validate_grid_capacity`)
+rejects an order that can leave a required draw with no free cell.
+For example, drawing first from {A, B} then from {B} can strand the
+second participant. The existence of the assignment (A, B) alone
+does not make that order safe. The compiler preserves the ranking
+law without rerolling a bad start.
+
+Small grids retain the dense ordering. Above 256 cells, random offers
+and constrained spawns use [sparse placement](../../src/townlet/substrate/grid_sampling.py).
+Partition overlapping boxes by zone membership and take explicit cells
+and walls out of the boxes. A region of `n` free cells has a first
+exponential arrival with rate `n`. Choose the earliest eligible region,
+draw one free cell uniformly and advance only that region. This generates
+the required prefix of a common ranking. The sampler uses integer cell
+counts and log priorities even for volumes above the floating-point range.
+A plain unrestricted spawn can still draw once per axis.
+
+The sparse draw domain is part of `arena_hash`. World identity, seed and
+layout lifetime determine the stream. A permanent layout keeps its draw
+across resets. A fresh spawn uses the new episode's stream. An avoiding
+spawn shares the ordering of a resampled layout. See the
+[allocation measurements](../../openspec/recovery/repairs-4-to-6.md#space-and-placement).
+
+**Target.** Strata supplies typed membership, crossing,
+occupancy and obstruction queries. VFS defines eligible starts and their
+relative weights from facts available at placement. For example, a pack
+can give each free cell near an exit twice the weight of another free
+cell when placing a worker.
+Check statically impossible starts before launch. Preserve the declared
+distribution, avoidance, resampling lifetime and draw identity when
+selecting feasible positions. If a live predicate removes every
+candidate or all remaining weights are zero, [make the outcome
+explicit](../../openspec/recovery/strata-review.md#what-the-compiler-can-settle-before-movement).
+Later, a rule can distinguish starting
+inside the yard from crossing into it during a move.
 
 ## 3. Substrate families
 
@@ -141,26 +201,29 @@ sub-block required and more than one refused (`stratum_config.py:129-169`).
 | --- | --- | --- | --- |
 | `grid` | `GridConfig` | `Grid2DSubstrate` (`topology: square`) / `Grid3DSubstrate` (`topology: cubic`) | discrete, `torch.long` |
 | `gridnd` | `GridNDConfig` | `GridNDSubstrate` | discrete, `torch.long` |
-| `continuous` | `ContinuousConfig` | `Continuous1D/2D/3DSubstrate` by `dimensions` | float, `torch.float32` |
-| `continuousnd` | `ContinuousConfig` | `ContinuousNDSubstrate` | float, `torch.float32` |
+| `continuous` | `ContinuousConfig` | `Continuous1D/2D/3DSubstrate` by `dimensions` | float, `torch.float64` |
+| `continuousnd` | `ContinuousConfig` | `ContinuousNDSubstrate` | float, `torch.float64` |
 | `aspatial` | `AspatialConfig` (empty marker, written `aspatial: {}`) | `AspatialSubstrate` | none, `position_dim == 0` |
 
-**Rank and bound rules.** Refusals are located at the kind or arena declaration. The constants
-live at the top of `stratum_config.py` (`MAX_POSITION_RANK`, `GRIDND_MIN_RANK`,
-`CONTINUOUS_MAX_RANK`, `CONTINUOUSND_MIN_RANK`, `FLOAT32_MAX`):
+**Rank and bound rules.** Square and cubic grids have two and three axes.
+Use `gridnd` from four axes up. Continuous worlds use `continuous` for
+one to three axes and `continuousnd` from four up. Feasibility depends on
+the [actual expansions](../config-schemas/declarations.md#resource-estimates).
+A 100-axis grid with two cells per axis has 2¹⁰⁰ positions, 200 axis
+moves and a manageable movement table. The simulation stores occupied
+coordinates, without flattening this space to an integer cell ID.
 
-- `MAX_POSITION_RANK` is the widest position a token carries. The transfer contract
-  `token_type_schema_hash` covers that width, so no substrate's rank may exceed it.
-- `gridnd.rank` runs from `GRIDND_MIN_RANK` to `MAX_POSITION_RANK`; a 2-D or 3-D grid is
-  `type: grid`.
-- `continuous.dimensions` runs up to `CONTINUOUS_MAX_RANK` under `type: continuous` and from
-  `CONTINUOUSND_MIN_RANK` under `type: continuousnd`; each type refuses the other's range and
-  names the type to use (`stratum_config.py:140-156`).
-- Every `arena.bounds` pair is `[low, high]` with `low < high`, finite, and both the bound and
-  the span `high - low` at most `FLOAT32_MAX`: positions are `float32`, and the span is the
-  normalisation denominator. The endpoints must remain distinct and the span positive in float32.
-- `continuous.interaction_radius` is finite, `> 0`, and at most the span of every axis.
-  Both the radius and `continuous.movement_delta` must stay positive and finite in float32.
+- Each `arena.bounds` pair gives finite endpoints `low < high`. Binary64
+  coordinates preserve the origin through placement, movement and recording.
+  Subtract the origin and apply the boundary rule before producing float32
+  observations and VFS readings. The absolute bounds and span must fit the
+  float32 range, and the span must remain positive at that precision.
+- `continuous.interaction_radius` fits within every axis span. It and
+  `continuous.movement_delta` stay positive and finite as float32 distances.
+  Preflight rejects integer bounds and fixed points lost on conversion to
+  binary64. It also checks that movement and reach survive subtraction on a
+  translated interval. For example, at `2**53` a five-unit step toward
+  `2**53 + 8` would travel four units. Move the origin closer to zero.
 - `continuous.action_discretization` is required for 2-D continuous space and refused for every
   other rank (`stratum_config.py:101-104`).
 
@@ -179,15 +242,13 @@ co-location, sampling and capacity, visibility and normalisation.
 
 A world does not need space. On an aspatial stratum:
 
-- position has width zero (`aspatial.py:40-42`), so every distance is zero and every entity is
-  "here": `is_on_position` is always true, so every deployed affordance can be reached on every
-  tick (`aspatial.py:98-109`);
-- the only substrate action is `INTERACT` (`aspatial.py:119`); anything else, including `WAIT`,
-  is a custom action the pack declares;
-- every entity is visible; `active_vision: partial` is refused at compile because there is
-  nothing to filter (`semantics.py:721-731`);
-- there is no arena (an `arena` declaration is refused), no walls, zones, placement or spawn;
-- the viewer draws it (README "Live viewer").
+- Position and offsets have width zero. Every deployed offer is in reach.
+  The compiler refuses spatial expressions such as `distance_to_affordance`.
+- The substrate contributes only `INTERACT`. Packs can add custom and
+  object actions (§6).
+- There is no arena, movement, spatial filtering or partial vision.
+  [Access and exposure](VFS.md#4-access-control-and-exposure) still apply.
+- The [viewer](VISUALISATION.md) can show facts and choices without a map.
 
 The minimal stratum is exact and complete:
 
@@ -199,14 +260,15 @@ stratum:
   temporal_support: disabled
 ```
 
-Everything else in such a world is UAC: variables, actions, affordances, terminals and drive.
-John's limiting case, "a 0-dimensional stratum with one single meter called `zyjkl`", is this
-stratum plus one bounded variable, one or more actions that change it, a declared terminal and a
-drive. The engine has no notion of survival to fall back on: the experiment is only "what are you
-measuring and what are you calling done". `configs/aspatial_test` is the runnable aspatial pack
-today (energy, health and money with one `Bed` affordance, which is close to the high-school
-example). The zyjkl and high-school worlds are sketched in today's syntax in
-`REFERENCE_EXPERIMENTS.md`.
+The [transaction stream](../../openspec/recovery/examples/transaction-alerts/)
+needs no map, named event or stop. A worker in
+[aspatial_test](../../configs/aspatial_test/) can use a deployed offer.
+The same [interaction order](../config-schemas/affordances.md#interaction-selection)
+applies when several offers qualify.
+With Job first and Bed second, a worker cannot choose Bed through
+`INTERACT` while Job also qualifies. [Target selection](UAC.md#46-affordances)
+must preserve first-eligible resolution as an option and allow a
+single decision to name Bed. This requires no invented position.
 
 The 0-D case is the yardstick for the rest of this document: anything Strata adds must cost a
 0-D pack nothing, and nothing outside Strata may assume a position exists.
@@ -223,10 +285,19 @@ The 0-D case is the yardstick for the rest of this document: anything Strata add
 | `cubic` | 6-connected 3-D Cartesian grid (±X, ±Y, ±Z) | `GridConfig.topology` |
 | `hypercube` | 2N-connected N-dimensional grid | `GridNDConfig.topology` (its only legal value, stated explicitly so there is no hidden default) |
 
-Continuous substrates have no discrete topology (positions are floats, not cells), and aspatial
-substrates have no spatial structure at all. In both cases the topology field is absent from
-runtime metadata rather than set to a placeholder. Hexagonal grids do not exist; adding a
-topology means a config literal, a factory branch, a substrate class and a viewer renderer.
+Continuous and aspatial substrates omit discrete topology. The core
+design includes a discrete line, which the current grid declarations
+cannot express directly. A two-axis grid with a singleton axis still
+has a second coordinate and a different movement vocabulary.
+
+**Extended design.** In an [authored network](../../openspec/recovery/strata-review.md#which-places-connect),
+VFS defines places, connections and conditions. Strata interprets links
+as possible travel. In A → B ↔ C → D, a drawing can put A beside D while
+travel still takes three jumps and the return is impossible. Keep the
+selected edge and destination through masking, learning and replay.
+Distinguish no route from zero distance, and travel cost from visibility.
+Evaluate sparse local exits without requiring every pair of places.
+Route algorithms, graph syntax and particular topologies remain open.
 
 **Boundary modes**, on every spatial family (`Literal["clamp", "wrap", "bounce", "sticky"]`,
 `arena_config.py:9`): hard walls, toroidal wrap, elastic bounce, sticky edges. Handling is
@@ -244,9 +315,19 @@ arenas declare one mode.
   repeated wall crossings in one step. Grid walls are the first and last cells; continuous walls
   are the interval endpoints. An enabled move stays eligible at either wall.
 - **Sticky.** Each axis keeps its previous coordinate if the proposed step would cross that
-  axis's bound; an axis landing exactly on its bound can advance. A move is selectable whenever
-  at least one coordinate changes: a diagonal can slide along a wall, while a step from 9.75
-  toward 10.25 on a sticky interval ending at 10 stays at 9.75 and is masked.
+  axis's bound. An axis landing exactly on its bound can advance.
+  On an all-sticky arena a move must change at least one coordinate.
+  A diagonal can slide along a wall. A step from 9.75 toward 10.25 on
+  a sticky interval ending at 10 stays at 9.75 and is masked.
+
+**Mixed grid example.** An outward clamp component vetoes the whole
+move. Otherwise a [nonzero wrap or bounce component](../../src/townlet/substrate/grid_geometry.py) (`mask_blocked_moves`)
+counts as movement for the sticky check even if it returns to its
+origin. A diagonal crossing a one-cell wrap axis and overshooting a
+sticky edge can therefore be legal with zero displacement. Blocked
+targets still fail. For [signed grid offsets](../../src/townlet/substrate/grid_geometry.py) (`cell_displacement`),
+half-period ties go negative. On a four-cell wrap axis, 0 to 2 and
+2 to 0 both give −2.
 
 **Distance metrics** (`Literal["manhattan", "euclidean", "chebyshev"]`): L1, L2, L∞. The field is
 required on every spatial family; there is no default. On grids, `manhattan` matches
@@ -258,6 +339,19 @@ target at cell 0 rewards cells 1 and 4 equally. Continuous interaction reach use
 world-space distance as visibility: under `wrap`, take the shortest displacement per axis, then
 apply the declared metric. An affordance or ground item is within reach when that distance is at
 most `interaction_radius`, inclusive. Vision has its own cutoff.
+
+An authored `distance_to_affordance("SLEEP", "euclidean")` can read 5
+where the configured Manhattan metric reads 7 for displacement (3, 4).
+Both use the same boundary-adjusted vector. Its length is computed directly
+for each metric, preserving inclusive thresholds. Visibility, `in_range`,
+unit direction and interaction reach use the declared metric.
+Aspatial worlds have no position readings or movement requirement.
+
+A level may enable one-way or stationary play. The compiler checks that
+walls leave required cells physically connected under the substrate's full
+directions and that the level has a possible live choice at spawn.
+`GRID_TRAVEL` flags possible travel restrictions from enabled directions.
+See [arena validation](../config-schemas/declarations.md#grid-travel).
 
 On cubic grids and 3-D continuous substrates, `UP_Z` decreases Z and `DOWN_Z` increases Z.
 Label presets (`environment/action_labels.py`) name substrate movement; an authored label can
@@ -285,8 +379,8 @@ The composed space (`ActionCompiler.build_action_space_metadata`,
 **The movement set is a function of substrate type plus declared parameters.** `GridConfig`
 requires `diagonals: bool`; `Grid2DSubstrate.get_default_actions` (`substrate/grid2d.py:94`)
 emits `UP_LEFT`/`UP_RIGHT`/`DOWN_LEFT`/`DOWN_RIGHT` only when it is true (`grid2d.py:154`).
-Continuous 2-D synthesises its movement set from `action_discretization` (`num_directions` ×
-`num_magnitudes`, both required); other continuous ranks use paired axis moves. The runtime
+Continuous 2-D emits `num_directions × (num_magnitudes − 1)` moves. The
+zero magnitude adds no action. Other continuous ranks use paired axis moves. The runtime
 applies `movement_delta` once to the direction at the selected magnitude. GridND emits
 `DIM0_NEG`/`DIM0_POS` … per dimension.
 
@@ -294,9 +388,69 @@ applies `movement_delta` once to the direction at the selected magnitude. GridND
 > when authored, and item actions join only with an item arena. Ask the compiled artifact.
 > Schema: `docs/config-schemas/enabled_actions.md`.
 
-On a grid with `clamp` or `sticky` edges, the compiler refuses a level in which no enabled action
-is legal anywhere in its arena (`actions.py:175-180`, `NO_LEGAL_ACTION`). A smaller arena can
-restrict where an action is legal without changing its ID.
+A world that can wait or interact can be valid even with no enabled
+movement. [Legality](../config-schemas/enabled_actions.md) checks for a
+possible choice at compile time and a real choice in each live state.
+
+**Current limits.** The stratum fixes reach and the length of one standard
+move. A [move function](#61-move-functions) can already change how far and
+which way an actor goes from its VFS state. An `in_range` condition can
+narrow eligibility once a target is reachable. It cannot make the actor
+reach past a prior geometric rejection. [Movement masks](../../src/townlet/environment/action_mask_builder.py)
+lack a general per-choice condition like a custom action's `when`.
+
+A function that reads the load in a worker's bag can shorten their stride on
+the next decision. A vehicle can instead keep the magnitude stored at departure.
+
+**Target.** Bind duration, reach and movement eligibility to the actor's
+[VFS values](VFS.md#experiment-values). Vary
+legality within the compiled vocabulary. Evaluate reach with the bound
+value when Strata tests contact. Strata resolves boundaries, obstruction
+and movement, including any declared mapping to lattice steps. Preserve
+the request, actual motion, path events and reasons for rejection.
+
+[Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push)
+also lets a compatible brain request a vector or select duration and
+intensity. UAC defines commitment, interruption and costs. A learner
+with only discrete outputs needs a diagnostic for incompatible control.
+No algorithm is chosen. Direct controls and the discrete line belong
+to the intended design. Neither has a scheduled delivery here.
+
+[Path responses](../../openspec/recovery/strata-review.md#passing-the-job)
+can stop a move or apply an authored consequence between decisions. A
+move from 0 to 4 can cross a job at 2 without either endpoint in reach.
+A new choice waits for a decision tick. A wrap can return to its origin
+and a bounce can cross the same point twice. Keep the order and distance
+needed by the declared readers. Avoid sampling every intermediate point
+when no reader asks about the path.
+
+### 6.1 Move functions
+
+> **John's rulings (22 Dec 2026):** the author attaches exactly one move
+> function to every command. The command sets the vector, the function
+> returns the real movement, and the standard move is times 1.0. The mask
+> judges the move the agent asks for. A longer move carries no automatic
+> charge. See [the decision](OPEN_QUESTIONS.md#move-functions).
+
+A function returns a request. Strata resolves it against edges, walls and
+the lattice and owns the resulting position. Gravity, wind or a heavy load
+can therefore act on an agent, and no function can assign a coordinate.
+
+A pack attaches the functions with [`movement`](../config-schemas/movement.md).
+A command that does not move sends a zero vector through the same hook, so
+an agent that waits in mid-air keeps falling. A pack with no physics
+attaches a function that returns its input.
+
+The vector counts standard moves, one cell or one `movement_delta`. On a
+grid Strata applies the edge rule to the whole vector, then walks it one
+connection at a time and stops in the last free cell before a wall. A grid
+accepts whole cells only. The author chooses the rounding. A second
+function can see the asked, decided and travelled vectors. It can write VFS
+state and cannot change the move.
+
+`acted_movement()` still reports that the agent chose to move. An author
+who wants distance to cost something records it and charges for it with an
+ordinary rule. Reach is judged where the agent ended up.
 
 ---
 
@@ -318,17 +472,24 @@ substrate.
 There is one position contract across every spatial family. Absolute coordinates are normalised
 to `[0, 1]` per axis; egocentric deltas use the same denominator and land in `[-1, 1]`. Grid axes
 divide by `max(size - 1, 1)`; continuous axes divide by their declared extent. Positions are
-padded to `MAX_POSITION_RANK` with a rank marker, so a 2-D and an 8-D world share one token
-schema.
+padded to `max(BASE_POSITION_WIDTH, rank)` with a rank marker. The base
+width of eight lets ordinary 2-D and 8-D worlds share a coordinate schema.
+A wider world expands the spatial payloads and changes
+`token_type_schema_hash`. Array indices inside VFS variables have their
+own fixed shape contract. Matching rank alone cannot establish that two
+brains assign the same meaning to each input or action.
 
 ### 7.2 Width and visibility
 
-`TokenSpec.total_dims` is the flat serialisation width: the sum over token types of compiled
-capacity times compact row width. Full and partial visibility use the same spec and width:
-partial visibility clears presence and payload for out-of-range spatial tokens.
+`TokenSpec.total_dims` is the compact serialisation width.
+`fixed_total_dims` uses the full payload widths. At a fixed layout,
+visibility clears presence and payload without changing row capacity.
+A change in disclosure mode or local capacity can change the layout.
 
-Cross-universe transfer is governed by `token_type_schema_hash`, not equal flat widths. Flat
-`feedforward` and `dueling` readers remain positional and therefore use `layout_hash`.
+The [transfer command](../config-schemas/brain.md) requires a `token_set`
+encoder. Check token compatibility, identity, interpretation and the
+selected transfer policy. A `flat_mlp` reads positions and depends on
+`layout_hash` for exact resume. Equal widths alone establish neither.
 
 > **No dimension literals.** Ask the compiled artifact for `token_spec.total_dims`,
 > `token_spec.census` and `token_spec.row_layout()`.
@@ -350,23 +511,63 @@ and `clamp`, `bounce` and `sticky` use ordinary in-bounds deltas. A global level
 `vision_range: null`; a partial level declares a normalised `vision_range`; other combinations
 are refused at load.
 
+**What else can the worker infer?** An exposed distance or an action
+condition can reveal a distant target. On a continuous line the reach
+radius can exceed sight, so even the `INTERACT` mask can reveal a nearby
+offer absent from its token row. [Compiler advisories](../../src/townlet/universe/advisories.py)
+identify spatial readings, whole-region clues and reach beyond sight
+during compilation and trainer preflight. Follow the [locality check](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/spatial-observations/spec.md)
+across every row, order, identifier and mask. When permitted facts and
+legal choices stay fixed, a hidden change outside a local view must leave
+the policy inputs unchanged.
+
+Today a grid range of zero still covers at least one cell of distance.
+
+**Target for per-observer visibility.** A blindfold can withhold a
+reading entirely while another actor in the same world keeps a working
+sensor. Strata supplies distance, direction and obstruction. VFS combines
+these with each observer's range, orientation, light and sensor rules
+within the [experiment’s permissions](VFS.md#44-experiment-wide-exposure-and-per-observer-masks).
+A report of zero remains present. Withholding it clears presence and
+payload and preserves the compiled width.
+
+Follow [indirect clues](UAC.md#111-declared-observation-gates-target-not-built)
+through joined subjects, derived readings and action masks. A pack may
+deliberately let an actor try a hidden door and discover the lock only
+at resolution. The [sensor design](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+also covers moving viewpoints and structured or image readings.
+The spectator's camera grants no policy access.
+
 ### 7.4 Walls and the `structure` token
 
-In 0.2.1 every grid declares `arena.max_structure_regions` (q30). This nonnegative integer
-limits the number of blocked regions in the level. The compiler and artifact loader refuse
-an excess. Each region occupies one static slot. A cap of ten on a grid with two regions
-still gives two slots. An open grid may declare zero. Continuous arenas have no walls.
+Every grid declares `arena.structure_disclosure` and `arena.max_structure_regions`.
+Continuous arenas have no walls. Contact means sharing a face along any axis,
+including across a `wrap` seam. Diagonal contact alone never joins cells.
 
-A region is a maximal set of blocked cells joined by face adjacency along any axis, including
-across a `wrap` seam. Diagonals never join regions. The compiler sorts each region's coordinates
-lexicographically, then orders regions by their first cell. The slot binding records this first
-cell and a SHA-256 digest of all member coordinates. A learned identity transfers only when
-the same set of cells is blocked together. These references are metadata. The network's fixed
-context holds only the normalised position rank.
+- **Whole regions.** Use `whole_region` for the q30 report. Group all blocked
+  cells before filtering. The compiler orders regions by their first cell
+  lexicographically. A slot binding records that cell and a SHA-256 digest
+  of all member coordinates. A learned identity transfers to the same
+  complete region. A cap of ten on a grid with two regions gives two slots.
+- **Local fragments.** Use `local` to filter cells before grouping. Each observer
+  gets exactly the declared number of slots. At publication the device joins
+  adjacent visible cells within each world and orders components by their first
+  visible cell. A binding such as `local:0` identifies that order alone.
+  The compiler and artifact loader check the cap over free observer positions.
+  A single connected wall may require several rows. Distant walls that can
+  never be seen together may share a row.
 
-For each observer, `StructureTokenPublisher` filters member cells through the substrate's
-`visible` rule (§7.3) before computing the following features. If no cell is visible, the
-whole row is zero. Otherwise presence is one.
+For example, on a 7 × 7 Manhattan grid block columns 2 and 4 in rows 1–3
+and join them at (3, 1). With `vision_range: 0.25`, the worker at (3, 3)
+sees two ends. Local reporting gives two visible rows whether or not the
+bridge exists. At (3, 2) the bridge cell is also visible, with no visible
+path joining it to either side. Set the local capacity to at least three.
+Whole-region reporting deliberately identifies all three as one wall.
+
+In both modes, the fixed context holds only the normalised position rank.
+`StructureTokenPublisher` uses the substrate's `visible` rule (§7.3)
+before computing the following features. If no cell is visible or the slot
+is unused, the whole row is zero. Otherwise presence is one.
 
 | Feature | Meaning |
 | --- | --- |
@@ -381,123 +582,103 @@ those bounds. The action mask still checks the exact blocked cells, and walls do
 occlude other entities. Global vision reuses a precomputed summary, updating the observer
 offset each tick. Partial vision reduces each world's visible cells on the observation device.
 
+**Target for dynamic masks.** Distinguish filtering cells before local
+grouping from withholding a whole report afterwards. Hiding the middle
+cell of a three-cell wall before grouping can turn one fragment into
+two. Withholding a finished row cannot increase the row count. For cell
+filters, bound the number of fragments across supported masks as well as
+observer positions. Diagnose insufficient capacity. Never drop a fragment
+to fit or reveal a hidden connection through grouping or row order.
+The [proposed bound](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+uses the number of potentially visible cells when a tighter proof is
+unavailable. A wall's effect on sight remains an authored choice.
+
 ---
 
 ## 8. Position is substrate state, not an agent variable
 
-Today an agent's location is **not one of its variables**. It is environment state:
-
-- agent positions are `VectorizedHamletEnv.positions`, shape `[num_worlds, position_dim]`
-  (`environment/vectorized_env.py:578`), and affordance positions are `affordance_positions`
-  (`vectorized_env.py:537`); neither is in the variable store (#114);
-- expressions reach position only through three built-in functions that read it from the
-  context: `distance_to_affordance`, `in_range` and `direction_to_affordance`
-  (`world/expression/functions.py:2450-2515`). The general `distance(a, b)` functions take
-  *vector variables*, not the substrate position;
-- no action write or effect can set a position, so movement is the substrate's alone (q31 keeps
-  it that way: only the stratum's movement rules change location);
-- `VariableDef` docstring examples still show a `position` variable (`vfs/schema.py:419`,
-  `vfs/registry.py:152`); those are illustrations, not how the engine stores position.
-
-This matters for the agent model John confirmed (**agent = an instanced variable group + a bound
-brain + an action set**; see `AGENTS.md`). If position is outside the group, an agent's location
-is bolted on by the substrate rather than declared, and "instance this group N times in one
-world" needs a second, substrate-side instancing mechanism. It is also why a 0-D agent and a
-gridded agent differ in more than their stratum.
+The environment holds one position per world in
+[`VectorizedHamletEnv.positions`](../../src/townlet/environment/vectorized_env.py).
+Affordances have separate positions. Expressions can use
+`distance_to_affordance`, `in_range` and `direction_to_affordance`
+in a spatial context. Vector arithmetic on a declared variable gives
+no authority to set an agent's coordinates.
 
 ### 8.1 Should location become an instanced variable? (target, not built)
 
-> **Proposal (not decided):** make location a variable the substrate *declares* into the agent
-> group: a reserved, typed, bounded variable (for example `location`, of the substrate's dtype
-> and rank, width zero on an aspatial stratum) whose writer is `engine` and whose transition is
-> the substrate's movement. Consequences:
-> - instancing an agent group instances its location with everything else; there is one
->   instancing mechanism, not two;
-> - authored position writes (lift, teleport) become ordinary writes to `location`, still
->   validated by the substrate (in bounds, not blocked), instead of a new action kind;
-> - `distance(location, …)` and region predicates become ordinary expressions, so zones could
->   be readable without new built-ins;
-> - affordances and items, being variable groups without a brain, could carry `location` the
->   same way.
->
-> The cost: movement, wrap, bounce and sticky edges would have to run as the transition of a
-> variable rather than inside `apply_movement`, and the substrate still has to own the legality
-> check. The alternative is to keep location substrate-owned and keyed by the agent instance,
-> exposing it read-only.
-
-> **Open question for John:** should an agent's location be one of its declared variables
-> (instanced with the group), or stay substrate state keyed by the instance? Either way, can an
-> author write it, and who validates the write?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q31):** Location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.
-
-*Not built yet (q31), at 00f971ec:* position is still `VectorizedHamletEnv.positions`, shape
-`[num_agents, position_dim]` with one agent per world (`environment/vectorized_env.py:586`), and no
-read-only location variable is exposed. Keying by instance within a world waits on step B (§10).
+**Settled by q31.** Strata owns location, keyed by instance. The target
+exposes it as a read-only agent variable to permitted rules and observations.
+Only the stratum's movement rules change it. This rules out the earlier
+proposal for direct registry writes. An authored lift can request a move
+subject to the same capacity and timing rules as any other journey.
+A [move function](#61-move-functions) requests a move in
+the same way. The 22 December amendment to q31 leaves this authority alone
+and gives the author the job of charging for distance.
+The read-only variable and instance axis remain pending.
 
 ---
 
 ## 9. Time
 
-The stratum's `temporal_support` is a permission, not a clock. A clock runs when the stratum says
-`enabled` and the level sets `active_temporal: true` with a `day_length`
-(`vectorized_env.py:418-431`).
+**Design.** The runtime supplies the integer decision tick. Authors
+compose a time of day or date from [VFS primitives](PRIMITIVES.md#clocks-and-dates).
+A reusable clock can be an ordinary VFS library. Its expanded expressions
+should meet the [performance goal for compiled VFS](OPEN_QUESTIONS.md#clocks-and-dates).
+Strata has no calendar to implement. The author chooses how to count,
+reset, publish and use the values. Elapsed work such as a
+[three-tick interaction](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
+needs no day.
 
-**Opening hours follow the level clock.** In 0.2.1 an affordance can use
-`time_in_window(tick, 9, 17)` in [`available_when`](../config-schemas/affordances.md).
-Every level that uses the expression must have an active clock. If the level's
-`day_length` is 30, the window repeats every 30 ticks. The end is exclusive and a window
-can wrap across the end of the day. The old `opening_hours` field and `open_hour_*` token
-lanes were removed in #121.
+**Current coupling.** The [window function](../../src/townlet/world/expression/functions.py)
+and [live display](../../src/townlet/demo/live_inference.py) still use
+`temporal_support: enabled`, `active_temporal: true` and the
+[level period](../config-schemas/declarations.md#clock-period-reference).
+Use a period reference for a coupled ambient clock. A literal works
+where there is no such declaration. An inactive level sets
+`day_length: null`. These switches do not gate ordinary VFS arithmetic.
+The target replaces the specialised clock dependency with compiled VFS
+definitions and declared display bindings. Preserve the window semantics
+and the ability to show the author’s clock.
 
-> **Open question for John:** once opening hours are `available_when` expressions, should
-> `time_in_window` take the period from the level's `day_length` (so a 10-tick or 1,000-tick day
-> works), or take the period as an explicit argument? Should the clock stay a Strata fact
-> (`temporal_support`) or move wholly into the level declaration or UAC?
+**Separate permission.** The [scheduler](../../src/townlet/environment/vectorized_env.py)
+also uses `stratum.temporal_support` for `delay`, independently of
+`active_temporal` and `day_length`. Removing calendar coupling must
+preserve delayed work and its validation.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q32):** `time_in_window` takes its period from the level's `day_length`.
-
-The [migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
-checks the former explicit period against each affected clock before removing it.
+In the current q32 interface, `time_in_window(tick, 5, 1)` on a seven-tick day includes
+ticks 5, 6 and 0 modulo seven. The start is inclusive and the end
+exclusive. The old explicit argument and `opening_hours` field are
+retired. [Exact decision time](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+keeps tick 16,777,217 distinct from 16,777,216 even though a float32
+counter could merge them. Availability and the entry mask concern the
+decision tick. The next mask uses the committed successor tick.
 
 ---
 
 ## 10. Several agents per world on one stratum (target, not built)
 
-The S1 ruling (2026-10-25, recorded in the remediation STATUS §3; that file was deleted by #125,
-and the rule now reads "A training batch is N independent single-agent worlds" in
-`CONTRIBUTING.md:120-123`) makes a batch N independent single-agent worlds. On the Strata side
-this shows as:
+S1 has one agent per world and zero other-agent token rows.
+[Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+keeps worlds independent and adds multiple actors inside each one.
+Use the same world and instance identity for positions, movement,
+visibility and [state joins](VFS.md#92-identity-and-state).
 
-- one position row per world (`vectorized_env.py:578`; `:586` at 00f971ec);
-- an `agent` token (other agents in the world) that is fully built but has capacity 0 on every
-  pack, with no declaration surface to raise it (`token_publishers.py:597-605`);
-- spawn, placement, co-location and interaction reach written for one agent per world.
+Under q33 the stratum declares occupancy and blocking physics. Each
+group declares whether it blocks, how it spawns and any separation.
+A stationary lookout still has a position. A [dispatcher](../../openspec/recovery/strata-review.md#who-is-in-the-yard)
+can explicitly participate without one. Give it no invented origin,
+distance, occupied cell or extra access. Diagnose missing placement
+when the author has supplied neither placement nor an explicit opt-out.
+The keyword and diagnostic severity remain open.
 
-What Strata has to answer before several agents can share a world:
-
-1. **Shape.** Positions become `[worlds, agents, rank]`; affordance and item positions stay
-   per world. Where the agent count comes from is an agent-model question (`AGENTS.md`).
-2. **Occupancy.** Can two agents occupy one cell? `get_capacity` (`substrate/base.py:396`)
-   is the cell count, not an occupancy limit; nothing enforces exclusivity today.
-3. **Simultaneous moves.** When two agents move into one cell on the same tick, who wins? This
-   needs a declared, deterministic rule (order by instance, random with a seeded per-world
-   stream, or "both bounce").
-4. **Spawn.** `random` spawn for k agents: may they share a cell? Do they avoid each other as
-   they can avoid affordances?
-5. **Agents as obstacles and as targets.** Is another agent a wall for movement and masking? Can
-   an interaction target an agent (the agent-to-agent analogue of `distance_to_affordance`)?
-6. **Visibility.** The `agent` token already uses `visible` and `egocentric_delta`; partial
-   observability between agents works as for items once capacity is non-zero.
-
-> **Open question for John:** for questions 2 to 5, which belong in the stratum (physics of the
-> world, defines) and which in the agent group's declaration?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q33):** Split by owner: the stratum declares what space allows (whether a cell may hold more than one thing, movement and blocking physics); each agent group declares whether its instances block, and how they spawn, including spawn separation.
-
-The aspatial case is the cheap first step: with zero-width positions, questions 2 to 5 vanish,
-so several agents per aspatial world exercises the agent model (binding, competing brains, group
-reductions) without any spatial design.
+Two workers can share a cell and still contest the last shift. They
+can also contest entry to the cell before either can work. Resolve each
+declared contest once under q38 and record any seeded draw. A mapless
+world removes the movement contest but can still require a
+[resource decision](UAC.md#7-variable-groups-with-and-without-a-brain).
+The author supplies any priority and tie rules over eligible requests.
+The representation of simultaneous movement conflicts and the action
+encoding for selecting another actor remain open.
 
 ---
 
@@ -509,8 +690,8 @@ reductions) without any spatial design.
 > special cases (a grid is all-discrete, a continuous space all-continuous, aspatial has zero
 > dimensions). Authors would describe the shape of space directly instead of choosing a family.
 
-Today `SubstrateConfig.type` is a closed literal in which every dimension of a substrate is the
-same kind. An elevator would also need authored position writes (§8.1).
+Today all axes of a substrate have the same kind. An elevator can be
+modelled as a movement request under q31 in the proposed design.
 
 > **Open question for John:** for mixed axes, how do metrics compose (L2 across a continuous
 > plane plus a discrete floor count?), what is the movement vocabulary, and how does partial
@@ -530,4 +711,4 @@ same kind. An elevator would also need authored position writes (§8.1).
 - `SpatialSubstrate.describe()` (`substrate/description.py`): the geometry contract shared by
   the viewer and recordings. Grid descriptions carry `boundaries` in coordinate order and
   `blocked` cells; continuous descriptions carry one `boundary` mode. See the
-  [viewer protocol](../manual/REPLAY_USAGE.md#state-updates).
+  [viewer protocol](../manual/REPLAY_USAGE.md#decisions).

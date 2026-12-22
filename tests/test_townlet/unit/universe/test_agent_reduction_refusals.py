@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS, declare_no_effects
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -244,6 +245,7 @@ def _effect(pack: Path) -> None:
         "duration": 3,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": [{"modify": "energy", "value": "sum_over(energy, where: true, empty: 0.0)"}],
         "on_despawn": [],
@@ -251,7 +253,16 @@ def _effect(pack: Path) -> None:
     }
     budget = {"global": 0, "agent": 1, "item": 0, "affordance": 0}
     ar.dump(
-        pack / "effects.yaml", {"effects": {"version": "1.0", "traits": {}, "effect_definitions": [effect], "max_active_effects": budget}}
+        pack / "effects.yaml",
+        {
+            "effects": {
+                "execution_limits": STARTING_LIMITS,
+                "version": "1.0",
+                "traits": {},
+                "effect_definitions": [effect],
+                "max_active_effects": budget,
+            }
+        },
     )
 
 
@@ -340,7 +351,7 @@ def test_24_a_tick_lifetime_reducing_global_read_by_an_inlining_consumer(tmp_pat
     if consumer == "transition rule":
         edits = [_declare(TICK_GLOBAL, ar.var("x", "global", "scalar", 0.0)), _rules(ar.rule("to_x", "x", "gt"))]
     elif consumer == "command pipeline":
-        edits = [_declare(TICK_GLOBAL), _pack("affordances.yaml", _command_reads_gt)]
+        edits = [_declare(TICK_GLOBAL), _pack("affordances.yaml", _command_reads_gt), declare_no_effects]
     else:
         edits = [_declare(TICK_GLOBAL), _items("gt > 0.5")]
     assert_contains(refusal(tmp_path, *edits), "lifetime episode")

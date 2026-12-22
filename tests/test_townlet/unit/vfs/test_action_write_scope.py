@@ -176,7 +176,7 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
                 "writes": [
                     dict(
                         _write("occupied_by", composition="claim_if_free", phase="resolve_affordance_access_and_occupancy"),
-                        expression="agent_id",
+                        expression="1",
                     )
                 ],
                 "commands": [],

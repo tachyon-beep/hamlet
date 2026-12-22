@@ -261,7 +261,7 @@ def test_raw_installation_identity_and_transport() -> None:
     replay.push(*_flat_rows()[:5])
     assert replay.installation_identity is before
     replay.clear()
-    replay.push_recorded(*_flat_rows())
+    replay.push_recorded(*_flat_rows(), collected_stage=0)
     replay.configure_sampling(sampling_mode="successive_without_replacement", rng=np.random.default_rng(18), origin="authored")
     assert replay.installation_identity is before
     replay.sample(1, lineage=None)
@@ -276,7 +276,7 @@ def test_raw_installation_identity_and_transport() -> None:
         replay_kind format_version capacity alpha beta beta_initial beta_annealing priorities max_priority position
         size_current action_dim legality_mode unit_ids next_unit_id sampling_mode sampling_origin
         sampling_objective_unit sampling_weight_rule sampling_rng observations actions rewards
-        next_observations dones next_action_masks legality_recorded
+        next_observations dones next_action_masks legality_recorded collected_stage reward_layout reward_evidence
 
     """.split())
     candidate = replay.prepare_serialized(state, expected_obs_dim=1, lineage=None)

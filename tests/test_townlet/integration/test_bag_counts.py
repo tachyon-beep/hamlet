@@ -8,6 +8,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers import command_pack
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
@@ -522,7 +523,7 @@ def _enable_temporal(pack: Path) -> None:
 
 
 @pytest.mark.parametrize("cached", [False, True])
-@pytest.mark.parametrize("selector", ["all_agents", "1"])
+@pytest.mark.parametrize("selector", ["all_agents", "who"])
 @pytest.mark.parametrize("owner", ["item", "agent"])
 def test_agent_loop_preserves_the_outer_item_and_original_owner_through_a_delay(
     tmp_path: Path, monkeypatch, cached: bool, selector: str, owner: str
@@ -534,7 +535,13 @@ def test_agent_loop_preserves_the_outer_item_and_original_owner_through_a_delay(
     groups = yaml.safe_load(path.read_text())
     coin_group = next(group for group in groups["groups"]["groups"] if group["name"] == "coin")
     coin_group["members"].append(dict(id="tickets", type="collection", holds=["coin"], capacity=1))
+    agent_members(groups).append(command_pack.member("who", None, type="agent_ref"))
     path.write_text(yaml.safe_dump(groups, sort_keys=False))
+    # Each world's own agent, bound on the first tick.
+    write = dict(variable_id="who", expression="agent_id", composition="overwrite")
+    write.update(dict.fromkeys(("phase", "priority", "telemetry_label", "condition", "clamp")))
+    rule = dict(id="bind_who", priority=None, phase="tick", condition=None, writes=[write])
+    command_pack.edit_yaml(pack / "levels" / "L0_smoke" / "rules.yaml", lambda data: data["rules"]["rules"].append(rule))
 
     # Only the coin has tickets. Only the original apple has links.
     condition = "contains(item.tickets, item)"

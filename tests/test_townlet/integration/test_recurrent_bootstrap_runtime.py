@@ -35,6 +35,7 @@ LEVEL = "L0_test"
 
 RECURRENT_BRAIN = """
 brain:
+  reward: reward
   description: "Recurrent brain (LSTM) for bootstrap pinning test"
   encoder:
     type: token_set

@@ -75,13 +75,11 @@ def _engine_tick_variable_def() -> VariableDef:
     return VariableDef(
         id=_ENGINE_TICK_ID,
         scope=VariableScope.GLOBAL,
-        type="scalar",
-        default=0.0,
+        type="int",
+        default=0,
         lifetime="episode",
         readable_by=["agent", "engine"],
         writable_by=["engine"],
-        # float32 storage is integer-exact to 2^24; persistent-lifetime counters past it
-        # are an open storage question, not this variable's contract.
         bounds=None,
         computed=False,
         description="Engine-written step counter — the one temporal primitive (token-obs design ruling 6).",

@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.group_declarations import append_members
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -24,6 +25,7 @@ from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
     ENGINE_TICK,
     INTERACTION_PIPELINE,
+    MOVE_FUNCTION,
     RESERVED_NAMES,
     TRANSITION_WRITE,
     ItemBinding,
@@ -92,6 +94,7 @@ def _effect(on_tick: list[dict], *, scope: str = "agent") -> dict:
         "duration": 5,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": on_tick,
         "on_despawn": [],
@@ -124,7 +127,15 @@ def _pack(
         budget = {"global": 1, "agent": 1, "item": 1, "affordance": 0}
         _dump(
             pack / "effects.yaml",
-            {"effects": {"version": "1.0", "max_active_effects": budget, "traits": {}, "effect_definitions": effects}},
+            {
+                "effects": {
+                    "execution_limits": STARTING_LIMITS,
+                    "version": "1.0",
+                    "max_active_effects": budget,
+                    "traits": {},
+                    "effect_definitions": effects,
+                }
+            },
         )
     if sleep_on_start is not None:
         path = pack / "levels" / LEVEL / "affordances.yaml"
@@ -160,7 +171,7 @@ def _line_of(path: Path, needle: str, *, occurrence: int = 1) -> int:
 
 def test_the_reserved_set_names_engine_bindings_effect_locals_and_collection_reads() -> None:
     operations = {name for name, spec in FUNCTION_SPECS.items() if spec.family == FAMILY_COLLECTIONS}
-    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *EFFECT_LOCALS, *ENTITY_NAMES, *operations}
+    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *MOVE_FUNCTION.engine, *EFFECT_LOCALS, *ENTITY_NAMES, *operations}
     assert ENGINE_AGENT_ID in RESERVED_NAMES
 
 

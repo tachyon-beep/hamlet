@@ -69,12 +69,22 @@ def _recipe_pack(root: Path, ending: str) -> CompiledUniverse:
         # its 0.0 term as a pack writes a lethal bound, ends the world.
         _edit(
             level / "terminals.yaml",
-            lambda t: t["terminals"]["conditions"].insert(0, {"id": "energy_lethal_min", "when": "energy <= 0.0", "outcome": "failure"}),
+            lambda t: (
+                t["terminals"]["conditions"].insert(0, {"id": "energy_lethal_min", "when": "energy <= 0.0"}),
+                t["terminals"]["stops"].insert(0, "energy_lethal_min"),
+            ),
         )
         _edit(
             level / "drive.yaml",
             lambda d: d["drive"]["extrinsic"].append(
-                {"id": "energy_lethal_min_pay", "kind": "terminal", "terminal": "energy_lethal_min", "when": "true", "value": "0.0"}
+                {
+                    "weight": "1.0",
+                    "id": "energy_lethal_min_pay",
+                    "kind": "terminal",
+                    "terminal": "energy_lethal_min",
+                    "when": "true",
+                    "value": "0.0",
+                }
             ),
         )
         edit_meter_variable(pack, "energy", initial_value=0.1)
@@ -118,7 +128,7 @@ def test_shaping_return_telescopes(tmp_path, ending):
     gamma = level.learner.algorithm.gamma
     horizon = level.settings.episode.time_limit
     lethal_ids = {"energy_lethal_min"}
-    terminal_ids = [entry["id"] for entry in level.terminal_program.to_plain()]
+    terminal_ids = [entry["id"] for entry in level.terminal_program.to_plain()["conditions"]]
     env, step = start_vector_action_episode(universe, level=RECIPE_LEVEL, worlds=("a", "b", "c"))
     rng = random.Random(7)
     phi_start = _phi_eat(env).double()
@@ -207,14 +217,25 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
         level / "drive.yaml",
         lambda drive: drive["drive"].update(
             extrinsic=[term for term in drive["drive"]["extrinsic"] if term.get("terminal") == "goal"]
-            + [{"id": "fuel_lethal_min_pay", "kind": "terminal", "terminal": "fuel_lethal_min", "when": "true", "value": "0.0"}],
+            + [
+                {
+                    "weight": "1.0",
+                    "id": "fuel_lethal_min_pay",
+                    "kind": "terminal",
+                    "terminal": "fuel_lethal_min",
+                    "when": "true",
+                    "value": "0.0",
+                }
+            ],
             shaping=[{"id": "phi", "kind": "potential", "value": phi}],
         ),
     )
-    lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0", "outcome": "failure"}
+    lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0"}
     _edit(
         level / "terminals.yaml",
-        lambda terminals: terminals["terminals"].update(conditions=[lethal, terminals["terminals"]["conditions"][0]]),
+        lambda terminals: terminals["terminals"].update(
+            conditions=[lethal, terminals["terminals"]["conditions"][0]], stops=["fuel_lethal_min", "goal"]
+        ),
     )
     _edit(level / "level.yaml", lambda settings: settings["level"]["episode"].update(time_limit=3))
     _edit(level / "level.yaml", lambda settings: settings["level"]["enabled_actions"]["custom"].append("EMPTY"))
@@ -318,7 +339,7 @@ def test_entry_potential_equals_the_previous_successor_under_the_population_loop
                 within += int(rows.sum())
             winners = state.info["terminal"]
             for world in torch.nonzero(active & (winners >= 0)).flatten().tolist():
-                ended[world] = env.level.terminal_program.to_plain()[int(winners[world])]["id"]
+                ended[world] = env.level.terminal_program.to_plain()["conditions"][int(winners[world])]["id"]
             paid = state.info["reward_components"]["shaping"]
             expected = torch.where(active, gamma * torch.where(winners >= 0, 0.0, successor) - entry, 0.0)
             assert torch.equal(paid, expected.double())
@@ -369,7 +390,7 @@ def test_a_potential_undefined_at_the_terminal_state_pays_minus_its_entry(tmp_pa
     assert torch.isfinite(entry).all()
     state = step_named_actions(parent, ("EMPTY", "ADVANCE"))
     winners = state.info["terminal"]
-    assert int(winners[0]) >= 0 and env.level.terminal_program.to_plain()[int(winners[0])]["id"] == "fuel_lethal_min"
+    assert int(winners[0]) >= 0 and env.level.terminal_program.to_plain()["conditions"][int(winners[0])]["id"] == "fuel_lethal_min"
     assert int(winners[1]) < 0
     assert env.vfs_registry.agent_state()[0, fuel].item() == 0.0
     successor = torch.log(env.vfs_registry.agent_state()[1, fuel])
@@ -386,3 +407,23 @@ def test_a_live_potential_outside_its_domain_still_raises_naming_the_term(tmp_pa
     parent = start_pack_parent(_goal_pack(tmp_path, phi="log(fuel - 3.5)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
     with pytest.raises(NonFiniteRewardError, match="drive term 'phi' lane 1: drive:phi:value is outside its domain"):
         step_named_actions(parent, ("EMPTY", "WAIT"))
+
+
+@pytest.mark.parametrize("delivery,warning", [("combined", False), ("clamp(combined, -0.1, 0.1)", True)])
+def test_potential_delivery_warning_reaches_compile_cache_and_trainer(tmp_path, capsys, caplog, delivery, warning):
+    from townlet.demo.runner import DemoRunner
+    from townlet.universe.__main__ import main
+
+    pack = _goal_pack(tmp_path)
+    _edit(pack / "levels" / GOAL_LEVEL / "drive.yaml", lambda doc: doc["drive"].update(delivery=delivery))
+    for _ in range(2):
+        assert main(["compile", str(pack)]) == 0
+        output = capsys.readouterr()
+        lines = [line for line in (output.out + output.err).splitlines() if "POTENTIAL-DELIVERY" in line]
+        assert bool(lines) is warning
+        if warning:
+            assert "drive.yaml" in lines[0] and GOAL_LEVEL in lines[0] and delivery in lines[0] and "optimal policy" in lines[0]
+    caplog.clear()
+    with DemoRunner(pack, tmp_path / "train.db", tmp_path / "ckpt", level_name=GOAL_LEVEL, max_episodes=1) as runner:
+        runner.run()
+    assert ("POTENTIAL-DELIVERY" in caplog.text) is warning

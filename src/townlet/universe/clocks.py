@@ -10,9 +10,11 @@ from typing import TYPE_CHECKING, Any
 from townlet.config.groups_config import GroupBindingError, GroupsConfig, WorldVariablesConfig
 from townlet.config.level_config import AuthoredLevelConfig, ClockReference, LevelConfig
 from townlet.config.variables_config import VariablesConfig
+from townlet.universe.compilers.functions import pack_functions
 from townlet.universe.declarations import Decl
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import lowered_items, lowered_variables, scope_values, typed_decl
+from townlet.universe.fixed_settings import practice_path
 from townlet.vfs.namespace import GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression import Variable
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
 
     from townlet.universe.declarations import DeclarationStore
     from townlet.universe.errors import CompilationErrorCollector
+    from townlet.vfs.functions import FunctionLibrary
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,10 @@ class ClockPeriods:
                 raise ValueError(message)
             day_length = self.periods[target]
             if day_length is None:
-                raise ValueError(f"Clock period must be a finite positive integer; target declared at {self.global_locations[target]}")
+                raise ValueError(
+                    "Clock period must be a finite positive integer. Declare the clock with type: int and an integer initial value. "
+                    f"Target declared at {self.global_locations[target]}"
+                )
         elif day_length is not None and self.periods:
             targets = ", ".join(self.global_locations[target] for target in self.periods)
             raise ValueError(
@@ -59,11 +65,13 @@ def collect_clock_periods(
     variables: VariablesConfig,
     raw_declarations: Sequence[Mapping[str, Any]],
     *,
+    functions: FunctionLibrary | None,
     at: Callable[[str], Origin],
     errors: CompilationErrorCollector,
 ) -> ClockPeriods:
     """Identify ambient tick sources with the same checks for YAML and artifact loading."""
     namespace = Namespace.of_registry((var for var in variables.declarations if var.scope != VariableScope.ITEM), item_profiles={})
+    namespace = namespace.with_functions(functions)
     periods: dict[str, int | None] = {}
     global_locations: dict[str, str] = {}
     invalid_expressions: set[str] = set()
@@ -81,6 +89,10 @@ def collect_clock_periods(
             ast = check_expr(variable.expression, at(f"{prefix}.expression"), GLOBAL_EXPRESSION, namespace).ast
         except ExpressionCheckError as exc:
             invalid_expressions.add(variable.id)
+            if functions is not None and functions.problems:
+                for problem in functions.problems:
+                    errors.add(problem.message, code=ErrorCode(problem.code), location=problem.origin.location)
+                break  # The rest cannot be told apart from clocks until the functions are sound.
             for kind, message in exc.problems:
                 errors.add(message, code=ErrorCode.VFS_PROFILE_COMPILE if kind is None else kind, location=exc.origin.location)
             continue
@@ -89,7 +101,7 @@ def collect_clock_periods(
         # The normalized float can hide a boolean or string in the source transport.
         period = raw_variable["normalization"]["period"]
         if (
-            variable.type == "scalar"
+            variable.type == "int"
             and isinstance(period, (int, float))
             and not isinstance(period, bool)
             and math.isfinite(period)
@@ -155,9 +167,15 @@ def lower_level(
     except ValueError as exc:
         store.errors.add(str(exc), code=ErrorCode.LOAD_ERROR, location=groups.origin.location)
         return {}
+    functions = None
+    if store.raw_decl("functions", None) is not None:
+        if (None, "functions") not in parsed or (None, "stratum") not in parsed:
+            return {}  # Their refusals come first. A clock can be spelled through a function.
+        functions = pack_functions(values, store.source_map, store.experiment_dir)
     clocks = collect_clock_periods(
         variables,
         profiles.value["declarations"],
+        functions=functions,
         at=profiles.at,
         errors=store.errors,
     )
@@ -172,7 +190,16 @@ def lower_level(
         try:
             value = clocks.resolve(authored)
         except ValueError as exc:
-            store.errors.add(str(exc), code=ErrorCode.CLOCK_REFERENCE, location=declaration.at("day_length.period_of").location)
+            message = str(exc)
+            field = declaration.at("day_length.period_of")
+            if isinstance(authored.day_length, ClockReference):
+                path = practice_path(store, scope, frozenset({authored.day_length.period_of}))
+                if path is not None:
+                    message += (
+                        ". The clock is fixed when the pack compiles, so a stage of practice cannot change it: "
+                        f"{path} → level.day_length.period_of ({field.location})"
+                    )
+            store.errors.add(message, code=ErrorCode.CLOCK_REFERENCE, location=field.location)
             continue
         adjusted[scope, "level"] = Decl(declaration.family, declaration.scope, value, declaration.origins)
     return adjusted

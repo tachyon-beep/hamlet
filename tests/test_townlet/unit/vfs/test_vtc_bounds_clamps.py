@@ -34,6 +34,7 @@ def _empty_schedule_with_bounds(program: vtc.VTCBoundsClampProgram) -> VTCTransi
         interaction_progress_program=vtc.VTCInteractionProgressProgram(progress_rules=(), completion_bonus_rules=()),
         transition_rule_program=vtc.VTCTransitionRuleProgram(rules=(), symbols={}),
         bounds_clamp_program=program,
+        movement_program=None,
     )
 
 

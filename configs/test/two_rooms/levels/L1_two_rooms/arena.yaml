@@ -1,4 +1,5 @@
 arena:
+  structure_disclosure: whole_region
   max_structure_regions: 2
   boundary: [clamp, clamp]
   map:

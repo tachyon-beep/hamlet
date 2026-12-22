@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.config.groups_config import GroupsConfig
 from townlet.config.items_config import AuthoredItemsConfig, ItemsCatalogConfig
 from townlet.effects.programs import CompiledItemType, ItemCatalogProgram
@@ -53,5 +54,5 @@ def collection_manager(*, specs: tuple[CollectionSpec, ...], projection: str | N
         world_context=COLLECTION_WORLDS,
         substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", True, blocked=()),
         device="cpu",
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )

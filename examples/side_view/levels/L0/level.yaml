@@ -1,0 +1,27 @@
+level:
+  progress_measure: reached
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 40}
+  enabled_affordances: [Nest]
+  # The full list: nothing here lets the agent climb.
+  enabled_actions: {custom: [LEFT, RIGHT, INTERACT, WAIT]}
+
+arena:
+  # A view from the side: columns, then rows. Row 0 is the sky and row 7 is the floor.
+  axes: [{size: 10, boundary: clamp}, {size: 8, boundary: clamp}]
+  blocked: []
+  structure_disclosure: whole_region
+  max_structure_regions: 0
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      Nest: {type: fixed, at: [8, 7]}
+  spawn: {type: fixed, at: [2, 0]}
+
+run:
+  identity: {seed: 42, worlds: 1, episodes: 2000}
+  envelope: {checkpoint_interval: 500, recording: null, output_subdir: L0}

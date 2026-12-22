@@ -44,7 +44,7 @@ def canonical_token_type_schema(spec: TokenSpec) -> dict[str, Any]:
     (ModuleDict keys). Deliberately EXCLUDES capacities and slot bindings: entity variation
     goes into token count, never payload width (spec §1 first invariant), so a pack with 8
     meters and a pack with 3 share this hash. The engine constants that shape payloads
-    (MAX_POSITION_RANK, VALUE_BLOCK_WIDTH, EFFECT_SUMMARY_K, every vocabulary one-hot) are
+    (spatial coordinate width, VALUE_BLOCK_WIDTH, EFFECT_SUMMARY_K, every vocabulary one-hot) are
     covered through the payload FEATURE NAMES, which spell them out member by member —
     an enum member added anywhere in the descriptor block moves this hash.
     """

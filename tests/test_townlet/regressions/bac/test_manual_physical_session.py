@@ -91,7 +91,7 @@ def retire_initially(rig, retired):
 def begin_with_retirement(rig, retired):
     release = rig.authority.bootstrap()
     rig.release = rig.env.install_boundary_release(release)
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     reset = rig.env.reset(reservation=reservation)
     rig.manual_reset_reading = reset.observation
     rig.accepted = reset.accepted
@@ -293,7 +293,7 @@ def test_unactivated_reset_and_empty_participation_cannot_advance(compiled):
     rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.release = rig.env.install_boundary_release(rig.authority.bootstrap())
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     reset = rig.env.reset(reservation=reservation)
     rig.accepted = reset.accepted
     rig.manual_reset_reading = reset.observation
@@ -689,7 +689,7 @@ class LocalTemporalController:
         authority = self.env.bind_boundary_authority(owner=self, role_owners=roles)
         self.session = self.env.bind_manual_execution(population_owner=self)
         release = self.env.install_boundary_release(authority.bootstrap())
-        reservation = self.env.prepare_episode(batch_episode=0, release=release)
+        reservation = self.env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
         reset = self.env.reset(reservation=reservation)
         self.accepted, self.reset_reading = reset.accepted, reset.observation
         self.env.activate_episode(
@@ -718,7 +718,9 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     assert (env.global_tick, env.time_of_day) == (0, 0)
     manager = env.effect_manager
     assert manager is not None and manager.command_executor is not None
-    assert manager.catalog is universe.compiled_effect_catalog
+    catalog = manager.catalog
+    other = universe.compiled_effect_catalog
+    assert catalog == other and catalog is not other
     scheduler = manager.scheduler
     assert scheduler is not None and scheduler.time_enabled
     runtime = env._reward_calculator._runtime
@@ -744,6 +746,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     for tick in range(1, 5):
         assert rig.wait().physical_tick == tick
     assert (env.global_tick, env.time_of_day, scheduler.current_tick) == (4, 4, 3)
+    assert manager.catalog is catalog
     assert env.step_counts.tolist() == [4, 4]
     assert env.vfs_registry.get("is_digesting", reader="engine").tolist() == [False, False]
     assert not pending_items(scheduler)

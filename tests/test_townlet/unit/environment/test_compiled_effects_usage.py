@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tests.test_townlet.helpers.execution_limits import remove_affordance_programs
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -21,14 +22,21 @@ def test_env_uses_compiled_effect_catalog():
     # Exercise: Create environment
     env = create_world_environment(compiled, level="L0_effects", worlds=("north", "south", "east", "west"), device="cpu")
 
-    # Verify: Environment uses compiled catalog (not rebuilt from YAML)
+    # Each environment owns its bound catalog, including nested command lists.
     assert env.effect_manager is not None
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
+    other = create_world_environment(compiled, level="L0_effects", worlds=("south",), device="cpu")
+    owned = env.effect_manager.catalog
+    independent = other.effect_manager.catalog
+    assert owned is not independent and owned == independent == compiled.compiled_effect_catalog
+    owned.effects["energy_regen"].on_tick.clear()
+    assert independent.effects["energy_regen"].on_tick
+    assert independent == compiled.compiled_effect_catalog
 
 
 def test_missing_optional_catalog_runs_without_effect_manager(config_pack_factory):
     pack = config_pack_factory(name="without_effects")
     (pack / "effects.yaml").unlink()
+    remove_affordance_programs(pack)
     compiled = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(compiled, level="L0_test", worlds=("alone",))
     assert compiled.compiled_effect_catalog is None

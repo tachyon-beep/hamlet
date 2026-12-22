@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict
 import torch
 
 from townlet.config.exploration_policy import EXPLORATION_RUNTIME_SCHEMA, ExplorationRuntime, PreparedExplorationRestore
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION
 from townlet.config.run_config import RecordingConfig, RunIdentityConfig
 from townlet.config.world_roster import (
     WorldRosterDeclaration,
@@ -32,8 +33,11 @@ from townlet.config.world_roster import (
     world_execution_identity,
 )
 from townlet.device import process_device
+from townlet.effects.streams import COMMAND_DRAW_DOMAIN
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
+from townlet.training.accounting import validate_training_evidence
+from townlet.training.candidate import CandidateState
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
     CHECKPOINT_STAGING_PREFIX,
@@ -56,6 +60,7 @@ from townlet.universe.dto.token_spec import IdentityKey, degraded_lines
 from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 from townlet.vfs.schema import agent_state_roster
+from townlet.vfs.schema_hashes import EXPRESSION_SEMANTICS_VERSION
 
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord
@@ -85,8 +90,13 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 34: the level's binding degradations (`degraded:` lines) are recorded, never compared.
 # 35: the trained level is stamped as `level_name` (was `primary_level`); there is no primary level.
 # 36: the 0.2.1 schema migration changes the level, Q head and token identities together.
-# Format 37 stamps groups in place of the former environment family.
-CHECKPOINT_FORMAT_VERSION = 37
+# 37: groups in place of the former environment family.
+# 38: command draws are scoped by event. The accepted VFS context restores their episode binding.
+# 39: bind training work, launch limits and interruptions to the saved clocks and replay.
+# 40: the expression semantics are recorded, so a refusal can name the ones that changed.
+# 41: the position in the practice plan and the selected candidates with their weights. A save and its candidate cannot disagree.
+# 42: each level stamps `movement_hash`, null without space, and resume compares it.
+CHECKPOINT_FORMAT_VERSION = 42
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -115,10 +125,16 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "curriculum_state",
         "vfs_persistent_state",
         "vfs_random_state",
+        "command_draw_domain",
+        "expression_semantics",
         "agent_ids",
         "epsilon",
         "completed_live_agent_steps",
         "declared_horizon_verdict",
+        "practice_state",
+        "candidate_state",
+        "training_evidence",
+        "transfer_report_digest",
         "run_identity",
         "sink_envelope",
         "level_name",
@@ -220,8 +236,30 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
     if type(version) is not int or version != CHECKPOINT_FORMAT_VERSION:
         raise ValueError(
             f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
-            "The 0.2.1 migration replaces curriculum_hash with level_hash and changes Q head and token identities. "
-            "Please retrain from scratch."
+            "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
+            f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
+            "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
+            "`elapsed_ticks` and `duration_remaining` as exact ints, and `agent_id` is a reference and not a number. "
+            f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
+            "and one random replacement tries one position. "
+            "Use the matching version to inspect the original run. Please retrain from scratch."
+        )
+
+
+def _validate_command_domain(checkpoint: Mapping[str, Any]) -> None:
+    domain = checkpoint.get("command_draw_domain")
+    if type(domain) is not str or domain != COMMAND_DRAW_DOMAIN:
+        raise ValueError(f"Checkpoint command_draw_domain {domain!r} is incompatible. Expected {COMMAND_DRAW_DOMAIN!r}.")
+
+
+def _validate_expression_semantics(checkpoint: Mapping[str, Any]) -> None:
+    recorded = checkpoint.get("expression_semantics")
+    if type(recorded) is not str or recorded != EXPRESSION_SEMANTICS_VERSION:
+        raise ValueError(
+            f"Checkpoint expression semantics {recorded!r} are incompatible. Expected {EXPRESSION_SEMANTICS_VERSION!r}. "
+            "The same declarations now evaluate differently: an effect hook reads `elapsed_ticks` and `duration_remaining` as exact ints, "
+            "`agent_id` is a reference and not a number, "
+            "and each `parallel` branch reads the values its group was entered with. Continue this run with the release that wrote it."
         )
 
 
@@ -240,7 +278,11 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             "This checkpoint payload is no longer supported; retrain from scratch."
         )
 
+    _validate_command_domain(checkpoint)
+    _validate_expression_semantics(checkpoint)
     check_run_id(checkpoint["run_id"])
+    if checkpoint["transfer_report_digest"] is not None:
+        digest_identity(checkpoint["transfer_report_digest"], "transfer report digest")
     if type(checkpoint["run_identity"]) is not dict:
         raise ValueError("checkpoint run_identity must be a serialized record")
     run_identity = RunIdentityConfig.model_validate(checkpoint["run_identity"], strict=True)
@@ -273,6 +315,8 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires a nonempty diagnosis.")
     elif verdict.keys() != {"status"}:
         raise ValueError("Demo checkpoint declared_horizon_verdict only allows a diagnosis with status failed.")
+    if (checkpoint["practice_state"] is None) != (checkpoint["practice_hash"] is None):
+        raise ValueError("Demo checkpoint practice_state must be present exactly when the level declares practice")
     boundary = CheckpointBoundary.validate(checkpoint)
     world = checkpoint["native_boundary"]["world_state"]
     digest_identity(world.get("execution_identity"), "native world execution identity")
@@ -340,6 +384,7 @@ def validate_demo_continuation_fields(checkpoint: Mapping[str, Any]) -> None:
         raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires zero optimizer updates.")
     if status == "passed" and updates < 1:
         raise ValueError("Demo checkpoint declared_horizon_verdict with status passed requires at least one optimizer update.")
+    CandidateState.from_state(checkpoint["candidate_state"], completed_batches=completed, optimizer_updates=updates)
 
 
 def _validate_current_vfs_random_state(state: Any) -> None:
@@ -427,9 +472,11 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["agent_state_names"] = list(agent_state_roster(level.vfs_variables))
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
     checkpoint["vfs_hash"] = level.vfs_hash
+    checkpoint["command_draw_domain"] = COMMAND_DRAW_DOMAIN
+    checkpoint["expression_semantics"] = EXPRESSION_SEMANTICS_VERSION
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
     # `token_type_schema_hash` is the token-net transfer contract (payload-schema
-    # contents, MAX_POSITION_RANK, VALUE_BLOCK_WIDTH via the feature names);
+    # contents, spatial coordinate width, VALUE_BLOCK_WIDTH via the feature names);
     # `layout_hash` is the flat-net contract (capacities, slot bindings, total_dims).
     checkpoint["token_type_schema_hash"] = level.token_type_schema_hash
     checkpoint["layout_hash"] = level.layout_hash
@@ -461,7 +508,7 @@ def _short(value: object) -> str:
 def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """The TOKEN-NET checkpoint gate (token-obs spec §4): compare the TokenSpec
     type-schema hash — payload-schema CONTENTS (closed-vocabulary members,
-    MAX_POSITION_RANK, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
+    spatial coordinate width, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
     so an engine vocabulary bump produces this banner, not a shape error deep in
     ``load_state_dict``. Deliberately NOT the layout hash: capacities and slot
     bindings are entity variation, which a token net absorbs by design.
@@ -477,7 +524,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
             f"Checkpoint token_type_schema_hash mismatch: checkpoint={str(checkpoint_hash)[:16]}..., "
             f"current={level.token_type_schema_hash[:16]}... "
             "The engine's token payload schemas have changed since the checkpoint was created "
-            "(a closed-vocabulary member, MAX_POSITION_RANK, or VALUE_BLOCK_WIDTH moved). "
+            "(a closed-vocabulary member, spatial coordinate width, or VALUE_BLOCK_WIDTH moved). "
             "Per-type encoder weights are not exchangeable across this boundary; retrain."
         )
 
@@ -547,7 +594,7 @@ def assert_checkpoint_dimensions(
 
 def _family_digest(universe: CompiledUniverse, level_name: str, field: CheckpointField) -> str | None:
     if field.stored_at_level:
-        return universe.get_level(level_name).family_hashes[field.key]
+        return universe.family_hashes_for_level(level_name)[field.key]
     return universe.family_hashes[field.key]
 
 
@@ -562,6 +609,8 @@ def _require_family_matches(
             raise ValueError(f"Universe missing {field.key}; recompile the config pack.")
         family_name = field.family.key
         description = f"The {family_name} configuration" if level else f"The pack-scope {family_name} declaration"
+        if field.family.semantics is not None:
+            description += f" or how it runs (now {field.family.semantics!r})"
         _require_hash_match(checkpoint, field.key, current, description)
 
 
@@ -682,6 +731,8 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     Returns True when the checkpoint may be resumed. Every mismatch raises ValueError.
     """
     _validate_checkpoint_format_version(checkpoint)
+    _validate_command_domain(checkpoint)
+    _validate_expression_semantics(checkpoint)
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for identity validation")
 
@@ -754,7 +805,7 @@ class TokenRosterReport:
 
     @property
     def identity_line(self) -> str:
-        """What the load assumed equal between the two packs, and what it could not carry."""
+        """What the load matched by name between the two packs, and what it could not carry."""
 
         def listed(per_type: Mapping[str, tuple[str, ...]]) -> str:
             names = sorted({name for names in per_type.values() for name in names})
@@ -766,7 +817,7 @@ class TokenRosterReport:
             f"Carried by id: {listed(self.carried_keys)}. Cold: {listed(self.cold_keys)}. "
             f"Dropped: {listed(self.dropped_keys)}. Traits carried: {listed(self.carried_traits)}. "
             f"Cold: {listed(self.cold_traits)}. Dropped: {listed(self.dropped_traits)}. "
-            "Carried identities assume the same declared parameters in both packs."
+            "This matches ids and names only, not what each pack declares under them."
         )
 
 
@@ -1286,9 +1337,9 @@ def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
             num_agents=len(roster.world_ids),
         )
         validate_demo_continuation_fields(checkpoint)
-        rng = checkpoint["native_boundary"]["rng_state"]
+        rng = checkpoint["native_boundary"].get("rng_state")
         if not isinstance(rng, dict) or not isinstance(rng.get("torch_cuda"), dict):
-            raise ValueError("malformed native RNG device mapping")
+            raise ValueError("malformed native RNG device mapping in checkpoint rng_state")
         validate_demo_native_boundary(checkpoint, cuda_devices=tuple(rng["torch_cuda"]))
         pop = checkpoint["population_state"]
         child_identity = pop["universe_metadata"]
@@ -1296,6 +1347,7 @@ def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
             if type(checkpoint[name]) is not type(child_identity[name]) or checkpoint[name] != child_identity[name]:
                 raise ValueError(f"checkpoint {name} disagrees with population identity")
         _validate_native_replay_header(pop)
+        validate_training_evidence(checkpoint)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError("malformed checkpoint native child") from exc
     return CheckpointBoundary.validate(checkpoint)

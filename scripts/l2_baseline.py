@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """L2 feedforward training baseline harness.
 
-Trains the shipped L2 level headlessly at a chosen seed and extracts survival curves, so
+Trains the shipped L2 level headlessly at a chosen seed and extracts duration curves, so
 later observation or network changes can be compared against a fixed, reproducible
 baseline at the same env-step budget. It only drives shipped code. Greedy evaluation of
 any brain family is scripts/evaluate_policy.py.
@@ -12,7 +12,7 @@ Subcommands:
          DemoRunner headlessly to E episodes. Refuses on a dirty src/townlet or a
          HEAD that differs from an existing run-root pin.
   curves --run-dir <dir>
-         Per-episode survival series (slot 0, from the run DB) plus cumulative
+         Per-episode duration series (slot 0, from the run DB) plus cumulative
          per-agent env-step accounting (all agents, from TensorBoard events).
          Writes <run-dir>/curves.csv.
 """
@@ -156,13 +156,13 @@ def cmd_curves(args: argparse.Namespace) -> None:
     with read_run_accounting(run_dir) as (run, rows), verified_checkpoint_counters(run_dir, run, rows) as counters:
         cumulative = 0
         lines = [
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+            "episode,live_transitions_agent0,batch_episode_steps,live_agent_transitions,"
             "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
         ]
         for row in rows:
             cumulative += row.live_agent_transitions
             lines.append(
-                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
+                f"{row.episode_id},{row.live_transitions_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
                 f"{cumulative},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
             )
         meta = run_dir / "meta.json"

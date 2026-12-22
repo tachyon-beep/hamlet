@@ -63,6 +63,7 @@ def make_lane_population(
     if mode == "recurrent":
         brain.update(
             {
+                "reward": "reward",
                 "encoder": {
                     "type": "token_set",
                     "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
@@ -148,7 +149,7 @@ def test_reward_rows_stay_on_device_and_publish_only_the_eligible_prefix(tmp_pat
     population = rig.population
     buffer = population._episode_reward_rows
     assert isinstance(buffer, torch.Tensor)
-    assert buffer.shape == (20, 2, 4)  # the declared max_steps_per_episode (lifespan)
+    assert buffer.shape == (20, 2, 5)  # the declared max_steps_per_episode (lifespan)
     assert buffer.device == population.device and buffer.dtype == torch.float64
     rows = [[], []]
     with controlled_action_schedule(population.exploration, population.env, schedule_for((2, 5))):
@@ -160,7 +161,7 @@ def test_reward_rows_stay_on_device_and_publish_only_the_eligible_prefix(tmp_pat
                     rows[lane].append(
                         tuple(
                             float(column[lane])
-                            for column in (state.rewards, *(components[k] for k in ("extrinsic", "intrinsic", "shaping")))
+                            for column in (state.rewards, *(components[k] for k in ("extrinsic", "intrinsic", "shaping", "adjustment")))
                         )
                     )
     assert population._episode_reward_rows is buffer
@@ -170,7 +171,13 @@ def test_reward_rows_stay_on_device_and_publish_only_the_eligible_prefix(tmp_pat
         expected = accumulate_rows(rows[lane])
         assert buffer[: len(rows[lane]), lane].tolist() == [list(row) for row in rows[lane]]
         assert population.episode_reward_prefix(lane=lane, steps=1) == rows[lane][0]
-        assert (event.reward_total, event.reward_extrinsic, event.reward_intrinsic, event.reward_shaping) == expected
+        assert (
+            event.reward_total,
+            event.reward_extrinsic,
+            event.reward_intrinsic,
+            event.reward_shaping,
+            event.reward_adjustment,
+        ) == expected
         assert event.reward_composition == derive_composition(*expected)
 
 
@@ -389,7 +396,7 @@ def test_authored_death_and_the_step_cap_have_distinct_owned_reasons(tmp_path: P
     assert [(event.agent_idx, event.reason, event.survival_time) for event in events] == [(0, "authored_terminal", 2)]
     assert state.rewards[0] == 0.0
     components = state.info["reward_components"]
-    assert state.rewards[1] == sum(components[name][1] for name in ("extrinsic", "intrinsic", "shaping", "composition"))
+    assert state.rewards[1] == sum(components[name][1] for name in ("extrinsic", "intrinsic", "shaping", "adjustment", "composition"))
     assert not bool(state.dones[1])
     capped = population.flush_episode(1, reason="cap")
     assert (capped.agent_idx, capped.reason, capped.survival_time) == (1, "cap", 5)

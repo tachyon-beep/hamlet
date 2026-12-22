@@ -19,6 +19,12 @@ substrate's `visible()` method for every observation tick.
 Every spatial substrate combines per-axis deltas with its declared distance metric. `wrap`
 uses the toroidal shortest path on that axis; clamp, bounce and sticky use ordinary in-bounds deltas.
 
+Grid masks and wall capacity checks compare integer cell distances before
+normalising positions. On an axis of length 100, a range of `0.14` gives
+a radius of seven. With a Euclidean radius of 4,096 the offset (4096, 0)
+is visible and (4096, 1) is outside. A compact float32 position can still
+round two adjacent cells to the same reading on a very long axis.
+
 ## Configuration
 
 Every substrate supports both vision modes. Aspatial worlds have no spatial
@@ -32,6 +38,7 @@ The level selects partial visibility and supplies the required normalized range:
 
 ```yaml
 level:
+  progress_measure: null
   episode: {time_limit: 1000}
   enabled_affordances: []
   enabled_actions: {custom: []}
@@ -40,6 +47,8 @@ level:
   active_temporal: false
   day_length: null
 ```
+
+`progress_measure` names a [measure](../config-schemas/measures.md#measure-progress) or is `null`.
 
 At runtime:
 
@@ -51,6 +60,21 @@ At runtime:
   denominator as normalized absolute positions.
 - The observer's `self` token remains present. Aspatial substrates expose no positional lanes.
 
+## Check what each channel reveals
+
+Every grid declares `structure_disclosure` and `max_structure_regions`.
+Choose `local` to show only how visible walls connect within the radius.
+Choose `whole_region` to identify visible pieces of the same wall even when
+the connection is out of range. The [wall example](../architecture/STRATA.md#74-walls-and-the-structure-token)
+shows how to size the local report.
+
+A wall blocks movement and allows sight past it. An exposed distance
+reading can locate an out-of-range target. A facing filter on a derived
+reading can suppress that reading while the ordinary target row remains
+visible. A condition on a legal action can also disclose information.
+Review the [spatial disclosure warning](../compiler-diagnostics.md#spatial-disclosure)
+in inspection and training preflight.
+
 ## Network choice
 
 Partial visibility does not constrain the brain slots. Choose `memory.type: lstm` if
@@ -59,6 +83,7 @@ encoding, but the LSTM also works with a flat encoder.
 
 ```yaml
 brain:
+  reward: reward  # the id of the drive this brain is paid by
   description: Token-set policy with LSTM memory
   encoder:
     type: token_set
@@ -66,6 +91,7 @@ brain:
     token_embed_dim: 128
     aggregator: {type: attention, num_heads: 4}
     slot_identity: none
+    item_join: members
   memory: {type: lstm, hidden_size: 128, num_layers: 1, dropout: 0.0}
   head: {type: q, hidden: [128], activation: relu, layer_norm: true, dropout: 0.0}
 ```

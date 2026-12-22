@@ -1,130 +1,205 @@
 # Taking a trained model out of Hamlet: the contract and what a guide needs
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-New, deliberately short document.
-
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
-notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current.
+**21 December 2026.** A studio prototypes a decision in Hamlet and
+continues training in its own game. The [owner rulings](OPEN_QUESTIONS.md#recovery-decisions)
+and [handoff decision](../../openspec/recovery/execution-review.md#hand-the-model-to-a-developer)
+require a trainable model, a documented interface and a guide.
 
 ## Scope
 
-John's second use case (11 Dec 2026): a professional developer makes "the lightest possible
-version of Stellaris" in Hamlet, pre-trains a model, and when it is ready plugs it into the real
-game for further training. His scope ruling: "we're not going to lean super hard into it besides
-providing a guide"; "a professional dev would know how to do that, they just want to rapidly
-prototype".
+The developer owns the game plugin. Hamlet supplies enough information
+to form the inputs, interpret the choices and **update the inherited
+parameters from new game experience**. Running inference alone cannot
+establish that outcome. Recreating the entire Hamlet training run inside
+the game is a separate, unresolved question.
 
-So Hamlet does **not** build an integration layer, a game SDK or a serving runtime for other
-engines. It owes the developer three things: a stable, documented observation and action contract;
-a way to get the trained network out; and a guide that connects the two. This document says what
-exists for each and what the guide would need.
+Q36 requires export to reuse [policy-transfer checks](BAC.md#210-transfer).
+The game needs a checkable description of its side of the interface.
+It need not load Hamlet YAML. The [first supported profile](#which-combinations-can-travel)
+is agreed. The packaging and guide remain design work.
 
 ## Status
 
-| Piece | Status | Evidence |
-| --- | --- | --- |
-| Observation as typed tokens with a fixed payload width per type | Built | `universe/dto/token_spec.py:667-687` (`TokenTypeSchema`), closed type roster |
-| Per-level token layout: `row_layout()`, `total_dims`, `census` | Built | `universe/dto/token_spec.py:861-915` |
-| Transfer identity across shipped levels | Built | In 0.2.1 `token_type_schema_hash` is `5381c6505095d490…` for every compilable level. Capped wall regions (q30) and item slots (q53a) moved it from `1bfd0b775e0034eb…` (UAC §9). |
-| Token identity per level: twin rule and run-record stamps (`history_only`, `sums_only`) | Built (#121) | 00f971ec: `universe/compilers/observation.py:240-292`; stamps recorded in run records and recomputed on load |
-| Learned identity keyed by declaration; traits as shared learned vectors | Built (#121) | 00f971ec: `identity_table_keys` (`universe/dto/token_spec.py:1989-1993`), `agent/networks.py:134-169`; transfer carries table rows by identity key and trait vectors by name (`training/transfer.py:348-356`) |
-| Action vocabulary with a fixed ordering contract (movement, INTERACT, custom, item actions) | Built | STRATA.md §6 |
-| Weight transfer between Hamlet levels | Built | [Training command](../../README.md#transfer-a-policy) through `training/transfer.py` (`transfer_artifact`). Each level names its own brain (BAC.md §2.10). |
-| Export of a trained network for use outside Hamlet | Not built | no export path in `src/townlet` |
-| A written observation contract (beyond the August design note) | Not built | `docs/design/2026-08-22-token-observation-representation-design.md` is the only prose; `token_spec.py` is 2,229 lines (2,166 at 00f971ec) |
-| The guide | Not written | |
+| Operation | Current boundary |
+| --- | --- |
+| Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
+| Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
+| Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
+| Continue training in another engine | [Later design](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff). The portable package and guide remain to build. |
+
+A model trained on a small prototype may learn useful features. How much
+survives a change in fidelity, population or timing is an empirical
+question. The contract tells the developer which meanings changed and
+what can be reused.
+
+A [standalone experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+would let another installation run the published Hamlet experiment.
+That requires its own compatibility checks. A [local cache hit](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+establishes neither portability nor compatibility with the game.
+
+### Which combinations can travel?
+
+| Observation, decision and learner | Training in Hamlet today | Policy transfer in Hamlet today | External training |
+| --- | --- | --- | --- |
+| Positional `flat_mlp`, finite menu, DQN | Supported with the selected layout | Refused | Path undecided |
+| `token_set`, finite menu, DQN | Supported | Subject to the checks below | Agreed first for a stateless model with a Q head and one-step DQN |
+| Authored image input or direct continuous output | Later design | Unavailable | Needs its own model and learner contract |
+
+**[Approved first handoff](OPEN_QUESTIONS.md#later-product-scope).**
+Use a stateless token-set encoder, a Q head, a finite action menu and
+one-step vanilla DQN. Demonstrate a real update to inherited parameters
+from new play. Both current Hamlet encoders also support dueling heads
+and LSTM memory. Those options, flat inputs and direct controls need
+separate export coverage.
+
+The profile fixes the supported model and update method. Authors define
+experiment behaviour in VFS, including observation calculations,
+legality, reward delivery and stopping conditions. Carry the effective
+rules, inputs, units and sampling times into the handoff. A developer
+must be able to identify the corresponding game-side readings and check
+the results. A changed VFS rule needs no scenario-specific Hamlet code.
 
 ## The contract an outside game must meet
 
-To run a Hamlet-trained network, the game must produce the observation and consume the action
-exactly as the compiled level declares them. In outline (VFS.md §5 and STRATA.md §6-7 hold the
-detail):
+Describe the inputs and controls the selected brain actually uses.
+Today Hamlet uses token observations and a finite action menu. The
+[wider design](#authored-sensors-and-direct-controls) also covers
+sensor images and direct control. All forms share the requirements for
+timing, permissions, compatibility and continued training.
 
-1. **Observation.** For each decision, a set of token rows per type, each row led by its presence
-   feature, followed by the type's payload features in the declared order, normalised as each
-   exposed variable declares. Absent entities are rows with presence 0, not missing rows. Width
-   and row layout come from the compiled `TokenSpec`, never from a document.
-2. **Action.** One index into the level's action vocabulary, in the vocabulary's fixed order,
-   with a legality mask computed the way the level's `available_when` declares.
-3. **Cadence.** One decision per tick as Hamlet defines a tick; recurrent brains carry their
-   hidden state across ticks and reset it at episode start.
-4. **Identity.** The game's observation must match the `token_type_schema_hash` (token-set
-   encoders, which transfer by type) or the exact layout (flat encoders).
+**Token observations.** Read the selected level's
+[TokenSpec](../../src/townlet/universe/dto/token_spec.py). Record token
+types, capacities, row order, presence, feature meanings, units,
+normalisation, visibility and permissions. A missing entity clears its
+presence and payload while preserving its slot. Distinguish the compact
+`row_layout()` and `total_dims` from the fixed rows described by
+`fixed_row_layout()` and `fixed_total_dims`. A weights file alone omits
+[static network inputs](../../src/townlet/agent/token_input.py) rebuilt
+from the compiled specification.
 
-> **Draft addition (Gemini follow-up, 12 Dec 2026; not yet seen by John): a limit on "pre-train
-> small, then plug into the real game".** Today a token model is shaped by the compiled counts of
-> the prototype. Learned slot embeddings are sized by compiled capacity
-> (`agent/networks.py:137-140`), and an item's owner position is normalised by capacity
-> (`token_spec.py:1211`), so a model trained with 4 agents and 10 items will not fit a game with
-> 40 agents and 200 items. The token input buffers are also not in the state dict
-> (`agent/token_input.py:46-48`, `persistent=False`); they are rebuilt from the `TokenSpec`, so an
-> export must ship the spec, which the proposed manifest below already does.
->
-> John's entity-keyed slot identity ruling (VFS.md §5.1) covers part of this: identity for named
-> entities (a variable, an affordance, an effect) is keyed by what the entity is, not by its slot,
-> so it survives a change in slot count, and designer-declared traits give an entity the bigger
-> game adds a description to start from. It leaves the part tied to instance counts. John's
-> join-key ruling (VFS.md §9.2) keeps that part: an item's link to its owner goes through
-> `owner_slot`, which is normalised by capacity, and agents have no key while each world holds
-> one agent. So moving a model from a small prototype to a game with more agents or items stays a
-> known limit for now.
->
-> *Landed since (#121, 00f971ec):* `slot_identity: learned` is now keyed by the declaration it
-> binds: the table has one row per distinct identity key, and every slot of one item-profile
-> variable shares its row (`identity_table_keys`, `universe/dto/token_spec.py:1989-1993`;
-> `agent/networks.py:134-144`), so that table no longer grows with slot count. Traits are learned
-> vectors shared by everything that carries them, and transfer carries table rows by key and
-> traits by name. Two parts still tie a model to instance counts: an item row's `owner_slot` is
-> normalised by capacity (`universe/dto/token_spec.py:1190` at 00f971ec), and the token input
-> buffers are still rebuilt from the spec (`agent/token_input.py:46-48`, `persistent=False`).
->
-> In 0.2.1 the `item` token's `item_slot` and its state rows' `owner_slot` carry the same
-> normalised item coordinate (q53a). The proposed manifest must also retain the item's
-> `owner_slot` and `owner_slot_applicable` for the separate holder coordinate.
+- Preserve spatial rank, padding, axis order, scales and relative offsets.
+  Spatial payloads widen beyond the base width. Read the actual schema
+  and layout hashes for the named level. A single historical schema
+  prefix cannot identify every supported level.
+- Preserve [item and member joins](../config-schemas/brain.md#item-join).
+  An item's `item_slot` and its member's `owner_slot` link state to that
+  item. The item row's own `owner_slot` and applicability flag describe
+  a separate holder relation. Effect subject disclosure has independent
+  permissions. Changing capacity can change normalised coordinates.
+- Provide the selector catalogue, learned identity keys, traits, binding
+  warnings and `item_join` setting. A flat network expands compact item
+  selectors into presence-masked one-hot inputs. A set encoder uses the
+  selector to find identities and traits. Wider populations can change
+  pooling behaviour even when every parameter fits.
 
-The vision's claim that fidelity lives below this interface ("a policy trained on a coarse world
-should drop into a higher-fidelity one that exposes the same telemetry", docs/vision.md) is a
-design intent. Nothing has measured it.
+**Menu actions.** Use the level's ordered [action metadata](../config-schemas/enabled_actions.md),
+including disabled IDs. Preserve movement meanings, custom conditions,
+object selectors, requested programs and action timing. The entry mask
+reflects the enabled set and current legality. For example, an interaction
+can be reachable and available yet fail every `requires` check at
+resolution. Preserve the proposal where available, the executed choice,
+its outcome and the successor mask separately. A game cannot safely
+map two actions by position alone. A future brain with filters also
+needs its vetoes, defaults and arbitration rules. For a constrained
+objective preserve the [permitted successor set](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+used in learning. An unrestricted estimate requires its own explicit
+objective.
+
+**Time and memory.** Specify when an observation is sampled, when an
+action takes effect, how many simulation ticks it occupies and when
+its consequences become visible. Document the current helper period
+when an input depends on `day_length` or `time_in_window`. In the
+[target design](OPEN_QUESTIONS.md#clocks-and-dates), authors compose
+time of day and dates with VFS primitives. Preserve those calculations,
+their exposure and cadence independently of the learner's update clock.
+The current LSTM carries state through one episode and resets at its
+start. [Persistent memory](BAC.md#acting-memory-and-training-history)
+will also require ownership, reassignment, masking and reset rules for
+each copy. A new game session cannot assume access to training memories.
+
+**Learning.** Explain the original reward binding, delivery and target
+transform, discount, stopping and bootstrapping rules, replay inputs
+and training objectives. For example, a true terminal suppresses
+continuation while a time limit keeps the recorded successor. An
+external learner needs the information required by its own update.
+Identify which components can train, what starts fresh and what was
+inherited. Authorisation to use a model alone grants no access to
+private examples or privileged training inputs.
+
+**Compatibility.** Reuse the [verified transfer plan](../config-schemas/brain.md#read-the-plan-before-installation).
+Check the schema, effective brain, action meanings and reward assumptions.
+Show before and after values for changed scales, bindings, rights, timing,
+memory and learning settings. Even a permitted scale change can alter a
+decision. A partial policy transfer still checks every head. Starting
+a new brain with a reused component and a different reward is a
+[separate future operation](BAC.md#component-reuse-and-update-permissions).
+Flat models require their precise positional layout and currently cannot
+use policy transfer. Their export path remains undecided.
+
+For each supported profile, identify differences that permit reuse
+with a notice, those that exclude a component and those that prevent
+installation. A changed reward cannot silently pass the current policy
+check. Report any unsupported or unverifiable mapping before copying
+parameters. Numerical tolerances and packaging details for the first
+profile remain to be specified.
+
+### Authored sensors and direct controls
+
+**Target.** Carry the selected level’s effective constants and VFS
+transformations through the handoff. Identify each input’s source,
+permitted recipient and sampling instant. Record when a control
+captures a value and when it reads current state. A change in meaning
+can invalidate the interface even if every tensor keeps its shape.
+
+| Interface | What the game must reproduce for the selected model |
+| --- | --- |
+| [Authored sensor](VISUALISATION.md#5-space-synthetic-inputs-and-sensors) | Attachment and pose, frame of reference, range, visibility, sampling phase, delay, filtering, masks and absence. Distinguish authorised structured readings from image inputs. For images include projection, resolution, channels, scene appearance and preprocessing. Spectator overlays and camera movements supply no policy inputs. |
+| [Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push) | Output shape, axes, units, ranges, direction, intensity, duration and any declared mapping to discrete steps. Keep the proposed control, the permitted request and the motion Strata resolved distinct, including interruption and rejection. Preserve the evidence the learner needs for each. |
+
+For example, a worker requests a three-tick burst. The request fixes
+the intensity at departure. A VFS rule reads health on each tick to
+compute speed. If health falls on tick two, the game must use the new
+health while retaining the original request. A rule that captures
+health at departure defines a different experiment.
+
+Refuse an incompatible handoff and identify the mismatched input or
+output. A menu-only interface cannot round a vector to the nearest
+button without an authored mapping. A spectator image cannot replace
+a missing sensor frame. The studio owns the plugin implementing the
+game side of this contract.
 
 ## What the guide would need (target, not built)
 
-> **Proposal (not ruled, except the checks, q36 below):** keep it to these pieces.
->
-> - **An `export` command** that writes a trained network plus a manifest: the level's
->   `TokenSpec` (types, payload feature names and order, capacities, normalisation per exposed
->   variable), the action vocabulary in order, the brain declaration, and the identity hashes.
->   A plain format a developer can load without Hamlet (for example a state dict plus JSON, or
->   an ONNX graph) is the developer's choice to make easy, not Hamlet's to wrap.
-> - **A written observation contract**: one page generated from, or checked against,
->   `token_spec.py`, so it cannot drift.
-> - **The guide itself**: how to build the token rows from game state, how to map actions, how to
->   continue training outside Hamlet (the learner declaration says what the network was trained
->   with), and what breaks when the game's world differs from the prototype.
+The guide must follow the first profile from a named publication to
+one verified update in the game. The sequence below is illustrative.
 
-> **Open question for John:** should export reuse the transfer path's checks
-> (`training/transfer.py`), so a model leaves Hamlet with the same identity guarantees it has
-> inside, or be a plain dump?
+1. **Identify the source.** Select the experiment, level, brain and
+   publication. Package trainable parameters, construction details,
+   versioned interface data and identity checks. Generate or check the
+   interface against compiled declarations to prevent drift.
+2. **Map a decision.** Supply permitted examples of inputs, memory,
+   masks and outputs, including absence, a refused choice and a reset
+   where applicable. Compare identities and masks exactly. Declare
+   absolute and relative tolerances for numerical outputs on the named
+   devices and precision. Check the selected action separately, including
+   ties. For a continuous request, follow its effect over time.
+3. **Review changes.** Show compatible, excluded and newly initialised
+   parameters before installation. Demonstrate a changed input scale and
+   a refused action mismatch. Record any deliberate differences between
+   the miniature and game.
+4. **Train in the game.** Obtain new game experience, verify the target
+   and trace a nonzero update from that experience to an inherited parameter.
+   Verify that the original publication remains unchanged. Report this
+   separately from a claim that the policy performs well in the game.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q36):** Export reuses the transfer path's checks, so a model leaves Hamlet with the same identity guarantees; a command for `transfer_artifact` can wait.
-> *Not built yet: there is no model export at 00f971ec; `training/transfer.py` holds the checks
-> to reuse (identity, `brain_hash` and head semantics, `:327-342`).* The rest of the proposal above
-> (which pieces the guide has) is not ruled.
-
-> **Open question for John:** should `transfer_artifact` get a command so transfer between
-> Hamlet levels is usable without tests? It is the natural first half of "pre-train small, then
-> train big".
-
-> **John's ruling (12 Dec 2026, CHANGES.md q36):** a command for `transfer_artifact` can wait.
-
-The [training command](../../README.md#transfer-a-policy) now supports transfer within
-Hamlet. Export to another engine remains open.
+For example, give the first profile's DQN a delivered reward of 1,
+no reward transform, a discount of 0.5 and successor scores of 4 and
+9. Only the first action is legal. A time cap retains the successor
+and gives a target of `1 + 0.5 × 4 = 3`. A true terminal gives 1.
+A parameter can move even when the plugin uses the wrong target.
 
 ## Related
 
-- VFS.md §5: the observation ABI
-- STRATA.md §6-7: the action and observation seams
-- BAC.md §2.10, §5: transfer and token observations
-- EXPERIMENTS.md §1: the three users
+- [Reward delivery](../config-schemas/drive.md) and [learner transforms](../config-schemas/learner.md#reward-transforms)
+- [Action resolution](UAC.md) and [space and movement](STRATA.md)
+- [Policy-transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)

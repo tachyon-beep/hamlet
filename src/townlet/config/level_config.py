@@ -7,7 +7,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    PositiveInt,
+    StrictFloat,
+    StrictInt,
     ValidationError,
     ValidationInfo,
     ValidatorFunctionWrapHandler,
@@ -17,6 +18,7 @@ from pydantic import (
 
 from townlet.config.errors import located_error
 from townlet.config.measures_config import Identifier
+from townlet.config.run_config import MAX_RUN_COUNT
 
 
 class EnabledActionsConfig(BaseModel):
@@ -46,7 +48,7 @@ class EnabledActionsConfig(BaseModel):
     def complete_set(self, custom_action_names: set[str]) -> frozenset[str] | None:
         """The level's complete enabled set when the list names a non-custom action, else None.
 
-        The one home of this rule: the action compiler and arena reachability both read it.
+        The action compiler uses this set to bind enabled choices before checking legality.
         """
         if any(name not in custom_action_names for name in self.custom):
             return frozenset(self.custom)
@@ -56,7 +58,7 @@ class EnabledActionsConfig(BaseModel):
 class EpisodeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    time_limit: PositiveInt
+    time_limit: StrictInt = Field(gt=0, le=MAX_RUN_COUNT)
 
 
 class ClockReference(BaseModel):
@@ -87,14 +89,14 @@ class AuthoredLevelConfig(BaseModel):
     enabled_affordances: list[str]
     enabled_actions: EnabledActionsConfig
     active_vision: Literal["global", "partial"] = Field(..., description="Vision mode (global=full observability, partial=POMDP)")
-    vision_range: float | None = Field(
+    vision_range: StrictFloat | None = Field(
         ...,
         description="Normalized visibility radius in [0, 1]; required under partial vision, null under global vision",
         ge=0.0,
         le=1.0,
     )
     active_temporal: bool = Field(..., description="Whether temporal mechanics are active")
-    day_length: Annotated[PositiveInt | ClockReference, WrapValidator(_authored_day_length)] | None
+    day_length: Annotated[Annotated[StrictInt, Field(gt=0)] | ClockReference, WrapValidator(_authored_day_length)] | None
     model_config = ConfigDict(extra="forbid")
 
     @field_validator("enabled_actions", mode="before")
@@ -130,4 +132,4 @@ class AuthoredLevelConfig(BaseModel):
 class LevelConfig(AuthoredLevelConfig):
     """Resolved settings for one level, with the clock period in ticks."""
 
-    day_length: PositiveInt | None
+    day_length: Annotated[StrictInt, Field(gt=0)] | None

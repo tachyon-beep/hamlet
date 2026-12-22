@@ -29,6 +29,75 @@ def _cache_path(config_dir: Path) -> Path:
     return path
 
 
+@pytest.mark.parametrize("replacement", [False, True])
+def test_inspect_explains_effective_brain_limits_and_execution_order(tmp_path, capsys, replacement):
+    pack = _copy_experiment(tmp_path)
+    root = pack / "levels/L0_test"
+    if replacement:
+        brain = yaml.safe_load((pack / "brain.yaml").read_text())
+        brain["brain"]["encoder"]["hidden"] = [64, 64]
+        (root / "choice.yaml").write_text(yaml.safe_dump(brain))
+    compiled = UniverseCompiler().compile(pack)
+    selected = compiled.get_level("L0_test")
+    capsys.readouterr()
+    command = ["inspect", str(pack), "--level", "L0_test"]
+    assert compiler_cli.main([*command, "--format", "json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["origin_status"] == "verified"
+    brain = payload["brain"]
+    assert brain["selection"] == ("replacement" if replacement else "inherited")
+    assert brain["pack"]["hash"] == compiled.pack_brain_hash
+    assert brain["pack"]["declaration"]["encoder"]["hidden"] == [256, 128]
+    assert brain["selected"]["hash"] == selected.brain_hash
+    assert brain["selected"]["declaration"]["encoder"]["hidden"] == ([64, 64] if replacement else [256, 128])
+    chosen_file = root / "choice.yaml" if replacement else pack / "brain.yaml"
+    assert brain["selected"]["origin"]["location"] == f"{chosen_file}:1"
+    assert payload["run"]["seed"] == 42 and payload["run"]["episodes"] == 10000
+    assert payload["run"]["time_limit"] == 1000
+    assert payload["run"]["origins"]["seed"]["pointer"] == "identity.seed"
+    assert payload["actions"][0]["delta"] == [0.0, -1.0]
+    assert payload["actions"][5]["name"] == "WAIT"
+    assert payload["actions"][5]["source"] == "custom" and payload["actions"][5]["enabled"]
+    assert payload["actions"][5]["origin"]["location"].startswith(f"{pack / 'actions.yaml'}:")
+    assert payload["phase_order"].index("after_movement") < payload["phase_order"].index("tick")
+    writes = payload["rule_writes"]
+    assert [(w["rule"], w["target"], w["priority"]) for w in writes[:3]] == [
+        ("move_cost", "energy", 0),
+        ("move_cost", "satiation", 1),
+        ("interact_cost", "energy", 1),
+    ]
+    assert writes[1]["origin"]["pointer"] == "rules[0].writes[1]"
+    assert writes[1]["priority_from"] == "rule index + write index"
+    assert [item["name"] for item in payload["affordance_order"]][:2] == ["EAT", "SLEEP"]
+    assert compiler_cli.main(command) == 0
+    table = capsys.readouterr().out
+    for visible in (
+        brain["selection"],
+        str(chosen_file),
+        selected.brain_hash[:16],
+        compiled.pack_brain_hash[:16],
+        "seed 42",
+        "10000 episodes",
+        "1000 ticks",
+        "WAIT",
+        "when true",
+        "after_movement",
+        "move_cost",
+        "priority 1",
+        "acted_movement()",
+        "(-0.02)",
+        "rule index + write index",
+    ):
+        assert visible in table
+    if replacement:
+        assert "[256, 128]" in table and "[64, 64]" in table
+
+    (root / "run.yaml").write_text((root / "run.yaml").read_text().replace("seed: 42", "seed: 41"))
+    assert compiler_cli.main([*command, "--format", "json"]) == 0
+    stale = json.loads(capsys.readouterr().out)
+    assert stale["origin_status"] == "recorded" and stale["run"]["seed"] == 42
+
+
 def _level_rows(out: str) -> list[str]:
     """The level names of the per-level table that compile, validate and inspect print."""
     lines = out.splitlines()

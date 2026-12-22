@@ -11,9 +11,9 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.helpers.config_builder import append_rules, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
-from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same as _same_checkpoint
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.demo.database import read_checkpoint_frontier
 from townlet.demo.runner import DemoRunner
@@ -206,7 +206,7 @@ def test_resume_after_replay_wrap_is_bit_exact(tmp_path):
     actual = resumed._last_native_checkpoint["population_state"]
     assert actual["clock_ledger"]["optimizer_updates"] > cut["population_state"]["clock_ledger"]["optimizer_updates"]
     for key in ("q_network", "target_network", "optimizer", "exploration_state", "replay_buffer"):
-        _same_checkpoint(expected[key], actual[key], key)
+        assert_checkpoint_equal(expected[key], actual[key], key)
 
 
 @pytest.mark.parametrize("family", ["feedforward", "recurrent"])
@@ -589,7 +589,7 @@ def test_flat_replay_diagnostic_accounts_for_retention_capacity(tmp_path):
 
     errors = CompilationErrorCollector(stage="semantics")
     raw_level = ParsedLevel(name=LEVEL, family_values={**level.family_values, "learner": learner}, settings=level.settings)
-    _learner_cross_checks(raw_level, brain=level.brain, directory=pack, source_map=None, errors=errors)
+    _learner_cross_checks(raw_level, brain=level.brain, directory=pack, source_map=None, errors=errors, guaranteed=None)
     with pytest.raises(CompilationError, match="6 retained transitions at most .*fewer than learner.replay.min_size \\(7\\)"):
         errors.check_and_raise()
 

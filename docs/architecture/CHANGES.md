@@ -1,4 +1,203 @@
-# Architecture docs: fix and flesh-out pass (11 Dec 2026)
+# Architecture change history
+
+## Recovery amendments
+
+Read the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) alongside
+the original rulings. The following changes reconcile the architecture
+with those decisions and the implementation at `2ce7dbc0e27`.
+The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
+work needed for exit from later capabilities.
+
+### Agent rows in loops · 22 December 2026
+
+John ruled that a `for_each` agent row must provably belong to its own
+world and that a loop over a null `agent_ref` visits nobody. Numbers no
+longer name agents in a loop. See [the ruling](OPEN_QUESTIONS.md#agent-rows-in-loops).
+
+### Move functions · 22 December 2026
+
+John ruled that each command attaches exactly one author-written move
+function, which decides the real movement before Strata resolves it. He
+accepted four defaults on longer moves, legal moves, helper writes and
+tick length. The first amends the movement-cost part of q31. Position
+stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions).
+
+Built with authored [`functions`](../config-schemas/functions.md), vector
+arithmetic in expressions and the required [`movement`](../config-schemas/movement.md)
+declaration. Every spatial pack now attaches a function that returns its input.
+
+### Lessons, useful models and live training · 22 December 2026
+
+Built from John's [ruling on lesson changes](OPEN_QUESTIONS.md#changing-lessons)
+and repairs 7 and 8.
+
+- A level can declare [practice](../config-schemas/practice.md): stages that set
+  world variables, VFS conditions to advance or retreat, and what a change does to
+  replay. Training applies it at accepted batches and resumes it exactly.
+- A level can declare a [candidate](../config-schemas/candidate.md): the training
+  result that makes a model worth keeping. Every save holds it beside the learner
+  to resume, and evaluation can play either.
+- The [viewer](VISUALISATION.md) follows one training world through a bounded feed.
+  It shows what the agent saw at each decision and which work was discarded.
+  Protocol 6.0.0 replaces the earlier messages.
+- Older artifacts, checkpoints, databases and recordings are refused. Runs without
+  either declaration learn exactly as before.
+- The [evidence and limits](../../openspec/changes/connect-training-controls-and-observation/design.md#what-the-evidence-established)
+  are recorded with the change.
+
+### Six corrected lifecycle outcomes · 22 December 2026
+
+Built from John's [ruling on retries and candidates](../../openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+of 21 December and the review's four other findings.
+
+- A world consults an appearance rule's `when` only for its own attempt.
+- A refused periodic replacement waits a whole period, and one random
+  replacement tries one position whatever `spawn_count` says.
+- A Poisson schedule always spends one double precision draw and can refuse
+  at any rate. The same seed gives different Poisson arrivals.
+- Effect hooks read `elapsed_ticks` and `duration_remaining` as exact ints.
+  Write `1.0 * elapsed_ticks` to put a count in a float variable.
+- Training reports count completions and interruptions from the resolved
+  decisions and no longer divide ticks by a duration.
+
+Compiled format 1.101 and expression semantics `consumer-snapshot-v3` refuse older
+artifacts and checkpoints. `items_appearance_hash` now includes the spawn attempt
+rules. See the [evidence](../../openspec/changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+
+### Declared execution limits, starters and templates · 22 December 2026
+
+John ruled that the limits able to stop command execution are declared
+experiment settings, with no engine fallback. Starters carry the
+documented starting values. A template may default its own settings but
+never sets an execution limit. See [the ruling](OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
+Built as [`execution_limits`](../config-schemas/effects.md#execution-limits) in the `effects`
+declaration, with declaration contract 7.0.0 and compiled format 1.100. The four
+starting values equal the former engine constants, so shipped packs play as before.
+Their `effects_hash` and resume identity move.
+`std/time` joins the [candidate templates](PRIMITIVES.md#41-the-standard-library-target-not-built).
+
+### Five repairs after tracing commands and claims · 21 December 2026
+
+John [approved](OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+bounded same-tick execution, destination and capacity checks, transitive
+conflict analysis, delivery ordering and a general VFS replacement for
+typed allocation. This changes the meaning of ordered reads between
+`parallel` siblings. Keep an ordinary list for deliberate sequencing.
+See [the implementation plan](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+
+Compiled format 1.99 requires a rebuild. Consumer snapshot v2 changes
+expression identity, resume gates and comparison inputs. Source bindings
+also affect action and transition identity. Derived branch read sets are
+rebuilt from checked programs. The random draw domain is unchanged.
+
+### Eight decisions after the audits · 21 December 2026
+
+John [accepted all eight recommendations](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+and required authors to be able to define experiment behaviour in VFS.
+This includes lesson replay, unattended worlds, case selection, successor
+values under a veto, shared updates and evolutionary inheritance. The
+next Q head schema will refuse inapplicable fields. The first external
+training profile uses a stateless token-set encoder, Q head and one-step
+DQN. The [OpenSpec design](../../openspec/recovery/design-review.md#authoring-the-eight-decisions)
+distinguishes author choices from engine guarantees. These decisions
+preserve the recovery schedule and describe work still to implement.
+
+### Cross-chapter clarifications · 21 December 2026
+
+- The [step timeline](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+  names the state available to each reader. [Schoolyard](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+  extends the example to two requests and one delivery under an authored
+  rule. [Two implementation questions](../../openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
+  about typed holders and indirect command writes led to the five repairs above.
+- The [recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+  links proposed training controls, candidate selection and observation.
+  The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
+  settles how authors control reuse across the two lessons.
+
+### Experiment state and the compiler · 21 December 2026
+
+The [owner decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
+extends the clock and inventory clarifications to **all experiment state**.
+VFS supplies values to other subsystems at the point they need them. This
+includes fixed settings before allocation, state initialised on creation,
+live calculations and values captured for later use. A user can extend a
+world clock with a different rota for each worker in ordinary declarations.
+
+The [override ruling](COMPILER.md#constants-and-level-overrides) permits
+level-specific values for level products. A shared product can vary only
+where supported and explicitly declared. [Exposure stays experiment-wide](VFS.md#44-experiment-wide-exposure-and-per-observer-masks).
+A level can change what lies in sight without granting access to private state.
+
+The [compiler quality requirements](../../openspec/recovery/compiler-review.md#compiler-quality)
+cover type information, diagnostics, execution cost, libraries and reuse.
+These additions describe target behaviour. The recovery revision above
+still parses concrete settings before resolving general expressions.
+
+### Earlier recovery amendments
+
+- The [six pillars](HLD.md#2-the-six-pillars-and-the-kit-around-them)
+  include CAC (q45). UAC owns facts and stopping, BAC binds the reward
+  program, and the author defines the measure. [Experiments](EXPERIMENTS.md)
+  covers the information treatment alongside reward comparisons.
+- The [primitive test](PRIMITIVES.md#2-what-a-primitive-is) includes
+  authoring and repeated cost. The [clock clarification](OPEN_QUESTIONS.md#clocks-and-dates)
+  applies it to time of day and dates. [Compiler diagnostics](COMPILER.md#6-diagnostics)
+  update q25. Known warnings belong at compile and preflight.
+- The [first three repairs](../../openspec/recovery/first-three-repairs.md)
+  changed declaration order, expression reuse and draw isolation.
+  [Repairs 4–6](../../openspec/recovery/repairs-4-to-6.md) changed spatial
+  capacity, interaction timing, payment evidence and reporting. These
+  supersede earlier implementation notes, including the old effect ceiling.
+- [Visualisation](VISUALISATION.md) now owns the viewer’s account of
+  training, checkpoint play, recordings and evaluation. The
+  [reference experiments](REFERENCE_EXPERIMENTS.md) distinguish runnable
+  packs from the original sketches. Preserve unbuilt experiments in the
+  design when a narrower case already works.
+
+### Time in VFS
+
+The [current decision](OPEN_QUESTIONS.md#clocks-and-dates) restores the
+explicit scope of the earlier VFS design. The history distinguishes the
+appearance of a switch, the loss of design text and changes in execution.
+
+| When | What changed |
+| --- | --- |
+| October and November 2025 | [An optional 24-tick day](https://github.com/tachyon-beep/hamlet/commit/3d44683f34c7acea91b4200e74032b3c2060d309) added two observation fields. The [7 November VFS guide](https://github.com/tachyon-beep/hamlet/blob/48c1ee2c4ca41cb39bc8faa760a5a1058e8ecda8/docs/vfs-integration-guide.md#L493-L497) already showed global time and weekday. The [15 November design](https://github.com/tachyon-beep/hamlet/commit/7c049b1345b9c2bbd29be9611799cb6695c73800) kept observation width constant for transfer. Stratum support reserved time fields, and the [curriculum switch](https://github.com/tachyon-beep/hamlet/commit/fcf039ee34313c65b3309d14edb050d6ee29fd37) let L0–L2 mask them and [L3 use them](https://github.com/tachyon-beep/hamlet/commit/65dd3b53b3c4a4cc0da4c3c175afabeaaafd7325). |
+| 15 May 2026 | The [VFS design](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L117-L130) placed time of day, operating hours and multi-tick progress in scoped VFS variables. Its [progress example](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L1136-L1144) illustrated an author-defined transition. |
+| August 2026 | The [observation decision](../design/2026-08-22-token-observation-representation-design.md) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
+| 31 October 2026 | The [progress example was removed](https://github.com/tachyon-beep/hamlet/blob/dcf09db1d96c612d11da3a6fb1c6640659536797/docs/architecture/VFS.md#L1490-L1493) because packs lacked its inputs. The implementation generated the program. The design requirement itself remained. |
+| 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](OPEN_QUESTIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No ruling retiring the broader authoring requirement was found. |
+| 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [The recovery change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |
+
+### Items and inventory
+
+The [7 November 2025 VFS goal](https://github.com/tachyon-beep/hamlet/blob/8e259a4ce6c15475e65240ae9baf159c682a2887/docs/tasks/GAP-001-VARIABLE-AND-FEATURE-SYSTEM.md#L352-L356)
+already called for compiled definitions of hours and cooldowns. The
+[18 November item plan](https://github.com/tachyon-beep/hamlet/blob/6199fcc063a3f144eaa3225bb8567a0493bd334f/docs/plans/2025-11-18-items-and-vfs-profiles.md#L61-L78)
+put object state in VFS while [assigning lifetime, cooldown and
+scheduling](https://github.com/tachyon-beep/hamlet/blob/6199fcc063a3f144eaa3225bb8567a0493bd334f/docs/plans/2025-11-18-items-and-vfs-profiles.md#L343-L357)
+to a dedicated manager. [That manager landed on 20 November](https://github.com/tachyon-beep/hamlet/commit/5e83bb5d0e568f6272b63aad54a04f7f1b123548).
+The split existed from the start.
+
+The [December catalogue](https://github.com/tachyon-beep/hamlet/blob/16bc0b2b9811659a317571caf47a5dada95bc9cb/docs/architecture/PRIMITIVES.md#L93-L94)
+treated an item **as an entity**. [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42)
+removed `items/inventory.py` and added authored collections. Its catalogue
+also labelled the item group **and matching behaviour** as core. That
+broadened the earlier ruling. The [clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+restores the distinction. [Object identity and collections](VFS.md#9-variable-groups-and-instancing)
+are general capabilities. An inventory is a VFS library. The current
+item-specific implementation still needs generalisation.
+
+The [19 November 2025 effect design](https://github.com/tachyon-beep/hamlet/blob/fd1c1aaec788e48f8a6c674672d0fb38869729d2/docs/plans/vfs_uplift/2025-11-19-effects-system-design.md#L920-L925)
+calculated intensity from an object’s state. On [2 September 2026](https://github.com/tachyon-beep/hamlet/commit/cb02851d2ac04ebc1fa9cdc4e2fb7f65518153e4)
+the reference pack replaced a calculated intensity with `1.0` because
+the compiled representation required a literal. That edit narrowed the
+example. It establishes no prior working implementation. The early
+[spawn quantity reference](https://github.com/tachyon-beep/hamlet/blob/9f631d64abd5d6df2ddc882c6f3d912f6a46804c/docs/plans/vfs_uplift/command_reference.md#L34-L43)
+already specified a static integer. The requirement to support authored
+calculations there follows from the [general VFS decision](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions).
+
+## Original review of 11 December 2026
 
 **In the repo, 13 Dec 2026.** This file and [OPEN_QUESTIONS](OPEN_QUESTIONS.md) are the decisions
 log. It is kept as written on 11-12 Dec: its file:line evidence cites main 07b865072 and its
@@ -86,11 +285,11 @@ New open questions from the triage (also in the triage file):
 - **Ruling:** step B's first cut ships the shared network only; `per_agent` stays required and
   `separate` is refused as not built yet. Separate networks per agent remain a required option
   and are the next deliverable after that cut, before any cooperating or competing brains.
-  Recorded in AGENTS.md §5, BAC.md §4.4, HLD.md §4 and RUNTIME.md §13.5.
+  See AGENTS.md §5, [BAC §4.3](BAC.md#43-binding-and-scoping), HLD.md §4 and RUNTIME.md §13.5.
 - **Ruling:** resume re-seeds every random stream at episode boundaries instead of restoring live
-  generator state (question 34). Recorded in RUNTIME.md §8.6, HLD.md §3.3 and §6, and AGENTS.md
-  §5.1. A proposal beside it: re-seed at every boundary in uninterrupted runs too, so resumed runs
-  still match uninterrupted ones.
+  generator state (question 34). The accompanying proposal was to
+  re-seed at every boundary in uninterrupted runs too. **Revised on
+  13 December.** See [current RNG custody](RUNTIME.md#85-rng-custody).
 - **Ruling (12 Dec, was a proposal):** reward weights may drift mid-run only as a declared CAC step,
   with per-term replay rescoring, a ramp, progress judged by a measure, and a fixed term list
   (CAC.md §3). It replaces the earlier note about drifting a weight through a global variable.
@@ -169,7 +368,7 @@ Text that now disagrees and was **not** changed:
 
 **Thirteenth update, 12 Dec (several brains, molecules, two Gemini follow-ups):**
 - **Step A rulings.** John accepted my leans on the five several-brains questions: q2 (random
-  brain set drawn by a required `per_run` or `per_episode` setting, both built, seeded and
+  brain set drawn by a required `per_run` or `per_episode` setting, both required, seeded and
   recorded), q21 (the evolution set stands, built after per-brain learners), q40 (shared team
   reward, per-brain reward or both, each declared; shared first), q43 (frozen opponents from a
   declared pool of the last N checkpoints, seeded uniform draw) and q44 (arbiter brain is the
@@ -280,7 +479,7 @@ written; what was recorded here was checked against them:
 | --- | --- |
 | **AGENTS.md** | The agent model (instanced variable group + bound brain + action set; items/affordances as groups without a brain); what exists under S1; instancing; a `bindings` proposal for all/half/one/random/explicit pairings; the path from S1 as **step B** (several agents per world), which John ruled comes first on 11 Dec, then **step A** (several brains); §5.1 lists the questions that now come first; §4.1 covers cooperating and competing brains in John's order (one brain per agent, cooperating inside an agent, competing inside an agent), action heads, communication as a variable, self-play |
 | **EXPERIMENTS.md** | The layer above the pillars (changing a run now points to CAC.md); the three users and what each needs; "done" and where survival still leaks in (curriculum clock, adaptive RND, evaluation reports); declared measures (proposal) and the in-world reduction vs experiment measure split; comparing experiments (family-hash diff, cohorts, a `compare` command, proposal); settings tiers and starters; evolution (proposal: training vs selection signal, minimal operator set) |
-| **PRIMITIVES.md** | Your rulings on primitives vs value-add (object and object array are primitives; inventory, pick-up/drop, weight, stacks are value-add; items stay core); a proposed test for what's a primitive; a candidate catalogue; what in core today is value-add (inventory, the bars "needs" vocabulary, opening hours); templates as a namespaced, versioned standard library (`std/inventory@1`), explicit, visible, hashed as expanded |
+| **PRIMITIVES.md** | Your rulings on primitives vs value-add (object and object array are primitives; inventory, pick-up/drop, weight, stacks are value-add; items stay core [as entities, clarified above](#items-and-inventory)); a proposed test for what's a primitive; a candidate catalogue; what in core today is value-add (inventory, the bars "needs" vocabulary, opening hours); templates as a namespaced, versioned standard library (`std/inventory@1`), explicit, visible, hashed as expanded |
 | **RUNTIME.md** | How one training run executes, covering the ~half of the code no doc described: S1 and the world-0 differential, one tick end to end, batch episodes and lane outcomes, learner cadence, custody and resume (about 8,000 lines of custody-only code), telemetry, evaluation, effects and items at runtime, orphaned code; target section for several agents and brains, including the generation boundary for evolution |
 | **EXPORT.md** | Short, per your "just a guide" scope: the observation/action contract an outside game must meet, what exists (token spec, transfer hash, test-only transfer), and what a guide would need (an `export` command with a manifest, a written observation contract) |
 | **CAC.md** | Curriculum as Code, a proposed sixth pillar (John's name): the drift plan of stages and controls that changes an experiment during a run; what can drift (presence, enabled sets) and what cannot (anything moving the brain's contract hashes); capacity from the plan; every stage compiled; every step recorded; supersedes `curriculum/` |
@@ -295,7 +494,7 @@ written; what was recorded here was checked against them:
    Recorded in AGENTS.md §5 and HLD.md §2.1. Marked below: **(now first)** for questions step B
    needs settled before design starts, **(later, step A)** for questions that wait for several
    brains.
-2. **Decided 12 Dec 2026 (John accepted the lean): a random brain set is drawn by a required setting with no default, `per_run` or `per_episode`, and both are built. The draw is seeded and recorded either way. Per run is the easier one to compare.** Was: Random brain set drawn once per run or per episode? (Seeded and recorded either way.) **(later, step A)**
+2. **Decided 12 Dec 2026 (John accepted the lean): a random brain set is drawn by a required setting with no default, `per_run` or `per_episode`. Support both. The draw is seeded and recorded either way. Per run is the easier one to compare.** Was: Random brain set drawn once per run or per episode? (Seeded and recorded either way.) **(later, step A)** The original wording “both are built” described the scope of the ruling. [Assignment remains planned](AGENTS.md).
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** Was: Does each brain optimise only its own agents' reward? **(now first, reshaped)** With one brain the question is whether each agent's reward is its own or shared across the world; rival brains come later. **[OBVIOUS]** Obvious default: each agent's reward is computed from its own row, with team terms only where declared. Policy it hides: whether agents sharing a world are rivals, a team or indifferent to each other: the social design of the experiment.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): one learner per brain, each with its own γ; potential shaping evaluated per brain.** Was: Shared or separate learners per brain? Per-brain `gamma` vs one potential-shaping γ per level? **(later, step A)** **[OBVIOUS]** Obvious default: one learner per brain, each with its own γ, potential shaping evaluated per brain. Policy it hides: whether two minds in one world may value the future differently, and whether such a pair is still one comparable experiment.
 5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): one group mechanism for agents, items and affordances.** Was: Items and affordances as groups in the same declaration as agents, or separate families? **(now first)** **[OBVIOUS]** Obvious default: one group mechanism for agents, items and affordances. Policy it hides: the nouns a student or designer sees; "everything is a group" is simpler for the compiler and may be harder to teach.
@@ -332,12 +531,12 @@ written; what was recorded here was checked against them:
 
 **Space and time**
 30. **Decided 12 Dec 2026 (John accepted the lean): the `structure` token carries one token per blocked region (a wall run), up to a declared cap; walls for continuous arenas come later.** Was: What does the `structure` token carry? Walls for continuous arenas too?
-31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
+31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** **Amended 22 Dec 2026:** the last clause is superseded for [move functions](OPEN_QUESTIONS.md#move-functions). They still cannot set a coordinate or pass a wall, but charging for distance is the author's job. Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
 32. **Decided 12 Dec 2026 (John accepted the lean): `time_in_window` takes its period from the level's `day_length`.** Was: `time_in_window`'s period: from `day_length` or an explicit argument?
 33. **Decided 12 Dec 2026 (John accepted the lean): split by owner: the stratum declares what space allows (whether a cell may hold more than one thing, movement and blocking physics); each agent group declares whether its instances block, and how they spawn, including spawn separation.** Was: For several agents per world: which of occupancy, collision, spawn separation and agents-as-obstacles are stratum defines vs agent-group declarations? Mixed axes? **(now first)**
 
 **Runtime, compiler and export**
-34. ~~Is bitwise-exact resume with RNG custody a fixed requirement, given its size?~~ **Decided 11 Dec 2026: re-seed at episode boundaries (RUNTIME.md §8.6).** *Revised 13 Dec 2026 (OPEN_QUESTIONS, 13 Dec): live mid-episode custody stays; the re-seed ruling meant "nice to have but other priorities".*
+34. ~~Is bitwise-exact resume with RNG custody a fixed requirement, given its size?~~ **Decided 11 Dec 2026: re-seed at episode boundaries.** *Revised 13 Dec 2026 (OPEN_QUESTIONS, 13 Dec).* [Live mid-episode custody](RUNTIME.md#85-rng-custody) stays. The re-seed ruling meant “nice to have but other priorities”.
 35. **Decided 12 Dec 2026 (John accepted the lean): the cache is keyed by pack content alone, and a training run names its level at launch, not at compile.** Was: One artifact per pack: cache key, and does a run name its level at launch?
 36. **Decided 12 Dec 2026 (John accepted the lean): export reuses the transfer path's checks, so a model leaves Hamlet with the same identity guarantees; a command for `transfer_artifact` can wait.** Was: Should export reuse the transfer path's checks, or be a plain dump? Should `transfer_artifact` get a command?
 37. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** Was: Should the `internal/` audits come into the repo, or the docs stand without them (this pass assumes without)?

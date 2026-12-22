@@ -46,6 +46,7 @@ def _pack(root: Path, mode: str) -> Path:
     if mode == "recurrent":
         brain.update(
             {
+                "reward": "reward",
                 "encoder": {
                     "type": "token_set",
                     # The pack's energy and health are twins, so a token_set brain needs slot identity.
@@ -158,7 +159,7 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
     for info in stage_info:
         assert info["completion_reason"] == "cap"
         assert info["measure_value"] == CAP
-        assert info["success"] == 0.0
+        assert info["terminal_id"] is None and "success" not in info
 
 
 def test_a_budget_spent_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

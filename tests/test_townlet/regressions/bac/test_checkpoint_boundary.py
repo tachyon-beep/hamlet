@@ -126,7 +126,7 @@ def test_post_ledger_pre_epsilon_reentry_finishes_boundary_once(pack, tmp_path, 
             with pytest.raises(RuntimeError, match="pending"):
                 target.run()
             with pytest.raises((ValueError, RuntimeError)):
-                target.env.prepare_episode(batch_episode=1, release=target.boundary_release)
+                target.env.prepare_episode(batch_episode=1, release=target.boundary_release, practice_stage=0)
             assert published(target) == []
             with monkeypatch.context() as changed:
                 changed.setattr(target, "accepted_episode", copy.copy(accepted))

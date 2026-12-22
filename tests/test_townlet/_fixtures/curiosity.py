@@ -106,6 +106,8 @@ def set_transfer_curiosity(level: Path, scope: str) -> None:
     """Select the same adaptive policy for native and transferred donor checkpoints."""
     (level / "measures.yaml").write_text("""measures:
   duration:
+    perspective: actor
+    select: "true"
     source: {episode: live_transitions, stat: final}
     aggregate: {over: worlds, by: mean}
     better: higher

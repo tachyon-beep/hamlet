@@ -56,7 +56,7 @@ FACTS = (
         "expression: -0.005 * ((0.3 - satiation) / 0.3)",
         "rules_hash",
     ),
-    MovedFact("lethal_bound", L1, "terminals.yaml", "when: energy <= 0.0,", "when: energy <= 0.05,", "terminals_hash"),
+    MovedFact("lethal_bound", L1, "terminals.yaml", "when: energy <= 0.0}", "when: energy <= 0.05}", "terminals_hash"),
     MovedFact(
         "cost",
         L1,

@@ -14,6 +14,8 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA
+
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "learning_check" / "run.py"
 
 
@@ -81,8 +83,8 @@ def example_report(level, policy, checkpoint):
     worlds = []
     episodes = []
     for episode in range(1, 11):
-        for world_id, outcome in (("eval0", "success"), ("eval1", "failure" if episode % 2 else None)):
-            length = 10 if outcome else 1000
+        for world_id, terminal in (("eval0", "target"), ("eval1", "fuel_empty" if episode % 2 else None)):
+            length = 10 if terminal else 1000
             worlds.append(
                 {
                     "episode": episode,
@@ -92,18 +94,32 @@ def example_report(level, policy, checkpoint):
                     "metric_reward": 1.0,
                     "reward_components": {"extrinsic": 1.0},
                     "total_reward": 1.0,
-                    "survival_steps": length,
-                    "terminal_outcome": outcome,
-                    "terminal_id": "target" if outcome else None,
-                    "success": int(outcome == "success"),
-                    "end_reason": "done" if outcome else "max_steps",
+                    "live_transitions": length,
+                    "terminal_id": terminal,
+                    "completion_reason": "authored_terminal" if terminal else "cap",
+                    "events": (
+                        []
+                        if terminal is None
+                        else [
+                            {
+                                "world_id": world_id,
+                                "world_episode_seq": episode,
+                                "actor": 0,
+                                "decision_tick": length - 1,
+                                "tick": length,
+                                "matched": ["also_matched", terminal],
+                                "terminal_id": terminal,
+                            }
+                        ]
+                    ),
                     "measures": {"episode_length": length},
                 }
             )
-        measure = {"samples": 2, "value": 10 if episode % 2 else 505}
+        measure = {"samples": 2, "excluded": 0, "value": 10 if episode % 2 else 505}
         episodes.append({"episode": episode, "measures": {"episode_length": measure}})
     return {
-        "schema": "policy-evaluation-v9",
+        "schema": EVALUATION_SCHEMA,
+        "view_identity": "declared",
         "evaluation_hash": "protocol",
         "evaluation_worlds_hash": "worlds",
         "evaluation_identity": policy,
@@ -114,6 +130,8 @@ def example_report(level, policy, checkpoint):
                 "source": {"episode": "live_transitions", "stat": "final"},
                 "aggregate": {"over": "worlds", "by": "mean"},
                 "better": "higher",
+                "select": "true",
+                "perspective": "actor",
                 "empty": None,
             }
         },
@@ -133,6 +151,7 @@ def example_report(level, policy, checkpoint):
         },
         "policy": {
             "baseline": baselines[policy],
+            "candidate": None,
             "mode": "greedy_eval" if policy == "trained" else baselines[policy]["kind"],
             "checkpoint": {
                 "next_episode": 1,
@@ -146,9 +165,7 @@ def example_report(level, policy, checkpoint):
             "samples": 20,
             "mean_metric_reward": 1.0,
             "mean_total_reward": 1.0,
-            "mean_survival_steps": 257.5,
-            "success_rate": 0.5,
-            "failure_rate": 0.25,
+            "mean_live_transitions": 257.5,
         },
         "worlds": worlds,
         "behaviour": {
@@ -162,7 +179,7 @@ def example_report(level, policy, checkpoint):
                 {
                     "episode": w["episode"],
                     "world_id": w["world_id"],
-                    "steps": w["survival_steps"],
+                    "steps": w["live_transitions"],
                     "low_steps": 0,
                     "uses": 0,
                     "low_uses": 0,
@@ -202,7 +219,46 @@ def experiment(learning_check, tmp_path, monkeypatch):
             folder.mkdir(parents=True)
             checkpoint = folder / "checkpoint_save00001_next00001.pt"
             frontier = {"sequence": 1, "next_episode": 1}
-            clocks = {"eligible_transitions": 8, "optimizer_updates": 0}
+            checkpoint.write_bytes(b"checkpoint")
+            digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+            clocks = {
+                "eligible_transitions": 8,
+                "optimizer_updates": 0,
+                "vector_ticks": 8,
+                "completed_batch_episodes": 1,
+                "predictor_admitted_rows": 0,
+                "predictor_consumed_minibatches": 0,
+                "predictor_dropped_rows": 0,
+            }
+            saved = {
+                "status": "completed",
+                "seed": 42,
+                "declared_episodes": 10000,
+                "requested_episodes": 1,
+                "requested_budget": 500000,
+                "first_tick_cost": 1,
+                "unused_budget": 499992,
+                "stop_reason": "episode_limit",
+                "diagnosis": "warmup",
+                "starting_sequence": 0,
+                "starting": dict.fromkeys(clocks, 0),
+                "attempted": clocks,
+                "retained": clocks,
+                "lifetime": clocks,
+                "replay_rows": 8,
+                "budget_cuts": 0,
+                "budget_cut_digest": None,
+                "interruptions": 0,
+            }
+            receipt = {
+                "schema": "training-receipt-v1",
+                "run_id": "run",
+                "level": level,
+                "exit_code": 0,
+                "opportunity": {"first_tick_cost": 1},
+                "checkpoint": {**frontier, "path": str(checkpoint), "sha256": digest},
+                **saved,
+            }
             with closing(sqlite3.connect(dest.parent / "metrics.db")) as db:
                 db.executescript(
                     "CREATE TABLE episodes (episode_id INTEGER, live_agent_transitions INTEGER);"
@@ -214,14 +270,17 @@ def experiment(learning_check, tmp_path, monkeypatch):
                     [
                         ("checkpoint_frontier", json.dumps(frontier)),
                         ("training_status", "completed"),
+                        ("training_receipt", json.dumps(receipt)),
+                        ("townlet.launch:one", json.dumps(receipt)),
                         ("townlet.owned-batch:0", json.dumps({"batch_episode": 0, "clocks": clocks})),
                     ],
                 )
                 db.commit()
-            checkpoint.write_bytes(b"checkpoint")
-            digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
             checkpoint.with_suffix(".pt.sha256").write_text(digest)
             payload = {
+                "schema": "training-summary-v2",
+                "receipt": receipt,
+                "checkpoint_training": saved,
                 "level": level,
                 "pack": str(base / "pack"),
                 "seed": 42,
@@ -241,19 +300,21 @@ def experiment(learning_check, tmp_path, monkeypatch):
                 "optimizer_updates": 0,
                 "execution": execution,
                 "training_view": {
+                    "receipt": receipt,
                     "status": "completed",
                     "rows": 1,
                     "checkpoint_frontier": frontier,
                     "world_steps": 8,
                     "optimizer_updates": 0,
-                    "mean_world_survival_first_10pct": 8,
-                    "mean_world_survival_last_10pct": 8,
+                    "mean_world_live_transitions_first_10pct": 8,
+                    "mean_world_live_transitions_last_10pct": 8,
                 },
             }
         else:
             policy = argv[argv.index("--policy") + 1]
             checkpoint = Path(argv[argv.index("--checkpoint") + 1])
             payload = example_report(level, policy, checkpoint)
+            payload["training"] = json.loads((base / "train" / "train_summary.json").read_text())["checkpoint_training"]
             payload["behaviour"]["execution"] = execution
         dest.write_text(json.dumps(payload))
         return 0.0
@@ -281,12 +342,12 @@ def completed_experiment(experiment):
     return experiment
 
 
-def test_results_separate_success_and_failure_from_time_caps(learning_check, completed_experiment):
+def test_results_separate_authored_stops_from_time_caps(learning_check, completed_experiment):
     results = json.loads((completed_experiment.out / "results.json").read_text())
     assert results["schema"] == learning_check.LEARNING_CHECK_SCHEMA
     metrics = results["arms"]["L0_0_minimal"]["trained"]
-    assert metrics["success_rate"]["mean"] == 0.5
-    assert metrics["failure_rate"]["mean"] == 0.25
+    assert metrics["authored_stop_rate"]["mean"] == 0.75
+    assert "success_rate" not in metrics and "failure_rate" not in metrics
     assert metrics["cap_rate"]["mean"] == 0.25
     assert metrics["episode_length"]["mean"] == 257.5
     assert metrics["wait_rate"]["mean"] == 1.0
@@ -412,10 +473,12 @@ def test_resume_refuses_a_changed_pack(completed_experiment):
         ("run", "world_ids", ["w0", "eval1"]),
         ("run", "world_identity", "other"),
         ("policy", "baseline", None),
+        ("policy", "candidate", {"batch_episode": 0}),
         ("seeds", "evaluation", 1234),
         ("behaviour", "illegal_actions", 1),
         ("behaviour", "low_threshold", 0.3),
         ("policy", "mode", "greedy_eval"),
+        ("training", "seed", 43),
         ("summary", "failure_rate", 1),
         ("summary", "success_rate", 1),
         ("summary", "mean_metric_reward", 99),
@@ -491,7 +554,9 @@ def test_restart_archives_interrupted_evidence_and_reevaluates(completed_experim
     assert report["policy"]["baseline"]["name"] == "wait"
 
 
-@pytest.mark.parametrize("corruption", ["receipt", "steps", "checkpoint", "updates", "status"])
+@pytest.mark.parametrize(
+    "corruption", ["receipt", "steps", "checkpoint", "updates", "status", "worker", "missing", "db", "ledger", "saved"]
+)
 def test_partial_resume_rechecks_training_before_filling_a_missing_policy(completed_experiment, corruption):
     x = completed_experiment
     (x.base / "eval_wait.json").unlink()
@@ -501,6 +566,9 @@ def test_partial_resume_rechecks_training_before_filling_a_missing_policy(comple
     if corruption == "receipt":
         summary["training_view"].update(status="interrupted", rows=0)
         path.write_text(json.dumps(summary))
+    elif corruption in ("worker", "saved"):
+        summary["receipt" if corruption == "worker" else "checkpoint_training"]["replay_rows"] = 7
+        path.write_text(json.dumps(summary))
     elif corruption == "checkpoint":
         Path(summary["final_checkpoint"]).write_bytes(b"other checkpoint")
     elif corruption == "updates":
@@ -509,7 +577,13 @@ def test_partial_resume_rechecks_training_before_filling_a_missing_policy(comple
         path.write_text(json.dumps(summary))
     else:
         with closing(sqlite3.connect(training / "metrics.db")) as db:
-            if corruption == "steps":
+            if corruption == "missing":
+                db.execute("DELETE FROM system_state WHERE key='training_receipt'")
+            elif corruption == "ledger":
+                db.execute("DELETE FROM system_state WHERE key='townlet.launch:one'")
+            elif corruption == "db":
+                db.execute("UPDATE system_state SET value='{}' WHERE key='training_receipt'")
+            elif corruption == "steps":
                 db.execute("UPDATE episodes SET live_agent_transitions=7")
             else:
                 db.execute("UPDATE system_state SET value='interrupted' WHERE key='training_status'")
@@ -519,7 +593,9 @@ def test_partial_resume_rechecks_training_before_filling_a_missing_policy(comple
     assert not (x.base / "eval_wait.json").exists()
 
 
-@pytest.mark.parametrize("field", ["low_exposure", "world_id", "cap", "success", "action_counts", "low_uses", "reward"])
+@pytest.mark.parametrize(
+    "field", ["low_exposure", "world_id", "cap", "success", "events", "excluded", "action_counts", "low_uses", "reward"]
+)
 def test_metrics_reject_inconsistent_native_or_diagnostic_rows(learning_check, completed_experiment, field):
     r = json.loads((completed_experiment.base / "eval_trained.json").read_text())
     b = r["behaviour"]
@@ -532,6 +608,10 @@ def test_metrics_reject_inconsistent_native_or_diagnostic_rows(learning_check, c
         b["rows"][0]["world_id"] = "wrong"
     elif field == "cap":
         r["worlds"][3]["terminal_id"] = "invented"
+    elif field == "events":
+        r["worlds"][0]["events"][0]["terminal_id"] = "also_matched"
+    elif field == "excluded":
+        r["episode_measures"][0]["measures"]["episode_length"]["excluded"] = 1
     elif field == "success":
         r["worlds"][0]["success"] = 0.0
     elif field == "action_counts":

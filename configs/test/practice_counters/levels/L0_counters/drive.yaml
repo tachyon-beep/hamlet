@@ -1,0 +1,18 @@
+drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
+  extrinsic:
+  - id: elapsed
+    kind: step
+    eligibility: continuing
+    weight: "1.0"
+    when: 'true'
+    value: '(-0.05)'
+  - id: goal_reward
+    kind: terminal
+    weight: "1.0"
+    terminal: goal
+    when: 'true'
+    value: '1.0'
+  shaping: []

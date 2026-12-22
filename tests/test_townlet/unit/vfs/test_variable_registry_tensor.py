@@ -30,33 +30,6 @@ def test_variable_registry_initializes_tensor_defaults():
     assert torch.allclose(tensor, torch.ones((4, 2, 3)))
 
 
-def test_variable_registry_tensor_guardrail():
-    var_def = VariableDef(
-        computed=False,
-        bounds=None,
-        id="huge",
-        scope=VariableScope.AGENT,
-        type="tensor2d",
-        shape=[1024, 1024],
-        initial_value_mode="zeros",
-        lifetime="episode",
-        readable_by=["engine"],
-        writable_by=["engine"],
-        default=None,
-    )
-
-    try:
-        VariableRegistry(
-            variables=[var_def],
-            num_agents=1,
-            device=torch.device("cpu"),
-        )
-    except ValueError as exc:
-        assert "exceeds max supported elements" in str(exc)
-    else:
-        raise AssertionError("Expected guardrail to reject oversized tensor")
-
-
 def test_variable_registry_tensor_explicit_default_broadcasts_batch():
     var_def = VariableDef(
         computed=False,

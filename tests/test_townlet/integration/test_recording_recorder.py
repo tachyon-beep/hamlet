@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.environment.reward_ledger import derive_composition
@@ -34,8 +35,20 @@ def _stop_writer_for_queue_inspection(recorder):
 
 def _record(recorder, **frame):
     """Capture one frame of the bound episode; unspecified optional telemetry is absent."""
-    for name in ("q_values", "epsilon", "action_masks", "time_of_day", "interaction_progress"):
+    for name in ("q_values", "epsilon", "time_of_day", "interaction_progress"):
         frame.setdefault(name, None)
+    frame.setdefault("action_masks", (True,) * max(6, frame["action"] + 1))
+    frame.update(
+        step_facts(
+            frame["step"],
+            frame["done"],
+            frame["reward"],
+            width=len(frame["action_masks"]),
+            intrinsic=frame["intrinsic_reward"],
+            shaping=frame["shaping_reward"],
+            extrinsic=frame["extrinsic_reward"],
+        )
+    )
     return recorder.record_bound_step(position_dtype=torch.long, **frame)
 
 
@@ -93,7 +106,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Record a step
             positions = torch.tensor([3, 5])
@@ -106,12 +119,12 @@ class TestEpisodeRecorder:
                 state=meters,
                 action=4,
                 reward=1.0,
-                intrinsic_reward=0.15,
+                intrinsic_reward=0.125,
                 done=False,
                 q_values=None,
-                extrinsic_reward=0.85,
+                extrinsic_reward=0.875,
                 shaping_reward=0.0,
-                composition_reward=derive_composition(1.0, 0.85, 0.15, 0.0),
+                composition_reward=derive_composition(1.0, 0.875, 0.125, 0.0, 0.0),
             )
 
             # Verify item added to queue
@@ -128,8 +141,8 @@ class TestEpisodeRecorder:
             assert item.action == 4
             assert item.state == tuple(meters.tolist())
             assert item.reward == 1.0
-            assert item.extrinsic_reward == 0.85
-            assert item.intrinsic_reward == 0.15
+            assert item.extrinsic_reward == 0.875
+            assert item.intrinsic_reward == 0.125
             assert item.shaping_reward == 0.0
             assert item.done is False
             assert recorder.shutdown() == ()
@@ -152,7 +165,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Create tensors on CPU device for determinism
             positions = torch.tensor([3, 5], device=cpu_device)
@@ -165,11 +178,11 @@ class TestEpisodeRecorder:
                 state=meters,
                 action=4,
                 reward=1.0,
-                intrinsic_reward=0.15,
+                intrinsic_reward=0.125,
                 done=False,
-                extrinsic_reward=0.85,
+                extrinsic_reward=0.875,
                 shaping_reward=0.0,
-                composition_reward=derive_composition(1.0, 0.85, 0.15, 0.0),
+                composition_reward=derive_composition(1.0, 0.875, 0.125, 0.0, 0.0),
             )
 
             # Get recorded step
@@ -205,7 +218,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             positions = torch.tensor([0, 0])
             meters = torch.tensor([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
@@ -218,14 +231,14 @@ class TestEpisodeRecorder:
                 positions=positions,
                 state=meters,
                 action=2,
-                reward=0.8,
-                intrinsic_reward=0.05,
+                reward=0.8125,
+                intrinsic_reward=0.0625,
                 done=False,
                 q_values=q_values,
                 action_masks=action_masks,
                 extrinsic_reward=0.75,
                 shaping_reward=0.0,
-                composition_reward=derive_composition(0.8, 0.75, 0.05, 0.0),
+                composition_reward=derive_composition(0.8125, 0.75, 0.0625, 0.0, 0.0),
             )
 
             item = _take_queue_item(recorder).frame
@@ -256,7 +269,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             positions = torch.tensor([4, 4])
             meters = torch.tensor([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])
@@ -268,13 +281,13 @@ class TestEpisodeRecorder:
                 state=meters,
                 action=4,
                 reward=0.5,
-                intrinsic_reward=0.1,
+                intrinsic_reward=0.125,
                 done=False,
                 time_of_day=12,
                 interaction_progress=0.33,
-                extrinsic_reward=0.4,
+                extrinsic_reward=0.375,
                 shaping_reward=0.0,
-                composition_reward=derive_composition(0.5, 0.4, 0.1, 0.0),
+                composition_reward=derive_composition(0.5, 0.375, 0.125, 0.0, 0.0),
             )
 
             item = _take_queue_item(recorder).frame
@@ -309,7 +322,7 @@ class TestEpisodeRecorder:
             )
 
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             walk_training_lanes(parent, env.affordance_layout["SLEEP"])
             expected = []
@@ -335,7 +348,7 @@ class TestEpisodeRecorder:
                     interaction_progress=env.interaction_progress[0].item() / 10.0,  # Normalized
                     extrinsic_reward=extrinsic,
                     shaping_reward=shaping,
-                    composition_reward=derive_composition(total, extrinsic, intrinsic, shaping),
+                    composition_reward=derive_composition(total, extrinsic, intrinsic, shaping, 0.0),
                 )
 
             # Verify 3 steps recorded with temporal state
@@ -367,12 +380,16 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(100)
+            recorder.begin_episode(100, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Create metadata
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=100,
-                survival_steps=200,
+                live_transitions=200,
                 total_reward=150.0,
                 extrinsic_reward=145.0,
                 intrinsic_reward=5.0,
@@ -387,7 +404,6 @@ class TestEpisodeRecorder:
                 affordance_visits={"Bed": 5},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -417,7 +433,7 @@ class TestEpisodeRecorder:
             recorder = EpisodeRecorder(
                 recording_config(max_queue_size=100), Path(tmpdir), None, None, run_id="integration-run", lane=0, locator_root=Path(tmpdir)
             )
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
             frame_ticket = _record(
                 recorder,
                 step=0,
@@ -497,6 +513,8 @@ class TestRecordingWriter:
 
             # Add step to queue
             step = RecordedStep(
+                **step_facts(0, False, 1.0, width=6),
+                action_masks=(True,) * 6,
                 step=0,
                 position=(0, 0),
                 state=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
@@ -567,6 +585,8 @@ class TestRecordingWriter:
 
             # Add step
             step = RecordedStep(
+                **step_facts(0, False, 1.0, width=6),
+                action_masks=(True,) * 6,
                 step=0,
                 position=(0, 0),
                 state=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
@@ -583,8 +603,12 @@ class TestRecordingWriter:
 
             # Add episode end marker
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=1,
-                survival_steps=1,
+                live_transitions=1,
                 total_reward=1.0,
                 extrinsic_reward=1.0,
                 intrinsic_reward=0.0,
@@ -599,13 +623,12 @@ class TestRecordingWriter:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id=None,
-                terminal_outcome=None,
                 completion_reason="cap",
                 shaping_reward=0.0,
                 composition_reward=0.0,
             )
             marker = EpisodeEndMarker(metadata=metadata)
-            test_queue.put(_Boundary(marker, RecordingTicket(sequence=1, episode=1, lane=0), 1))
+            test_queue.put(_Boundary(marker, RecordingTicket(sequence=1, episode=1, lane=0), 1, start=(3, 5)))
 
             # Both queue items must pass through the actual consumer.
             writer_thread = threading.Thread(target=writer.writer_loop, daemon=True)

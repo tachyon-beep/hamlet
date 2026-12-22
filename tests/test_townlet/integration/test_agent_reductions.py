@@ -21,6 +21,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.identity import identity
@@ -240,6 +241,7 @@ def test_29_a_reducing_global_is_never_expanded(tmp_path: Path, universe: Compil
     # The three inlining consumers each read a reducing global; none receives a reduction it did not author.
     def consumers(pack: Path) -> None:
         ar.add_items(pack, when="g_max > 0.55")
+        declare_no_effects(pack)
         ar.edit(
             pack / "affordances.yaml",
             lambda doc: doc["affordances"]["affordances"][0]["interactions"].update(on_start=[{"modify": "sink", "value": "g_sum"}]),
@@ -514,7 +516,7 @@ def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, u
     restored = CompiledUniverse.load_from_cache(path)
     assert universe.vfs_history_spec, "pack R reads lag(energy, 1)"
     for field in dataclasses.fields(CompiledUniverse):
-        if field.name != "all_levels":
+        if field.name != "_all_levels":
             assert getattr(restored, field.name) == getattr(universe, field.name), field.name
     for level_name, level in universe.all_levels.items():
         again = restored.all_levels[level_name]

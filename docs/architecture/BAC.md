@@ -1,131 +1,108 @@
 # Brain as Code (BAC)
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
+**21 December 2026.** BAC declares how a brain makes decisions and,
+if trainable, how it learns. An author should be able to hold one trained
+model fixed, change a decision rule in one copy and have both workers
+compete for the same job. Seeing one decline work and another lose a
+contest calls for different explanations.
 
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since* notes
-mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree, the note is
-current.
-
-BAC declares **how a brain decides and learns**, and declares it rather than coding it. Where
-Strata declares *where things can be* (`STRATA.md`) and UAC declares *what exists and how it
-changes* (`UAC.md`), BAC declares the mind that chooses actions and the learner that trains it.
-
-The premise is the project's premise: a brain should be inspectable, diffable and swappable as
-configuration, so that a game designer or a high-school student can change what kind of mind is
-in an experiment without writing Python, and so a run's cognition is reproducible and reviewable
-afterwards. Users never write Python, so anything advanced a brain needs (filters, evolutionary
-operators) has to be a built-in, declared primitive.
-
-`README.md` is the status authority for what ships. Where this document and README disagree,
-README wins; where either disagrees with `src/townlet/`, the source wins.
-
----
+The [owner rulings](OPEN_QUESTIONS.md), [recovery amendments](OPEN_QUESTIONS.md#recovery-decisions)
+and [brain experiments](../../openspec/recovery/bac-review.md) establish
+the design. Section 2 describes the current implementation. Sections
+3 and 4 describe capabilities still to build.
 
 ## Status
 
-| Capability | Status | Evidence |
-| --- | --- | --- |
-| Brain slots: encoder (`flat_mlp`, `token_set`) × memory (`none`, `lstm`) × head (`q`, `dueling_q`) | Built | `config/brain_config.py:133-139`, `agent/networks.py` |
-| `q` head activation, layer norm and dropout (q57) | Required in 0.2.1 | `config/brain_config.py` (`QHeadConfig`), `agent/networks.py` (`QNetwork`) |
-| Learner: DQN and Double DQN | Built (only algorithm family) | `config/learner_config.py:12-16, 206-212`, `training/dqn_learner.py` |
-| Replay: uniform, prioritized, sequential uniform, sequential prioritized | Built | `learner_config.py:135-184`; constructed by the population, `population/vectorized.py:455-470, 555-590` |
-| Epsilon-greedy behaviour with per-world counter-based draws | Built | `exploration/action_selection.py:17-24`, `population/vectorized.py:1847-1870` |
-| Curiosity (`rnd`, `adaptive_rnd`, `icm`, `count_based`, `none`), shared or per world | Built (declared in the drive) | `config/drive_config.py:115-152` |
-| RNG custody and bitwise-exact resume | Built; kept by q34 as revised 13 Dec | `exploration/rng_custody.py`, `training/native_rng.py`; see `RUNTIME.md` |
-| Owned lane outcomes, clock ledger, runner binding protocol | Built and adopted by the runner | `demo/runner.py:769, 1697-1701` |
-| End-of-horizon zero-update failure verdict | Built | `demo/runner.py:837-853`, `population/vectorized.py:873` |
-| `NonFiniteRewardError` on a non-finite reward or novelty | Built | `environment/reward_ledger.py:9`, `universe/compilers/rewards.py:250, 417` |
-| Batch-episode training telemetry (learner, brain, replay, drive, curiosity) | Built (#120) | `training/telemetry.py`, `QNetwork.telemetry_groups` (`networks.py:365`) |
-| Evaluation and serving | Built with separate held-out evaluation worlds (q56) | `scripts/evaluate_policy.py`, `demo/policy_evaluation.py`, `demo/live_inference.py` |
-| Curriculum | Static stage with per-world progress based on a named measure | [Progress](../config-schemas/measures.md#measure-progress) |
-| Transfer between levels | Built | [Training command](../../README.md#transfer-a-policy) and Python API. Learned identity transfers by declaration key and traits by name. The receiving brain must be the level's own. |
-| Token identity stamps (`history_only`, `sums_only`) and binding findings in run records | Built (#121) | `universe/compilers/observation.py:240-292`; checkpoints record `binding_degradations` (`training/checkpoint_utils.py:390-396`, 00f971ec) |
-| Learning check against uniform-random and wait-only policies | Built (#125) | `scripts/learning_check/`; results in README "Learning check" (§2.9) |
-| Learner reward transform | Built | [DQN target transforms](../config-schemas/learner.md#reward-transforms) |
-| n-step returns, soft/polyak target, other algorithm families | Target (not built) | `learner_config.py:206-212` admits only `dqn` |
-| Model export | Target (not built) | README |
-| Fixed brain pipeline with declared action filters and a decision trace | Target (not built) | README "Action filters and a decision trace: Intended"; `docs/vision.md` |
-| Brains as declared things bound to agents; several brains per experiment | Target (not built) | `brain` and `learner` are singleton families (`universe/families.py:340-346, 420`; at 00f971ec `:417-426, 491`) |
-| Evolutionary operators (selection, mutation) | Target (not built) | `population/base.py:4-5` promises them; nothing implements them |
-
----
+| Scope | Capabilities |
+| --- | --- |
+| Current | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
+| [First milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) | Add a second worker to the same world by configuration, initially sharing one brain. |
+| Further design | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
 
 ## 1. What a brain is, today and in the target
 
-**Today** a brain is a Q-network plus the learner that trains it. There is exactly one per run:
-one online and one target network (`population/vectorized.py:404, 413`), one optimizer and DQN
-learner (`vectorized.py:425-440`), one replay buffer, shared by every world in the batch. It is
-bound implicitly to every world, and because of the S1 ruling (one agent per world) to every
-agent.
+An **agent** participates in the world. A **brain** is the complete
+decision maker bound to it. A **trained model** is a network with learned
+parameters. A **learner** changes parameters from experience. These
+identities answer different questions. [Two brains](../../openspec/recovery/bac-review.md#one-trained-model-two-brains)
+can use identical model weights with different rules. One brain can
+serve several agents with separate histories. An authored policy can
+act and teach without a network or optimiser.
 
-**In the target,** following the agent model John confirmed (**agent = an instanced variable
-group + a bound brain + an action set**, see `AGENTS.md`), a brain is a *declared thing that is
-bound to agents*. An experiment may declare several brains and bind each to all, half, one, or a
-random set of the agents, or bind them by explicit user-nominated pairings, so brains can compete
-inside one experiment. §4 says what a brain declaration must carry for that. Items and
-affordances are variable groups with no brain.
-
-BAC does not compile to an artifact of its own. The brain rides inside the `CompiledUniverse` as
-a validated `BrainConfig` and `LearnerConfig` with their family hashes.
-
----
+Today the compiler stores the effective brain and learner on the
+selected level in the `CompiledUniverse`. The population creates one
+online network, target network, optimiser, DQN learner and replay buffer
+for the run. The worlds share that learner while keeping independent
+simulation state. There is no separate BAC artifact.
 
 ## 2. What exists today
 
 ### 2.1 The authoring surface
 
-Four families make up BAC, each declared at pack scope and replaceable per level (`run` is level
-only; see [declarations](../config-schemas/declarations.md)):
+The [family registry](../../src/townlet/universe/families.py) determines
+scope, replacement and identity. A level that overrides a pack brain
+replaces its whole declaration.
 
-| Family | Declares | Reference |
-| --- | --- | --- |
-| `brain` | the network: encoder, memory, head | [brain](../config-schemas/brain.md) |
-| `learner` | algorithm, optimizer and schedule, loss, replay, update cadence, behaviour (epsilon), curiosity, target reward transform | [learner](../config-schemas/learner.md) |
-| `run` | seed, number of worlds, declared episode horizon, output envelope | [run](../config-schemas/run.md) |
-| `evaluation`, `evaluation_worlds` | Protocol, named baselines and one held-out roster per experiment (q56) | [evaluation](../config-schemas/evaluation.md) |
+| Declaration | Scope and job |
+| --- | --- |
+| [`brain`](../config-schemas/brain.md) | Pack or level. Select reward, encoder, memory and head. |
+| [`drive`](../config-schemas/drive.md) | Pack or level. Define payments, shaping, novelty eligibility and delivery in VFS. |
+| [`learner`](../config-schemas/learner.md) | Pack or level. Declare algorithm, optimiser, loss, replay, cadence, exploration, curiosity and target reward transform. |
+| [`level`](../config-schemas/declarations.md#level-settings) | Level only. Choose actions, affordances, vision, current time settings, episode cap and progress measure. |
+| [`run`](../config-schemas/run.md) | Level only. Set training seed, worlds, declared horizon and output envelope. |
+| [`evaluation`, `evaluation_worlds`](../config-schemas/evaluation.md) | Protocol and named baselines at pack or level scope. One ordered evaluation roster for the pack. |
 
-The level `drive` declares extrinsic and shaping terms. The `level` declaration
-supplies the time limit, enabled affordances and actions, vision, clock and
-progress measure. The compiler registry
-(`universe/families.py`) holds each family's schema, scope and identity rules; discovery is by
-wrapper key, not file name. A level declaration replaces the pack brain whole.
+[UAC](UAC.md) supplies events and ordered stops. BAC binds `brain.reward`
+to `drive.id`. The learner supplies curiosity (q59) and the discount for
+potential shaping. A stop may pay nothing. On a live stopping step,
+ordinary terms and novelty follow their own eligibility rules. A true
+terminal gives zero successor potential. A time limit retains the actual
+successor.
 
-> **Open question for John:** in the three-tier settings model (define / operator config / user
-> settings, see `EXPERIMENTS.md`), where do `brain`, `learner`, `run` and `evaluation` sit? One
-> reading: `brain` and `evaluation` are user settings, most of `learner` (replay capacity,
-> gradient clipping, target sync) is operator config, `run.identity.worlds` and `seed` are user
-> settings. Curiosity is declared in the drive (UAC) but is a training device; should it move to
-> the learner?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q59):** Curiosity moves from the drive to the learner, and stays part of the run's identity. Where each machinery family's fields sit follows q15 (tier is per field).
+To pay a completion bonus, use `completed("WORK")` in a
+[drive term](../config-schemas/drive.md#3-what-a-term-may-read).
+`interacted("WORK")` also counts intermediate progress ticks. If the
+agreed rate matters, store it when work starts and keep it available
+through settlement. A live quote at completion can differ.
+[Delivery](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/delivered-rewards/spec.md)
+then reads only `combined`, `extrinsic`, `intrinsic` and `shaping`.
+If two units of work and one of novelty are capped at two, replay and
+reports keep the contributions and the delivered two. A learner
+transform affects only the training target.
 
 ### 2.2 Brain slots
 
-Each brain declares one encoder, one memory and one head, each with a `type` and only that
-type's fields. There are no defaults. The population builds the online and target networks with
-`NetworkFactory.build` (`population/vectorized.py:1752-1771`).
+Each slot declares a type and its required fields.
 
 | Slot | Variants | Responsibility |
 | --- | --- | --- |
-| `encoder` | `flat_mlp`, `token_set` (`mean` or `attention` pooling; `linear` or `interaction_mlp` row encoder) | Map one compiled observation frame to features. |
+| `encoder` | `flat_mlp`, `token_set` (`mean` or `attention` pooling, `linear` or `interaction_mlp` row encoder) | Map one compiled observation frame to features. |
 | `memory` | `none`, `lstm` | Pass features through, or carry a recurrent state. |
 | `head` | `q`, `dueling_q` | One value per compiled action, directly or through value and advantage streams. |
 
-All eight combinations are valid. The memory slot selects the replay contract: only `lstm`
-accepts sequential replay and a `sequence_length`, and the compiler refuses a mismatch
-(`universe/validation/semantics.py:566-576`).
+All eight encoder, memory and head combinations are available. An LSTM
+requires sequential replay and a sequence length. A stateless network
+requires flat replay.
 
-In 0.2.1 the [`q` head](../config-schemas/brain.md#head) declares `activation`, `layer_norm`
-and `dropout` independently of the encoder (q57). The same hidden-layer builder applies these
-settings after either encoder and after the LSTM when present. The output projection is linear.
-The `dueling_q` streams keep their own activations, a shared `layer_norm` setting and no dropout.
+The [`q` head](../config-schemas/brain.md#head) declares activation,
+layer normalisation and dropout independently of the encoder (q57).
+The `dueling_q` streams have individual activations, a shared layer
+normalisation setting and no dropout.
 
-The three required fields enter `brain_hash` even when `hidden: []`. Changing one prevents
-resume and weight transfer, including when the tensors still have the same shape. The shipped
-Q heads declare the former behaviour explicitly with `activation: relu`, `layer_norm: true`
-and `dropout: 0.0`.
+**Direct Q projection.** With `hidden: []` the [network](../../src/townlet/agent/networks.py)
+applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py)
+labels the three hidden-layer settings `identity_only`. Changing dropout
+can therefore block resume or transfer without changing a single score.
+The current schema requires all three settings.
+
+**[Next head schema](OPEN_QUESTIONS.md#later-learning-choices), approved
+21 December 2026.** With `type: q` and `hidden: []`, reject
+`activation`, `layer_norm` and `dropout` at the head, even when
+their values would have no effect. With hidden layers, require them
+independently of the encoder (q57). Apply [q25](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+after resolving any VFS constants used to define the head. Version
+the declaration and identity change together. Keep the direct linear
+projection available.
 
 ### 2.3 Network inputs and parameter identity
 
@@ -134,7 +111,7 @@ reads the compiled `TokenSpec`, applies the declared row encoder to each
 type's rows and pools with the declared aggregator. With an LSTM, the
 network encodes a batch of frames and makes one LSTM call over the sequence.
 
-**A44 update, 19 December 2026.** When any item group is observed, the
+When any item group is observed, the
 [compact item selector](VFS.md#92-identity-and-state) identifies a catalog
 entry. The [flat encoder](../../src/townlet/agent/token_input.py) expands that
 lane into a presence-masked one-hot vector. This adds `catalog size − 1`
@@ -142,7 +119,7 @@ inputs per item slot at the network boundary. Replay stores the original
 compact observation. A set encoder uses the selector to look up learned
 identity and group trait vectors. Member traits share the variable vocabulary.
 
-Every `token_set` declares `item_join`. Migration writes `coordinates`.
+Every `token_set` declares `item_join`. The `coordinates` option keeps the link in the observation.
 The `members` option adds a projection of each present member to its
 owner's item row. The [network](../../src/townlet/agent/networks.py) reuses
 the first variable projection, adds any identity and trait terms and weights
@@ -152,169 +129,153 @@ projection at width one. The join adds no parameters. Both options keep the
 member rows and both slot coordinates. The [rollout study](../experiments/a44-encoder-join.md)
 measures the scalar case and records the limitation on withheld slots.
 
-The observation width and token roster are compiler-owned. Static token context and scatter
-buffers come from the target's `TokenSpec` and stay out of learned state. Row projections use
-`encoder.encoders.<type>.weight/bias`; interaction MLPs use Linear indices `0` and `2` under the
-same prefix. Transfer matches token types by those parameter names, so only token-set brains can
-transfer.
+The target level's [TokenSpec](../../src/townlet/universe/dto/token_spec.py)
+supplies the roster, static context and scatter buffers. They are distinct
+from learned state. Learned identity follows the declaration key.
+A trait vector follows its name across the entities that carry it.
 
-> **John's ruling (12 Dec 2026, from his local Hamlet session):** learned slot identity is keyed
-> by the entity it binds (variable id, affordance name, effect id), with designer-declared traits
-> added in the same lane. The twin rule under `slot_identity: none` is set per brain in v3: flat
-> MLP never refuses; feedforward set brains refuse; recurrent set brains compile with warning R6
-> and a `history_only` stamp; the linear, mean-pooled set brain stays as a weak baseline that
-> refuses only twins whose presence varies and is stamped `sums_only` wherever report R1 fires
-> (VFS.md §5.1).
-
-*Landed since (#121, 00f971ec):* built as ruled, decided per level at compile
-(`universe/compilers/observation.py:240-292`). `slot_identity: learned` is keyed by the
-declaration it binds, effects get their own table, and traits (`traits: {role: [entity, ...]}` at
-the root of `variables`, `effects` and `affordances`) are learned vectors shared by everything
-that carries them. The stamps are recorded in every run record a comparison reads (run database,
-TensorBoard, checkpoints, evaluation reports, regression benchmark) and recomputed on load.
+With `slot_identity: none`, check [binding findings](../config-schemas/brain.md#does-my-brain-know-which-variable-is-which)
+on each level. A flat encoder reads positions. A feedforward set encoder
+using interaction or attention refuses indistinguishable entities. A
+recurrent one may depend on history (`history_only`). Linear mean pooling
+can lose the association between instances and values (`sums_only`) and
+refuses twins with varying presence. Compilation records these limitations
+and checks them again on load. Read them alongside evaluation results.
 
 ### 2.4 The learner
 
-- **Algorithm.** DQN is the only family; `double: true` selects successor actions with the online
-  network (Double DQN). The target network is a hard copy every `target_sync_updates` optimizer
-  updates (`learner_config.py:12-16`). There is no n-step return, soft target or other algorithm.
-  The learner's `gamma` is also bound into the drive's potential-shaping terms by the compiler.
-- **Targets** use the successor's *recorded* legal-action mask, not the live environment's.
-  Vanilla takes the legal target maximum; Double selects with legal online Q and evaluates with
-  target Q. Non-bootstrapped successors contribute exactly zero (`training/q_targets.py`).
-- **Replay** kind, capacity, batch size and warmup are declared in `learner.replay`. The
-  **population** constructs the buffer (`population/vectorized.py:455-470`, and
-  `_new_replay` at `vectorized.py:555-590` for the seeded training path). Learning starts only
-  when warmup is met and the backend can actually sample a batch.
-- **Cadence.** Train every `train_frequency` vector ticks; schedules and target copies advance
-  with successful optimizer updates; PER beta advances with completed batch episodes over
-  `run.identity.episodes`; gradients are clipped to `update.max_grad_norm`.
-- **Behaviour.** `epsilon_greedy` is the only behaviour policy. One epsilon value serves the
-  whole batch (`vectorized.py:1900-1907`) and is multiplied by `decay` at each completed batch
-  episode, floored at `end`. The random draws are per world and counter-based: row `w` is a pure
-  function of the run seed, world `w`'s ID, its episode sequence and its decision index
-  (`exploration/action_selection.py:17-24`), so no other world's liveness or actions can move it,
-  and resume re-derives it.
-- `learner.reward_transform` selects the immediate reward for DQN targets.
-  Clipping and running scaling leave measured returns and replay entries intact.
-  Exact resume includes the accumulated sample count and sum of squares.
-
-The recurrent unroll, sequence windows, prioritised-replay unit IDs, warmup accounting and
-target-prefix mechanics are runtime detail and live in `RUNTIME.md`.
+- **Algorithm.** The current family is one-step DQN. The learner
+  uses a hard target copy every
+  `target_sync_updates` successful optimiser updates. Double DQN selects
+  with online Q and evaluates with target Q. Vanilla DQN takes the
+  legal target maximum. Both use the successor's **recorded** legal mask
+  and zero continuation on a true terminal. See [Q targets](../../src/townlet/training/q_targets.py).
+  Multi-step returns, soft target updates and other algorithm families
+  remain possible extensions.
+- **Replay.** Uniform and prioritised replay each have flat and sequential
+  variants. Capacity, warmup, sampleable units and replacement policy all
+  affect when an update is possible. A recurrent window stays inside an
+  episode. Context rows can affect a scored decision without receiving
+  a score. Keep the target network's unroll separate. Completed recurrent
+  lanes enter replay after learning on the ending tick. A deliberate
+  budget cut [closes the recorded prefix](../../src/townlet/population/vectorized.py) (`flush_episode`)
+  with the original successor mask and terminal flags. A prefix shorter
+  than the declared `fixed_full` window supplies no such window. See the
+  [replay declaration](../config-schemas/learner.md#replay).
+- **Cadence.** Train every `train_frequency` vector ticks when a batch is
+  available. Clip gradients at `update.max_grad_norm`. Learning-rate
+  schedules and target copies advance with updates. Prioritised replay
+  anneals beta against completed batch episodes and the declared horizon.
+- **Immediate target reward.** [Clipping or running scaling](../config-schemas/learner.md#reward-transforms)
+  preserves the original replay evidence and measured returns. Running
+  scaling counts real sampled rewards including recurrent context and
+  repeated draws, excludes padding and commits its sample count and sum
+  of squares with a successful update. Restore both on resume.
 
 ### 2.5 Exploration and curiosity
 
-The [learner](../config-schemas/learner.md#curiosity) selects `none`, `rnd`,
-`adaptive_rnd`, `icm` or `count_based` in `learner.intrinsic`. An active provider
-is shared or private per world. Its runtime weight, fixed coefficient and checked
-expression scale the bonus. Private providers keep world-local state, seeds and service clocks.
+Epsilon-greedy behaviour uses one batch epsilon decayed at completed
+batch episodes. Each [exploration draw](../../src/townlet/exploration/action_selection.py)
+belongs to the run seed, world ID, episode sequence and decision index.
+A different world's early finish cannot advance that stream.
 
-All randomness (selection draws, replay sampling, curiosity predictors, CUDA admission) is under
-**RNG custody**: each participant's generator state is owned, checkpointed and restored, so a
-killed run resumes bitwise identical on the same device. #120 fixed a false refusal on install.
-John's 13 Dec revision of q34 keeps this live mid-episode custody, alongside episode-boundary
-re-seeding of effect streams.
-The custody mechanics are in `RUNTIME.md`.
+[Curiosity](../config-schemas/learner.md#curiosity) can be disabled or use
+RND, adaptive RND, ICM or counts. A provider can be private per world or
+shared. A private provider owns its state, seed and service clock. A shared
+provider can deliberately learn from other worlds. Neither arrangement
+licenses coupling of simulation draws. The runtime scale, base weight and
+authored `learner.intrinsic.weight` expression scale the provider output
+on the successor. The [ICM objective](../../src/townlet/exploration/icm.py)
+uses separate fixed forward and inverse weights after averaging each
+loss. Adaptive RND lowers its scale when the full window of individual
+progress samples beats the directed target and sample variance is below
+the bound. It keeps the declared floor.
 
-Adaptive RND takes the selected progress measure's individual samples in accepted
-lane order. The [annealing gate](../config-schemas/learner.md#annealing) uses the
-measure's direction, a strict target and a strict sample variance bound. The legacy
-`ExplorationStrategy` interface still requires `update(batch)` and
-`compute_intrinsic_rewards(obs)`, which ICM refuses and production does not call.
+[RNG custody](RUNTIME.md) includes live generators for training and replay
+(q34). Bitwise continuation requires the admitted device and execution
+conditions and restores a safe checkpoint. Keeping live random state
+does not create a save on every tick.
 
 ### 2.6 The training loop (summary)
 
-The vectorized population owns rollout, transition admission, learner cadence and lane outcomes;
-the runner drives it batch episode by batch episode. The runner **has adopted** the owned-outcome
-protocol:
+The [runner](../../src/townlet/demo/runner.py) reserves world IDs and
+episode sequences and starts a batch episode. The
+[population](../../src/townlet/population/vectorized.py) owns rollout,
+transition admission, updates and lane outcomes. Each completed lane
+records its own ID, sequence, end reason, reward components, adjustment
+and rounding. Only an authored stop selects a terminal ID. A cap
+bootstraps from that lane's real successor and legal mask.
 
-```python
-# demo/runner.py:1697-1701, 769 (abridged)
-population.bind_episode_worlds(world_ids=reservation.world_ids,
-                               world_episode_seqs=reservation.world_episode_seqs)
-population.begin_batch_episode(current_episode, planned_horizon=episode_time_limit)
-reset_record, activation = population.reset(reservation=reservation, retired_world_ids=())
-# ... rollout; surviving lanes are flushed with an explicit reason ...
-population.commit_episode_outcomes(events)
-```
-
-`reset` takes a world reservation and the IDs of retired worlds
-(`population/vectorized.py:1167`). Each completed lane yields one `LaneOutcome`
-(`training/episode.py:75`): the world ID and episode sequence, reward sums by component (total,
-extrinsic, intrinsic, shaping), policy entropy, and an explicit reason: `authored_terminal`, or a
-runner cut (`cap`, `budget`, `shutdown`). A cut is not a terminal: reaching the
-episode cap bootstraps from the stored successor. `ClockLedger` (`training/clock_ledger.py`)
-counts vector ticks, eligible transitions, successful optimizer updates and completed batch
-episodes, each in its own unit.
-
-Checkpoints, the native boundary, truncation of metrics and recordings on resume, and every
-refusal that guards them are in `RUNTIME.md`.
+The [training receipt](../config-schemas/run.md) separates vector ticks,
+live transitions, completed batch episodes and optimiser updates. A
+deliberate budget cut can keep training work while unfinished worlds
+supply no progress sample. Ordinary shutdown discards the open batch.
+Read attempted and retained work separately. Elapsed ticks, learner
+updates and a calendar composed by an author in VFS have distinct units.
 
 ### 2.7 Failure verdicts
 
-- **Zero-update verdict.** When a run completes its declared `run.identity.episodes` with zero
-  optimizer updates, the runner records a failed declared-horizon verdict (unless a step budget
-  cut it), with a diagnosis naming which declaration prevented learning: `train_frequency` never
-  reached, warmup not met, and so on (`demo/runner.py:837-853`,
-  `population/vectorized.py:873`).
-- **Non-finite reward.** A non-finite drive term, an expression outside its domain, or
-  non-finite curiosity novelty raises `NonFiniteRewardError` naming the level, term and lane
-  (`environment/reward_ledger.py:9`, `universe/compilers/rewards.py:250, 417`,
-  `exploration/rnd.py:500`, `exploration/icm.py:201`, `exploration/scoped_curiosity.py:770`).
-  Eligible non-finite Q values also refuse before physics.
+- Compilation rejects a declared training horizon that provably cannot
+  yield an update from the cadence, time limit and replay geometry.
+  Intentional `--episodes 0` inspection is available. A short launch can
+  retain zero updates with a diagnosis. A positive budget too small
+  for one live vector tick reports `no_fitting_tick`. An uncut declared
+  horizon completed with zero updates fails training.
+- A live decision with no legal action halts before selection. An already
+  terminal world needs no new choice. A failed calculation such as
+  non-finite novelty or reward stops the run. Follow the
+  [private diagnostic](../config-schemas/run.md#diagnosing-a-failed-decision)
+  to the source, stack, actual operands, phase, world, actor, tick and
+  last safe save or its absence. A sampled operand must be the value used
+  at failure. Keep private state out of observations and public reports.
+- The [failure contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/run-failures/spec.md)
+  excludes the failed transition and uncommitted batch from accepted
+  replay, progress, results, saves and recordings. Resuming unchanged
+  from the prior boundary can reproduce the same defect.
 
 ### 2.8 Curriculum
 
-`StaticCurriculum` stays at stage 0. Each eligible world completion updates the
-selected [progress measure](../config-schemas/measures.md#measure-progress).
-Without a selection only outcome diagnostics advance. The clock keeps the previous
-value, signed improvement, running total and sample count per world. Static stages
-never emit a transition.
-
-> **Open question for John:** is staged progression still intended, or is the static completion
-> clock the design and "curriculum" just its name?
-
-> **Answered (12 Dec 2026, CHANGES.md q19 and q45):** staged progression is intended, as Curriculum as Code (CAC.md, the sixth pillar), which supersedes today's static completion clock; its advance reads a declared measure, not survival time.
+A selected [progress measure](../config-schemas/measures.md#measure-progress)
+feeds the completion clock and can guide adaptive curiosity. With a
+[practice plan](../config-schemas/practice.md) it also advances, holds or
+retreats one learner between declared stages. Without a plan the level has
+one stage. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
+the plan's VFS rules decide which retained examples the learner may use
+and how priorities and the reward scale respond. Each example keeps its
+original stage, payment and draws. [CAC](CAC.md) owns the design. Reward schedules and manual
+interventions have their own later requirements.
 
 ### 2.9 Evaluation and serving
 
-- **Evaluation.** Every level declares `evaluation` (seed distinct from the run seed, epsilon,
-  `policy_mode: greedy_eval | mc_dropout`, a reward metric, curiosity `fresh` or
-  `source_snapshot`, and a curiosity update policy). `scripts/evaluate_policy.py` loads a
-  checkpoint in `inference` mode, runs the network or a named baseline under the declared protocol
-  and writes a JSON report with per-term reward breakdown. `evaluation_hash` is stamped on
-  reports and does not gate resume. In 0.2.1, `policy-evaluation-v9`
-  names the winning terminal and outcome for each world, with optional
-  [declared measures](../config-schemas/measures.md) per world and batch episode. Capped episodes count as zero
-  on the success curve ([episode results](../config-schemas/evaluation.md#episode-results)).
-- **Held-out evaluation (q56).** Every level shares the pack's `evaluation_worlds`.
-  Each checkpoint or named baseline in `evaluation.baselines` starts fresh at episode
-  sequence 1. Source checkpoint validation still uses the training roster.
-- **The learning check.** *Landed since (#125):* `scripts/learning_check/` trains each level on
-  three seeds and evaluates it against a uniform-random and a wait-only policy (README "Learning
-  check"). `L0_0_minimal` beats both; `L0_5_dual_resource` and `L1_full_observability` tie the
-  wait-only policy, choosing WAIT for 98-99% of actions; the Low Energy Delirium contrast is
-  untested. Those results used extrinsic return on training worlds and predate the
-  held-out evaluation and measure declarations.
-- **Serving.** The live inference server (`demo/live_inference.py`) serves the latest verified
-  checkpoint to the viewer under the level's evaluation view, and replays recordings.
-- **Load modes** are explicit: `learned_fresh_episode`, `inference`, `cross_universe_transfer`
-  (`training/load_modes.py:11-17`). A checkpoint can be evaluated or served under `fresh`
-  curiosity on another device; resume and `source_snapshot` need the training device.
+The [evaluator](../config-schemas/evaluation.md) verifies a publication
+against its training roster and starts fresh on the pack's disjoint
+evaluation worlds at episode sequence one (q56). It runs the network
+with declared epsilon and greedy evaluation or Monte Carlo dropout,
+or a named uniform-legal or constant baseline. Each report identifies
+the effective protocol, events, stop, reason, duration, reward terms,
+measures, sample counts and exclusions.
+
+Curiosity can start fresh or from a training snapshot. A snapshot
+requires the training device and a source mapping for private providers.
+Any local updates remain in the evaluation session. A live viewer
+[projects a verified checkpoint](VISUALISATION.md) on training worlds.
+Actual training observation, recorded playback and held-out evaluation
+answer different questions. See the [0.2.1 study](../experiments/learning-0.2.1.md)
+for measured results and [comparisons](EXPERIMENTS.md#4-comparing-experiments)
+for the limits of repeated play and inherited experience.
 
 ### 2.10 Transfer
 
-`training/transfer.py` (`transfer_artifact`) carries trained weights to another level
-through `VectorizedPopulation.apply_artifact_transfer`. It is
-stricter than "same token schema and encoder": it refuses a `flat_mlp` encoder outright
-(`transfer.py:71-72`), and refuses unless source and target agree on the token type schema, the
-whole `brain_hash`, and every action head's meaning, which includes the drive hash,
-the intrinsic policy, its selected annealing measure and the target reward transform. *Landed since (#121, #124,
-00f971ec):* each level carries its own `brain_hash`, read per named level (`training/transfer.py:69-107`);
-learned slot identity carries by declaration key and traits by name, and anything the source
-lacks keeps the target's value. These checks run before
-`parameter_policy` is consulted, so `partial` cannot carry weights between levels whose drives or
-action sets differ.
+[Parameter transfer](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
+initialises a trainable recipient inside Hamlet. It is distinct from
+resuming a run, testing a publication and [exporting to a game](EXPORT.md).
+The [implementation](../../src/townlet/training/transfer.py) checks the
+source publication and both named levels before installation. Both
+require a token-set encoder, compatible token type schemas, matching
+`brain_hash` and matching action heads including reward meaning. A flat
+encoder is ineligible. The reward check includes drive, curiosity, target
+transform and, where used, shaping discount, clock period and adaptive
+progress measure.
 
 For an object action the source, checked predicate and named program define what
 the head selects. The level can change which groups offer that program, their
@@ -323,281 +284,404 @@ spelling that compiles to the same predicate keeps the head's meaning. Changing
 the source collection, a fixed slot, the predicate or the requested program
 requires a different head. Both transfer policies enforce this check.
 
-With schema 5 the brain hash includes `item_join`. The transfer report names
-added and removed groups, changes in a group's identity setting and changes
-in published trait membership, including effects. Changing a trait's
-carriers alone leaves its vector transferable. Changing the set of learned
-keys or trait parameters can make a type partial, which `strict_complete`
-refuses. See the
-[key definitions](../design/token-identity-v3.md#24-items-and-agents).
+Read the [plan before installation](../config-schemas/brain.md#read-the-plan-before-installation).
+It describes changed inputs, scales, permissions, visibility, bindings,
+clocks, actions, memory and learning settings. Doubling a normalisation
+maximum can halve the input for the same raw value. Without potential
+shaping a discount change can remove future credit while allowing reuse.
+Matching tensors do not establish equivalent decisions or learning.
+The functions attached to an action's movement are part of its head, so a
+changed move or a new cost after moving is refused as a different action.
+A function called anywhere else is reported at each expression that calls it.
+One reporting limitation is that an effect's `description` is compared with
+the rest of its declaration. A wording edit there appears in `meaning_changes`.
 
-The [training command](../../README.md#transfer-a-policy) accepts an explicit source
-publication and both policies. The runner applies the verified artifact at the new
-run's bootstrap boundary, before the initial checkpoint capture and output admission.
-It saves the transferred initial boundary and records the transfer report in
-the training log before the first episode.
-Subsequent launches use the receiver's own checkpoints for resume.
+- `strict_complete` requires complete parameter transfer. `partial`
+  allows compatible overlap only after the same identity and head checks.
+  Report loaded, dropped and newly initialised parameters and individual
+  keyed rows. Identity follows keys and traits follow names. A change
+  in trait carriers alone can preserve the learned vector.
+- [DemoRunner](../../src/townlet/demo/runner.py) (`_require_fresh_transfer_run`) requires a new
+  training run and saves the transferred initial boundary. The transfer report
+  in `metrics.db.transfer.json` is bound by digest to its checkpoints and
+  required for resume. [Standalone evaluation](../../src/townlet/demo/policy_evaluation.py)
+  can report the digest without loading the donor. Zero local updates
+  cannot establish that the starting model was untrained.
+- The [population operation](../../src/townlet/population/vectorized.py) (`apply_artifact_transfer`)
+  can also install parameters in a settled recipient. `fresh_target`
+  resets its replay, optimiser, scheduler, reward scaling, local update
+  count, rollout memory and curiosity learning. `retain_compatible`
+  keeps the recipient's compatible state. Both copy the staged parameters
+  to the online and target networks, clear gradients and preserve the
+  recipient's lifetime work, exploration cadence and ownership of random
+  streams. Neither copies donor learning history. The donor stays unchanged.
 
 ### 2.11 Telemetry
 
-Every batch episode publishes what training did (`training/telemetry.py`, #120): the learner
-update (loss, |TD|, Q, pre-clip gradient norm and clip fraction, learning rate, target copies),
-per-slot gradient and weight norms (`QNetwork.telemetry_groups()`), dueling streams, token-set
-diagnostics, LSTM reset norms, replay state, curiosity service and provider state, each drive
-term's episode sum and fire rate, and policy entropy. Values accumulate on the device with no
-host syncs, RNG draws or mode changes and are read once at publication. TensorBoard is the only
-sink; tags and step axes are in
-[TENSORBOARD_INTEGRATION.md](../manual/TENSORBOARD_INTEGRATION.md).
+[Training telemetry](../../src/townlet/training/telemetry.py) reports
+loss, TD error, Q values, gradient and weight norms, clipping, learning
+rate, target copies, replay, curiosity and drive contributions.
+[`policy_entropy`](RUNTIME.md#9-telemetry-metrics-and-recording) describes
+the spread of softmax scores across the full Q vocabulary. It ignores
+legality and exploration, so it can be high with just one legal action.
+Slot diagnostics include dueling streams, set encoders and LSTM
+resets. Read the [TensorBoard axes](../manual/TENSORBOARD_INTEGRATION.md)
+alongside the database's committed outcomes, launch receipts and any
+selected recordings. Aggregate diagnostics cannot reconstruct every
+decision.
 
 ### 2.12 Provenance
 
-`brain_hash` covers the selected network; `pack_brain_hash` is recorded separately when a level
-replaces the pack brain (*landed since (#124):* `brain_hash` is per level, and the pack-scope
-stamps `brain_hash` and `authored_brain_hash` are deleted, `universe/compiled.py:256`, 00f971ec;
-`pack_brain_hash` stays, `:369`); `learner_hash` covers how it learns; `run_hash` covers `run.identity`
-only; `level_hash` covers the authored level settings (`universe/families.py`). The
-resume gates are the families marked as gating resume in `universe/families.py`, enforced by
-`assert_checkpoint_identity` (`training/checkpoint_utils.py:598`); ask the code for the list
-rather than a count. `evaluation_hash` is recorded, not a gate.
-
----
+`brain_hash` belongs to the named level and covers the network and reward
+reference. [Inspection](../../src/townlet/universe/inspection.py) (`execution_summary`)
+shows whether the level inherits, replaces or supplies the brain.
+`pack_brain_hash` records the optional pack baseline. Its presence in a
+checkpoint cannot establish compatibility with the selected brain.
+`drive_hash` covers the reward program. `learner_hash` covers the learning
+rules, `run_hash` covers effective run identity and `level_hash` includes
+the selected progress measure and its definition. See the
+[registry](../../src/townlet/universe/families.py) and
+[checkpoint admission](../../src/townlet/training/checkpoint_utils.py)
+for the complete resume checks. Evaluation protocol and roster are
+recorded separately. A learner should never recover a different
+experiment merely because the network tensors fit.
 
 ## 3. Target: the brain pipeline (target, not built)
 
-The current design target, from `docs/vision.md` and README, is a **fixed pipeline**, not a
-free-form execution graph:
+Q9 keeps the sequence **perceive → remember → evaluate → filter → act**.
+The author can vary a component while holding the surrounding decision
+model fixed. An [authored policy](../../openspec/recovery/bac-review.md#a-non-ml-policy-is-a-complete-brain)
+can make the entire decision with ordinary primitives. It needs no
+artificial scores, gradients or optimiser. It can compete, supply
+demonstrations and serve as a baseline in its own right. Compile the
+same VFS controller for each role, checking that role's information
+rights, action vocabulary and random draws. A baseline still follows
+the evaluation protocol.
 
-**perceive → remember → evaluate → filter → act**
+Bind each model to the inputs and outputs it supports. An authored
+sensor can supply structured readings, images or both. A movement
+head can request a vector, intensity or duration when its learner and
+world support those controls. Check units, bounds, timing and any
+mapping to a menu. Preserve the request and actual outcome separately
+in training and [external handoff](EXPORT.md#authored-sensors-and-direct-controls).
 
-| Stage | Today | Target |
-| --- | --- | --- |
-| perceive | encoder over the compiled observation | unchanged |
-| remember | `memory: none | lstm` | unchanged |
-| evaluate | head: one value per action | unchanged |
-| filter | (nothing between the head and selection) | an **ordered list of declared action filters**: overrides and vetoes |
-| act | epsilon-greedy over the world's legal actions | unchanged, over the filtered set |
+### Evidence, beliefs and predictions
 
-**Action filters** are the brain's own constraints on top of the world's legality. UAC already
-decides which actions are legal (`when`/`available_when` produce the action mask); a filter
-narrows or overrides the brain's choice among legal actions: "never `WORK` when tiredness is
-above 0.9", "if health is below 0.2, `SLEEP`". Filters are declared, ordered and written in the
-same expression language, so a high-school student can give an agent a rule without Python.
+A worker remembers a signal, estimates that a job is still open and
+expects another worker to arrive first. The signal, estimate and forecast
+can each be wrong for a different reason. The design separates them.
 
-A **decision trace** records, per decision, what the head valued, which filters fired and what
-was chosen, so a run can be reviewed afterwards ("why did it do that?").
+| Choice for each brain | What an author can vary independently |
+| --- | --- |
+| [Evidence](../../openspec/recovery/bac-review.md#which-evidence-reaches-each-part-of-the-brain) | Give a component permitted observations, beliefs, both or neither. Use VFS to mask or transform all or part of an input. A learner can study a demonstration without giving its acting policy the teacher's view. |
+| [Beliefs](../../openspec/recovery/bac-review.md#what-does-the-worker-believe-is-happening-now) | Learn or author an estimate of the present, optionally with confidence, or omit the estimate. Keep the actual hidden value private. |
+| [Foresight](../../openspec/recovery/bac-review.md#configurable-foresight) | Vary depth and candidate count without retraining the decision model. Use a learned or authored world model, or turn explicit foresight off. |
+| [Predictions about others](../../openspec/recovery/bac-review.md#choosing-each-prediction-source) | Predict a next action and infer a goal independently. Each can be learned, authored or disabled. |
+| [Imagined experience](../../openspec/recovery/bac-review.md#learning-from-imagined-experience) | Choose a learned, authored or disabled training model separately from the model for play. Preserve the distinction between simulated alternatives and real outcomes. Choose how forecast confidence affects learning and play separately. |
+| [Goals](../../openspec/recovery/bac-review.md#choosing-a-goal-and-acting-on-it) | One brain can choose a new goal and act on it this tick. A cooperating brain first reads the instruction next tick (q41). |
 
-> **Proposal (not decided):** a filter is `{id, when: <expression>, then: veto [actions] |
-> force <action>}`, evaluated in order after the head and before selection; a forced action
-> must be legal or the filter is skipped (and traced). Open design points: whether the learner
-> trains on the filtered or the unfiltered choice, whether a veto applies to exploration draws
-> too, and whether a filter can read variables the agent cannot observe.
+Check the shape, meaning and valid range of each result at its recipient.
+Missing evidence, zero and an unknown signal may need distinct encodings.
+Reject identifiable mismatches before launch. A mismatch reached in play
+halts the run with the relevant state and stack. Q64–65 allow explicitly
+declared privileged inputs for training alone. No component can use them
+to bypass acting permissions.
+
+For a forecast, identify the predicting model and version, its permitted
+inputs, the predicted subject, horizon and candidate choice. Only the
+executed branch can supply an observed outcome for that decision. Keep
+imagined transitions identifiable through replay and mark which objectives
+may use them. Account for simulated steps and model calls separately from
+live decisions. Changing foresight depth changes that cost even with the
+same parameters.
+
+### Filters, choices and evidence of a decision
+
+The [world](UAC.md) offers legal actions. The brain can express preferences,
+overrides and [hard vetoes](../../openspec/recovery/bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
+over permitted inputs. A preference can influence the choice immediately.
+A reward penalty can influence subsequent learning. A hard veto excludes
+the choice even from exploration and forced actions. An author expresses
+exceptions in the condition itself. Filter order cannot defeat a veto.
+
+For example, one brain can refuse an extra shift when its observed
+fatigue exceeds its own limit. Another can take it in the same world.
+Putting the limit in the world's legality predicate would change the
+choices for both. Keep the world mask, the brain's exclusions and the
+executed choice distinguishable even during random exploration.
+
+An author may name [one default action](../../openspec/recovery/bac-review.md#an-author-specified-default-action).
+Resolve it at compile time. Check its legality and vetoes when needed.
+If a required decision still cannot be made, halt and identify the world
+mask, rules, relevant state and any failed default. Never invent a wait
+or a teaching transition. Distinguish an empty world mask from a brain
+vetoing the last legal action.
+
+**[Successor values](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value).**
+A constrained learner values only choices legal in the successor
+and permitted by the policy being valued. Apply its VFS vetoes before
+the target maximum in vanilla DQN or the online selection in Double
+DQN. An author may declare a separate objective over all world-legal
+choices. Its estimate cannot override acting restrictions. Preserve the
+successor evidence and applicable rule version for each objective.
+
+A [decision trace](../../openspec/recovery/bac-review.md#what-a-decision-trace-can-show)
+keeps permitted inputs, goals, scores where present, proposals, applied
+rules, selected action and world resolution distinguishable. A brain's
+optional account of its reason is separate evidence. Show disagreements
+and leave missing accounts absent. A high score alone proves no proposal.
+
+### Acting memory and training history
+
+Today an LSTM resets at the episode boundary. The [memory decisions](../../openspec/recovery/bac-review.md#what-happens-to-information-already-remembered)
+let the author separate four choices.
+
+1. **What is remembered.** Masking new observations, keeping, clearing
+   or transforming stored information and masking a particular reader's
+   view are independent operations. A remembered VFS value and learned
+   recurrent state can have different lifetimes.
+2. **Who keeps it.** Each copy can reset or retain compatible learned
+   memory across episodes. On [reassignment](../../openspec/recovery/bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers),
+   each persistent memory can stay with the agent, follow the individual
+   brain copy or clear. Verify permissions for the new reader. Record the
+   world, agent, copy, reassignment and outcome. Reusing a storage slot
+   grants no access. A hidden vector can still encode the old worker's
+   private reading after that input is masked. Check rights to the history
+   behind the vector before carrying it across the swap. Resume restores
+   the assignment. Fresh held-out play starts without training memories.
+3. **What the learner sees.** Select no earlier context, a window or
+   the full permitted history, including earlier episodes. Identify the
+   scored decisions separately. Each compatible component can start
+   from [recorded memory or reconstruction](../../openspec/recovery/bac-review.md#which-memory-should-the-learner-start-from)
+   with current parameters. Record the original producer and version.
+   Check that the required history exists.
+4. **How far learning reaches.** Choose backpropagation through none,
+   a span or all of the available earlier computation per trainable
+   component. A stored state alone provides no graph through its past.
+   A zero span still permits learning at the scored step. Context across
+   episodes neither extends return across a terminal nor substitutes a
+   reset frame for a capped successor.
+
+Warn at compilation when risks are known and before launch or resume
+with actual settings. Identify private information that could change
+hands, older memory versions and storage or recomputation costs.
+Honour valid expensive choices within declared budgets and technical
+limits. For a cross-episode window, establish how long the permitted
+frames, resets and producer versions survive replay eviction and recovery.
+Estimate storage and repeated unroll cost for the requested gradient span.
+If required context is unavailable, explain which examples or requested
+reconstruction cannot be used. Silently shortening a history changes the lesson.
 
 ### 3.1 Superseded: the three-layer cognitive-topology design
 
-An earlier design (August 2026, in documents since moved out of the public repo, commit
-a800da6ad) proposed three layers: a "cognitive topology" character sheet (faculties, personality
-dials, panic thresholds, compliance vetoes), an "agent architecture" module registry, and an
-"execution graph" think-loop DAG, with a cognitive hash over all three. None of it was built
-(`cognitive_topology`, `agent_architecture` and `execution_graph` have no hits in `src/` or
-`configs/`). `docs/vision.md` rejects the free-form execution graph in favour of the fixed
-pipeline above; the compliance vetoes survive as declared filters.
-
-> **Open question for John:** please confirm the three-layer cognitive-topology design is
-> retired in favour of the fixed pipeline, and say whether the filter pipeline is meant for
-> 0.2.0 or later.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q9):** The three-layer cognitive-topology design is retired in favour of the fixed pipeline; the filter pipeline comes after 0.2.0.
-
----
+Q9 retires the earlier cognitive topology, module registry and free-form
+execution graph. The [recovered component choices](../../openspec/recovery/recovery-scope.md#agents-and-brains)
+describe experiments an author must be able to run within the fixed
+pipeline. Their declarations and efficient compilation remain design
+work.
 
 ## 4. Target: brains as declared, bindable things (target, not built)
 
-The agent model, instancing and the path from S1 to several agents per world are in `AGENTS.md`.
-Evolution and group fitness are in `EXPERIMENTS.md`. This section says what BAC must provide.
+[Agent bindings](AGENTS.md) answer who acts. BAC also needs to name
+whose experience teaches whom, which parameters can change and who
+owns the update.
 
 ### 4.1 What blocks it today
 
-- `brain` and `learner` are **singleton** families per level (`universe/families.py:340-346,
-  420`): a level cannot declare two brains.
-- The population holds one network pair, one learner and one replay buffer for every world.
-- S1: one agent per world, so "agents" today means "worlds".
-
-Binding does **not** have to wait for S1 to lift. Because each world holds one agent, several
-brains can already be scoped to different subsets of the world roster (brain A on worlds `w0`
-to `w3`, brain B on `w4` to `w7`) and compared under identical world physics. What waits for S1
-is brains whose agents *meet* in one world.
+The brain and learner families are singletons per level. Batched worlds
+currently each contain one actor. Two larger batches cannot make two
+workers compete for the same remaining resource. In the first shared
+world, change only the active count in a group with room for two,
+observe both workers, resolve simultaneous requests by an authored rule
+and keep another world independent.
 
 ### 4.2 What a brain declaration must carry to support binding
 
-Every item below must be declared or derivable from a declaration; none may be a hidden default.
-
-| Element | Why |
+| Declared or derived information | Why it matters |
 | --- | --- |
-| **Name and identity**: a brain id, and a `brain_hash` per brain | Bindings, checkpoints, telemetry and reports name brains; resume must gate each brain separately. |
-| **Learner**: its own `learner` or a named shared one | Two brains may differ only in network, only in learner, or both. |
-| **Replay ownership**: which buffer it writes and samples | A shared learner implies a shared buffer; separate learners imply separate buffers. |
-| **Transition sources**: whose transitions it learns from | Its own bound agents only, or also others' (learning from a rival's experience is a different experiment). |
-| **Behaviour policy**: epsilon schedule and draws per brain | Today's single epsilon is a batch-wide value. |
-| **Curiosity ownership** | Whether a `shared` predictor is shared within a brain or across brains. |
-| **Binding**: the agents it controls (§4.3) | The pairing itself. |
-| **Checkpoint and custody unit** | Weights, optimizer, replay and RNG streams per brain, so one brain can be evaluated, transferred or selected alone. |
-| **Telemetry and evaluation namespace** | Per-brain learner/brain/replay tags; per-brain evaluation and head-to-head reports. |
+| Brain, copy, trained components, rules, version and parameter ownership | Identify what is shared, independently copied, frozen or replaced, including shared encoders. |
+| Agent assignments, permitted inputs, memory and action meanings | Check each binding and reassignment against the observation, timing and action contract. |
+| Reward, objectives and learner | Give each trainable brain its own learner, discount and potential shaping (q4). An authored teacher or frozen opponent can act without learning. |
+| Replay ownership, permitted sources and teaching targets | Identify the examples eligible for each objective and those actually sampled. |
+| Behaviour, curiosity and random streams | Record exploration, private or shared predictors and ownership of each draw. |
+| Checkpoint, telemetry and evaluation identities | Restore the right component, memory, optimiser, replay and clocks. Attribute each result to the correct participant and model version. |
 
-Each bound brain must accept the level's observation and action space. Token-set brains read any
-level's `TokenSpec`; flat brains need the same `layout_hash`. If agent groups with different
-action sets arrive (`AGENTS.md`), a brain binds only to groups whose action space it was built for.
+#### Teaching sources and objectives
+
+A [student](../../openspec/recovery/bac-review.md#who-learns-from-whom-during-play)
+can learn from its own play, teachers and peers in the same match.
+Teaching can be one-way. For each source, identify the agent, brain copy
+or exact pairing **at collection**. Keep world, episode and decision.
+[Reassignment](../../openspec/recovery/bac-review.md#who-teaches-the-student-after-a-swap)
+never relabels saved examples. Recheck rights and any current eligibility
+condition before sampling. An eligible example weighted at zero can
+still be in the batch. A paused source can leave old examples available
+if the author permits them.
+
+If a teacher proposes work but waits after a veto, a student may imitate
+the [proposal, execution or both](../../openspec/recovery/bac-review.md#learning-from-a-corrected-choice)
+with independent weights. Reward and the observed successor belong only
+to waiting. A default without a proposal provides only an executed target.
+Combine imitation and learning from outcomes as declared. Preserve the
+source, ordering and compatible evidence in [saved lessons](CAC.md#7-changing-a-run-by-hand).
+
+#### Values at a learning update
+
+Use [VFS](VFS.md#experiment-values) with the inputs available at each
+use. Bind a [teaching weight](../../openspec/recovery/bac-review.md#weighting-an-example-when-it-is-reused)
+to each component and objective and evaluate it per example. A constant
+suffices. For example, give extra weight to predicting an exhausted
+teacher's choice while the student still predicts it poorly. Read fatigue
+from the saved decision, error from the student's **pre-update**
+prediction and lesson progress from the current learner. A draw owned
+by the original decision travels with it. A draw per update is a
+different declaration.
+
+Apply the weight **before** reducing the batch. Keep sample selection,
+replay importance correction, gradient permissions and the original
+payment independent. Record the inputs, effective weights and updates.
+The [reduction rule](../../openspec/recovery/bac-review.md#how-much-does-one-example-count)
+remains open. Averaging over eligible examples and dividing by the sum of
+their weights produce different gradients. Specify the denominator and
+what happens with no eligible examples or zero total weight.
+
+Two proposed extensions use different inputs. A training-only VFS
+transform could apply `tanh` to the delivered amount when forming the
+target without changing the ledger. A schedule could raise exploration
+after a measured stall. Declare the clock, evidence window and point of application.
+Keep the optimiser and numerical kernels responsible for executing
+the update. Any extension to delivery itself must preserve additional
+realised inputs for [rescoring](CAC.md#scheduled-reward-changes).
+Refuse a rescore that needs an unavailable operand. A changed reward
+can leave replay priorities, target values and running scaling statistics
+based on earlier payments. The author must specify the response in VFS.
+The fixed-reward [lesson example](CAC.md#two-tasks-in-one-run) supplies
+no rule for a new objective.
+
+#### Component reuse and update permissions
+
+An author can [combine compatible components](../../openspec/recovery/bac-review.md#combining-parts-from-separately-trained-brains)
+from separate trained brains, compare the combination before training,
+then train a copy jointly or selectively. Preserve the originals. Keep
+parameters shared with a frozen component fixed. Refuse a request for
+isolated training when that leaves no viable update.
+
+[Initialisation under a new reward](../../openspec/recovery/bac-review.md#what-can-a-new-learner-inherit-when-the-reward-changes)
+is a separate future operation. With the same observations and actions,
+reuse a compatible encoder and choose fresh or inherited action scores.
+Check the parameter structure and action meanings. Record the source
+and new reward and warn that inherited scores reflect the earlier reward.
+The policy-transfer checks in §2.10 still reject reward mismatch.
+
+Three permissions need [explicit author opt-in](../../openspec/recovery/bac-review.md#who-enables-a-primitive-inside-a-library),
+including when a starter or nested library uses them.
+
+- **Conditional freeze** protects parameters, mutable learning state,
+  optimiser history and step count while active. Zero teaching weight
+  alone can leave momentum or scheduled steps active. Acting memory
+  follows its own rules.
+- **Learning through a live teaching weight** allows a named objective
+  to train the components computing that differentiable weight. Ordinary
+  weighting treats the value as fixed. Recorded confidence alone carries
+  no gradient.
+- **Learning across brains** requires permission for each directed
+  connection from a named objective through a live calculation to a
+  receiving component. A path through a weight also needs the previous
+  permission. Only the receiving learner updates its parameters.
+  [A freeze takes precedence](../../openspec/recovery/bac-review.md#can-a-students-loss-train-a-separate-teacher)
+  over every training path.
 
 ### 4.3 Binding and scoping
 
-John's requirement: a brain can be scoped to **all**, **half**, **one** or a **random set** of
-the agents, and the user can **nominate agent/brain pairings explicitly**. Every agent must end
-with exactly one brain (or be declared brainless, which makes it an item-like group).
+[Agent selectors](AGENTS.md#4-binding-brains-to-agents-target-not-built)
+can bind a brain to all, half, one, an explicitly nominated set or a
+random set of agents. Q2 requires a seeded, recorded choice of per-run
+or per-episode random assignment. Keep the rule and effective seed
+with the realised assignments so a learner can identify each source.
 
-> **Proposal (not decided):** a `bindings` declaration per experiment, each entry one of
-> `all`, `fraction: 0.5`, `count: 1`, `random: {count: k, seed: s, draw: per_run | per_episode}`
-> or `agents: [w0, w3]` (explicit roster IDs today, agent instance IDs later), with the compiler
-> refusing overlaps and unbound agents. The resolved binding (which agent got which brain, and
-> for random sets the seed and draw) is recorded in the run identity and every lane outcome.
+Q43 allows a frozen opponent sampled uniformly from the last declared
+N checkpoints with a recorded draw. Specify which publications qualify,
+how to start with a short or empty pool and which opponents remain
+eligible after rewind. Restore the pool and draw position. Retaining
+access to a frozen policy need not duplicate its learner's replay.
+This draw is independent of [training candidate selection](EXPERIMENTS.md#selecting-a-save-and-running-a-study).
 
-> **Open question for John:** is a random brain set drawn once per run or redrawn per episode?
-> Either way it must be seeded and recorded. Per-episode redraws mix every brain's experience
-> across all worlds, which matters for per-world curiosity and per-world RNG streams.
+Q42 and q54 require an explicit sharing choice. Start with one shared
+brain and separate observations, actions and memories. Refuse unsupported
+separate networks until available. Then support separate networks,
+cooperating brains and finally rival brains inside an agent.
+[Separate ownership](../../openspec/recovery/bac-review.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
+can mean a learner per agent slot across worlds or one per instance
+within each world. Name the owner of each mutable parameter, optimiser
+state and replay buffer.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q2):** A random brain set is drawn by a required setting with no default, `per_run` or `per_episode`, and both are built. The draw is seeded and recorded either way. Per run is the easier one to compare.
+**[One accountable updater](OPEN_QUESTIONS.md#later-learning-choices).**
+Initially, each live trainable parameter set has one updating learner,
+including parameters shared by several components. Reject overlapping
+update ownership. Authors can use VFS to select examples, weight
+permitted contributions and control when learning occurs. Only the
+owner applies the update, subject to freezes and gradient permissions.
+Several copies can share initial weights and later diverge. Sharing
+inference alone gives a caller no update rights.
 
 ### 4.4 Cooperating and competing brains
 
-> **John's ruling (11 Dec 2026):** both stay on the list, and **cooperating brains come first**.
-> His order: one brain per agent; then several brains cooperating inside one agent; then several
-> brains competing inside one agent. Competing across agents also stays on the list.
-> John's examples: four brains each controlling one limb of a large robot (sharing one agent's
-> workload), and a specialist brain choosing a drink for a restaurant customer before another
-> brain pours it (exchanging information).
+- **Credit.** Each agent starts from its own reward row, with team terms
+  only by declaration (q3). Inside one agent, q40 supports a shared team
+  reward first, a reward per brain or a shared term plus individual terms.
+- **Cooperation.** Four controllers can each choose a limb movement on
+  the same tick. Named action heads are a proposal. Each arm may lift
+  an object alone when the agent lacks strength to lift both together.
+  Independent masks admit that impossible pair. Preserve joint validity
+  in selection, replay and successor valuation without silently
+  serialising the choices. Q41 delays
+  reading another brain's new instruction by one tick. There is no
+  second encoding of the world in the same decision.
+- **Signals.** Each brain can learn or author sending, interpretation
+  and recipient selection independently. The world determines eligible
+  recipients. Declare whether sending consumes the action or can accompany
+  another choice. [Delivery](../../openspec/recovery/bac-review.md#when-a-signal-arrives)
+  can be next tick, after a fixed delay or after a VFS-calculated delay.
+  Bind the recipient instance, delay unit, first readable tick and the
+  rule for departure or reassignment before delivery. A replacement
+  occupying the same slot gains no automatic right to the message.
+- **Rival proposals.** Q44 starts with fixed priority and allows an
+  arbiter brain. Each [arbiter](../../openspec/recovery/bac-review.md#can-a-learned-arbiter-see-the-current-proposals)
+  may see committed proposals if authorised or use earlier information
+  alone. It chooses whom to follow. Proposers cannot revise, reobserve
+  the world or take another action. Legality and vetoes still apply.
+  Losing brains learn off-policy from the executed action. Preserve
+  who proposed it, which vetoes applied and whose evidence each learner
+  may use. An explicit imitation objective can separately teach proposals.
 
-The binding and communication proposals are in `AGENTS.md` §4.1: brains bound to an agent's
-**action heads** as well as to whole agents, and communication as a variable one brain writes and
-another reads, under access control. What they need from BAC:
-
-- **A head per brain, not per agent.** Today's head scores one flat action set (§2.2). A brain
-  bound to one action head scores only that head's actions, with that head's legal-action mask,
-  and the replay record holds one action per head.
-- **A declared reward source per brain.** Cooperating brains either all optimise one shared team
-  reward or each its own declared reward, and the learner must know which. This is the credit
-  assignment question.
-- **Inputs from other brains as ordinary observations.** A brain that reads another brain's
-  choice reads it as an exposed variable in its observation; BAC adds no message input.
-
-> **Open question for John:** credit assignment across cooperating brains. When the drink is
-> wrong, which brain learns from it: every brain from one shared team reward, each brain from its
-> own declared reward, or a shared term plus each brain's own? Independent DQN learners on a
-> shared reward is the simplest that today's learner supports; apportioning blame between brains
-> needs a learner beyond DQN (for example a centralised critic).
-
-> **John's ruling (12 Dec 2026, CHANGES.md q40):** Both are allowed, each declared: one shared team reward, a declared reward per brain, or a shared term plus each brain's own. The shared team reward is built first; the drink example works with it on today's DQN learner.
-
-**Competing inside one agent** (third in John's order) needs an arbitration rule on a head when
-several brains propose for it. The proposal (`AGENTS.md` §4.1) puts arbitration in the filter
-stage of the target pipeline (§3), between the heads and selection, with the decision trace
-recording which brain won.
-
-> **Open question for John:** what arbitrates between brains competing inside one agent (fixed
-> priority, highest value, vote, or an arbiter brain), and do the losing brains learn from the
-> action taken or from their own proposal?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q44):** An arbiter brain is the general case, but fixed priority is built first. Losing brains learn off-policy from the action that was executed, not from their own proposal.
-
-> **John's ruling (11 Dec 2026):** in the first step, "one brain per agent" is either a shared
-> network that each agent runs on its own inputs (parameter sharing, as today's single brain
-> already is) or a separate network per agent, and **the user picks**. It is a required user-tier
-> setting with no default (`AGENTS.md` §4.1). Both are required options; John's case for shared
-> is self-play. For BAC, `separate` makes every element of §4.2
-> (identity, learner, replay, behaviour policy, checkpoint unit, telemetry namespace) exist once
-> per agent instance rather than once per brain declaration.
-
-> **Note (triage of the Gemini review, 11 Dec 2026):** "once per agent instance" needs pinning down. Read literally across a batch of
-> W independent worlds with M agents each, it is W × M networks, optimisers and replays. The
-> reading that fits the batch-of-worlds design is **once per agent slot** (M owners), each batched
-> across the W worlds, ideally as stacked parameters rather than a Python loop over slots. Proposal
-> only; RUNTIME.md §13.2 and §13.5 would follow whichever reading John picks.
-
-> **John's ruling (11 Dec 2026):** step B's first cut ships the shared network only, with
-> `per_agent` still required and `separate` refused as not built yet. Separate networks per agent
-> stay a required option and are the next deliverable after that cut (AGENTS.md §5).
-
-> **Proposal, decided by q43 (below):** for self-play, a binding may name a **frozen checkpoint** instead of
-> a live learner: an opponent drawn from a declared pool of the brain's earlier versions. A frozen
-> brain needs identity and a checkpoint unit (§4.2) but no learner, replay or behaviour-policy
-> exploration of its own, and evaluation and serving modes (§2.9) already load a brain without
-> training it. How the pool is declared and sampled is open (`AGENTS.md` §7).
-
-> **John's ruling (12 Dec 2026, CHANGES.md q43):** Yes: a binding may name a frozen opponent drawn from a pool of the brain's last N checkpoints, with N declared, sampled uniformly by a seeded draw and recorded in the run identity.
-
-Competing brains across agents, below, stay on the list after cooperation.
-
-> **Open question for John:** does each brain optimise only its own agents' reward? The
-> alternative is a brain trained on a shared or group reward. In a shared world (after S1) the
-> answer decides whether brains are competitors or a team.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q3):** Each agent's reward is computed from its own row; team terms only where declared.
-
-> **Open question for John:** shared or separate learners? A shared learner with separate
-> networks is unusual; the practical options are "one learner per brain" (independent) or "one
-> brain bound to many agents" (parameter sharing, which is what today's single brain already is).
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q4):** One learner per brain, each with its own γ; potential shaping evaluated per brain.
-
-The drive is per level, and the learner's `gamma` is bound into the drive's potential-shaping
-terms. Two brains with different `gamma` therefore need per-brain shaping, or a rule that brains
-sharing a level share `gamma`.
+The [successor rule](#filters-choices-and-evidence-of-a-decision) applies
+to entire permitted combinations. How the compiler represents simultaneous
+choices and joint constraints while preserving a reused model's interface
+remains open.
 
 ### 4.5 Evolution belongs in the box
 
-Users never write Python, so any genetic or evolutionary manipulation of brains has to be a
-built-in, declared primitive. `population/base.py:4-5` promises "Pareto frontier tracking" and
-"genetic reproduction"; nothing implements either. The operator set (selection, mutation,
-elitism) and group fitness are designed in `EXPERIMENTS.md`. BAC's part is to make a brain a
-unit that can be copied, perturbed, scored and replaced: identity per brain, checkpoint per
-brain, and a stable parameter naming that mutation and crossover can address.
-
-> **Proposal (not decided; q21 rules that evolution's fitness is a declared measure):** separate
-> the **training signal** (each agent's reward, which the learner optimises) from the **selection signal** (a declared group measure such as "average
-> health of every living agent", which evolution uses to rank brains). A brain can then learn
-> from its own reward while being selected on group fitness.
-
----
+[Selection and mutation](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
+follow per-brain learners. BAC must identify each brain and parameter
+that may be copied, frozen, scored, perturbed or replaced. The author
+defines selection and [inheritance](OPEN_QUESTIONS.md#later-product-scope)
+in VFS, specifying what happens to parameters, target network, optimiser,
+replay, memory and progress. Check compatibility and continuing access
+for every inherited component. Copying a network grants no access to a
+parent's private lessons. CAC may schedule the generation boundary.
 
 ## 5. The bridge: token observations
 
-The observation is a compact, fixed-capacity serialisation of typed tokens. `TokenSetEncoder`
-expands one type at a time with its compiled static context, applies the selected row encoder,
-and pools the set with the declared `mean` or `attention` aggregator. The encoder's observation
-contract does not depend on memory or head. The
-[token observation design](../design/2026-08-22-token-observation-representation-design.md)
-describes the type system, `TokenSpec`, visibility filtering, network input and the transfer
-contract.
-
-Two consequences for BAC:
-
-1. **Exposure is explicit.** An agent observes only variables exposed to it (`exposed_to`), so
-   what a brain may perceive is declared in the world, not in the brain.
-2. **Structure makes architecture worth declaring.** With typed tokens, an attention or
-   set-based brain is a genuinely different mind from a flat MLP, and one token-set brain can be
-   trained on one world and carried to another that shares the token type schema.
-
----
+The [compiled token contract](VFS.md) supplies presence, payload, masks,
+layout and identity. An agent needs permission to read exposed state.
+A brain can further restrict its components' inputs. Shared token types
+enable reuse of row projections. Check all of §2.10 before treating a
+policy as transferable. A [viewer](VISUALISATION.md) can help inspect
+these choices without becoming a policy input.
 
 ## 6. References
 
-- **Schemas**: [brain](../config-schemas/brain.md), [learner](../config-schemas/learner.md),
-  [run](../config-schemas/run.md), [evaluation](../config-schemas/evaluation.md),
-  [learner](../config-schemas/learner.md#curiosity) (intrinsic), [declarations](../config-schemas/declarations.md).
-- **Source**: `config/brain_config.py`, `config/learner_config.py`, `agent/networks.py`,
-  `agent/network_factory.py`, `training/dqn_learner.py`, `training/q_targets.py`,
-  `population/vectorized.py` (`_select_eligible` at :1847), `exploration/action_selection.py`,
-  `training/telemetry.py`, `training/transfer.py`.
-- **Provenance**: `universe/compiled.py`, `universe/families.py`,
-  `training/checkpoint_utils.py` (`assert_checkpoint_identity`).
-- **Companion documents**: `AGENTS.md` (agent model, binding, S1 path), `EXPERIMENTS.md`
-  (measures, done, group reductions, settings tiers, evolution), `RUNTIME.md` (population,
-  training loop, RNG and checkpoint custody), `HLD.md`, `UAC.md`, `VFS.md`, `STRATA.md`.
-- **Direction**: `docs/vision.md`; status: README §Observation and brain and §Intended, not built.
+- [Current brain settings](../config-schemas/brain.md) and [learner settings](../config-schemas/learner.md)
+- [Brain decisions and worked experiments](../../openspec/recovery/bac-review.md)
+- [Training and execution decisions](../../openspec/recovery/execution-review.md)
+- [Policy transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)

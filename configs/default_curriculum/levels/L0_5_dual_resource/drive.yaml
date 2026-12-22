@@ -1,19 +1,26 @@
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   # Fix side of "Low Energy Delirium". Differs from L0_0 only in the three
   # lesson knobs: the extrinsic term, an intrinsic weight that is zero below
   # 0.2 energy (the energy-crisis suppression), and base_weight.
   extrinsic:
   - id: alive
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.01 + 0.5 * energy + 0.5 * health'
   - id: energy_lethal_min_pay
     kind: terminal
+    weight: "1.0"
     terminal: energy_lethal_min
     when: "true"
     value: "0.0"
   - id: health_lethal_min_pay
     kind: terminal
+    weight: "1.0"
     terminal: health_lethal_min
     when: "true"
     value: "0.0"

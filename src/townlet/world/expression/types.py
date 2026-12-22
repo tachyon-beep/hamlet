@@ -4,6 +4,7 @@ from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 
 Numeric = frozenset({"int", "float"})
+VectorTypes = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf"})
 
 
 def is_int64_literal(value: object) -> bool:
@@ -28,6 +29,10 @@ class VectorWidthError(TypeCheckError):
     code = "EXPRESSION-VECTOR-WIDTH"
 
 
+class VectorOperatorError(TypeCheckError):
+    code = "EXPRESSION-VECTOR-OPERATOR"
+
+
 class IndexRangeError(TypeCheckError):
     code = "EXPRESSION-INDEX-RANGE"
 
@@ -41,6 +46,22 @@ def static_vector_width(kind: str) -> int | None:
     return None
 
 
+def element_type(kind: str) -> str:
+    """The type of one element: a number is its own, an integer vector holds ints, any other vector or tensor floats."""
+    if kind in VectorTypes:
+        return "int" if kind.endswith("i") else "float"
+    if kind.startswith("tensor"):
+        return "float"
+    return kind
+
+
+def vector_type(width: int | None, element: str) -> str:
+    """The type of a vector of int or float elements. Widths 2 and 3 have their own names."""
+    if width in (2, 3):
+        return f"vec{width}{element[0]}"
+    return f"vecN{element[0]}"
+
+
 def common_width(name: str, left: int | None, right: int | None) -> int | None:
     """Vector branches and pairwise geometry require equal known widths."""
     if left is None or right is None:
@@ -51,9 +72,10 @@ def common_width(name: str, left: int | None, right: int | None) -> int | None:
 
 
 def branch_type(left: str, right: str) -> str | None:
-    """Unify matching types, numeric pairs, or a batch-row reference with a legal integer branch.
+    """Unify matching types, numeric pairs, vectors of one element type, or a batch-row reference with a legal integer branch.
 
-    The type checker proves the integer's world locality from the branch expression.
+    The type checker proves the integer's world locality from the branch expression, and that two
+    differently named vectors have one known width.
     """
     if left == right:
         return left
@@ -63,7 +85,42 @@ def branch_type(left: str, right: str) -> str | None:
         return left
     if right in BATCH_ROW_REFERENCE_TYPES and left == "int":
         return right
+    if left in VectorTypes and right in VectorTypes and element_type(left) == element_type(right):
+        a, b = static_vector_width(left), static_vector_width(right)
+        if a is None or b is None:
+            return vector_type(a or b, element_type(left))
     return None
+
+
+def numeric_pair_hint(left: str, right: str) -> str:
+    """How to make an int and a float agree where a refusal needs one type. Empty for any other pair."""
+    if {left, right} == Numeric:
+        return ". Multiply the int by 1.0 to make it a float"
+    return ""
+
+
+def _vector_binary_type(op: OperatorType, left: str, right: str) -> str:
+    """Vector arithmetic: each element follows the number rule. The checker proves that the widths agree."""
+    vectors = [kind for kind in (left, right) if kind in VectorTypes]
+    if len(vectors) == 2:
+        if op not in {OperatorType.ADD, OperatorType.SUB}:
+            raise VectorOperatorError(
+                f"Operator {op.value} does not combine two vectors, got {left} and {right}: it could mean one result per element or "
+                "one number. Use a number on one side, or work on elements read with gather(v, i)"
+            )
+    elif op in {OperatorType.ADD, OperatorType.SUB}:
+        raise VectorOperatorError(
+            f"Operator {op.value} needs a vector on both sides, got {left} and {right}. "
+            "Write the number once per element, such as vector(x, x)"
+        )
+    elif op != OperatorType.MUL and not (op == OperatorType.DIV and left in VectorTypes):
+        raise VectorOperatorError(
+            f"Operator {op.value} is not defined for {left} and {right}. "
+            "A vector can be multiplied by a number on either side or divided by a number"
+        )
+    # A fixed type names the width that a vecN operand must share.
+    width = next((known for known in map(static_vector_width, vectors) if known is not None), None)
+    return vector_type(width, binary_type(op, element_type(left), element_type(right)))
 
 
 def binary_type(op: OperatorType, left_type: str, right_type: str) -> str:
@@ -80,6 +137,9 @@ def binary_type(op: OperatorType, left_type: str, right_type: str) -> str:
         OperatorType.MOD,
         OperatorType.POW,
     }:
+        operands = {left_type, right_type}
+        if operands & VectorTypes and operands <= VectorTypes | Numeric:
+            return _vector_binary_type(op, left_type, right_type)
         if not is_numeric(left_type) or not is_numeric(right_type):
             raise TypeCheckError(
                 f"Arithmetic operator {op.value} requires numeric operands, got incompatible types {left_type} and {right_type}"
@@ -139,8 +199,8 @@ def unary_type(op: OperatorType, operand_type: str) -> str:
         return t in ("int", "float")
 
     if op == OperatorType.SUB:  # Negation
-        if not is_numeric(operand_type):
-            raise TypeCheckError(f"Unary negation requires scalar operand, got {operand_type}")
+        if not is_numeric(operand_type) and operand_type not in VectorTypes:
+            raise TypeCheckError(f"Unary negation requires scalar or vector operand, got {operand_type}")
         # Type cast for mypy - operand_type is str from visitor
         return str(operand_type)
 
@@ -163,7 +223,7 @@ def if_type(condition: str, left: str, right: str) -> str:
         raise TypeCheckError(f"If condition must be bool, got {condition}")
     unified = branch_type(left, right)
     if left == "str" or right == "str" or unified is None or (left != right and {left, right} <= {"int", "float"}):
-        raise TypeCheckError(f"If branches must have same type. Got {left} (true) and {right} (false)")
+        raise TypeCheckError(f"If branches must have same type. Got {left} (true) and {right} (false){numeric_pair_hint(left, right)}")
     return unified
 
 

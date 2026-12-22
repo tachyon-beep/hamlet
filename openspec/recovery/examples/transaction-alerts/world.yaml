@@ -1,0 +1,111 @@
+experiment:
+  version: "1.0"
+  experiment_name: transaction_alerts
+  metadata: {name: Transaction alerts, description: "When is a synthetic bank transaction worth an immediate alert?"}
+
+stratum:
+  substrate: {type: aspatial, aspatial: {}}
+  temporal_support: disabled
+affordances: {version: "1.0", traits: {}, affordances: []}
+variables: {version: "1.0", traits: {}, declarations: []}
+
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: amount
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 60.0
+          bounds: [0.0, 100.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+        - id: fatigue
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 1.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+        - id: handled_amount
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 100.0]
+          readable_by: [engine]
+          writable_by: [engine]
+          exposed_to: []
+        - id: alerted
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 1.0]
+          readable_by: [engine]
+          writable_by: [engine]
+          exposed_to: []
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: ALERT
+      description: Interrupt the account holder now
+      when: "true"
+      source_affordance: null
+      commands: []
+      writes:
+        - {variable_id: alerted, expression: "1.0", composition: overwrite,
+           phase: after_interactions, condition: null, priority: 0, clamp: null, telemetry_label: alert}
+        - {variable_id: fatigue, expression: "0.25", composition: additive_delta,
+           phase: after_interactions, condition: null, priority: 0, clamp: null, telemetry_label: interrupt}
+    - name: SILENT
+      description: Leave this transaction in the statement without an alert
+      when: "true"
+      source_affordance: null
+      commands: []
+      writes:
+        - {variable_id: alerted, expression: "0.0", composition: overwrite,
+           phase: after_interactions, condition: null, priority: 0, clamp: null, telemetry_label: silent}
+        - {variable_id: fatigue, expression: "-0.25", composition: additive_delta,
+           phase: after_interactions, condition: null, priority: 0, clamp: null, telemetry_label: recover}
+
+rules:
+  version: "1.0"
+  rules:
+    - id: next_transaction
+      priority: null
+      phase: after_effects
+      condition: null
+      # Both writes read the same snapshot. Pay for the transaction the agent saw.
+      writes:
+        - {variable_id: handled_amount, expression: "amount", composition: overwrite,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
+        - {variable_id: amount, expression: "uniform(0.0, 100.0)", composition: overwrite,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}

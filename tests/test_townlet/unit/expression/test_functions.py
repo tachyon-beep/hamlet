@@ -332,3 +332,23 @@ def test_float32_times_beyond_int64_wrap_exactly_even_when_the_day_is_not_repres
     context = expression_context(Frame(times.numel(), ()), bars={}, vfs=inputs, temporal={}, device=torch.device(device), day_length=period)
     result = Evaluator(context.frame, context).settled(ExpressionParser().parse("time_in_window(t, start, end)"))
     assert result.tolist() == [True] * times.numel()
+
+
+@pytest.mark.parametrize("op", ["==", "!=", "<", ">", "<=", ">="])
+def test_integer_clock_comparison_preserves_adjacent_ticks_on_either_side(op):
+    import operator
+
+    compare = {"==": operator.eq, "!=": operator.ne, "<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge}[op]
+    ticks = [-(2**63), -(2**53) + 1, -1, 0, 1, 2**24 + 1, 2**53 + 1, 2**63 - 1]
+    thresholds = [-(2**64), -(2**53), -0.25, 0.0, 0.75, 2**24, 2**53, 2**63]
+    readings = {"t": torch.tensor(ticks), "edge": torch.tensor(thresholds, dtype=torch.float32)}
+    assert _eval_expr(f"t {op} edge", readings).tolist() == [compare(t, v) for t, v in zip(ticks, thresholds, strict=True)]
+    assert _eval_expr(f"edge {op} t", readings).tolist() == [compare(v, t) for t, v in zip(ticks, thresholds, strict=True)]
+
+
+def test_integer_clock_reduces_before_converting_a_fractional_phase():
+    ticks = [2**24 + 1, 2**53 + 1, 2**63 - 1]
+    readings = {"t": torch.tensor(ticks)}
+    assert _eval_expr("t % 2.0", readings).tolist() == [1.0, 1.0, 1.0]
+    assert _eval_expr("phase_cos(t, 2.0)", readings).tolist() == pytest.approx([-1.0] * 3)
+    assert _eval_expr("phase_cos(t, 2)", readings).tolist() == pytest.approx([-1.0] * 3)

@@ -1,4 +1,5 @@
 terminals:
+  stops: [out_of_fuel, breached]
   conditions:
-  - {id: out_of_fuel, when: fuel <= 0.0, outcome: failure}
-  - {id: breached, when: hull <= 0.0, outcome: failure}
+  - {id: out_of_fuel, when: fuel <= 0.0}
+  - {id: breached, when: hull <= 0.0}

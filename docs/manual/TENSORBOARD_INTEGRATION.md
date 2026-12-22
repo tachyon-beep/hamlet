@@ -30,17 +30,48 @@ Point `--logdir` at a parent directory, for example `runs/`, to compare several 
 
 | Tag | Meaning |
 |---|---|
-| `<agent>/Episode/Survival_Time` | Steps survived in the episode |
-| `<agent>/Episode/Terminal` | Winning terminal id and declared outcome, only when a terminal fires |
-| `<agent>/Episode/Success` | 1 for success, 0 for failure or a time cap. Budget and shutdown cuts leave a gap. See [episode results](../config-schemas/evaluation.md#episode-results). |
+| `<agent>/Episode/Live_Transitions` | Steps taken including the final action |
+| `<agent>/Episode/Terminal` | Selected terminal ID, only for an authored stop |
+| `<agent>/Episode/Completion_Reason` | Closure reason for the recorded lane |
+| `Measures/<name>` | Numeric result of a [declared measure](../config-schemas/measures.md). Read the sample count and exclusions in `Owned/Batch`. |
 | `<agent>/Episode/Total_Reward` | Delivered reward for the episode |
-| `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
+| `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Adjustment_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
 | `<agent>/Episode/Intrinsic_Ratio` | Share of the reward that came from the intrinsic term |
 | `<agent>/Episode/Policy_Entropy` | Softmax entropy of the policy's Q at the lane's last eligible step |
 | `<agent>/Curriculum/Stage` | Curriculum stage |
 | `<agent>/Exploration/Epsilon`, `<agent>/Exploration/Intrinsic_Weight` | Exploration schedule and the effective intrinsic weight |
+| `<agent>/Affordances/<name>` | Effort: successful interaction ticks at the affordance. Absent if there were none. |
+| `<agent>/Interruptions/<name>`, `<agent>/Completions/<name>` | Attempts that stopped unfinished, and interactions that finished. Written with a zero where the affordance was used, and absent where it was not. |
+| `<agent>/CustomActions/<name>` | Times the lane chose the custom action |
 | `Batch/Vector_Ticks`, `Batch/Live_Agent_Transitions` | Environment steps per batch and the live transitions they produced |
 | `Owned/*` | Per-world episode and learner records, including TD error and terminal status |
+
+### Effort, interruptions and completions
+
+The trainer counts these three from each resolved decision, separately for every world and
+affordance. Two attempts of two ticks each at a three-tick job, both abandoned, are four ticks, two
+interruptions and no completion. One decision can interrupt one affordance and complete another. An
+attempt still open when the episode ends is neither. The counts do not depend on recording.
+
+The console summary prints them for lane 0, whose world it names:
+
+```text
+Affordances:    world w0 | Job: 7 ticks, 2 interrupted, 1 completed
+```
+
+The metrics database's `affordance_visits` table answers a different question. It holds, for lane 0
+only, how often one successful interaction tick followed another, a repeat at the same affordance
+included.
+
+Older output has no completion evidence for affordances that take several ticks:
+
+- An event file without `Completions/*` still gives effort through `Affordances/*`.
+- An older console summary printed `Job: 4 (1)`. The first number is effort. The number in brackets
+  is that effort divided by the duration, which counts abandoned work as completed. Ignore it.
+- For an `instant` affordance every successful tick is a completion, so its effort is its completion
+  count.
+- For a `multi_tick` affordance, effort divided by the duration and rounded down is only an upper
+  bound on completions. The record cannot give the exact completions or any interruptions.
 
 ### BAC telemetry, one value per batch episode
 
@@ -68,7 +99,7 @@ The x-axis differs by family:
 | `Brain/Dueling/Value_Mean`, `Advantage_Spread_Mean` | Dueling head only: the value stream, and the mean absolute centred advantage |
 | `Brain/Token/Pooled_Norm`, `Online_Target_Cosine`, `Presence_Flips_Mean` | Token-set encoder only, on the episode's last learner batch |
 | `Brain/LSTM/Hidden_Norm_At_Reset_Mean` | Recurrent brains: rollout memory norm when a lane resets |
-| `Replay/Size`, `Occupancy`, `Sampleable`, `Ready`, `Episodes` | The replay at the episode's last training tick |
+| `Replay/Size`, `Occupancy`, `Eligible`, `Sampleable`, `Ready`, `Episodes` | The replay at the episode's last training tick. `Eligible` counts the transitions that the practice plan's `eligible` rule admits |
 | `Replay/Beta`, `Max_Priority`, `Priority_Mean` | Prioritized replay state |
 | `Replay/Weight_Mean`, `Weight_Min`, `Sampled_Draw_Ratio_Mean` | Prioritized replay: importance weights, and draw probability relative to a uniform draw |
 | `Drive/Extrinsic/<term id>`, `Drive/Shaping/<term id>` | Each authored term's episode sum, averaged over the lanes that took a step |
@@ -80,7 +111,7 @@ The x-axis differs by family:
 | `Curiosity/Predictor_Loss_Mean` | Mean predictor loss over the updates this process ran |
 | `Curiosity/ICM/Inverse_Loss_Mean`, `Forward_Loss_Mean` | ICM only: the unweighted parts of its objective |
 | `Curiosity/RND/Novelty_RMS` | RND normalizer (root mean square of novelty) |
-| `Curiosity/Adaptive/Gate_Open_Frac`, `Window_Fill_Frac`, `Survival_Mean`, `Survival_Variance_Mean` | Adaptive RND annealing gate on the committed survival history |
+| `Curiosity/Adaptive/Gate_Open_Frac`, `Window_Fill_Frac`, `Measure_Mean`, `Measure_Variance_Mean` | Adaptive RND annealing gate on the committed directed measure samples |
 | `Curiosity/Count/Table_Size`, `Evictions_Count` | Count-based provider table |
 
 Under `per_world` curiosity the `Curiosity/RND`, `Adaptive` and `Count` readings are means over

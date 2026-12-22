@@ -66,6 +66,7 @@ def current_captured_replay():
         next_observations=observations + 0.25,
         dones=torch.tensor([False, True]),
         next_action_masks=torch.tensor([[True, False], [False, False]]),
+        collected_stage=0,
     )
     return replay.serialize()
 
@@ -235,7 +236,7 @@ class Rig:
     def begin(self, batch):
         if self.release is None:
             self.release = self.env.install_boundary_release(self.authority.bootstrap())
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.env.validate_episode_reservation(reservation)
         reset = self.env.reset(reservation=reservation)
         self.accepted, self.observation = reset.accepted, reset.observation
@@ -301,7 +302,6 @@ class Rig:
                 outcome=EpisodeCompletion(
                     agent_idx=index,
                     terminal=None,
-                    terminal_outcome=None,
                     reason="budget",
                     survival_time=int(self.env.step_counts[index]),
                     final_observation=self.observation[index],
@@ -313,6 +313,7 @@ class Rig:
                 reward_extrinsic=float(index + 1),
                 reward_intrinsic=0.0,
                 reward_shaping=0.0,
+                reward_adjustment=0.0,
                 reward_composition=0.0,
                 policy_entropy=0.5,
                 progress_measure="episode_length",

@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -44,7 +45,7 @@ def _run(root: Path, pack: Path, max_episodes: int, *, checkpoints: str | Path =
 
 
 def _episodes(metrics: Path) -> list[int]:
-    with sqlite3.connect(metrics) as connection:
+    with closing(sqlite3.connect(metrics)) as connection:
         return [row[0] for row in connection.execute("select distinct episode_id from episodes order by episode_id")]
 
 

@@ -5,8 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from townlet.vfs.collections import MAX_COLLECTION_SIZE as MAX_COLLECTION_SIZE
-
 CollectionResolver = Callable[..., list[int]]
 
 
@@ -38,12 +36,12 @@ def register_collection_resolver(name: str, resolver: CollectionResolver) -> Non
 def resolve_collection(
     collection_type: str,
     context: Any,
-    max_count: int = MAX_COLLECTION_SIZE,
+    max_count: int | None = None,
     **kwargs: Any,
 ) -> list[int]:
     """Resolve collection to list of indices."""
 
-    if max_count <= 0:
+    if max_count is not None and max_count <= 0:
         raise ValueError("max_count must be positive")
 
     resolver = COLLECTION_RESOLVERS.get(collection_type)
@@ -51,6 +49,6 @@ def resolve_collection(
         raise ValueError(f"Unknown collection type: {collection_type}")
 
     indices = resolver(context=context, **kwargs)
-    if len(indices) > max_count:
+    if max_count is not None and len(indices) > max_count:
         raise RuntimeError(f"for_each collection size {len(indices)} exceeds cap {max_count}")
     return indices

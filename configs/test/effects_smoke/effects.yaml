@@ -1,5 +1,10 @@
 effects:
   version: "1.0"
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   traits: {}
 
   effect_definitions:
@@ -9,6 +14,7 @@ effects:
       duration: 20
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
 
       on_spawn: []
 
@@ -25,6 +31,7 @@ effects:
       duration: 1
       reapply_policy: stack
       observable: true
+      subject_disclosure: null
 
       on_spawn:
         - modify: health
@@ -41,6 +48,7 @@ effects:
       duration: 20
       reapply_policy: merge
       observable: true
+      subject_disclosure: null
 
       on_spawn: []
 
@@ -57,6 +65,7 @@ effects:
       duration: 15
       reapply_policy: replace
       observable: true
+      subject_disclosure: null
 
       on_spawn: []
       on_tick: []

@@ -1,6 +1,9 @@
 # Meters fixture: Aspatial, so PREMIUM and BASIC share the agent's place. PREMIUM is declared first and costs 0.75 money: with less, its gate fails and BASIC (free, pays money) resolves on the same INTERACT.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: energy}
-  - {id: energy_lethal_min_pay, kind: terminal, terminal: energy_lethal_min, when: "true", value: "0.0"}
+  - {id: alive, kind: step, eligibility: continuing, weight: "1.0", when: 'true', value: energy}
+  - {id: energy_lethal_min_pay, kind: terminal, weight: "1.0", terminal: energy_lethal_min, when: "true", value: "0.0"}
   shaping: []

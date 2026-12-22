@@ -7,6 +7,7 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.delayed_ticks import tick_with_delays
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
@@ -36,6 +37,7 @@ def _global(effect_id: str, bar: str, *, on_interrupt: list[CommandNode]) -> Com
         duration=50,
         reapply_policy="replace",
         observable=False,
+        subject_disclosure=None,
         on_spawn=[_delayed_set(bar)],
         on_tick=[],
         on_despawn=[],
@@ -43,7 +45,7 @@ def _global(effect_id: str, bar: str, *, on_interrupt: list[CommandNode]) -> Com
     )
 
 
-def _manager(*, interrupt: bool) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
+def _manager(*, interrupt: bool, pending: int = 10_000) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
     noop = [command_compiler(SCHEMA).compile_command(CommandNode(type=CommandType.MODIFY, path="b", value_expr="b"))]
     on_interrupt = noop if interrupt else []
     catalog = EffectCatalog(
@@ -53,20 +55,19 @@ def _manager(*, interrupt: bool) -> tuple[EffectManager, VariableRegistry, dict[
     manager = EffectManager(
         catalog=catalog,
         command_executor=CommandExecutor(),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits(max_pending_per_world=pending)),
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
     )
     store, bars = meter_registry({"a": torch.zeros(2), "b": torch.zeros(2)})
     return manager, store, bars
 
 
-def test_delayed_capacity_is_per_world_even_for_global_effects(monkeypatch):
-    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 1)
-    manager, store, bars = _manager(interrupt=False)
+def test_delayed_capacity_is_per_world_even_for_global_effects():
+    manager, store, bars = _manager(interrupt=False, pending=1)
     first = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
     peer = manager.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
     assert [entry.effect_instance for entry in manager.scheduler.pending[2]] == [first.instance_id, peer.instance_id]
-    with pytest.raises(RuntimeError, match="exceed cap"):
+    with pytest.raises(RuntimeError, match="max_pending_per_world"):
         manager.scheduler.schedule([], 5, scope="agent", entity_id=0, world=0)
     for step in range(3):
         tick_with_delays(manager, vfs_registry=store, current_step=step)

@@ -20,12 +20,14 @@ import torch
 
 from townlet.config.exploration_policy import ExplorationRuntime, ResolvedExplorationPolicy, build_exploration
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.run_config import RecordingConfig
-from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration
+from townlet.config.run_config import MAX_RUN_COUNT, RecordingConfig
+from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration, canonical_hash
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.completion import CompletionCurriculum
 from townlet.curriculum.factory import build_curriculum
+from townlet.curriculum.practice_state import PracticeDecision, PracticeState
 from townlet.demo import sink_truncation
+from townlet.demo.attempts import new_attempt_id
 from townlet.demo.database import (
     CheckpointFrontier,
     DemoDatabase,
@@ -52,9 +54,12 @@ from townlet.demo.run_identity import (
     transfer_report_path,
 )
 from townlet.demo.run_lock import run_writer_lock
+from townlet.demo.training_feed import FeedRequest, TrainingFeed, discard_feed
 from townlet.determinism import seed_all
 from townlet.device import process_device
-from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition
+from townlet.environment.action_mask_builder import NoLegalActionError
+from townlet.environment.interaction import interaction_record
+from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition, reward_inputs_for_lane
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
 from townlet.exploration.curiosity_checkpoint import initial_receipt_state, require_device_profile
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
@@ -63,6 +68,9 @@ from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, T
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
 from townlet.recording.receipts import RecordingDrainError
+from townlet.substrate.base import MoveRequestError
+from townlet.training.accounting import StopReason, TrainingResult, WorkBoundary, checkpoint_description, delta, record_budget_cut
+from townlet.training.candidate import CandidateDecision, CandidateState, Weights, candidate_rule_hash
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DeclaredHorizonVerdict,
@@ -102,10 +110,26 @@ from townlet.training.load_modes import (
     select_rewind_checkpoint,
 )
 from townlet.training.native_rng import NativeRNGState
-from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
+from townlet.training.opportunity import TrainingOpportunity, forced_by_bounds, training_opportunity
+from townlet.training.replay_buffer import CapturedRows
+from townlet.training.telemetry import (
+    DriveTelemetry,
+    EpisodeScalars,
+    EpisodeTelemetry,
+    InteractionTelemetry,
+    OfferCounts,
+    episode_scalars,
+)
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
+from townlet.training.transfer import describe_changes
+from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compilers.terminals import event_record
 from townlet.universe.dto.token_spec import degraded_lines
+from townlet.universe.error_codes import DiagnosticSeverity
+from townlet.universe.inspection import execution_lines, execution_summary
+from townlet.universe.storage import learner_storage, require_storage, world_storage
+from townlet.world.expression.domain import ExpressionDomainError
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +160,17 @@ class _EpisodePrefix:
     telemetry: EpisodeTelemetry
     # The runner's per-term drive sums over this prefix's ticks (immutable).
     drive: DriveTelemetry
+    # Every world's resolved, interrupted and completed decisions over this prefix's ticks (immutable).
+    interactions: InteractionTelemetry
+
+
+@dataclass(frozen=True)
+class _OpenAttempt:
+    """The attempt being played, until its batch is accepted or withdrawn."""
+
+    attempt_id: str
+    batch_episode: int
+    entry_ticks: int
 
 
 def _raise_with_secondary_failure(primary: BaseException, secondary: BaseException) -> NoReturn:
@@ -292,6 +327,7 @@ class DemoRunner:
         rewind_to_sequence: int | None = None,
         transfer: PolicyTransfer | None = None,
         max_environment_steps: int | None = None,
+        training_feed: FeedRequest | None = None,
     ):
         """Initialize demo runner.
 
@@ -305,17 +341,19 @@ class DemoRunner:
             transfer: Install a donor policy before the initial boundary of a new run.
             max_environment_steps: Optional summed-live-agent transition budget.
                 A vector step is taken only when every currently live lane fits.
+            training_feed: Write a bounded feed of one world's decisions for viewers (``townlet.demo.training_feed``).
+                Training is the same with and without it.
         """
         # Resolve and validate before allocating runtime files/logger resources.
-        if max_episodes is not None and (type(max_episodes) is not int or max_episodes < 0):
-            raise ValueError("max_episodes must be a non-negative integer or None")
+        if max_episodes is not None and (type(max_episodes) is not int or not 0 <= max_episodes <= MAX_RUN_COUNT):
+            raise ValueError(f"max_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
         self.resolved_launch = resolve_launch(Path(config_dir), level_name=level_name)
         self.config_dir = self.resolved_launch.root
         self.level_name = self.resolved_launch.level_name
         self.compiled: CompiledUniverse = self.resolved_launch.compiled
-        self.level = self.compiled.get_level(self.level_name)
+        self._level = self.compiled.get_level(self.level_name)
         # What the level declares. `select_run_seed` replaces `compiled` and `level` with the launch view.
-        self.declared_run = self.level.run.identity
+        self.declared_run = self._level.run.identity
         self.run_config_origin = self.resolved_launch.declaration_origins[f"levels/{self.level_name}/run"]
         overrides = {}
         if max_episodes is not None:
@@ -324,16 +362,28 @@ class DemoRunner:
         self.db_path = Path(db_path)
         self.checkpoint_dir = Path(checkpoint_dir)
         self._resume_checkpoint: CheckpointRef | None = None
+        self._published_checkpoint: CheckpointRef | None = None
+        self._starting = ClockLedger()
+        self._published = self._captured = WorkBoundary(self._starting, 0, 0, None)
+        self._interruptions = 0
+        self._initial_budget_cuts = 0
+        self._opportunity: TrainingOpportunity | None = None
+        self._result: TrainingResult | None = None
         self._run_lock_held = False
         if rewind_to_sequence is not None:
             check_checkpoint_sequence(rewind_to_sequence)
         self.rewind_to_sequence = rewind_to_sequence
+        if training_feed is not None and training_feed.world_id not in self.world_roster.world_ids:
+            raise ValueError(
+                f"This run has no world {training_feed.world_id!r} to follow. Its worlds are {', '.join(self.world_roster.world_ids)}."
+            )
+        self._feed_request = training_feed
+        self._feed: TrainingFeed | None = None
         self.transfer = transfer
+        self._transfer_report_digest: str | None = None
         self._require_fresh_transfer_run()
-        if max_environment_steps is not None and (
-            not isinstance(max_environment_steps, int) or isinstance(max_environment_steps, bool) or max_environment_steps <= 0
-        ):
-            raise ValueError("max_environment_steps must be a positive integer or None")
+        if max_environment_steps is not None and (type(max_environment_steps) is not int or not 0 < max_environment_steps <= MAX_RUN_COUNT):
+            raise ValueError(f"max_environment_steps must be a positive integer or None (at most {MAX_RUN_COUNT})")
         self.max_environment_steps = max_environment_steps
         self.completed_live_agent_steps = 0
         self.environment_step_budget_shortfall = 0
@@ -348,17 +398,24 @@ class DemoRunner:
         self._terminal_status: str | None = None
         self._repair_terminal_event = False
         self._declared_horizon_verdict: DeclaredHorizonVerdict = {"status": "pending"}
+        #: Where the learner stands in its practice plan, None on a level without one.
+        self._practice: PracticeState | None = None
+        if self._level.practice_program is not None:
+            self._practice = PracticeState.initial(self._level.practice_program)
+        self._candidates = CandidateState.initial(candidate_rule_hash(self._level))
         self._last_owned_batch_episode: int | None = None
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
         self._final_checkpoint_episode: int | None = None
         self._last_episode_scalars: EpisodeScalars | None = None
+        # The last published batch episode's offer counts, one mapping per lane.
+        self._last_offer_counts: tuple[dict[str, OfferCounts], ...] = ()
 
         self.training_run: TrainingRun
         self.on_outputs_preflight: Callable[[], None] | None = None
         self.on_outputs_admitted: Callable[[], None] | None = None
 
-        self.max_episodes = self.level.run.identity.episodes if max_episodes is None else max_episodes
+        self.max_episodes = self._level.run.identity.episodes if max_episodes is None else max_episodes
 
         self.current_episode = 0
 
@@ -366,11 +423,12 @@ class DemoRunner:
         self.env: VectorizedHamletEnv | None = None
         self.population: VectorizedPopulation | None = None
         self.curriculum: CurriculumManager | None = None
-        self._last_native_checkpoint: dict[str, Any] | None = None
+        self._retained_boundary: dict[str, Any] | None = None
         self.exploration: ExplorationRuntime | None = None
         self.boundary_work: dict[str, Any] = {}
         self._completing_episode = False
         self._pending_completion: int | None = None
+        self._open_attempt: _OpenAttempt | None = None
         self.episode_termination: tuple[LaneEnding, ...] = ()
         self.recorder = None  # Episode recorder (initialized if recording enabled)
         self._recording_output: Path | None = None
@@ -379,6 +437,11 @@ class DemoRunner:
         # Shutdown flag; run() owns the process signal handlers only while it runs.
         self.should_shutdown = False
         self._previous_signal_handlers: dict[int, Any] = {}
+
+    @property
+    def level(self) -> CompiledUniverse.LevelMetadata:
+        """Inspect the selected launch without handing out the training loop's bound level."""
+        return self.compiled.get_level(self.level_name)
 
     def select_run_seed(self, seed: int) -> None:
         """Train this launch on an explicit seed in place of the level's declared one.
@@ -392,7 +455,7 @@ class DemoRunner:
             if "seed" in self.launch_overrides or self._run_lock_held or self.env is not None or self._closed:
                 raise RuntimeError("A run seed is selected once, before the run starts")
             self.compiled = self.compiled.with_run_seed(self.level_name, seed)
-            self.level = self.compiled.get_level(self.level_name)
+            self._level = self.compiled.get_level(self.level_name)
             self.launch_overrides = MappingProxyType({**self.launch_overrides, "seed": seed})
 
     def _launch_overrides_record(self) -> str:
@@ -402,7 +465,7 @@ class DemoRunner:
             declared=self.declared_run,
             seed_override=overrides["seed"],
             episodes_override=overrides["max_episodes"],
-            seed=self.level.run.identity.seed,
+            seed=self._level.run.identity.seed,
             episodes=self.max_episodes,
         )
 
@@ -410,7 +473,7 @@ class DemoRunner:
         """A run keeps the seed it started on: refuse a launch that selects another."""
         refusal = recorded_seed_refusal(
             checkpoint,
-            selected=self.level.run.identity.seed,
+            selected=self._level.run.identity.seed,
             declared=self.declared_run.seed,
             overridden="seed" in self.launch_overrides,
         )
@@ -423,7 +486,7 @@ class DemoRunner:
     @property
     def world_roster(self) -> WorldRosterDeclaration:
         """Use the selected level's training identities for every output and restore."""
-        return self.level.run.identity.world_roster
+        return self._level.run.identity.world_roster
 
     @property
     def _checkpoint_namespace(self) -> Path:
@@ -479,7 +542,7 @@ class DemoRunner:
 
     def _sink_envelope(self) -> dict[str, Any]:
         """Stamp which sink settings the admitted launch used."""
-        envelope = self.level.run.envelope
+        envelope = self._level.run.envelope
         recording = envelope.recording
         return {
             "recording": None if recording is None else recording.model_dump(),
@@ -621,6 +684,15 @@ class DemoRunner:
     def _open_training_outputs(self) -> None:
         """Start writing new events only if training will proceed."""
         self.tb_logger = TensorBoardLogger(log_dir=self._event_directory, flush_every=10, segment=self._committed_checkpoint_sequence or 0)
+        discard_feed(self.db_path)
+        if self._feed_request is not None:
+            self._feed = TrainingFeed(
+                self.db_path,
+                run_id=self.training_run.run_id,
+                level=self.level_name,
+                world_ids=self.world_roster.world_ids,
+                request=self._feed_request,
+            )
         if self.on_outputs_admitted is not None:
             self.on_outputs_admitted()
 
@@ -660,6 +732,8 @@ class DemoRunner:
         """Close the owned outputs in order and replay their terminal result."""
         with self._lifecycle_lock:
             if not self._closed:
+                if self._feed is not None:
+                    self._feed.close()
                 self._drain_recording()
                 errors: list[BaseException] = []
                 if self._drain_error is not None:
@@ -669,6 +743,8 @@ class DemoRunner:
                         self.tb_logger.close()
                     except BaseException as error:
                         errors.append(error)
+                if self._terminal_status is not None and self._opportunity is not None:
+                    self._settle_result(self._terminal_status)
                 if hasattr(self, "db"):
                     try:
                         status = self._terminal_status
@@ -679,6 +755,8 @@ class DemoRunner:
                                 status = "failed"
                             elif self._drain_interrupt is not None and status != "failed":
                                 status = "interrupted"
+                            if self._result is not None:
+                                self.db.stage_training_receipt(self._settle_result)
                             self.db.close_training(status=status)
                     except BaseException as error:
                         errors.append(error)
@@ -693,6 +771,8 @@ class DemoRunner:
                     if self._cleanup_error is not None:
                         self._drain_interrupt.__cause__ = self._cleanup_error
                     self._cleanup_error = self._drain_interrupt
+                if self._result is not None:
+                    logger.info("Training receipt %s", json.dumps(self.result.to_dict(), sort_keys=True))
                 self._closed = True
             if self._cleanup_error is not None:
                 raise self._cleanup_error
@@ -803,13 +883,12 @@ class DemoRunner:
                     event.world_id,
                     event.outcome.reason,
                     event.outcome.terminal,
-                    event.outcome.terminal_outcome,
                     event.outcome.survival_time,
                 )
                 for event in events
             )
-            measurements = measure_episode(self.level, env, endings)
-            validate_progress(self.level, measurements, events)
+            measurements = measure_episode(self._level, env, endings)
+            validate_progress(self._level, measurements, events)
             curriculum_prepared = curriculum.prepare_episode_outcomes(events)
             with env.episode_close_preflight(), runtime.completion_preflight():
                 bank_prepared = runtime.prepare_completion(
@@ -826,7 +905,7 @@ class DemoRunner:
                     participated_world_ids=participants,
                     dispositions=bank_prepared.prepared_receipt,
                 )
-                behaviour = self.level.learner.behaviour
+                behaviour = self._level.learner.behaviour
                 work = {
                     "batch_episode": batch,
                     "completion_content": content,
@@ -928,7 +1007,7 @@ class DemoRunner:
             work["stage"] = "judge_declared_horizon"
         if work["stage"] == "judge_declared_horizon":
             # Judge this boundary once, before capturing it, even if the launch requests more episodes.
-            declared = self.level.run.identity.episodes
+            declared = self._level.run.identity.episodes
             ledger = population.clock_ledger
             if ledger.completed_batch_episodes == declared:
                 if any(event.outcome.reason == "budget" for event in events):
@@ -943,11 +1022,137 @@ class DemoRunner:
                             f"{population.zero_update_diagnosis()}. Declared at {self.run_config_origin}."
                         ),
                     }
+            work["stage"] = "candidate"
+        # Score the practice that just finished before choosing the next one. One save then holds the batch and both answers.
+        if work["stage"] == "candidate":
+            self._select_candidate(work)
+            work["stage"] = "practice"
+        if work["stage"] == "practice":
+            self._advance_practice(work)
             work["stage"] = "capture"
         if work["stage"] == "capture":
             self._capture_native_boundary()
             if work["stage"] != "completed":
                 raise RuntimeError("Runner boundary capture remains pending")
+
+    def _select_candidate(self, work: dict[str, Any]) -> None:
+        """Compare this batch's score with the kept model's. A retry installs the first answer again."""
+        program, population = self._level.candidate_program, self.population
+        if program is None:
+            return
+        assert population is not None
+        if "candidate" not in work:
+            reading = next(row for row in work["measurements"].readings if row.name == program.measure)
+            score: float | None = None
+            if reading.samples:
+                score = float(reading.value)
+
+            def capture() -> Weights:
+                return {name: value.detach().to("cpu", copy=True) for name, value in population.q_network.state_dict().items()}
+
+            work["candidate"] = self._candidates.accept(
+                program,
+                batch_episode=work["batch_episode"],
+                stage=population.practice_stage,
+                score=score,
+                samples=reading.samples,
+                optimizer_updates=population.clock_ledger.optimizer_updates,
+                capture=capture,
+            )
+            failure = work["candidate"][1].failure
+            if failure is not None:
+                logger.warning("The candidate rule failed at batch %d, so the kept model stays: %s", work["batch_episode"], failure)
+        self._candidates = work["candidate"][0]
+
+    def _advance_practice(self, work: dict[str, Any]) -> None:
+        """Add this batch's evidence and install the stage the next batch practises. A retry repeats neither."""
+        program, population = self._level.practice_program, self.population
+        if program is None:
+            return
+        assert population is not None and self._practice is not None
+        if "practice" not in work:
+            samples = tuple(event.progress_value for event in work["events"])
+            work["practice"] = self._practice.accept(program, batch_episode=work["batch_episode"], samples=samples)
+        state: PracticeState = work["practice"][0]
+        previous, active = population.practice_stage, state.stage
+        if active != previous:
+
+            def remap(priority: torch.Tensor, collected_stage: torch.Tensor, max_priority: float) -> torch.Tensor:
+                return program.remap_priorities(priority, collected_stage, max_priority=max_priority, active_stage=active)
+
+            keep_reward_scale: bool | None = None
+            if program.kept_scales is not None:
+                keep_reward_scale = program.keeps_reward_scale(previous, active)
+            population.apply_practice_change(
+                active_stage=active,
+                eligible=program.eligible_stages(active),
+                priority_rule=None if program.priority_rule is None else remap,
+                keep_reward_scale=keep_reward_scale,
+            )
+        self._practice = state
+
+    def _install_practice(self) -> None:
+        """Give the learner the stage this launch starts from."""
+        if self._practice is not None:
+            assert self.population is not None and self._level.practice_program is not None
+            stage = self._practice.stage
+            self.population.restore_practice(active_stage=stage, eligible=self._level.practice_program.eligible_stages(stage))
+
+    def _practice_record(self, decision: PracticeDecision) -> dict[str, Any]:
+        """The decision as the author can read it: what was practised, the evidence, the rule and what comes next."""
+        program = self._level.practice_program
+        assert program is not None
+        outcome, rule = "hold", None
+        if decision.transition is not None:
+            outcome = "changed"
+            rule = {"order": decision.transition.order, "when": decision.transition.when, "location": decision.transition.location}
+        elif not decision.samples_added:
+            outcome = "no_samples"
+        return {
+            "learner": self.level_name,
+            "stage": program.stage_names[decision.stage],
+            "next_stage": program.stage_names[decision.next_stage],
+            "outcome": outcome,
+            "rule": rule,
+            "measure": self._level.settings.progress_measure,
+            "samples_added": decision.samples_added,
+            "window_count": decision.window_count,
+            "window_sum": decision.window_sum,
+            "batches_at_stage": decision.batches_at_stage,
+            "samples_at_stage": decision.samples_at_stage,
+        }
+
+    def _candidate_record(self, state: CandidateState, decision: CandidateDecision) -> dict[str, Any]:
+        """What this batch meant for the kept models. The scores come from episodes the learner trained on."""
+        program = self._level.candidate_program
+        assert program is not None
+
+        def stage_name(stage: int) -> str | None:
+            practice = self._level.practice_program
+            return None if practice is None else practice.stage_names[stage]
+
+        return {
+            "learner": self.level_name,
+            "evidence": "in_sample",
+            "measure": program.measure,
+            "stage": stage_name(decision.stage),
+            "score": decision.score,
+            "samples": decision.samples,
+            "outcome": decision.outcome,
+            "failure": decision.failure,
+            "held": [{**entry.summary(), "stage": stage_name(entry.stage)} for entry in state.held],
+        }
+
+    @property
+    def _last_native_checkpoint(self) -> dict[str, Any] | None:
+        """Materialize the owned replay once at first inspection or publication."""
+        checkpoint = self._retained_boundary
+        if checkpoint is not None:
+            population = checkpoint["population_state"]
+            captured = population["replay_buffer"]
+            if isinstance(captured, CapturedRows):
+                population["replay_buffer"] = captured.materialize()
+        return checkpoint
 
     def _capture_native_component_data(self, *, kind: str) -> dict[str, Any]:
         """Own boundary data before attestation; this alone grants no ENV authority.
@@ -968,7 +1173,7 @@ class DemoRunner:
             mode = "initial"
         else:
             mode = "completed_boundary"
-        population_state = population.capture_native_checkpoint_data(mode=mode)
+        population_state = population.capture_native_checkpoint_data(mode=mode, defer_rows=kind == "COMPLETED")
         curriculum_state = copy.deepcopy(curriculum.checkpoint_state())
         curriculum.validate_checkpoint_state(curriculum_state)
         persistent = copy.deepcopy(env.vfs_registry.persistent_state())
@@ -985,6 +1190,9 @@ class DemoRunner:
             "epsilon": population._get_current_epsilon_value(),
             "completed_live_agent_steps": self.completed_live_agent_steps,
             "declared_horizon_verdict": dict(self._declared_horizon_verdict),
+            "practice_state": None if self._practice is None else self._practice.to_state(),
+            "candidate_state": self._candidates.to_state(),
+            "transfer_report_digest": self._transfer_report_digest,
         }
 
     def _capture_native_boundary(self) -> None:
@@ -997,6 +1205,16 @@ class DemoRunner:
         else:
             kind = "COMPLETED"
         components = self._capture_native_component_data(kind=kind)
+        cuts = self._captured.budget_cuts
+        cut_digest = self._captured.budget_cut_digest
+        if components["episode"] > self._captured.clocks.completed_batch_episodes and any(
+            event.outcome.reason == "budget" for event in self.boundary_work["events"]
+        ):
+            assert self.max_environment_steps is not None
+            cuts += 1
+            cut_digest = record_budget_cut(cut_digest, batch_episode=components["episode"] - 1, requested_budget=self.max_environment_steps)
+        captured = WorkBoundary(population.clock_ledger, population.replay_buffer.retained_transitions, cuts, cut_digest)
+        components["training_evidence"] = self._reading(captured, "boundary", None).evidence()
         initial = None
         if kind == "INITIAL":
             native = components["population_state"]
@@ -1032,7 +1250,7 @@ class DemoRunner:
             **components,
             "vfs_random_state": copy.deepcopy(world["vfs_random_context"]),
             "native_boundary": {"kind": kind, "world_state": world, "rng_state": self.native_rng.capture()},
-            "run_identity": self.level.run.identity.model_dump(),
+            "run_identity": self._level.run.identity.model_dump(),
             "sink_envelope": {
                 **self._sink_envelope(),
                 "recording_root": None if self._recording_locator is None else self._recording_locator.as_posix(),
@@ -1042,7 +1260,7 @@ class DemoRunner:
         # Unconditional. The old `if universe is not None:` skip meant a
         # checkpoint could be written with ZERO provenance keys, making every guard vacuous.
         attach_universe_metadata(checkpoint, self.compiled, self.level_name)
-        attach_binding_degradations(checkpoint, self.level)
+        attach_binding_degradations(checkpoint, self._level)
         self._stamp_capture(checkpoint)
         validate_demo_checkpoint_payload(checkpoint)
         validate_demo_checkpoint_runtime_fields(
@@ -1051,10 +1269,12 @@ class DemoRunner:
         )
 
         validate_demo_native_boundary(checkpoint, cuda_devices=self.native_cuda_devices)
-        self._last_native_checkpoint = checkpoint
+        self._captured = captured
+        self._retained_boundary = checkpoint
         if self.boundary_work.get("stage") == "capture":
             self.boundary_work["stage"] = "completed"
             self._pending_completion = None
+            self._commit_episode_to_sinks()
 
     def _stamp_capture(self, checkpoint: dict[str, Any]) -> None:
         stamp_checkpoint_boundary(
@@ -1082,17 +1302,33 @@ class DemoRunner:
         if self.recorder is not None and not self._recorder_drained:
             self.recorder.flush_completed_episodes()
         self.tb_logger.close_segment()
+        if self._declared_horizon_verdict["status"] == "failed" or (
+            save_reason == "final"
+            and (self.should_shutdown or self.environment_step_budget_reached or self.current_episode >= self.max_episodes)
+        ):
+            status = resolve_training_status(
+                failed=self._declared_horizon_verdict["status"] == "failed",
+                should_shutdown=self.should_shutdown,
+                budget_reached=self.environment_step_budget_reached,
+                episodes_reached=self.current_episode >= self.max_episodes,
+            )
+            evidence = self._reading(self._captured, self._stop_reason(status, self._captured), None).evidence()
+            checkpoint = dict(checkpoint, training_evidence=evidence)
         published = publish_next_checkpoint(self.checkpoint_dir, checkpoint, run_id=self.training_run.run_id, save_reason=save_reason)
+        self._published = self._captured
+        self._published_checkpoint = published
         self._committed_checkpoint_sequence = published.sequence
         if save_reason == "final":
             self._final_checkpoint_episode = published.next_episode
         self.db.set_checkpoint_frontier(sequence=published.sequence, next_episode=published.next_episode)
+        if self._feed is not None:
+            self._feed.retain()
         self.tb_logger.begin_segment(published.sequence)
         logger.info("Checkpoint saved: %s", published.path)
         return published
 
     def _curiosity_descriptor(self, policy: ResolvedExplorationPolicy) -> WorldCuriosityDescriptor:
-        level = self.level
+        level = self._level
         return WorldCuriosityDescriptor.from_policy(
             policy,
             world_ids=self.world_roster.world_ids,
@@ -1112,7 +1348,7 @@ class DemoRunner:
             latest = self._resume_checkpoint
         else:
             latest = select_latest_checkpoint(self.checkpoint_dir.absolute(), run_id=self.training_run.run_id)
-        require_transfer_checkpoint(self.db_path, run_id=self.training_run.run_id, has_checkpoint=latest is not None)
+        transfer_digest = require_transfer_checkpoint(self.db_path, run_id=self.training_run.run_id, has_checkpoint=latest is not None)
         if latest is None:
             logger.info("No checkpoints found, starting a new training run")
             return None
@@ -1123,6 +1359,8 @@ class DemoRunner:
         observed, checkpoint = load_checkpoint_publication(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
         if observed != latest:
             raise ValueError(f"Checkpoint changed before restore: {latest.path}")
+        if checkpoint["transfer_report_digest"] != transfer_digest:
+            raise ValueError("Missing or mismatched transfer report for the receiving checkpoint")
         self._require_recorded_seed(checkpoint)
         try:
             saved = WorldCuriosityDescriptor.from_dict(checkpoint["population_state"]["exploration_state"]["bank"]["descriptor"])
@@ -1157,6 +1395,16 @@ class DemoRunner:
             )
         validate_demo_native_boundary(checkpoint, cuda_devices=self.native_cuda_devices)
         validate_demo_continuation_fields(checkpoint)
+        practice: PracticeState | None = None
+        if self._level.practice_program is not None:
+            practice = PracticeState.from_state(
+                self._level.practice_program, checkpoint["practice_state"], completed_batches=checkpoint["episode"]
+            )
+        candidates = CandidateState.from_state(
+            checkpoint["candidate_state"],
+            completed_batches=checkpoint["episode"],
+            optimizer_updates=checkpoint["population_state"]["clock_ledger"]["optimizer_updates"],
+        ).continued_under(candidate_rule_hash(self._level))
         self.boundary_release = _restore_training_boundary(
             checkpoint,
             population=population,
@@ -1170,15 +1418,185 @@ class DemoRunner:
         self.current_episode = latest.next_episode
         self.completed_live_agent_steps = completed_live_agent_steps
         self._declared_horizon_verdict = checkpoint["declared_horizon_verdict"]
+        self._practice, self._candidates = practice, candidates
+        self._install_practice()
+        self._transfer_report_digest = transfer_digest
         if self.max_environment_steps is not None:
             self.environment_step_budget_shortfall = self.max_environment_steps - completed_live_agent_steps
             self.environment_step_budget_reached = completed_live_agent_steps == self.max_environment_steps
 
         self._committed_checkpoint_sequence = latest.sequence
         self._stamp_capture(checkpoint)
-        self._last_native_checkpoint = checkpoint
+        self._retained_boundary = checkpoint
         logger.info(f"Resumed from episode {self.current_episode}")
         return self.current_episode
+
+    @property
+    def result(self) -> TrainingResult:
+        """The last launch, including a failed attempt once it reached an admitted boundary."""
+        if self._result is None:
+            raise RuntimeError("This runner has no settled launch result")
+        return self._result
+
+    def _remaining_opportunity(self) -> None:
+        """Apply launch limits after accepting the actual restore and before mutating any outputs."""
+        assert self.population is not None
+        self._starting = self.population.clock_ledger
+        if self._resume_checkpoint is not None:
+            assert self._last_native_checkpoint is not None
+            self._published_checkpoint = self._resume_checkpoint
+            self._published = self._captured = WorkBoundary.from_checkpoint(self._last_native_checkpoint)
+            self._interruptions = self._last_native_checkpoint["training_evidence"]["interruptions"]
+            self._initial_budget_cuts = self._published.budget_cuts
+        level = self._level
+        limit = level.settings.episode.time_limit
+        bounds = {
+            v.id: v.bounds for v in self.compiled.declared_variables.declarations if v.scope in ("agent", "global") and v.bounds is not None
+        }
+        stops = level.terminal_program
+        for index in stops.stops:
+            if forced_by_bounds(stops.entries[index].predicate, bounds):
+                limit = 1
+                logger.info("Stop %s is guaranteed on the first tick", stops.entries[index].id)
+                break
+        budget = self.max_environment_steps
+        if budget is not None:
+            budget -= self._starting.eligible_transitions
+        available = training_opportunity(
+            level.learner,
+            worlds=level.run.identity.worlds,
+            episodes=max(0, self.max_episodes - self.current_episode),
+            limit=limit,
+            ticks=self._starting.vector_ticks,
+            retained=self._published.replay_rows,
+            budget=budget,
+        )
+        self._opportunity = available
+        logger.log(
+            logging.WARNING if available.limiting_factors and available.remaining_episodes else logging.INFO,
+            "Remaining training opportunity at episode %d, tick %d, replay rows %d: %s",
+            self.current_episode,
+            self._starting.vector_ticks,
+            self._published.replay_rows,
+            json.dumps(asdict(available)),
+        )
+
+    def _stop_reason(self, status: str, boundary: WorkBoundary) -> StopReason:
+        if status == "failed":
+            return "zero_updates_at_horizon" if self._declared_horizon_verdict["status"] == "failed" else "failure"
+        if status == "interrupted":
+            return "shutdown"
+        if self.max_episodes == 0:
+            return "inspection"
+        if self._starting.completed_batch_episodes >= self.max_episodes:
+            return "episode_limit_already_reached"
+        if self.environment_step_budget_reached:
+            if boundary.clocks.eligible_transitions == self._starting.eligible_transitions:
+                if self.max_environment_steps == self._starting.eligible_transitions:
+                    return "budget_already_exhausted"
+                if self._resume_checkpoint is not None:
+                    assert self._last_native_checkpoint is not None
+                    saved = self._last_native_checkpoint["training_evidence"]
+                    if saved["requested_budget"] == self.max_environment_steps and saved["stop_reason"] in ("budget_cut", "budget_reached"):
+                        return "budget_already_exhausted"
+                return "no_fitting_tick"
+            if boundary.budget_cuts > self._initial_budget_cuts:
+                return "budget_cut"
+            return "budget_reached"
+        return "episode_limit"
+
+    def _reading(self, boundary: WorkBoundary, reason: StopReason, ref: CheckpointRef | None) -> TrainingResult:
+        assert self.population is not None and self._opportunity is not None
+        retained = delta(boundary.clocks, self._starting)
+        attempted = delta(self.population.clock_ledger, self._starting)
+        learner = self._level.learner
+        diagnosis = None
+        if reason == "zero_updates_at_horizon":
+            verdict = self._declared_horizon_verdict
+            assert verdict["status"] == "failed"
+            diagnosis = verdict["diagnosis"]
+        elif not retained.optimizer_updates and reason not in ("inspection", "budget_already_exhausted", "episode_limit_already_reached"):
+            problems = []
+            if reason == "no_fitting_tick":
+                problems.append(f"first whole vector tick needs {self._opportunity.first_tick_cost} live transitions")
+            if reason in ("shutdown", "failure") and attempted != retained:
+                problems.append("unpublished work discarded")
+            if boundary.replay_rows < learner.replay.min_size:
+                problems.append(f"replay warmup {boundary.replay_rows}/{learner.replay.min_size}")
+                if self.population.replay_buffer.eligible_stages is not None:
+                    problems.append("the replay eligibility rule may admit fewer of them")
+            if (
+                boundary.clocks.vector_ticks // learner.update.train_frequency
+                == self._starting.vector_ticks // learner.update.train_frequency
+            ):
+                problems.append(f"no update opportunity at cadence {learner.update.train_frequency} vector ticks")
+            if not problems and reason not in ("shutdown", "failure"):
+                problems.append(self.population.zero_update_diagnosis())
+            if not problems:
+                problems.append("no update retained")
+            diagnosis = ", ".join(problems)
+        return TrainingResult(
+            seed=self._level.run.identity.seed,
+            declared_episodes=self.declared_run.episodes,
+            requested_episodes=self.max_episodes,
+            requested_budget=self.max_environment_steps,
+            first_tick_cost=self._opportunity.first_tick_cost,
+            starting_sequence=0 if self._resume_checkpoint is None else self._resume_checkpoint.sequence,
+            starting=self._starting,
+            attempted=attempted,
+            retained=retained,
+            lifetime=boundary.clocks,
+            replay_rows=boundary.replay_rows,
+            budget_cuts=boundary.budget_cuts,
+            budget_cut_digest=boundary.budget_cut_digest,
+            interruptions=self._interruptions + int(reason == "shutdown"),
+            stop_reason=reason,
+            diagnosis=diagnosis,
+            run_id=self.training_run.run_id,
+            level=self.level_name,
+            checkpoint=checkpoint_description(ref),
+            opportunity=self._opportunity,
+        )
+
+    def _settle_result(self, status: str) -> TrainingResult:
+        result = self._reading(self._published, self._stop_reason(status, self._published), self._published_checkpoint)
+        self._terminal_status = result.status
+        self._result = result
+        return result
+
+    def _report_preflight(self) -> None:
+        """Explain the selected launch before opening any writable run resource."""
+        declared = execution_summary(self.resolved_launch.compiled, self.level_name)
+        logger.info("Training preflight for %s\n%s", self.level_name, "\n".join(execution_lines(declared)))
+        run = self._level.run.identity
+        upper = self.max_episodes * run.worlds * self._level.settings.episode.time_limit
+        if self.max_environment_steps is not None:
+            upper = min(upper, self.max_environment_steps)
+            logger.info("Live transition budget %d", self.max_environment_steps)
+        logger.info(
+            "Effective seed %d (%s, declared %d), stop after %d %s (%s, declared %d). "
+            "At most %d live transitions from the start of the run. Run %s, resume %s.",
+            run.seed,
+            "seed override" if "seed" in self.launch_overrides else "declaration",
+            self.declared_run.seed,
+            self.max_episodes,
+            "episode" if self.max_episodes == 1 else "episodes",
+            "episode override" if "max_episodes" in self.launch_overrides else "declaration",
+            self.declared_run.episodes,
+            upper,
+            self._level.run_hash,
+            self.compiled.resume_hash_for_level(self.level_name)[:16],
+        )
+        for issue in level_advisories(self.compiled, self._level, self.compiled.source_map):
+            logger.log(logging.WARNING if issue.severity is DiagnosticSeverity.WARNING else logging.INFO, "%s", issue.format())
+        # The whole launch counts together. The environment repeats its own share when it is built.
+        device = process_device()
+        policy = self.compiled.exploration_policy_for_level(self.level_name)
+        needs = (
+            *world_storage(self.compiled, self._level, worlds=run.worlds),
+            *learner_storage(self._level, policy, worlds=run.worlds, transitions=upper, device=device),
+        )
+        require_storage(self.compiled, self.level_name, needs, device)
 
     def run(self):
         """Own the training outputs until the run has a durable termination outcome."""
@@ -1187,6 +1605,7 @@ class DemoRunner:
                 raise RuntimeError("Cannot restart training while episode completion is pending")
             if self._closed:
                 raise RuntimeError("Cannot start a closed demo runner")
+            self._report_preflight()
             self._install_signal_handlers()
             try:
                 with run_writer_lock(self.db_path, checkpoint_namespace=self._stage_checkpoint_namespace):
@@ -1205,6 +1624,16 @@ class DemoRunner:
                                 episodes_reached=self.current_episode >= self.max_episodes,
                             )
                     except BaseException as error:
+                        if isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError, NoLegalActionError)):
+                            ref = self._published_checkpoint
+                            location = "none"
+                            if ref is not None:
+                                location = f"{ref.path} sequence={ref.sequence}"
+                            error.add_note(
+                                f"run={self.training_run.run_id} experiment={self.compiled.metadata.config_hash} level={self.level_name} "
+                                f"batch={self.current_episode} safe save={location} "
+                                f"transitions={self._published.clocks.eligible_transitions}"
+                            )
                         if isinstance(error, KeyboardInterrupt):
                             self._terminal_status = "interrupted"
                         else:
@@ -1217,18 +1646,23 @@ class DemoRunner:
                 self._run_lock_held = False
                 self._restore_signal_handlers()
 
-    def _episode_rewards(self, prefix: _EpisodePrefix, *, lane: int, event: LaneOutcome | None) -> tuple[float, float, float, float, float]:
+    def _episode_rewards(
+        self, prefix: _EpisodePrefix, *, lane: int, event: LaneOutcome | None
+    ) -> tuple[float, float, float, float, float, float]:
         if event is not None:
             return (
                 event.reward_total,
                 event.reward_extrinsic,
                 event.reward_intrinsic,
                 event.reward_shaping,
+                event.reward_adjustment,
                 event.reward_composition,
             )
         assert self.population is not None
-        total, extrinsic, intrinsic, shaping = self.population.episode_reward_prefix(lane=lane, steps=int(prefix.step_counts[lane].item()))
-        return total, extrinsic, intrinsic, shaping, derive_composition(total, extrinsic, intrinsic, shaping)
+        total, extrinsic, intrinsic, shaping, adjustment = self.population.episode_reward_prefix(
+            lane=lane, steps=int(prefix.step_counts[lane].item())
+        )
+        return total, extrinsic, intrinsic, shaping, adjustment, derive_composition(total, extrinsic, intrinsic, shaping, adjustment)
 
     def _publish_owned_episode(
         self,
@@ -1242,17 +1676,11 @@ class DemoRunner:
         curriculum_stages: tuple[int, ...],
         epsilon: float,
     ) -> None:
-        assert self.population is not None
+        assert self.population is not None and self.env is not None
         clocks = prefix.clocks
-        deltas = ClockLedger(
-            vector_ticks=clocks.vector_ticks - before.vector_ticks,
-            eligible_transitions=clocks.eligible_transitions - before.eligible_transitions,
-            optimizer_updates=clocks.optimizer_updates - before.optimizer_updates,
-            completed_batch_episodes=clocks.completed_batch_episodes - before.completed_batch_episodes,
-            predictor_admitted_rows=clocks.predictor_admitted_rows - before.predictor_admitted_rows,
-            predictor_consumed_minibatches=clocks.predictor_consumed_minibatches - before.predictor_consumed_minibatches,
-            predictor_dropped_rows=clocks.predictor_dropped_rows - before.predictor_dropped_rows,
-        )
+        deltas = delta(clocks, before)
+        if deltas.completed_batch_episodes != 1:
+            raise ValueError("An owned episode requires a complete batch boundary")
         if (deltas.vector_ticks, deltas.eligible_transitions) != (prefix.vector_steps, prefix.live_transitions):
             raise ValueError("Population clocks disagree with the confirmed episode prefix")
         by_lane = {event.outcome.agent_idx: event for event in outcomes}
@@ -1266,7 +1694,7 @@ class DemoRunner:
             if native_completion != (event is not None):
                 raise ValueError("Native outcome custody disagrees with the confirmed episode prefix")
             if event is not None:
-                if (event.outcome.terminal, event.outcome.terminal_outcome) != (ending.terminal, ending.terminal_outcome):
+                if event.outcome.terminal != ending.terminal:
                     raise ValueError("Native terminal disagrees with the confirmed episode prefix")
                 if (event.batch_episode, event.world_id, event.world_episode_seq, event.outcome.reason, event.outcome.survival_time) != (
                     self.current_episode,
@@ -1285,16 +1713,17 @@ class DemoRunner:
                     agent_id=agent_id,
                     world_id=world_id,
                     world_episode_seq=world_seq,
-                    survival_time=ending.survival_time,
+                    live_transitions=ending.survival_time,
                     native_completion=native_completion,
                     completion_reason=ending.reason,
                     terminal_id=ending.terminal,
-                    terminal_outcome=ending.terminal_outcome,
+                    events=self.env.events_for_lane(lane, steps=ending.survival_time),
                     total_reward=rewards[0],
                     extrinsic_reward=rewards[1],
                     intrinsic_reward=rewards[2],
                     shaping_reward=rewards[3],
-                    composition_reward=rewards[4],
+                    adjustment_reward=rewards[4],
+                    composition_reward=rewards[5],
                     # This world's own last eligible scale, never a population reading.
                     runtime_intrinsic_scale=float(prefix.intrinsic_scales[lane].item()) if ending.survival_time else None,
                 )
@@ -1310,11 +1739,15 @@ class DemoRunner:
         td_error: float | None = None
         if prefix.td_observation is not None:
             td_update, td_error = prefix.td_observation
-        measurements = None
-        if deltas.completed_batch_episodes:
-            if self.boundary_work["batch_episode"] != self.current_episode:
-                raise ValueError("Measurement snapshot belongs to a different batch episode")
-            measurements = self.boundary_work["measurements"]
+        if self.boundary_work["batch_episode"] != self.current_episode:
+            raise ValueError("Measurement snapshot belongs to a different batch episode")
+        measurements = self.boundary_work["measurements"]
+        practice_record: dict[str, Any] | None = None
+        if "practice" in self.boundary_work:
+            practice_record = self._practice_record(self.boundary_work["practice"][1])
+        candidate_record: dict[str, Any] | None = None
+        if "candidate" in self.boundary_work:
+            candidate_record = self._candidate_record(*self.boundary_work["candidate"])
         batch = OwnedSinkBatch(
             batch_episode=self.current_episode,
             measurements=measurements,
@@ -1327,6 +1760,8 @@ class DemoRunner:
             loaded_model_age_optimizer_updates=loaded_model_age,
             td_optimizer_update=td_update,
             mean_absolute_td_error=td_error,
+            practice=practice_record,
+            candidate=candidate_record,
         )
 
         # Each recipient gets one attempt, even if an earlier one raises after publishing.
@@ -1366,7 +1801,7 @@ class DemoRunner:
             raise failures[0]
 
     def _publish_episode_telemetry(self, prefix: _EpisodePrefix, *, participating: tuple[int, ...]) -> None:
-        """Publish the BAC telemetry the prefix saw, in one device read."""
+        """Publish the BAC telemetry and the offer counts the prefix saw."""
         assert self.population is not None
         lanes = torch.zeros(self.population.num_agents, dtype=torch.bool)
         lanes[list(participating)] = True
@@ -1375,6 +1810,11 @@ class DemoRunner:
             agent_id = self.population.agent_ids[event.outcome.agent_idx]
             # The softmax entropy of the policy's Q at the lane's last eligible predecessor.
             scalars.by_episode[f"{agent_id}/Episode/Policy_Entropy"] = event.policy_entropy
+        self._last_offer_counts = prefix.interactions.read()
+        for agent_id, offers in zip(self.population.agent_ids, self._last_offer_counts, strict=True):
+            for offer, counts in offers.items():
+                scalars.by_episode[f"{agent_id}/Interruptions/{offer}"] = counts.interruptions
+                scalars.by_episode[f"{agent_id}/Completions/{offer}"] = counts.completions
         self._last_episode_scalars = scalars
         # TODO(extension: telemetry-sql-sink): TensorBoard is the only sink; a queryable one (a SQL
         # table beside the owned batch) is wanted once parsing event files becomes painful. Keep
@@ -1386,7 +1826,7 @@ class DemoRunner:
             predictor_minibatches=prefix.clocks.predictor_consumed_minibatches,
         )
 
-    def _lane_rewards(self, prefix: _EpisodePrefix, lane: int) -> tuple[float, float, float, float, float]:
+    def _lane_rewards(self, prefix: _EpisodePrefix, lane: int) -> tuple[float, float, float, float, float, float]:
         event = next((outcome for outcome in prefix.native_outcomes if outcome.outcome.agent_idx == lane), None)
         return self._episode_rewards(prefix, lane=lane, event=event)
 
@@ -1407,6 +1847,11 @@ class DemoRunner:
         ``completion`` is lane 0's ending (the ``episodes`` row); ``recorded`` is the ending of the
         run's declared recording lane. Either is None when that lane has nothing to publish.
         """
+        assert self.env is not None
+        if recorded is not None and recorded.reason == "failure":
+            raise ValueError("A failed attempt cannot publish a recording")
+        if completion is not None and completion.reason == "failure":
+            raise ValueError("A failed attempt cannot publish episode metrics")
         timestamp = time.time()
         metrics_error: BaseException | None = None
         try:
@@ -1427,25 +1872,31 @@ class DemoRunner:
         try:
             if self.recorder is not None and recorded is not None:
                 lane = self.recorder.lane
-                reward, extrinsic, intrinsic, shaping, composition = self._lane_rewards(prefix, lane)
+                reward, extrinsic, intrinsic, shaping, adjustment, composition = self._lane_rewards(prefix, lane)
+                measurements = None
+                if self.boundary_work.get("batch_episode") == self.current_episode:
+                    measurements = self.boundary_work["measurements"]
                 self.recorder.finish_episode(
                     EpisodeMetadata(
                         episode_id=self.current_episode,
-                        survival_steps=recorded.survival_time,
+                        live_transitions=recorded.survival_time,
+                        world_id=self.env.world_ids[lane],
+                        world_episode_seq=self.env.accepted_episode_seqs[self.env.world_ids[lane]],
+                        measurements=None if measurements is None else measurements.for_lane(lane),
                         completion_reason=recorded.reason,
                         terminal_id=recorded.terminal,
-                        terminal_outcome=recorded.terminal_outcome,
                         total_reward=reward,
                         extrinsic_reward=extrinsic,
                         intrinsic_reward=intrinsic,
                         shaping_reward=shaping,
+                        adjustment_reward=adjustment,
                         composition_reward=composition,
                         curriculum_stage=curriculum_stages[lane],
                         epsilon=epsilon,
                         intrinsic_weight=float(prefix.intrinsic_scales[lane].item()),
                         timestamp=timestamp,
                         affordance_layout=affordance_layout,
-                        substrate=self.level.substrate.describe(),
+                        substrate=self._level.substrate.describe(),
                         state_names=self.env.vfs_registry.agent_state_names,
                         state_bounds=tuple(
                             self.env.vfs_registry.variables[name].bounds for name in self.env.vfs_registry.agent_state_names
@@ -1473,21 +1924,23 @@ class DemoRunner:
         observation_schema_hash: str,
     ) -> None:
         """Lane 0's ``episodes`` row and affordance transitions."""
-        reward, extrinsic, intrinsic, shaping, composition = self._lane_rewards(prefix, 0)
+        if completion.reason == "failure":
+            raise ValueError("A failed attempt cannot publish episode metrics")
+        reward, extrinsic, intrinsic, shaping, adjustment, composition = self._lane_rewards(prefix, 0)
         intrinsic_weight = float(prefix.intrinsic_scales[0].item())
         self.db.insert_episode(
             episode_id=self.current_episode,
             timestamp=timestamp,
-            survival_time=completion.survival_time,
+            live_transitions=completion.survival_time,
             batch_episode_steps=prefix.vector_steps,
             live_agent_transitions=prefix.live_transitions,
             completion_reason=completion.reason,
             terminal_id=completion.terminal,
-            terminal_outcome=completion.terminal_outcome,
             total_reward=reward,
             extrinsic_reward=extrinsic,
             intrinsic_reward=intrinsic,
             shaping_reward=shaping,
+            adjustment_reward=adjustment,
             composition_reward=composition,
             intrinsic_weight=intrinsic_weight,
             curriculum_stage=curriculum_stage,
@@ -1498,9 +1951,28 @@ class DemoRunner:
             self.db.insert_affordance_visits(episode_id=self.current_episode, transitions=affordance_transitions)
 
     def _commit_episode_to_sinks(self) -> None:
-        """Release the buffered events once the runner commits to publishing the episode."""
+        """Accept the open attempt and release its buffered events, once its batch boundary is captured.
+
+        A retry repeats both. Neither can change an attempt that is already accepted.
+        """
+        attempt = self._open_attempt
+        if attempt is not None:
+            self.db.accept_attempt(attempt_id=attempt.attempt_id, ticks=self._captured.clocks.vector_ticks - attempt.entry_ticks)
+            self._open_attempt = None
+            if self._feed is not None:
+                self._feed.accept()
         if self.tb_logger.episode_open:
             self.tb_logger.commit_episode()
+
+    def _withdraw_open_attempt(self, *, reason: Literal["shutdown", "failure"], ticks: int) -> None:
+        """Withdraw the attempt being played unless its batch boundary is already captured."""
+        attempt = self._open_attempt
+        if attempt is None or self._captured.clocks.completed_batch_episodes > attempt.batch_episode:
+            return
+        self.db.withdraw_attempt(attempt_id=attempt.attempt_id, ticks=ticks, reason=reason)
+        self._open_attempt = None
+        if self._feed is not None:
+            self._feed.withdraw(reason)
 
     def _report_failed_episode(
         self,
@@ -1517,7 +1989,7 @@ class DemoRunner:
         affordance_layout: dict[str, RecordedPosition],
         observation_schema_hash: str,
     ) -> None:
-        self._commit_episode_to_sinks()
+        """Keep confirmed lane endings for diagnosis. Only a released batch can reach public sinks."""
         endings = []
         for lane, steps in enumerate(prefix.step_counts.tolist()):
             completion = prefix.completions[lane]
@@ -1545,10 +2017,14 @@ class DemoRunner:
                     final_observation=observation.detach().to(device="cpu", copy=True),
                     final_state=state.detach().to(device="cpu", copy=True),
                     terminal=completion.terminal if completion is not None else None,
-                    terminal_outcome=completion.terminal_outcome if completion is not None else None,
                 )
             )
         self.episode_termination = tuple(endings)
+        if self._captured.clocks.completed_batch_episodes == before.completed_batch_episodes:
+            return
+        # A completed boundary can lose its observer acknowledgement. Complete any
+        # pending publication once, without masking the original error.
+        self._commit_episode_to_sinks()
         owned_error: BaseException | None = None
         if not owned_attempted:
             try:
@@ -1589,7 +2065,7 @@ class DemoRunner:
 
     def _run_training(self):
         # Seed only the admitted writer and before constructing runtime objects.
-        level = self.level
+        level = self._level
         run = level.run
         seed_all(run.identity.seed)
         launch_overrides = self._launch_overrides_record()
@@ -1696,14 +2172,17 @@ class DemoRunner:
         else:
             self.native_cuda_devices = (cuda_index,)
         self.native_rng = NativeRNGState(cuda_devices=self.native_cuda_devices)
-        self._last_native_checkpoint = None
+        self._retained_boundary = None
 
         loaded_episode = self.load_checkpoint()
+        self._remaining_opportunity()
         terminal_status: TrainingStatus | None = None
         if self._declared_horizon_verdict["status"] == "failed":
             terminal_status = "failed"
         elif loaded_episode is not None and (loaded_episode >= self.max_episodes or self._restored_budget_exhausted()):
             terminal_status = "completed"
+            if self._stop_reason(terminal_status, self._published) == "no_fitting_tick":
+                terminal_status = "no_work"
         if terminal_status is not None:
             self._truncate_training_outputs(terminal_status=terminal_status, transfer_report=None)
             self._terminal_status = terminal_status
@@ -1713,13 +2192,19 @@ class DemoRunner:
         if recording_cfg is not None:
             self._prepare_recording_binding(recording_cfg)
         transfer_report = None
+        transfer_summary = ""
         if loaded_episode is None:
+            self._install_practice()
             # Receiving checkpoint controllers must remain fresh-bound during
             # restore. Bootstrap only after establishing this is a fresh run.
             self.boundary_release = self.boundary_authority.bootstrap()
             self.env.install_boundary_release(self.boundary_release)
             if self.transfer is not None:
-                transfer_report = self.transfer.install(self.population)
+                transfer = self.transfer.install(self.population)
+                transfer_report = transfer.encode()
+                report_path = transfer_report_path(self.db_path)
+                transfer_summary = f"{report_path}\n{describe_changes(transfer.meaning_changes, full=str(report_path))}"
+                self._transfer_report_digest = canonical_hash(json.loads(transfer_report))
             self.population.sync_exploration_metrics()
             self._capture_native_boundary()
 
@@ -1746,7 +2231,8 @@ class DemoRunner:
                 self._publish_checkpoint(save_reason="final")
             else:
                 self.save_checkpoint()
-            logger.info("Transfer report: %s", transfer_report)
+            # The training log opens after the plan was printed, so this is where that file says what changed.
+            logger.info("Transfer report: %s", transfer_summary)
 
         # Initialize episode recorder if enabled.
         if self._recording_output is not None:
@@ -1782,6 +2268,7 @@ class DemoRunner:
         boundary_counters: tuple[int, int, ClockLedger] | None = None
         prefix: _EpisodePrefix | None = None
         episode_publication_started = False
+        reservation = None
         try:
             if self.max_environment_steps is not None:
                 self.db.set_system_state("environment_step_budget_requested", str(self.max_environment_steps))
@@ -1795,6 +2282,7 @@ class DemoRunner:
 
             while self.current_episode < self.max_episodes and not self.should_shutdown and not self.environment_step_budget_reached:
                 prefix = None
+                reservation = None
                 episode_publication_started = False
                 owned_attempted = False
                 display: tuple[tuple[int, ...], float] | None = None
@@ -1819,7 +2307,16 @@ class DemoRunner:
                     raise RuntimeError("Cannot reset while episode completion is pending")
                 if self.boundary_release is None or self.boundary_release.next_batch_episode != self.current_episode:
                     raise RuntimeError("Episode entry requires its installed controller boundary release")
-                reservation = self.env.prepare_episode(batch_episode=self.current_episode, release=self.boundary_release)
+                step = 0
+                reservation = self.env.prepare_episode(
+                    batch_episode=self.current_episode, release=self.boundary_release, practice_stage=self.population.practice_stage
+                )
+                self._open_attempt = _OpenAttempt(new_attempt_id(), self.current_episode, self.population.clock_ledger.vector_ticks)
+                self.db.open_attempt(
+                    attempt_id=self._open_attempt.attempt_id,
+                    batch_episode=self.current_episode,
+                    world_episodes=reservation.world_episode_seqs,
+                )
                 self.population.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
                 self.population.begin_batch_episode(self.current_episode, planned_horizon=episode_time_limit)
                 # This runner starts every declared lane; POP still publishes
@@ -1838,23 +2335,32 @@ class DemoRunner:
                 num_agents = self.population.num_agents
                 max_steps = episode_time_limit
                 # Every sink records the stage and epsilon this episode was played at, not what its commit leaves behind.
-                initial_stages = tuple(int(self.curriculum.get_stage_info(lane)["current_stage"]) for lane in range(num_agents))
+                initial_stages = (reservation.practice_stage,) * num_agents
                 entry_epsilon = self.population._get_current_epsilon_value()
+                if self._feed is not None:
+                    self._feed.begin_batch(
+                        self.env,
+                        attempt_id=self._open_attempt.attempt_id,
+                        batch_episode=self.current_episode,
+                        stages=initial_stages,
+                    )
                 affordance_layout = {}
                 # The run's declared recording lane (run.envelope.recording.lane), or None when not recording.
                 recorded_lane: int | None = None
                 if self.recorder is not None:
                     recorded_lane = self.recorder.lane
-                if self.recorder is not None:
                     affordance_layout = {
-                        name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=self.recorder.lane).items()
+                        name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=recorded_lane).items()
                     }
+                    # Where the actor stands before its first decision. The world moves it from here on.
+                    recorded_start = self.env.positions[recorded_lane].clone()
                 episode_intrinsic_scales = torch.zeros(num_agents, device=self.env.device)
                 batch_episode_steps = 0
                 episode_live_agent_transitions = 0
+                # Successful interaction ticks per lane and affordance: effort, not visits or completions.
                 affordance_visits = [defaultdict(int) for _ in range(num_agents)]
                 custom_action_uses = [defaultdict(int) for _ in range(num_agents)]  # Track REST, MEDITATE, etc.
-                # NEW: Transition tracking
+                # Pairs of consecutive successful ticks, a repeat included. Lane 0's go to the database.
                 affordance_transitions = [defaultdict(lambda: defaultdict(int)) for _ in range(num_agents)]
                 last_affordance = [None for _ in range(num_agents)]
                 confirmed_completions: list[EpisodeCompletion | None] = [None] * num_agents
@@ -1869,6 +2375,9 @@ class DemoRunner:
                     curiosity=reward_program.intrinsic != "none",
                     num_agents=num_agents,
                     device=self.env.device,
+                )
+                interactions = InteractionTelemetry.empty(
+                    affordance_slots=self.env.affordance_slots, num_agents=num_agents, device=self.env.device
                 )
 
                 shutdown_cut = False
@@ -1897,7 +2406,11 @@ class DemoRunner:
                             )
                             break
 
+                    if self._feed is not None:
+                        self._feed.enter(self.population)
                     agent_state = self.population.step_population(self.env)
+                    if self._feed is not None:
+                        self._feed.leave(agent_state)
                     self.completed_live_agent_steps += live_agent_count
                     if self.max_environment_steps is not None and self.completed_live_agent_steps == self.max_environment_steps:
                         self.environment_step_budget_shortfall = 0
@@ -1916,16 +2429,15 @@ class DemoRunner:
                         intrinsic_weight=agent_state.info["intrinsic_weight"],
                         novelty=components["provider_intrinsic_raw"],
                     )
+                    interactions = interactions.record(agent_state.info["interaction"])
                     batch_episode_steps += 1
                     episode_live_agent_transitions += int(active_on_entry.sum().item())
 
                     if "successful_interactions" in agent_state.info:
                         for agent_idx, affordance_name in agent_state.info["successful_interactions"].items():
                             if 0 <= agent_idx < num_agents and bool(active_on_entry[agent_idx].item()):
-                                # Existing: count tracking
                                 affordance_visits[agent_idx][affordance_name] += 1
 
-                                # NEW: transition tracking
                                 prev = last_affordance[agent_idx]
                                 if prev is not None:
                                     # Record transition: prev → current
@@ -1976,6 +2488,7 @@ class DemoRunner:
                         td_observation=td_observation,
                         telemetry=self.population.episode_telemetry,
                         drive=drive,
+                        interactions=interactions,
                     )
                     registry = self.population.runtime_registry
                     # The registry publishes survival on native ending. During a live lane
@@ -1999,15 +2512,18 @@ class DemoRunner:
                         assert self.recorder is not None
                         k = recorded_lane
                         # Get action masks for debugging (which actions were valid)
-                        action_masks = self.env.get_action_masks()[k]
+                        action_masks = agent_state.info["entry_action_masks"][k]
 
                         if step == 0:
-                            self.recorder.begin_episode(self.current_episode)
+                            self.recorder.begin_episode(
+                                self.current_episode, start=recorded_start, position_dtype=self.env.substrate.position_dtype
+                            )
                         # Derive the frame residual from its stored terms, not the device telemetry.
                         delivered = float(agent_state.rewards[k].item())
-                        extrinsic, intrinsic, shaping = (
-                            float(components[name][k].item()) for name in ("extrinsic", "intrinsic", "shaping")
+                        extrinsic, intrinsic, shaping, adjustment = (
+                            float(components[name][k].item()) for name in ("extrinsic", "intrinsic", "shaping", "adjustment")
                         )
+
                         self.recorder.record_bound_step(
                             step=step,
                             positions=self.env.positions[k],
@@ -2020,15 +2536,22 @@ class DemoRunner:
                             extrinsic_reward=extrinsic,
                             intrinsic_reward=intrinsic,
                             shaping_reward=shaping,
-                            composition_reward=derive_composition(delivered, extrinsic, intrinsic, shaping),
+                            adjustment_reward=adjustment,
+                            composition_reward=derive_composition(delivered, extrinsic, intrinsic, shaping, adjustment),
+                            events=event_record(agent_state.info["events"], k),
+                            reward_inputs=reward_inputs_for_lane(agent_state.info, reward_program, k),
+                            successor_action_masks=agent_state.info["successor_action_masks"][k],
+                            interaction=interaction_record(agent_state.info["interaction"], k),
+                            active_effects=self.env.effect_records_for_lane(k),
                             done=bool(agent_state.dones[k].item()),
                             q_values=agent_state.info.get("q_values", [None] * num_agents)[k],
                             epsilon=float(agent_state.epsilons[k].item()),
                             action_masks=action_masks,
-                            # A level without temporal mechanics has no clock or interaction progress.
-                            time_of_day=self.env.time_of_day if self.env.enable_temporal_mechanics else None,
+                            time_of_day=step % self.env.day_length if self.env.enable_temporal_mechanics else None,
                             interaction_progress=(
-                                self.env.interaction_progress_fraction(lane=k) if self.env.enable_temporal_mechanics else None
+                                self.env.interaction_progress_fraction(lane=k)
+                                if self.env.vtc_interaction_progress_program.has_multi_tick_affordances()
+                                else None
                             ),
                         )
 
@@ -2046,10 +2569,9 @@ class DemoRunner:
                     elif self.recorder is not None:
                         self.recorder.discard_episode()
                     self.tb_logger.discard_episode()
+                    self._withdraw_open_attempt(reason="shutdown", ticks=batch_episode_steps)
                     boundary_counters = entry_counters
                     break
-
-                self._commit_episode_to_sinks()
 
                 # Close surviving lanes before publishing. A lane that ran its whole planned
                 # horizon ended at the cap, even when the step budget ran out on that same last step.
@@ -2127,15 +2649,17 @@ class DemoRunner:
                             count,
                             group,
                         )
-                transitions = self.curriculum.transition_events
-                if transitions:
-                    self.tb_logger.log_curriculum_transitions(episode=self.current_episode, events=list(transitions))
-                    for event in transitions:
-                        logger.info(
-                            f"🎓 Curriculum {event['reason'].upper()}: Stage {event['from_stage']} → {event['to_stage']} "
-                            f"({event['measure_name']}={event['measure_value']:.6g}, entropy={event['entropy']:.3f})"
-                        )
-                    transitions.clear()
+                if "practice" in self.boundary_work and self.boundary_work["practice"][1].changed:
+                    change = self._practice_record(self.boundary_work["practice"][1])
+                    logger.info(
+                        "Practice moves from %s to %s after episode %d: %s (window %d samples, sum %.6g)",
+                        change["stage"],
+                        change["next_stage"],
+                        self.current_episode,
+                        change["rule"]["when"],
+                        change["window_count"],
+                        change["window_sum"],
+                    )
 
                 intrinsic_scales = episode_intrinsic_scales.detach().cpu()
                 intrinsic_weight_value = float(intrinsic_scales[0].item())
@@ -2194,16 +2718,16 @@ class DemoRunner:
                     stage_overview = "/".join(str(int(s.item())) for s in stages_cpu)
 
                     # Calculate reward breakdown
-                    total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward = self._episode_rewards(
-                        prefix, lane=0, event=native_outcomes.get(0)
+                    total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, adjustment_reward, composition_reward = (
+                        self._episode_rewards(prefix, lane=0, event=native_outcomes.get(0))
                     )
 
                     logger.info(
                         f"Episode {self.current_episode}/{self.max_episodes} | "
-                        f"Survival: {int(step_counts_cpu[0].item())} steps | "
+                        f"Live transitions: {int(step_counts_cpu[0].item())} | "
                         f"Reward: {total_reward:.2f} (Extrinsic: {extrinsic_reward:.2f}, "
                         f"Intrinsic: {intrinsic_reward:.2f}, Shaping: {shaping_reward:.2f}, "
-                        f"Composition: {composition_reward:.2f}) | "
+                        f"Adjustment: {adjustment_reward:.2f} | Rounding: {composition_reward:.2f}) | "
                         f"ε: {epsilon_value:.3f} | "
                         f"Stage: {stage_overview} | "
                         f"Time: {elapsed:.2f}s"
@@ -2221,26 +2745,20 @@ class DemoRunner:
                         state_names = self.env.vfs_registry.agent_state_names
                         final_meter_values = {name: final_state[0][i].item() for i, name in enumerate(state_names)}
 
-                    # Get affordance usage for agent 0 with tick counts and completed interactions
-                    if affordance_visits[0]:
-                        summary_parts = []
-                        for name, tick_count in affordance_visits[0].items():
-                            # Get duration_ticks to calculate completed interactions
-                            duration = self.env.affordance_engine.get_duration_ticks(name)
-                            completed = tick_count // duration
-                            summary_parts.append(f"{name}: {tick_count} ({completed})")
-                        affordance_summary = ", ".join(summary_parts)
-                    else:
-                        affordance_summary = "None"
+                    # Lane 0's offers. Each count is a fact of the resolved decisions, never derived from another.
+                    affordance_summary = " | ".join(
+                        f"{name}: {counts.effort_ticks} ticks, {counts.interruptions} interrupted, {counts.completions} completed"
+                        for name, counts in self._last_offer_counts[0].items()
+                    )
 
                     logger.info("=" * 80)
                     logger.info(f"📊 SUMMARY - Episode {self.current_episode}/{self.max_episodes}")
                     logger.info("-" * 80)
-                    logger.info(f"Performance:    Survival: {int(step_counts_cpu[0].item())} steps | Stage: {stage_overview}")
+                    logger.info(f"Performance:    Live transitions: {int(step_counts_cpu[0].item())} | Stage: {stage_overview}")
                     logger.info(
                         f"Rewards:        Total: {total_reward:.2f} | "
                         f"Extrinsic: {extrinsic_reward:.2f} | Intrinsic: {intrinsic_reward:.2f} | Shaping: {shaping_reward:.2f} | "
-                        f"Composition: {composition_reward:.2f}"
+                        f"Adjustment: {adjustment_reward:.2f} | Rounding: {composition_reward:.2f}"
                     )
                     logger.info(f"Exploration:    ε: {epsilon_value:.3f} | Intrinsic Weight: {intrinsic_weight_value:.3f}")
                     learner = self._last_episode_scalars.by_update_clock if self._last_episode_scalars is not None else {}
@@ -2254,7 +2772,7 @@ class DemoRunner:
                         meter_parts = [f"{name.capitalize()}: {value:.2f}" for name, value in final_meter_values.items()]
                         meter_summary = " | ".join(meter_parts)
                         logger.info(f"Final Meters:   {meter_summary}")
-                    logger.info(f"Affordances:    {affordance_summary}")
+                    logger.info(f"Affordances:    world {reservation.world_ids[0]} | {affordance_summary or 'None'}")
 
                     # Log custom action usage (REST, MEDITATE, etc.)
                     if custom_action_uses[0]:
@@ -2296,19 +2814,52 @@ class DemoRunner:
 
         except BaseException as error:
             training_error = error
-            if isinstance(error, NonFiniteRewardError):
-                # A poisoned reward invalidates the entire open episode, even
-                # if earlier ticks succeeded. Resume starts at the last checkpoint.
+            # Reset, step and cap measurements all read the active world's state.
+            # Include its identity even if the error is raised after the last step.
+            if reservation is not None and isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError)):
+                if isinstance(error, NonFiniteRewardError):
+                    error.add_note(f"phase=reward site={error.site} inputs={error.operands}")
+                    for source_field in error.source_fields:
+                        key = f"levels/{self.level_name}/{source_field}"
+                        location = self.compiled.source_map.lookup(key)
+                        if location is not None:
+                            error.add_note(f"{key} at {location}")
+                    lanes: tuple[int, ...] = ()
+                    if error.lane is not None:
+                        lanes = (error.lane,)
+                elif isinstance(error, MoveRequestError):
+                    lanes = error.rows
+                else:
+                    lanes = error.worlds
+                error.add_note(f"tick={step}")
+                for lane in lanes:
+                    error.add_note(
+                        f"world={reservation.world_ids[lane]} actor={self.population.agent_ids[lane]} "
+                        f"episode={reservation.world_episode_seqs[lane]}"
+                    )
+            try:
+                self._withdraw_open_attempt(
+                    reason="shutdown" if isinstance(error, KeyboardInterrupt) else "failure",
+                    ticks=0 if prefix is None else prefix.vector_steps,
+                )
+            except Exception as history_error:
+                # The next launch settles the attempt. Keep the error that stopped training.
+                error.add_note(f"The attempt history was not updated: {history_error}")
+            if prefix is None or self._captured.clocks.completed_batch_episodes == before.completed_batch_episodes:
+                # A valid first tick or a terminal peer does not commit a vector batch.
+                # The open population is quarantined with this runner. Only its immutable
+                # earlier snapshot is eligible for replay or continuation.
                 if self.recorder is not None:
                     self.recorder.discard_episode()
                 if self.tb_logger.episode_open:
                     self.tb_logger.discard_episode()
-                boundary_counters = entry_counters
-            elif prefix is None:
-                # A failure before the first step has nothing to report; its events are dropped.
-                if self.tb_logger.episode_open:
-                    self.tb_logger.discard_episode()
-            else:
+                boundary_counters = (
+                    self._published.clocks.eligible_transitions,
+                    self._published.clocks.vector_ticks,
+                    self._published.clocks,
+                )
+            if prefix is not None:
+                assert reservation is not None
                 try:
                     if display is None:
                         stages = initial_stages

@@ -84,19 +84,18 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
     worlds = report["worlds"]
     assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "eval0"), (1, "eval1"), (2, "eval0"), (2, "eval1")]
     assert report["summary"]["samples"] == 4
-    assert report["summary"]["mean_survival_steps"] == sum(w["survival_steps"] for w in worlds) / 4
+    assert report["summary"]["mean_live_transitions"] == sum(w["live_transitions"] for w in worlds) / 4
     for world in worlds:
         # Each world is its own sample: own survival, own end, own reward components.
-        assert 1 <= world["survival_steps"] <= CAP
-        if world["end_reason"] == "max_steps":
-            assert world["survival_steps"] == CAP
-            assert world["terminal_id"] is world["terminal_outcome"] is None
-            assert world["success"] == 0.0
+        assert 1 <= world["live_transitions"] <= CAP
+        if world["completion_reason"] == "cap":
+            assert world["live_transitions"] == CAP
+            assert world["terminal_id"] is None and "success" not in world
         else:
-            assert world["end_reason"] == "done"
-            assert world["terminal_id"] and world["terminal_outcome"] in ("success", "failure")
-            assert world["success"] == float(world["terminal_outcome"] == "success")
-        assert {"extrinsic", "intrinsic", "shaping"} <= set(world["reward_components"])
+            assert world["completion_reason"] == "authored_terminal"
+            assert world["terminal_id"] == world["events"][-1]["terminal_id"]
+            assert "terminal_outcome" not in world
+        assert {"extrinsic", "intrinsic", "shaping", "adjustment", "composition"} <= set(world["reward_components"])
         assert world["metric_reward"] == pytest.approx(world["reward_components"]["extrinsic"])
     # One reset per episode advances each world's own episode cursor once.
     first, second = [w["world_episode_seq"] for w in worlds[:2]], [w["world_episode_seq"] for w in worlds[2:]]
@@ -137,6 +136,7 @@ def test_evaluation_keeps_the_first_terminal_per_world_and_scores_caps(tmp_path,
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     pack = shutil.copytree(REPO / "configs/test/terminal_goal", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     level = "L0_goal"
+    shutil.copy(REPO / "docs/config-schemas/examples/terminal_goal/measures.yaml", pack)
     path = pack / "levels" / level / "run.yaml"
     run = yaml.safe_load(path.read_text())
     run["run"]["identity"]["worlds"] = 2
@@ -153,19 +153,19 @@ def test_evaluation_keeps_the_first_terminal_per_world_and_scores_caps(tmp_path,
 
     monkeypatch.setattr(ViewerWorld, "step_viewer_episode", play)
     for cap, second, expected_rate in [
-        (4, (4, "done", "out_of_fuel", "failure", 0.0), 0.5),
-        (3, (3, "max_steps", None, None, 0.0), 0.5),
-        (2, (2, "max_steps", None, None, 0.0), 0.0),
+        (4, (4, "authored_terminal", "out_of_fuel", 0.0), 0.5),
+        (3, (3, "cap", None, 0.0), 0.5),
+        (2, (2, "cap", None, 0.0), 0.0),
     ]:
         report = evaluate_policy(config=pack, level=level, checkpoint=ref.path, episodes=2, overrides={"episode_cap": cap})
         rows = [
-            (row["survival_steps"], row["end_reason"], row["terminal_id"], row["terminal_outcome"], row["success"])
+            (row["live_transitions"], row["completion_reason"], row["terminal_id"], row["measures"]["goal_rate"])
             for row in report["worlds"]
         ]
-        first = (3, "done", "goal", "success", 1.0) if cap >= 3 else second
+        first = (3, "authored_terminal", "goal", 1.0) if cap >= 3 else second
         assert rows == [first, second] * 2
-        assert report["summary"]["success_rate"] == expected_rate
-        assert report["summary"]["failure_rate"] == (0.5 if cap == 4 else 0.0)
+        assert all(episode["measures"]["goal_rate"]["value"] == expected_rate for episode in report["episode_measures"])
+        assert "success_rate" not in report["summary"] and "failure_rate" not in report["summary"]
         if cap == 4:
             assert report["worlds"][0]["total_reward"] == pytest.approx(1.23)
 
@@ -179,8 +179,8 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     drive = yaml.safe_load(drive_path.read_text())
     # Two constant terms with distinct values: a mislabelled or swapped term cannot pass.
     drive["drive"]["extrinsic"] = [
-        {"id": "quarter", "kind": "step", "when": "true", "value": "0.25"},
-        {"id": "half", "kind": "step", "when": "true", "value": "0.5"},
+        {"weight": "1.0", "eligibility": "continuing", "id": "quarter", "kind": "step", "when": "true", "value": "0.25"},
+        {"weight": "1.0", "eligibility": "continuing", "id": "half", "kind": "step", "when": "true", "value": "0.5"},
         *terminal_pay_terms(source / "levels" / LEVEL),
     ]
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
@@ -208,7 +208,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
         assert list(terms["shaping"]) == [term.id for term in program.terms if term.ledger == "shaping"]
         assert terms["extrinsic"]["quarter"] > 0 and terms["extrinsic"]["half"] == 2 * terms["extrinsic"]["quarter"]
         # Each ledger's terms sum to its reported component within float32 rounding of the per-step sums.
-        tolerance = 1e-6 * max(1, world["survival_steps"])
+        tolerance = 1e-6 * max(1, world["live_transitions"])
         assert sum(terms["extrinsic"].values()) == pytest.approx(components["extrinsic"], abs=tolerance)
         assert sum(terms["shaping"].values()) == pytest.approx(components["shaping"], abs=tolerance)
         assert terms["intrinsic"] == components["intrinsic"]

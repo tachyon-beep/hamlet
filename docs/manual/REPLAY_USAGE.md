@@ -35,289 +35,257 @@ npm run dev
 # Open http://127.0.0.1:5173 (the dev server listens on loopback only)
 ```
 
-The viewer's **Recordings** panel lists the served run's recordings, loads one, steps or plays
-it, and returns to live inference with **Exit replay**.
+The viewer's **Recordings** panel lists the served run's recordings and follows the one you choose.
+Choose policy play or training as the source to leave it.
 
-## WebSocket Protocol
+## Watch Training
+
+Training can show one world while it learns. Name the world at launch:
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --inference-port 8766 --watch-world w0
+```
+
+The trainer copies each decision of that world into a file beside the metrics database
+(`metrics.db.feed`). The file has a fixed size, 16 MiB unless `--feed-bytes` sets another, and the
+newest decisions replace the oldest. Nothing waits for a reader, so training is the same with no
+viewer, a slow one or one that was killed. Without `--watch-world` there is no feed.
+
+A process that is stopped while it reads the metrics database cannot fail the run either. The trainer waits for it
+for up to five seconds when it closes, logs a warning and leaves `metrics.db-wal` beside the database. Keep that file. It
+holds results, and the next launch takes it in. Export tools that need a closed database say so and give the command
+that closes it.
+
+A decision has a standing, and a later message can change it:
+
+| Status | Meaning |
+| --- | --- |
+| `observed` | The learner took the decision. Its batch is still open. |
+| `accepted` | The learner accepted the batch. No save holds it yet. |
+| `retained` | A save holds it. |
+| `withdrawn` | It was discarded by a shutdown, a failure, a crash or a rewind. It counts towards no total. |
+
+The run's database keeps every attempt and why it was withdrawn. When a discarded batch is played
+again, its decisions keep their run, level, world, world episode, actor and tick. The `attempt` differs.
+
+Another world can be chosen while training runs, if nobody else on this server is following the current one. The trainer
+changes at its next batch, and the connection then receives a new source from its first decision on. If the new feed
+cannot be opened, the trainer logs the reason and stays with the present world.
+
+## Choose Who Is Watching
+
+`--inference-view` (`--view` for `townlet.demo.live_inference`) sets what every connection of a
+launch receives. No command can widen it.
+
+- `operator` is the default and sends everything.
+- `participant` sends what the agent itself may know: its entry inputs, legal actions, choice, payment
+  and the public result, in the world named by `--watch-world`. Other variables, effects, requirement
+  texts, scores and reward terms are removed before anything is sent. `source.withheld` is true, without
+  naming what is missing. Where a whole list is withheld it is `null`, and an empty list means that there are none:
+  `offers` and `dependencies` in `source`, `blocked` in `substrate` and `grid`, `grid.affordances` for a recording,
+  `presentation.affordances`, `events.matched` and the `events` of `episode_end`. Under global vision the agent sees every
+  wall and offer, so they are listed. The policy gets a row for every slot, so `observation` has every row, but a row
+  is named after its slot, as in `affordance[2].presence`, where the entity's name would tell of something unseen.
+  An offer, and a variable that belongs to it, is named exactly when `offers` lists it: under global vision, when either
+  observation of the decision shows it, or once the agent has used it. A variable of an item group is named when an
+  observation shows one of its rows. Wall regions are named only under global vision. If an offer refused the agent
+  before another one resolved, only the operator learns of it.
+
+## WebSocket Protocol 7.0.0
+
+Every server message has a `type` and `"protocol": "7.0.0"`. The viewer refuses any other version.
+Each connection has its own source, place, speed and pause. A slow client delays only itself.
+
+### Sources
+
+The first message says what the connection follows. It is sent again when the source, the offers'
+places, the pause or the speed changes, and when the source ends.
+
+```javascript
+{
+  "type": "source", "protocol": "7.0.0",
+  "source_id": "4be1…",
+  "kind": "training",            // training, checkpoint, fresh_policy or recording
+  "run_id": "run-…", "level": "L0_0_minimal", "world_id": "w0", "lane": 0,
+  "view": "operator", "withheld": false,
+  "worlds": ["w0", "w1"],        // the worlds this view may follow
+  "offers": [{"name": "SLEEP", "label": "Sleep", "coordinates": [2, 0]}],
+  "dependencies": [{"variable": "energy", "writer": "SLEEP", "kind": "affordance", "reads": ["energy"]}],
+  "retained_range": {"first": 0, "last": 41},   // null before the first decision
+  "ended": null,                 // complete, unrecorded or unknown
+  "playback": {"paused": false, "speed": 1.0}
+}
+```
+
+A new connection follows training if the run writes a feed, and otherwise plays the latest save, or a
+fresh policy before the first save. `dependencies` lists what the pack's declarations could change. `reads` names
+the variables that the writer reads for that change: in its value, its conditions and the functions it calls. None of it
+says what did change on a tick, and a participant receives `null`. Policy play takes a decision only when
+somebody asks for one that nobody has seen yet. Loading a newer save starts a new source.
+
+`ended` is `null` while the source may show another decision and `complete` when it cannot. It is `unrecorded` if
+training goes on but its decisions can no longer be written, for example because of a disk error. A later `status` can still
+settle the decisions already shown. It is `unknown` if
+the trainer stopped without closing its feed, for example because it was killed. Its last decisions keep their
+status, because only the next launch settles whether that work was kept or withdrawn.
+
+When training completes, the server sends each connection the changes of standing it knows of. A connection that is
+following training and not paused also gets the remaining decisions. The server then closes with code 1001. All
+of this takes at most two seconds. A client that does not read is cut off.
+
+### Commands
+
+| Command | Effect |
+| --- | --- |
+| `{"command": "follow", "kind": "training", "world_id": "w1"}` | Follow a source. `kind` can also be `checkpoint` or `fresh_policy`. |
+| `{"command": "follow", "kind": "recording", "world_id": "w1", "episode": 100}` | Follow a recording. It waits on its first decision. |
+| `{"command": "pause"}` | Hold the view. Training goes on. |
+| `{"command": "resume"}` | Go on from the decision on screen. |
+| `{"command": "step"}` | Hold the view and show exactly one more decision. |
+| `{"command": "seek", "cursor": 25}` | Go to a decision that the source still holds. |
+| `{"command": "speed", "value": 2.0}` | Multiply the launch's pace, for this connection. |
+| `{"command": "list_recordings", "filters": {…}}` | List the run's recordings. |
+| `{"command": "refresh_checkpoint"}` | Load a newer save if there is one, and leave a recording. |
+| `{"command": "toggle_auto_checkpoint"}` | Look for a newer save before each episode of policy play. |
+
+Following the present source again answers with `source` and keeps the place, the pause and the speed. Use `seek` to go to
+the newest decision. A `follow` of another source joins it at its newest decision, or a recording at its first.
+
+The last two affect every connection. A command that cannot be carried out is answered with
+`{"type": "refused", "command": …, "reason": …}`, and the connection stays open.
+
+### Decisions
+
+Each decision is one `state_update`. This one comes from a recording and is shortened.
+
+```javascript
+{
+  "type": "state_update", "protocol": "7.0.0",
+  "source_id": "recording-…", "cursor": 25, "latest_cursor": 49,
+  "decision": {
+    "run_id": "run-…", "level": "L1_full_observability", "world_id": "w0", "world_episode": 101, "actor": 0, "tick": 25,
+    "attempt": "9f3c…", "status": "retained",
+    "optimizer_updates": null,   // the learner updates behind the choice
+    "stage": null                // the practice stage's name, on a level that declares practice
+  },
+  "entry": {                     // what the agent had when it chose
+    "observation": null, "action_masks": [true, true, true, false, false],
+    "q_values": [0.1, 0.2, 0.3, 0.4, 0.5], "epsilon": 0.0, "position": [3, 3]
+  },
+  "successor": {                 // what the choice led to
+    "observation": null, "action_masks": [true, false, true, true, false], "position": [3, 4]
+  },
+  "resolution": {"attempted": "INTERACT", "resolved": "Job", "fell_through": null},
+  "offers": [
+    {"name": "Job", "available": null, "occupied_ticks": 6, "arrivals": 3, "uncounted": null,
+     "interaction_ticks": 4, "interruptions": 2, "completions": 0}
+  ],
+  "totals": {"provisional": 0.0, "accepted": 0.0, "retained": 25.0},
+  "reward": 1.0, "cumulative_total_reward": 25.0,
+  "episode_id": 100,
+  "replay_metadata": {"total_steps": 50, "current_step": 25, "total_reward": 123.4}
+  // and the grid, meters, reward terms, events, interaction, effects and measurements
+}
+```
+
+In training and policy play, `observation` is a list of `{name, value}` and `fell_through` is a list of
+`{offer, reason}`. Recording format 11 holds neither, nor which offers were available or the learner
+updates. Those fields are `null`, which means not recorded. A participant's `fell_through` is always `null`.
+
+`offers` counts since the start of the world's episode. `occupied_ticks` counts the decisions that ended at the offer
+and `arrivals` those of them that began elsewhere. A recording gives the same counts as the live feed, worked out from its
+recorded start and positions. Both counts are `null` in a world without places. `uncounted` then gives the reason, and
+is `null` otherwise. `totals` holds the episode's delivered payment once,
+under its present standing. `reward` and `cumulative_total_reward` are what the brain received.
+`step_reward` and `cumulative_reward` follow the evaluation's `reward_metric` in policy play and the delivered total elsewhere.
+`reward_inputs` gives each term's ID, ledger, eligibility, value, weight and contribution. Novelty includes its
+raw reading, runtime scale, base weight, base-weighted reading and expression weight. A null `base_weight` means that
+the provider is disabled. `adjustment_reward` is the effect of the authored delivery expression.
+`composition_reward` accounts for rounding.
+
+`events` carries matching IDs, the selected stop if present, world, actor and ticks. `measurements` at the final
+frame reports the author's [selected readings and aggregate counts](../config-schemas/measures.md). A run without
+declarations has no measures. The viewer gets the selected level's active period from `connected.day_length`.
+`temporal.time_of_day` is the clock at the decision and `agent_age` counts ticks through the successor.
+
+`substrate` declares `kind` and `rank` plus the geometry and its rules. Grids carry `sizes`, `boundaries`,
+`distance_metric`, `topology`, `diagonals` and `blocked`. Continuous substrates carry `bounds`, `boundary`,
+`distance_metric`, `movement_delta` and `interaction_radius`. Aspatial substrates have rank zero and no geometry.
+Only rank-2 grids send `grid`, whose `blocked` lists walls as zero-based `[x, y]` pairs with x increasing rightward
+and y downward. Other substrates send `grid: null`.
+
+### Changes and Gaps
+
+```javascript
+// An attempt changed standing. It covers the decisions from first_cursor to last_cursor.
+{"type": "status", "source_id": "4be1…", "attempt": "9f3c…", "status": "retained",
+ "world_episode": 7, "reason": null,
+ "first_cursor": 32, "last_cursor": 63, "totals": {"provisional": 0.0, "accepted": 0.0, "retained": 25.0}}
+
+// Decisions that this connection will not receive.
+{"type": "gap", "source_id": "4be1…", "first_cursor": 64, "last_cursor": 80, "reason": "overwritten"}
+```
+
+`world_episode` is the source's world's episode in that attempt. `reason` says why an attempt was withdrawn: `shutdown`,
+`failure`, `crash` or `rewind`. It is `null` for any other status and always `null` for a participant.
+
+A `status` whose cursors and totals are `null` concerns an attempt whose decisions this source may never have held. A new
+connection to training receives one for each of the run's last 20 withdrawn attempts. If there were more, a `gap` with `null`
+cursors and the reason `earlier withdrawn attempts are not listed` comes first. After a change of world or a new launch, a
+connection also receives one when the standing changes of an attempt that it was shown before, usually to `retained`.
+
+A gap's other reasons are `overwritten`, `not recorded`, `the source changed` and `the viewer stopped`. The server never
+fills one in.
+
+### Other Messages
+
+- `connected` describes the pack: `meters`, `presentation`, `day_length`, `substrate`, `action_labels` (display labels)
+  and `action_names` (canonical names), both keyed by action index.
+- `episode_start` and `episode_end` frame policy play and name their `source_id`. `episode_start` also reports the
+  simulated worlds, their episode sequences and the
+  [seeds used for simulation and policy draws](../config-schemas/evaluation.md#pairing-and-isolation).
+- `model_loaded` and `auto_checkpoint_mode` report the two shared commands.
 
 ### List Available Recordings
 
-The list covers every lane the served run recorded (a run records the world declared by
-`run.envelope.recording.lane`; a resumed run may have recorded another), newest episode first.
-Each row carries its `run_id` and `lane`.
+The list covers every world the served run recorded, newest episode first. A run records the world declared by
+`run.envelope.recording.lane`. A resumed run may have recorded another.
 
 ```javascript
 // Request
 {
   "command": "list_recordings",
   "filters": {
-    "stage": 2,              // Optional: filter by curriculum stage
-    "reason": "periodic", // Optional: filter by recording reason
-    "min_reward": 100.0,      // Optional: minimum reward
-    "max_reward": 500.0,      // Optional: maximum reward
-    "limit": 50               // Optional: max results, a positive integer (default 100)
-  }
+    "stage": 2,               // Optional: curriculum stage
+    "reason": "periodic",     // Optional: recording reason, always periodic at present
+    "min_reward": 100.0,      // Optional: least delivered reward
+    "max_reward": 500.0,      // Optional: greatest delivered reward
+    "limit": 50               // Optional: most rows, a positive integer (default 100)
+  }                           // A participant can use only min_reward, max_reward and limit
 }
 
 // Response
 {
-  "type": "recordings_list",
+  "type": "recordings_list", "protocol": "7.0.0",
   "recordings": [
     {
-      "run_id": "run-…",
-      "lane": 0,
-      "episode_id": 100,
-      "survival_steps": 50,
-      "total_reward": 123.4,
-      "curriculum_stage": 2,
-      "recording_reason": "periodic",
-      "timestamp": 1699123456.78,
+      "run_id": "run-…", "world_id": "w0", "lane": 0, "episode_id": 100,
+      "live_transitions": 50, "total_reward": 123.4, "curriculum_stage": 2,
+      "recording_reason": "periodic", "timestamp": 1699123456.78,
       "file_path": "recordings/run-…/lane-0/episode_000100.msgpack.lz4",
-      "file_size_bytes": 8192,
-      "compressed_size_bytes": 5432
-    },
-    // ... more recordings
+      "file_size_bytes": 8192, "compressed_size_bytes": 5432
+    }
   ]
 }
 ```
 
-### Load Replay
-
-A recording is selected by run, lane and episode, as a `recordings_list` row names them. All
-three are required. The viewer replays only the run it serves; a lane the run never recorded is
-refused with a message naming the lanes it did record.
+Follow a row by its `world_id` and `episode_id`:
 
 ```javascript
-// Request
-{
-  "command": "load_replay",
-  "run_id": "run-…",
-  "lane": 0,
-  "episode_id": 100
-}
-
-// Response
-{
-  "type": "replay_loaded",
-  "run_id": "run-…",
-  "lane": 0,
-  "episode_id": 100,
-  "metadata": {
-    "survival_steps": 50,
-    "total_reward": 123.4,
-    "curriculum_stage": 2,
-    "timestamp": 1699123456.78
-  },
-  "total_steps": 50
-}
-```
-
-### Playback Controls
-
-The frame on screen is the replay's current step. `step` advances one frame and shows it;
-`play` advances one frame per step delay. Stepping or playing past the last frame sends
-`replay_finished`; `reset` returns to the first frame.
-
-```javascript
-// Play
-{
-  "command": "play"
-}
-
-// Pause
-{
-  "command": "pause"
-}
-
-// Single step
-{
-  "command": "step"
-}
-
-// Reset to beginning
-{
-  "command": "reset"
-}
-
-// Seek to specific step
-{
-  "command": "replay_control",
-  "action": "seek",
-  "seek_step": 25
-}
-
-// Adjust playback speed
-{
-  "command": "set_speed",
-  "speed": 2.0  // 2x speed (10 steps/sec)
-}
-```
-
-### State Updates
-
-Protocol 2.0.0 uses the same grid payload in live and replay `state_update`
-messages. The `substrate` description is also sent on live `connected` and
-`episode_start` messages. It declares `kind` and `rank` plus the geometry
-and its rules. Grids carry `sizes`, `boundaries`, `distance_metric`,
-`topology`, `diagonals`, and `blocked`. Continuous substrates carry
-`bounds`, `boundary`, `distance_metric`, `movement_delta`, and
-`interaction_radius`. Aspatial substrates have rank zero and no geometry.
-
-Only rank-2 grids send drawable grid frames. Walls are zero-based `[x, y]`
-pairs in `grid.blocked`, with x increasing rightward and y downward. An
-open grid sends an empty array. Other substrates send `grid: null`. The
-aspatial view still receives meters, affordances, and the last action.
-
-Live `connected` also carries two maps keyed by action index:
-`action_labels`, the display labels (a pack may rename any action, INTERACT
-included), and `action_names`, the canonical names. The viewer shows labels
-and keys engine actions such as INTERACT on the canonical names.
-Live and replay share `step_reward` and `temporal`. Replay's step reward is
-the recorded delivered reward. Unrecorded temporal readings and progress
-toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
-
-```javascript
-{
-  "type": "state_update",
-  "mode": "replay",
-  "schema_version": "2.0.0",
-  "episode_id": 100,
-  "step": 25,
-  "cumulative_reward": 25.0,
-  "step_reward": 1.0,
-  "last_action": 2,
-  "substrate": {
-    "kind": "grid",
-    "rank": 2,
-    "sizes": [8, 8],
-    "boundaries": ["clamp", "clamp"],
-    "distance_metric": "manhattan",
-    "topology": "square",
-    "diagonals": false,
-    "blocked": [[3, 0], [3, 2]]
-  },
-  "grid": {
-    "blocked": [[3, 0], [3, 2]],
-    "width": 8,
-    "height": 8,
-    "agents": [
-      {
-        "id": "agent_0",
-        "x": 3,
-        "y": 4,
-        "color": "blue",
-        "last_action": 2
-      }
-    ],
-    "affordances": [
-      {"type": "Bed", "x": 2, "y": 3},
-      {"type": "Job", "x": 5, "y": 6}
-    ]
-  },
-  "agent_meters": {
-    "agent_0": {
-      "meters": {
-        "energy": 0.8,
-        "hygiene": 0.7,
-        // ... etc
-      }
-    }
-  },
-  "q_values": [0.1, 0.2, 0.3, 0.4, 0.5],
-  "temporal": {
-    "time_of_day": 12,
-    "interaction_progress": 0.5,
-    "agent_age": 26,
-    "lifetime_progress": null
-  },
-  "replay_metadata": {
-    "total_steps": 50,
-    "current_step": 25,
-    "survival_steps": 50,
-    "total_reward": 123.4,
-    "curriculum_stage": 2
-  }
-}
-```
-
-### Replay Finished
-
-```javascript
-{
-  "type": "replay_finished",
-  "episode_id": 100
-}
-```
-
-## Common Use Cases
-
-### Investigate Specific Episode
-
-```javascript
-// 1. List recordings with filters
-ws.send(JSON.stringify({
-  command: "list_recordings",
-  filters: {
-    stage: 2,
-    min_reward: 200.0
-  }
-}));
-
-// 2. Load specific episode
-ws.send(JSON.stringify({
-  command: "load_replay",
-  run_id: row.run_id,  // from a recordings_list row
-  lane: row.lane,
-  episode_id: 500
-}));
-
-// 3. Play through slowly
-ws.send(JSON.stringify({
-  command: "set_speed",
-  speed: 0.5  // Half speed
-}));
-
-ws.send(JSON.stringify({
-  command: "play"
-}));
-```
-
-### Compare Episodes
-
-```javascript
-// Load episode 100
-ws.send(JSON.stringify({
-  command: "load_replay",
-  run_id: row.run_id,  // from a recordings_list row
-  lane: row.lane,
-  episode_id: 100
-}));
-
-// Step through manually
-ws.send(JSON.stringify({
-  command: "step"
-}));
-
-// Later, load episode 200 for comparison
-ws.send(JSON.stringify({
-  command: "load_replay",
-  run_id: row.run_id,  // from a recordings_list row
-  lane: row.lane,
-  episode_id: 200
-}));
-```
-
-### Find Problem Episodes
-
-```javascript
-// Find low-reward episodes (failures)
-ws.send(JSON.stringify({
-  command: "list_recordings",
-  filters: {
-    max_reward: 50.0,  // Failed early
-    limit: 20
-  }
-}));
+ws.send(JSON.stringify({command: "follow", kind: "recording", world_id: row.world_id, episode: row.episode_id}));
+ws.send(JSON.stringify({command: "speed", value: 0.5}));  // Half speed
+ws.send(JSON.stringify({command: "resume"}));
 ```
 
 ## Implementation Details
@@ -325,32 +293,45 @@ ws.send(JSON.stringify({
 ### Storage Format
 
 - Recordings contain MessagePack. The default `compression: lz4` writes `episode_{id:06d}.msgpack.lz4`. Set `compression: none` to write raw `episode_{id:06d}.msgpack`.
-- Recording format 5 replaces `metadata.grid_extent` with
-  `metadata.substrate`, the full description of the recorded level. It
-  includes walls and axis order for grids and direction and magnitude bins for
-  continuous 2-D movement. Grid coordinates are integers and continuous
-  coordinates preserve the runtime's float32 values.
-- Recording format 7 stores the agent state roster: `metadata.state_names` lists
-  the stored agent-scope variables in declaration order, and `metadata.state_bounds`
-  gives each one's bounds (null when unbounded); each frame's `state` follows that
-  order. Video export draws rank-2 grid recordings, including walls; a bounded
-  variable is drawn as a bar spanning its bounds, an unbounded one as its value.
-- Listing, replay and video export refuse formats 4 and older. The live server
-  replays a recording only when its full substrate description matches the
-  served arena. Rank-2 grids are drawn, aspatial recordings show meters without
-  a grid, and other spatial recordings stay unrendered.
-- Recording readers obtain the codec from the scoped recording index (schema 6)
-  and verify the indexed digest and stored and decoded sizes.
-- **Size**: ~15-30 KB per episode (compressed)
-- **Location**: Recordings directory specified at server startup
+- Format 11 stores the world and episode identities, closure reason,
+  selected stop, measurements and reward ledger. Every step includes
+  the realised reward inputs, interaction, active effects, matched events
+  and both the entry and successor action masks. The reader checks terms
+  and component totals in their original calculation order. In a measured
+  episode, each sample count plus exclusions equals `measurements.world_count`.
+  The selected lane constrains its duration, terminal rates and aggregate.
+- `start_position` is where the recorded world's agent stood before its first decision, once per episode. It is
+  `null` in a world without places and required everywhere else. The reader checks its rank and number type
+  against the arena and that it lies inside, off any wall. Each step holds the `position` after its decision, so the
+  start and the steps together say where every decision began. The reader cannot check how far the first decision
+  moved, because the pack's own [move function](../config-schemas/movement.md) decides that.
+- Every step's `interaction` names the affordance that `resolved`, whether it `completed`, the one
+  `interrupted` and the attempt's `elapsed_ticks`. To count a recorded lane's completions, count the
+  steps with `completed: true`. They match that lane's
+  [training counts](TENSORBOARD_INTEGRATION.md#effort-interruptions-and-completions).
+  `elapsed_ticks` is a running total within one attempt, so do not add it up.
+  `metadata.affordance_visits` counts successful ticks, not completions. Recordings before format 10
+  have that count but no per-step `interaction`. They support effort but no completion or
+  interruption total for a `multi_tick` affordance.
+- `metadata.substrate` gives the full substrate description. Grid
+  coordinates are integers and continuous coordinates preserve binary64
+  precision. The served arena must match the recording.
+- `metadata.state_names` lists the stored agent variables in declaration
+  order, with `metadata.state_bounds` giving each range or `null`.
+  Video export draws rank-2 grid recordings, including walls. A bounded
+  variable uses a bar. An unbounded variable shows its value.
+- Listing, replay and video export refuse earlier formats. Recording
+  index schema 9 binds the codec, digest and stored and decoded sizes.
+  File size depends on episode length and recorded evidence.
 
 ### Database Schema
 
-Recordings are indexed in SQLite with:
+The SQLite index identifies each recording by run, lane and episode.
+The listing includes the following fields.
 
-- episode_id (primary key)
-- survival_steps
-- total_reward
+- run_id, lane, episode_id
+- live_transitions, terminal_id, completion_reason
+- total_reward and its ledger columns
 - curriculum_stage
 - recording_reason
 - timestamp
@@ -358,41 +339,11 @@ Recordings are indexed in SQLite with:
 - file_size_bytes
 - compressed_size_bytes
 
-### Modes
-
-The inference server supports two modes:
-
-1. **Live Inference Mode** (default): Runs agent on latest checkpoint
-2. **Replay Mode**: Streams recorded episodes
-
-Loading a replay (`load_replay`) pauses live inference, lets an open live episode finish, and
-enters replay mode. Two commands return the server to live inference. `leave_replay` unloads the
-replay. `refresh_checkpoint` also loads the latest checkpoint if a newer one exists, otherwise it
-keeps the installed one. Either way the server broadcasts `mode_changed` and resumes playing live
-inference. `leave_replay` outside replay mode is an error.
-
-```javascript
-// Request
-{ "command": "leave_replay" }   // or { "command": "refresh_checkpoint" }
-
-// Broadcast (preceded by model_loaded when a newer checkpoint was installed)
-{
-  "type": "mode_changed",
-  "mode": "inference",
-  "checkpoint": "checkpoint_save00005_next00500",
-  "checkpoint_episode": 500
-}
-```
-
-The `checkpoint` field contains the filename stem. In this example,
-save 5 resumes at batch episode 500, which is also the value of
-`checkpoint_episode`. The live `connected` message reports the current `mode`.
-
-A command the server cannot accept (an unknown `command`, a missing or empty `command`, invalid
-arguments, a binary frame, a frame that is not a JSON object) is answered on the same connection with
-`{"type": "error", "command": <the command or null>, "message": ...}`. The connection stays open.
-
 ## Troubleshooting
+
+### "Training cannot be followed"
+
+The run writes no feed. Launch training with `--watch-world`. A viewer started on its own also needs `--source-db`.
 
 ### "Replay is not available"
 
@@ -400,73 +351,23 @@ The message says why. Either the viewer was built without the run's metrics data
 `--source-db`), or the run bound no recording root because it was trained without
 `run.envelope.recording`.
 
-### "Run … recorded no episodes on lane …"
+### "This run has no recording of episode …"
 
-The run recorded other lanes; the message names them. List recordings to see what was recorded:
+The run did not record that episode in that world. List the recordings to see what it holds.
 
-```javascript
-ws.send(JSON.stringify({
-  command: "list_recordings",
-  filters: {}
-}));
-```
+### "The recording … could not be verified"
 
-### "Failed to load episode"
-
-The recording may be missing, corrupted, or stored in an unsupported format. Check the server log for the reason, then verify the path from the recording index relative to the checkpoint run namespace:
+The file may be missing or damaged. Check the server log for the reason, then the path from the
+recording index relative to the checkpoint run namespace:
 
 ```bash
 find "$RECORDINGS_ROOT" -name "episode_*.msgpack*"
 ```
 
-### Playback is choppy
-
-Adjust step delay or speed:
-
-```javascript
-ws.send(JSON.stringify({
-  command: "set_speed",
-  speed: 0.5  // Slower playback
-}));
-```
-
-## Advanced Features
-
-### Seek to Specific Points
-
-```javascript
-// Jump to midpoint
-ws.send(JSON.stringify({
-  command: "replay_control",
-  action: "seek",
-  seek_step: 25  // Half of 50 total steps
-}));
-```
-
-### Query by Recording Reason
-
-The recorder selects episodes by the periodic criterion only, so every recording's reason is
-`periodic`:
-
-```javascript
-ws.send(JSON.stringify({
-  command: "list_recordings",
-  filters: {
-    reason: "periodic"
-  }
-}));
-```
-
-## Frontend Integration
-
-The Vue frontend's **Recordings** panel drives this protocol: it lists recordings (run, lane,
-episode, steps, reward, reason), loads one, steps, plays, pauses or restarts it, and leaves replay.
-Replay frames use the live `state_update` format, so the existing grid, meters, Q-values and
-temporal displays render them unchanged.
+An unsupported format is refused with its version.
 
 ## Performance
 
-- **Server overhead**: Minimal (replay is async I/O)
 - **Decompression**: <10ms per episode load
 - **Streaming**: 5-50 steps/sec (configurable)
 - **Memory**: ~1-2 MB per loaded episode

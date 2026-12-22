@@ -14,7 +14,7 @@ import torch
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from townlet.training.replay_buffer import ReplayBuffer
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, ReplayBuffer
 
 
 def _split_rewards(extrinsic: torch.Tensor, intrinsic: torch.Tensor, intrinsic_weight: float = 1.0) -> torch.Tensor:
@@ -284,7 +284,7 @@ class TestReplayBufferSerializationProperties:
 
         # Serialize
         state = buffer.serialize()
-        assert state["format_version"] == 8
+        assert state["format_version"] == REPLAY_BUFFER_FORMAT_VERSION
         assert state["action_dim"] is None
         assert state["legality_mode"] == "unconstrained"
         assert state["next_action_masks"] is None

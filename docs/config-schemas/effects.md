@@ -1,7 +1,7 @@
 # effects.yaml Configuration
 
-In schema 5 the `scope` of an **effect** still selects the entity that
-owns the effect. The location of a **variable** now determines its scope.
+The `scope` of an **effect** selects the entity that owns the effect.
+The location of a **variable** determines its scope.
 See [groups](groups.md) for agent, item and affordance members and
 [variables](variables.md) for world state. For items, see
 [collection and placement commands](#collection-and-placement-commands),
@@ -42,7 +42,8 @@ See [groups](groups.md) for agent, item and affordance members and
 **AI-Friendly Summary**:
 An effect runs command lists on spawn, tick, despawn or interruption. Hooks share
 their command language with item programs, affordance interactions and custom actions.
-Use `spawn_effect` to start an effect, `spawn_item` to create an item and
+Use `spawn_effect` to start an effect, `interrupt_effect` to stop selected instances,
+`spawn_item` to create an item and
 `remove_item` to despawn the bound item.
 
 **Reading Strategy**:
@@ -58,7 +59,8 @@ Use `spawn_effect` to start an effect, `spawn_item` to create an item and
 
 ---
 
-**Scope**: Optional pack-scope effects declaration, conventionally `<config_pack>/effects.yaml`.
+**Scope**: Pack-scope effects declaration, conventionally `<config_pack>/effects.yaml`. Required when the pack
+runs any command, because it carries the [execution limits](#execution-limits). Optional otherwise.
 The bare `effect_definitions` shape is recognized by content; fragments may live in nested
 `.yaml`/`.yml` documents. Effect identifiers must be unique across the scope, with both origins
 reported on collision. See [declaration discovery](declarations.md).
@@ -130,6 +132,11 @@ effects:
     agent: 2
     item: 0
     affordance: 0
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   effect_definitions:
     - id: focus
       description: "Show a focus marker on the agent."
@@ -137,6 +144,7 @@ effects:
       duration: 20
       reapply_policy: stack
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick: []
       on_despawn: []
@@ -148,6 +156,7 @@ effects:
 - `scope`: Determines attachment point and available context
 - `duration`: Lifecycle length (auto-despawn when reaches 0)
 - `observable`: Whether the agent receives a token for a live instance
+- `subject_disclosure` controls whether that token identifies a visible subject.
 - `reapply_policy`: Behavior when same effect spawned on same target
 - All command pipeline fields (`on_spawn`, `on_tick`, `on_despawn`, `on_interrupt`) must be present (can be empty lists)
 
@@ -189,7 +198,7 @@ non-empty lists, entities of this family, fragments merging by trait name) are t
 #### `max_active_effects` (mapping, required for a nonempty catalog)
 
 When `effect_definitions` contains at least one effect, supply all four keys below.
-Omit the map for `effect_definitions: []`. Each value is an integer from **0 through 64**
+Omit the map for `effect_definitions: []`. Each value is a nonnegative integer
 and limits how many instances can be active at once on **one target**. All effect ids
 on the target share its limit, including hidden effects.
 
@@ -206,7 +215,9 @@ before anything spawns. Only observable instances populate those slots.
 
 Use zero for a scope with no spawns. An authored `spawn_effect` into a zero-capacity
 scope fails compilation with `EFFECT-SPAWN-CAPACITY` at that budget, naming the
-effect and spawn site. A value above 64 fails with `CONFIG_LIMIT_EXCEEDED`.
+effect and spawn site. More than 64 slots per world triggers a warning.
+Check the [publication budget](declarations.md#resource-estimates) using the
+world count, total slots and fields per slot.
 
 At runtime a full target refuses any spawn that would add an instance, including
 `stack`. In the example, a third `focus` spawn before either instance expires leaves
@@ -214,6 +225,65 @@ both existing timers counting down as usual. The step records the refusal in `in
 with the world, effect id, scope, target key, budget, live count and step. Other worlds
 continue independently. Reapplying an existing effect with `renew`, `merge` or
 `replace` needs no additional slot.
+
+---
+
+<a id="execution-limits"></a>
+
+#### `execution_limits` (mapping, required for any command program)
+
+Four settings bound what one world's commands may do before the step
+fails. The engine has no values of its own. Copy the starting values
+below into the pack's `effects` declaration and change any of them.
+
+```yaml
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+```
+
+| Setting | Counts | When a world goes past it |
+| --- | --- | --- |
+| `max_work_per_world_tick` | Commands, extra `spawn_item` attempts and [delay deliveries](#delayed-work) in one tick | The step fails |
+| `max_pending_per_world` | Delayed blocks waiting at once | The `delay` that needs another place fails the step |
+| `max_delay_ticks` | Ticks one `delay` may request | That `delay` fails the step |
+| `max_cascade_depth` | [Hooks that start other hooks](#spawn_effect-command), carried through delays | The spawn or interruption fails the step |
+
+Declare all four if the pack has a command anywhere: an effect hook, an
+affordance interaction, an item program or a custom action's `commands`.
+A pack without effects uses `effect_definitions: []` as above. A pack
+without commands can omit the mapping. A template cannot supply a limit.
+
+Each value is a whole number from 1 to 18,446,744,073,709,551,615. The
+compiled artifact stores integers in at most 64 bits. `max_cascade_depth`
+has a second ceiling. A hook runs inside the command that started it, and
+Python supports about 1,000 nested calls. The ceiling is 100 if every
+`spawn_effect` and `interrupt_effect` stands directly in its hook. It
+falls as they move inside more `if`, `for_each`, `switch`, `parallel` or
+`spawn_item` blocks, to 61 for one block and 44 for two. A command inside
+a `delay` does not count, since the block runs later from the queue. The
+diagnostic states the ceiling for your pack.
+
+A missing or unsupported value fails compilation at its line and refers
+here. A pack that has commands and no mapping fails with
+`EXECUTION-LIMITS`. At run time each failure names the world, the tick,
+the command chain, the limit and the line that declares it. A chain that
+passed through delays lists where each `delay` was written. Under the
+starting values an effect that keeps respawning itself through zero-tick
+delays meets `max_cascade_depth` before the work limit.
+
+`python -m townlet.universe validate`, `inspect` and the trainer's
+preflight list the limits with their lines. The values belong to
+`effects_hash`. Changing one starts a different experiment: an earlier
+checkpoint cannot resume, and [comparisons](comparison.md) name the
+changed limit.
 
 ---
 
@@ -315,8 +385,8 @@ Determines where the effect can attach and what context is available to commands
 
 Everything an effect does lands in its own world only: globals and agent variables, meters
 included (bare `X`; an agent variable's write is its world's agent's row), `for_each: all_agents` (its world's agents —
-under S1 the one agent), `spawn_item` (into its world) and sampling (`sample`, `uniform()`, `normal_dist()`, which draw from the
-world's own random stream, seeded from the run seed, world and episode). A global- or
+under S1 the one agent), `spawn_item` (into its world) and [sampling](#command-draws).
+A global- or
 affordance-scoped effect reads and writes its world's agent by the same bare spellings an
 agent-scoped effect uses (S1: a world has one agent). When a world's agent is done, that world's effects write
 nothing (the env ticks effects under the live mask, as VTC rules are masked), so a persistent
@@ -333,9 +403,9 @@ global carries no posthumous advance into the next episode.
   or an agent collection's name. `tick` and `agent_id` are read-only.
 - `delay` needs a substrate that keeps time (`stratum.temporal_support: enabled`) in every
   pipeline, interactions and item programs included; otherwise it refuses at the command's line.
-  It does not need an effects declaration: a custom action, an affordance or an item can delay
-  in a pack that declares no effects. See [delayed work](#delayed-work) for when a pending block
-  is dropped instead of run.
+  It does not need an effect: a custom action, an affordance or an item can delay in a pack whose
+  `effects` declaration has an empty catalogue and its [execution limits](#execution-limits).
+  See [delayed work](#delayed-work) for when a pending block is dropped instead of run.
 - `tick`, and the effect's locals `intensity`, `elapsed_ticks`, `duration_remaining`
 - Every other spelling (`bar.x`, `vfs.x`, `global.vfs.x`, `target.vfs.x`, `self.vfs.x`, `target.bar.m`,
   `self.bar.m`, `temporal.*`, `env.*`) refuses at compile, naming the one to write
@@ -366,7 +436,8 @@ and world. Syntax errors and unavailable names fail at compile time.
 On spawn, both total and remaining ticks take this count and `elapsed_ticks` starts at zero.
 Each effects tick runs `on_tick`, reduces the remaining count by one, and increases
 `elapsed_ticks` by one. When the count reaches zero, `on_despawn` runs and the instance
-leaves. A duration of one therefore allows one `on_tick` execution.
+leaves. A duration of one therefore allows one `on_tick` execution. See
+[effect counters](#effect-counters) for what each hook reads.
 
 - `stack` gives each instance its own count.
 - `renew` evaluates the duration again with the incoming intensity. It replaces both
@@ -375,6 +446,37 @@ leaves. A duration of one therefore allows one `on_tick` execution.
 - `merge` adds intensity to the live instance and keeps its timer without evaluating duration.
 - `replace` evaluates the new duration before interrupting the old instance. An invalid
   count leaves the old instance intact.
+
+##### Effect counters
+
+`elapsed_ticks` and `duration_remaining` are exact `int` values in every hook, on a fresh
+compile and from a loaded artifact. `intensity` stays a `float`. For an effect of duration 3:
+
+| Hook | `elapsed_ticks` | `duration_remaining` |
+| --- | --- | --- |
+| First `on_tick` | 0 | 3 |
+| Last `on_tick` | 2 | 1 |
+| `on_despawn` | 3 | 0 |
+
+`on_tick` reads both counts before they move. A renewal sets the remaining count to the new
+duration and leaves the elapsed count alone. `on_interrupt` reads the departing instance's counts.
+
+The [integer rules](expressions.md#arithmetic-operators) apply to both counters. `+`, `-`, `*`,
+`%` and `**` between ints stay exact, and a result beyond int64 raises
+`ExpressionDomainError` with the effect, source line, expression and world. `/` is real
+division and gives a float, as does any operation with a float operand. In particular:
+
+- A write needs the target's own type. To write a count into a `scalar`, make it a float with
+  `1.0 * elapsed_ticks`. To keep the exact count, declare the target `type: int`.
+- Both branches of `if ... then ... else ...`, and a `switch` and its cases, need one type:
+  `if done then 0 else duration_remaining`, or `when: "5"` for `switch: "elapsed_ticks"`.
+- Give a decaying power a float base. `0.9 ** elapsed_ticks` and `2.0 ** -elapsed_ticks` are
+  floats, while `2 ** -elapsed_ticks` is outside the integer domain from the second tick.
+- A `delay` can use a counter directly, for example `delay: "duration_remaining - 1"`.
+
+Repeated renewals can keep one instance alive for any number of ticks. The elapsed count stops
+at 9,223,372,036,854,775,807, the largest int64. The effects tick that would pass it raises
+`OverflowError` with the effect, world and tick, whether or not a hook reads the counter.
 
 **Episode boundary**: effects are episode-scoped. `env.reset()` discards them before anything
 in the new episode can spawn: every global, agent, item and affordance effect is discarded,
@@ -388,18 +490,33 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 
 #### Delayed work
 
-Each world can hold up to 10,000 pending blocks across its pipelines.
-The limit for one delay is 1,000 ticks. A full queue in another world
-does not use any of this world's allowance.
+The pack's [execution limits](#execution-limits) set how many blocks one
+world may hold, how long one delay may be and how much work one world may
+do in one tick. A full queue or a busy tick in another world does not use
+any of this world's allowance.
+
+Each dispatched command costs one unit of work. A `spawn_item` with
+quantity greater than one costs one per attempt, including refused
+attempts. Each block also costs one at its due tick, even if its owner
+was interrupted, replaced or removed first. Commands inside a live
+block count individually. Draining the pending queue frees queue slots
+but never refunds work. Actions, immediate hooks, due blocks and both
+drains share `max_work_per_world_tick`. Exhaustion fails the step. No
+observation, training example, recording frame or checkpoint comes from
+it. To refuse work and carry on instead, author that condition in VFS.
 
 The tick count must be an integer expression. You can read a variable declared
 with [`type: int`](variables.md#integer-indices) directly. A `scalar` variable is read as float32,
 even if its formula is an integer literal. To choose a delay using a scalar, return
 integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
 
-A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
-tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
-with the context it was scheduled in, narrowed to the worlds still live. A pending block is
+A `delay` evaluates its tick count when queued. Its body reads state
+when delivered. At the due tick, after `after_tick`, the environment
+runs ready blocks in enqueue order, then ticks effects and drains any
+zero-delay work they created. Each new zero-delay block joins behind
+the siblings already waiting in that drain. Even a zero-delay block
+runs after the enclosing immediate commands. It runs with the context
+it was scheduled in, narrowed to the worlds still live. A pending block is
 **dropped, never run**, when:
 
 - **the episode ends** first: every pending block is dropped at the boundary, so a `delay: 5`
@@ -422,7 +539,7 @@ of a multi-tick interaction. A `delay: 2` in the `per_tick` list of a three-tick
 schedules three blocks, each due two ticks after the tick it was scheduled on. `tick` reads the same clock
 in every list.
 
-**Validation**: a non-negative integer, at most 1000 ticks
+**Validation**: a non-negative integer, at most the declared `max_delay_ticks`
 
 ---
 
@@ -433,7 +550,6 @@ Each `spawn_effect` command must supply a finite float32 intensity, such as
 
 **Usage in Commands**:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: energy
     value: "energy + (0.05 * intensity)"  # intensity is available as variable
@@ -537,7 +653,6 @@ reapply_policy: merge
 
 **Best Practice**: Use `intensity` in expressions for proper scaling:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: health
     value: "health - (0.02 * intensity)"  # Scales with merges
@@ -581,6 +696,7 @@ Whether agents can observe this effect in their observations.
 **True** - Effect visible to agent:
 ```yaml
 observable: true
+subject_disclosure: null
 # Examples: "hungry", "wet", "caffeinated", "injured"
 # Agent should know about these for decision-making
 ```
@@ -588,6 +704,7 @@ observable: true
 **False** - Effect hidden from agent:
 ```yaml
 observable: false
+subject_disclosure: null
 # Examples: "in_trouble_at_work", "cursed", "monitored", "marked_for_promotion"
 # Agent cannot directly observe, but may infer from consequences
 ```
@@ -597,6 +714,48 @@ renewal updates both. The compiler uses zero for the static duration feature of 
 expression, since the value is unknown until spawn. A catalog containing an expression
 adds one field to each compact effect row so replay retains the evaluated total.
 The network's duration feature keeps its usual bounded log encoding.
+
+#### `subject_disclosure` (required)
+
+A worker can see a timer without knowing which object it belongs to.
+Choose one value for every effect definition.
+
+| Scope and visibility | Value | What the worker receives |
+| --- | --- | --- |
+| Observable item or affordance | `visible` | An association while the subject itself is visible, including a carried item |
+| Observable item or affordance | `hidden` | The effect with no association |
+| Agent, global or unobservable | `null` | No subject coordinate |
+
+For example, this item effect marks the tool undergoing a repair.
+
+```yaml
+- id: repair
+  scope: item
+  duration: 4
+  observable: true
+  subject_disclosure: visible
+  reapply_policy: renew
+  on_spawn: []
+  on_tick: []
+  on_despawn: []
+  on_interrupt: []
+```
+
+When `owner_slot_applicable` is 1, match the effect's `owner_slot` to
+`item_slot` in the same world. For an affordance, multiply `owner_slot`
+by the number of compiled affordance rows and round to the nearest row
+index. Slot zero is valid. When the link is withheld, both fields are
+zero. The timer still runs. Changing an association alone cannot reveal
+the subject through row order or padding. An authored reward, action
+gate or exposed reading can separately reveal a consequence of an effect.
+
+Operator frames carry `active_effects` for the successor. Each entry names
+the effect, scope, world-local instance and subject slot, remaining and
+elapsed ticks, and intensity. `item_instance` identifies the live item
+within its world and episode, including after movement or collection
+transfer. It changes when another item occupies the old row. For other
+scopes it is null. Agent effects use subject slot zero and global effects
+use null. Changing disclosure changes `effects_hash`.
 
 With a `token_set` encoder and `slot_identity: none`, two observable effects can
 be distinguished by duration alone only when both declare integer literals with
@@ -615,7 +774,6 @@ same role, `slot_identity: learned` gives each catalog entry its own embedding.
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
-# doc-guard: skip
 on_spawn:
   - modify: health
     value: "health + 0.2"
@@ -647,7 +805,6 @@ Command pipeline executed **immediately** when effect spawned. Executes before f
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: energy
     value: "energy + (0.05 * intensity)"
@@ -720,18 +877,19 @@ on_interrupt:
     value: "true"
 ```
 
-Command pipeline executed when a reapplication interrupts an active instance.
+This pipeline runs when an effect is interrupted.
 
 **Execution Triggers**:
 - `reapply_policy: replace` — the old instance is interrupted, then removed
 - `reapply_policy: merge` — the existing instance is interrupted and kept, with the summed intensity
+- [`interrupt_effect`](#interrupt_effect-command) retires the selected instances, then calls their hooks.
 
-There is no cancel command, and entity death or removal does not run it (the episode reset and an
-item leaving its row are hard clears). The remaining duration is read-only.
+Reset and item removal discard attached effects and pending work without
+running cleanup commands. The remaining duration is read-only.
 
 **Difference from on_despawn**:
 - `on_despawn`: Executes ONLY on natural expiration
-- `on_interrupt`: Executes ONLY when a `replace` or `merge` reapplication interrupts the instance
+- `on_interrupt` handles replacement, merging and explicit interruption.
 
 **Typical Uses**:
 - Different cleanup for interrupted vs completed effects
@@ -754,14 +912,113 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | --- | --- |
 | `modify`, `let` | Write a value or bind a local name for later commands in the list. |
 | `spawn_effect` | Apply an effect to a permitted entity. |
+| `interrupt_effect` | Stop selected live instances on a permitted entity. |
 | `spawn_item`, `remove_item` | Create instances or remove the bound one. |
 | `insert`, `discard` | Add or remove a reference in a named collection. |
 | `place`, `unplace`, `attach` | Set a position, remove it or follow another entity. |
 | `if`, `switch` | Select a branch. |
-| `for_each` | Visit agents or the items in a named collection in this world. |
-| `parallel` | Run branches with disjoint writes. |
+| `for_each` | Visit this world's agents, the agent a reference names or the items in a named collection. |
+| `parallel` | [Read one entry snapshot](#independent-branches) and write disjoint state. |
 | `delay` | Schedule a command list for a later point in the same episode. |
 | `sample` | Draw from a distribution and store the result. |
+
+### Independent branches
+
+Use `parallel` when several commands must read the same starting values.
+For example, exchange two writable scalar variables in one world.
+
+```yaml
+- parallel:
+    - modify: left
+      value: "right"
+    - modify: right
+      value: "left"
+```
+
+Starting at `left = 3` and `right = 7`, both branch orders produce
+`left = 7` and `right = 3`. Removing `parallel` makes the two commands an
+ordered list and both variables end at 7. Within a branch, later commands
+and immediate hooks see that branch's own changes. A nested group takes
+its snapshot when it starts.
+
+The compiler follows possible writes through conditions, loops and
+synchronous effect hooks, including replacement and interruption. If a
+spawn can set `left` in `on_spawn`, a sibling cannot also write `left`.
+Use separate result variables and combine them in one subsequent VFS
+write to choose how overlapping outcomes resolve.
+
+Object lifetime, placement, collection membership and effect admission
+also affect other commands. For example, a sibling cannot remove the
+bound object while another command still depends on it. Two spawns
+compete for the world's effect instance IDs even if their hooks are empty.
+The compiler rejects potential conflicts when the actual instance is
+selected at runtime. Use an ordered list if sequence determines the result.
+
+A [delay](#delayed-work) reads its tick expression in its branch. The
+body reads live values at delivery and can write a variable that another
+branch writes immediately. Even a zero-delay body waits until after the
+group. Live jobs due together run in enqueue order. New zero-delay jobs
+join behind the ready jobs. An invalidated owner cancels its work.
+
+### Command draws
+
+Use `sample` to store a result or `let` to bind one result for the rest
+of the command list. These two writes receive the same value.
+
+```yaml
+- let: roll
+  value: "uniform()"
+- modify: first
+  value: "roll"
+- modify: second
+  value: "roll"
+```
+
+Writing `uniform()` separately in each command gives two independent draws.
+Calls inside **one operand** share an ordered sequence. Each parameter of
+`sample` has its own sequence, separate from the distribution draw.
+The probabilities of a categorical sample use their declared positions.
+
+For example, run `ROLL` then `BED` in one world and `BED` twice in another.
+Append this spare command to `ROLL`, where `scratch` is an unused writable
+float. At the same seed and with the same actions, the original roll and
+every bed draw in both worlds stay identical.
+
+```yaml
+- sample: uniform
+  params: {min: 0.0, max: 1.0}
+  store_in: scratch
+```
+
+The compiler identifies an action, affordance, item program or effect by
+name and hook. Within that pipeline it distinguishes the route through
+nested commands and the operand being evaluated. Moving a file leaves these
+identities intact.
+
+Repeated sites on one route are numbered in authored order within their
+own group. The branches of a `parallel` are numbered by the names they
+change instead, so listing them in another order keeps every draw.
+
+- Two `sample` commands using the same distribution and `store_in` target
+  on that route are successive occurrences, even with different parameters.
+  Editing `min` can change the resulting value while preserving the random
+  numbers used for `max` and for the distribution itself. An intervening
+  sample to another target has its own count.
+- Two identical `if` conditions on that route are successive occurrences,
+  even when their bodies write different variables. Adding a command to a
+  body leaves the guard's draw alone. Nesting the same guard under another
+  branch gives it a separate count.
+
+Inserting an earlier occurrence in the same group shifts the later ones.
+Use distinct named results when each draw needs a stable identity of its own.
+
+Execution uses the simulation seed, world ID, accepted episode sequence,
+tick, site, bound subject and invocation count at that site and subject.
+A new occupant of the same item slot is a different subject. Effect hooks
+distinguish instances. A delay evaluates its tick count when scheduled.
+The block keeps its scheduling history and draws at execution time.
+An effect duration draws on creation or renewal. Merging preserves the timer.
+An admission rolled back after a denied write also restores its draws.
 
 ### `modify` Command
 
@@ -813,7 +1070,7 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - `sin(x)`, `cos(x)`: Trigonometric functions
 
 **Variables Available in Expressions**:
-- `intensity`, `elapsed_ticks`, `duration_remaining`: the active effect's locals (an
+- `intensity` (float), `elapsed_ticks` and `duration_remaining` (exact ints): the active effect's locals (an
   interaction has no active effect, so they refuse there)
 - Variables (meters included) by bare id, the bound item's state as `item.<name>`
 
@@ -838,7 +1095,6 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple increment: energy is bounded [0, 1], so the engine holds it to its
 # bounds at `clamp_and_validate`, after the effects tick
 - modify: energy
@@ -947,20 +1203,28 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 | inside an agent loop | unchanged | the current agent |
 | inside `spawn_item.do` | unchanged | the newly created item |
 
-An agent-scoped effect must target a name bound to an agent, and an item-scoped one a name
-bound to an item; a global-scoped effect lives in the spawning world and takes any bound name.
-(No pipeline binds an affordance, so an affordance-scoped effect spawned on `self` or `target`
-is keyed by an agent or item row: avoid it until an affordance spelling exists.) Anything else (a name bound to nothing, or to the wrong kind of entity, such as
-`target: "self"` for an agent-scoped effect from an item program) is refused at compile as
-`[EFFECT-SPAWN-TARGET]`, at the command's `file:line`, naming the spelling to write. An
-`agent_ref` or `item_ref` target expression is held to the same rule.
+An agent effect requires an agent and an item effect requires an item.
+A global effect lives in the spawning world and takes any bound name.
+The compiler rejects unbound names and mismatched references with
+`[EFFECT-SPAWN-TARGET]` at the command's source location.
+
+An affordance effect takes an `int` expression over current state. For
+example, `target: offer_index` selects the first entry when the author's
+integer variable `offer_index` holds 0. Count entries from zero in the
+level's full `affordances.affordances` declaration order, including disabled
+entries. Reordering the declaration changes the index. Reordering the
+world batch leaves it unchanged. Both `spawn_effect` and `interrupt_effect`
+reject negative and out-of-range indices before touching effect state.
+Neither accepts `self`, `target`, `agent_ref` or `item_ref` for an affordance.
+
 - Expression: an `int` expression that reads state (e.g. `slot`), evaluated when
   the command runs; the entity it names must be in the pipeline's world.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
   compile as `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`. A row is one world's
   entity (an agent row is its world, an item row belongs to one world), so a constant is
-  another world's entity in every world but one (S1). An affordance's spawn may only target
-  `target` (its interacting agent): that is the one spawn target its token identity represents.
+  another world's entity in every world but one (S1). In an affordance interaction
+  `target` selects the interacting agent. To select an affordance instead, use
+  an integer variable holding the offer index.
 
 **Use Cases**:
 - **Chained Effects**: Poisoned → spawn "nauseous" after 5 ticks
@@ -971,7 +1235,6 @@ is keyed by an agent or item row: avoid it until an affordance spelling exists.)
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple cascade, in an agent-scoped effect's on_spawn: poison causes nausea
 - spawn_effect: "nauseous"
   target: "self"
@@ -995,25 +1258,63 @@ scale with the spawning effect's own `intensity`.
 - A spawn cycle that cannot stop is refused at compile as `[EFFECT-SPAWN-CYCLE]`, at the
   `file:line` of its first edge, naming its members in order (see below).
 
-**Spawn cycles**: an effect whose `on_spawn` runs `spawn_effect` unconditionally (at the top of
-the list, or in a `parallel` branch) has an edge to the effect it spawns. Re-applying an effect
-whose `reapply_policy` is `stack` or `replace` runs its `on_spawn` again; `merge` runs only
-`on_interrupt`, and `renew` runs nothing. A cycle of such edges in which every member stacks or
-replaces never stops by itself: in one instant it fills `max_active_effects` or raises at the
-cascade depth limit (10 nested spawns), whichever comes first, so a budget edit would turn one
-into the other. The compiler refuses it across the whole catalog, whatever spawns it. To keep the
-loop, delay an edge (`delay`), give a member `reapply_policy: merge` or `renew`, or put an edge
-under a condition (`if`, `switch`, `for_each`).
+**Spawn cycles.** Compilation and reload check the hooks that reapplying
+each effect runs. A stack runs `on_spawn`. A merge runs `on_interrupt`
+on the live instance. A replacement interrupts the old instance and
+then runs `on_spawn` on the new one. A renewal runs neither hook.
+The compiler follows unconditional spawns through these hooks, including
+`parallel`, branches selected by constant `if` expressions and delays
+proven to be zero on live owners. A delay in a replacement's ending
+hook cannot run. A live merge scheduling its own immediate reapplication
+from `on_interrupt` is a cycle even if it needs only one queue slot.
 
-A cycle under a condition compiles, so it can still reach the depth limit when its condition
-holds on every pass. The step then raises, naming the world, the depth, the `on_spawn` chain and
-its cycle: the run fails; no world goes on with the cascade cut short.
+An `interrupt_effect` runs `on_interrupt` only when it finds a live
+instance. The compiler follows it where the preceding commands prove that,
+for example in the effect's own `on_spawn`. The interrupted instance has
+left, so spawning that effect from its hook is a fresh admission and runs
+`on_spawn` under every policy, including `renew` and `merge`.
+
+A dynamic condition can still create a cycle. The declared
+[`max_cascade_depth`](#execution-limits) bounds nested lifecycle calls,
+counting interruptions and reapplications. Delayed work carries that
+depth to delivery. A positive delay breaks a same-tick cycle, but
+repeated reapplication still needs a stopping condition. Exceeding the
+limit fails the step and names the effect chain.
 
 **Performance**:
 - Spawning creates new effect instance (O(1) operation)
 - Reapply policy of spawned effect determines behavior
 
 ---
+
+### `interrupt_effect` Command
+
+For example, this command in a tool's program stops the
+[repair effect](#subject_disclosure-required) even if it was renewed.
+
+```yaml
+- interrupt_effect: repair
+  target: self
+  which: all
+  if_absent: ignore
+```
+
+Supply all four fields. The effect ID selects the declaration and scope.
+The target follows the same entity and world checks as `spawn_effect`.
+In an item program `self` is the item and `target` is the acting agent.
+An integer expression must resolve to a valid row in this world. A missing
+item or a target from a different world is invalid.
+
+Choose `oldest`, `newest` or `all` for `which`. A renewal preserves creation
+order. If the subject has no matching effect, `if_absent: ignore` continues
+the list and `if_absent: error` fails the operation.
+
+The command selects once, frees those effect slots and cancels only work
+owned by the selected instances. It runs their `on_interrupt` hooks in
+creation order. Each hook sees its departing instance's intensity and timer.
+It can spawn a new instance without adding it to the original selection.
+An ending instance cannot schedule a delay. An independent delay on the
+same tool still runs while that tool lives.
 
 ### `spawn_item` Command
 
@@ -1041,7 +1342,8 @@ The new instance becomes `item` and `target` in that body. `self` stays
 bound to the original owner when there is one. After the body, the
 enclosing bindings resume. A failed attempt creates nothing and skips
 its body. Every attempt checks the [spawn limits](items.md#three-capacity-checks)
-and cooldown.
+and cooldown before drawing a random position. A refused attempt leaves
+the next position draw untouched.
 
 Both `spawn_item` and `place` take a `position` of `self`, `target`
 or `random`. The first two use the named entity's current position.
@@ -1122,9 +1424,10 @@ target are skipped. A delay owned by it is skipped too. Accessing a
 departed `self`'s collection ends the list that needs it. Reusing the
 arena row never transfers pending work to the new occupant.
 
-**Rollback.** If a nested effect write is denied during an immediate
-`spawn_effect` cascade, the engine restores the state from before that
-admission attempt. This includes removed and spawned items, state rows,
+**Rollback.** A denied write, failed collection change or required missing
+effect inside an immediate `spawn_effect` or `interrupt_effect` cascade
+restores the state from before that admission attempt. This includes
+command and placement draws, removed and spawned items, state rows,
 collection slots, ground order, attachments, effects, scheduled commands,
 cooldowns, respawn timers and group refusal counters. A full item group
 or effect budget simply refuses that spawn. Earlier commands outside the
@@ -1186,7 +1489,6 @@ One keyword, one meaning: the command form of `if` agrees with the expression fo
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple threshold check
 - if: "energy < 0.2"
   then:
@@ -1277,7 +1579,6 @@ A string selector compares as a scalar. Cases run in authored order, then `defau
 later case's aggregate reads see earlier cases' writes.
 
 ```yaml
-# doc-guard: skip
 # level per agent [1, 2, 3] → energy per agent [0.1, 0.2, 0.9]
 - switch: "level"
   cases:
@@ -1300,16 +1601,42 @@ keeps the mask under which it was scheduled.
 `for_each` takes a source and a `do` list. It selects elements once
 when execution reaches the loop and processes them sequentially. Each
 element becomes `target`. The original `self` stays bound. There is no
-`as` key. The limit is 256 elements per loop.
+`as` key. A named list uses its declared capacity. A loop can visit
+more than 256 members. Its work grows with the selected list and body.
+Each selected target must belong to the executing world.
 
 | Source | Elements |
 | --- | --- |
 | A [named collection](groups.md#declare-a-collection), such as `bag`, `Workshop.inbox` or `item.contents` | Live items in occupied slots, lowest slot first. Empty slots are skipped. |
 | `all_agents` | The agents of this world. Each world currently has one. |
-| An agent row expression | Agent rows of this world. A row belonging to another world fails at runtime. |
+| An [`agent_ref`](variables.md#references) such as `partner`, or a `where` or `if` choosing between references | The agent it names. A null reference selects nobody, so the body does not run and the next command does. |
 
 The compiler refuses `active_effects` because no command binds an effect
 instance as a loop element. Put per-instance work in the effect's own hook.
+
+An agent source must provably name an agent of its own world or null, by
+the rule for [writing a reference](variables.md#references). A literal, a
+numeric variable, a `let`, arithmetic, a random draw or an `item_ref`
+does not compile, even in an action no level enables. The compiler
+reports the loop's line. Loading a compiled pack repeats the check. A choice may
+use `-1` for null and may draw in its condition. A row that still names
+another world when the loop runs is an engine defect and stops the run.
+
+An unset reference passes silently. To handle it, test
+[`is_null`](expressions.md#logic-and-masks) first. This program visits
+the agent `partner` names and counts the times nobody was named.
+
+```yaml
+- if: "is_null(partner)"
+  then:
+    - modify: unmatched
+      value: "unmatched + 1.0"
+  else:
+    - for_each: partner
+      do:
+        - modify: comfort
+          value: "comfort + 0.1"
+```
 
 To penalise the agent from a global effect, use a bare variable id.
 
@@ -1364,13 +1691,13 @@ Real examples demonstrating common patterns and use cases:
 ### Example 1: Energy Regeneration (RENEW Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "energy_regen"
   description: "Regenerates energy over time, timer refreshes when reapplied"
   scope: agent
   duration: 20
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1397,13 +1724,13 @@ Real examples demonstrating common patterns and use cases:
 ### Example 2: Instant Health Boost (STACK Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "health_boost"
   description: "Instant health restoration, multiple uses stack"
   scope: agent
   duration: 1
   reapply_policy: stack
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: health
@@ -1429,13 +1756,13 @@ Real examples demonstrating common patterns and use cases:
 ### Example 3: Poison (MERGE Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "poison"
   description: "Deals damage over time, intensity stacks when reapplied"
   scope: agent
   duration: 20
   reapply_policy: merge
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1464,13 +1791,13 @@ Real examples demonstrating common patterns and use cases:
 ### Example 4: Caffeinated Buff (Complex State Management)
 
 ```yaml
-# doc-guard: skip
 - id: "caffeinated"
   description: "Energy boost with crash effect on expiration"
   scope: agent
   duration: 30
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: is_caffeinated
@@ -1510,13 +1837,13 @@ Real examples demonstrating common patterns and use cases:
 ### Example 5: Wet Effect (State + Conditional Logic)
 
 ```yaml
-# doc-guard: skip
 - id: "wet"
   description: "Reduces hygiene when wet, spawns cold if too long"
   scope: agent
   duration: 50
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: is_wet
@@ -1564,6 +1891,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 10000
   reapply_policy: stack
   observable: false
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1604,6 +1932,7 @@ an exhausted item and clears every reference to it.
   duration: 200
   reapply_policy: renew
   observable: false
+  subject_disclosure: null
   on_spawn: []
   on_tick:
     - modify: item.condition
@@ -1620,7 +1949,8 @@ an exhausted item and clears every reference to it.
 
 An effect cannot read or write an affordance's scalar variable. An
 [affordance interaction](affordances.md) can read its own row. A
-transition rule or occupancy claim can write that row. The affordance's
+transition rule or [source-bound action write](enabled_actions.md#selecting-a-place-once)
+can write that row. The affordance's
 `available_when` controls availability.
 
 A [named collection](groups.md#declare-a-collection) on the affordance
@@ -1634,13 +1964,13 @@ collection.
 ### Example 9: Inspired Buff (Secondary Effect Spawn)
 
 ```yaml
-# doc-guard: skip
 - id: "inspired"
   description: "Boosts mood and spawns creativity effect"
   scope: agent
   duration: 40
   reapply_policy: replace
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: mood
@@ -1676,13 +2006,13 @@ collection.
 ### Example 10: World Process (FOR_EACH over the world's agents)
 
 ```yaml
-# doc-guard: skip
 - id: "cold_snap"
   description: "A world-scale process that bites the world's agent each tick"
   scope: global
   duration: 20
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1748,28 +2078,36 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 
 ### Compilation Errors
 
-**Invalid Path**:
+Each message starts with a code, the file and the line. The examples below come from an
+effect called `probe` and are wrapped to fit.
+
+**Undeclared write target**, `modify: mana`:
 ```
-TypeCheckError: Path 'invalid' not found in schema.
-Available: ['energy', 'health', ...]
+[EFFECT-COMPILE] effects.yaml:18 - Effect 'probe' failed to compile at on_tick[0]: MODIFY target
+'mana' names no variable. Check the spelling of this undeclared write target in an effect pipeline.
+A variable is its bare id, read in this world by its declared scope; the state of the item a context
+is bound to is 'item.<name>'.
 ```
 
-**Type Mismatch**:
+**Type mismatch**, `energy > 0.5` written to `energy`:
 ```
-TypeCheckError: Type mismatch for path 'energy':
-expected float, got bool
-```
-
-**Expression Syntax Error**:
-```
-ParseError: Invalid expression syntax at position 15:
-'energy +' (expected operand)
+[EFFECT-COMPILE] effects.yaml:18 - Effect 'probe' failed to compile at on_tick[0]: Type mismatch for
+path 'energy': expected float, got bool
 ```
 
-**Missing Effect Reference**:
+An int written to a float variable is refused too. Multiply it by 1.0, as in
+`1.0 * elapsed_ticks`.
+
+**Syntax error**, `energy +`:
 ```
-ReferenceError: Effect 'nonexistent_effect' not found in catalog
-(referenced in spawn_effect command)
+[EXPRESSION-SYNTAX] effects.yaml:19 - Effect 'probe': effect_definitions[0].on_tick[0].value:
+expression 'energy +' does not parse: Syntax error, found end of text  (at char 8), (line:1, col:9)
+```
+
+**Unknown effect** in a `spawn_effect`:
+```
+[EFFECT-SPAWN-UNKNOWN] effects.yaml:18 - effects:effect_definitions[0].on_tick[0]: spawn_effect
+references unknown id 'nonexistent_effect'. Declared effect ids: ['probe'].
 ```
 
 ### Performance Optimization
@@ -1868,19 +2206,16 @@ access and consumer restrictions.
 
 **Linear Scaling** (simple, predictable):
 ```yaml
-# doc-guard: skip
 value: "energy + (0.05 * intensity)"
 ```
 
 **Diminishing Returns** (prevents overpowering stacks):
 ```yaml
-# doc-guard: skip
 value: "energy + (0.05 * sqrt(intensity))"
 ```
 
 **Threshold Effects** (discrete breakpoints):
 ```yaml
-# doc-guard: skip
 value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 ```
 
@@ -2000,7 +2335,6 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Type Mismatch in Expression**:
 ```yaml
-# doc-guard: skip
 # ERROR: Boolean assigned to float path
 - modify: energy  # Type: float
   value: "energy > 0.5"  # Returns: bool
@@ -2009,7 +2343,6 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Path Not Found**:
 ```yaml
-# doc-guard: skip
 # ERROR: Path doesn't exist in VFS schema
 - modify: mana      # If no variable `mana` is declared
   value: "0.5"
@@ -2023,7 +2356,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 - **VFS Variables**: `docs/config-schemas/variables.md` - Variable system that effects modify
 - **Affordances**: `docs/config-schemas/affordances.md` - How affordances spawn effects
 - **Expression Language**: `docs/config-schemas/expressions.md` - Expression syntax and semantics
-- **Training Config**: `docs/config-schemas/training.md` - How to run experiments with effects
+- **Learner and run**: `docs/config-schemas/learner.md` and `docs/config-schemas/run.md` - How to train on a pack with effects
 
 ---
 

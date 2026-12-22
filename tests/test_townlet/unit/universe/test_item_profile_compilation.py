@@ -128,11 +128,16 @@ def test_old_and_misspelled_profile_fields_refuse_at_the_authored_line(tmp_path:
 @pytest.mark.parametrize("field", ["item_profile", "semantic_type"])
 def test_invalid_variable_field_points_at_the_merged_fragment_line(tmp_path: Path, field: str) -> None:
     pack = prepare_config_dir(tmp_path)
+    groups = pack / "groups.yaml"
+    groups.write_text(groups.read_text() + "\n  fragment_order: {groups: 1}\n")
     row = _item_variable("age", 0)
     row[field] = "no_such_profile" if field == "item_profile" else "custom"
     fragment = pack / "z_more.yml"
     fragment.write_text(
-        yaml.safe_dump({"groups": {"traits": {}, "member_traits": {}, "groups": [group("apple", "item", [row])]}}, sort_keys=False)
+        yaml.safe_dump(
+            {"groups": {"traits": {}, "member_traits": {}, "groups": [group("apple", "item", [row])], "fragment_order": {"groups": 2}}},
+            sort_keys=False,
+        )
     )
     line = next(index for index, text in enumerate(fragment.read_text().splitlines(), 1) if f"{field}:" in text)
     with pytest.raises(CompilationError) as caught:

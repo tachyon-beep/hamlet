@@ -8,6 +8,28 @@ stratum:
     type: grid
     grid: {topology: square, distance_metric: manhattan, diagonals: false}
   temporal_support: disabled
+
+# What an agent's move becomes. This one changes nothing: the agent gets the move it asked for.
+# Edit it, or add a function and name it under `movement`, to change how things move.
+functions:
+  version: "1.0"
+  functions:
+    - name: standard_move
+      parameters: {move: vector}
+      returns: vector
+      writes: []
+      body:
+        - {return: "move"}
+
+# Every action runs `move` once per tick, whether or not it is a movement action. Replace
+# `standard_move` to change how things move. `after_move` can react to where the agent ended up.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: standard_move
+      after_move: null
+
 affordances: {version: "1.0", traits: {}, affordances: []}
 
 variables:
@@ -22,12 +44,17 @@ actions:
   - {name: WAIT, description: Let one tick pass, when: "true", source_affordance: null, commands: [], writes: []}
 
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: replenished, kind: step, when: "true", value: "energy"}
+  - {id: replenished, kind: step, eligibility: continuing, weight: "1.0", when: "true", value: "energy"}
   shaping: []
 measures:
   final_energy:
     source: {variable: energy, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from townlet.config.terminals_config import TERMINAL_ID_PATTERN, TerminalOutcome
+from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 
 Identifier = Annotated[str, Field(strict=True, pattern=TERMINAL_ID_PATTERN)]
 
@@ -19,9 +19,9 @@ class TerminalRate(_Declaration):
     stat: Literal["rate"]
 
 
-class OutcomeRate(_Declaration):
-    outcome: TerminalOutcome
-    stat: Literal["rate"]
+class FinalExpression(_Declaration):
+    expression: str = Field(min_length=1)
+    stat: Literal["final"]
 
 
 class FinalVariable(_Declaration):
@@ -40,27 +40,31 @@ class WorldAggregate(_Declaration):
 
 
 class MeasureConfig(_Declaration):
-    source: TerminalRate | OutcomeRate | FinalVariable | EpisodeLength
+    source: TerminalRate | FinalExpression | FinalVariable | EpisodeLength
     aggregate: WorldAggregate
     empty: float | None
-    better: Literal["higher", "lower"]
+    select: str = Field(min_length=1)
+    perspective: Identifier
+    better: Literal["higher", "lower"] | None
 
     @field_validator("source", mode="before")
     @classmethod
-    def select_source(cls, value: object) -> TerminalRate | OutcomeRate | FinalVariable | EpisodeLength:
+    def select_source(cls, value: object) -> TerminalRate | FinalExpression | FinalVariable | EpisodeLength:
         """Validate the named source so errors point at its authored fields, without unrelated union branches."""
-        if isinstance(value, TerminalRate | OutcomeRate | FinalVariable | EpisodeLength):
+        if isinstance(value, TerminalRate | FinalExpression | FinalVariable | EpisodeLength):
             return value
         if isinstance(value, Mapping):
             if "terminal" in value:
                 return TerminalRate.model_validate(value)
             if "outcome" in value:
-                return OutcomeRate.model_validate(value)
+                raise ValueError("Retired outcome source. Name a terminal or use an expression over selected stops.")
+            if "expression" in value:
+                return FinalExpression.model_validate(value)
             if "episode" in value:
                 return EpisodeLength.model_validate(value)
             if "variable" in value:
                 return FinalVariable.model_validate(value)
-        raise ValueError("A source must specify a terminal, outcome, variable or episode and its stat")
+        raise ValueError("A source must specify a terminal, expression, variable or episode and its stat")
 
     @model_validator(mode="after")
     def rates_are_means(self) -> MeasureConfig:

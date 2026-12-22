@@ -92,7 +92,7 @@ class TestIQM:
             baseline.iqm([])
 
 
-def _write_survival_event(writer, tag: str, value: int, step: int) -> None:
+def _write_duration_event(writer, tag: str, value: int, step: int) -> None:
     from tensorboard.compat.proto.summary_pb2 import Summary, SummaryMetadata
     from tensorboard.compat.proto.tensor_pb2 import TensorProto
     from tensorboard.compat.proto.types_pb2 import DT_INT64
@@ -106,7 +106,7 @@ def _write_survival_event(writer, tag: str, value: int, step: int) -> None:
 
 
 def _write_accounting_run(
-    run_dir: Path, *, duplicate: bool, wrong_survival: bool, old_columns: bool, lane_steps: tuple[int, int] = (2, 5), episode_count: int = 2
+    run_dir: Path, *, duplicate: bool, wrong_duration: bool, old_columns: bool, lane_steps: tuple[int, int] = (2, 5), episode_count: int = 2
 ) -> None:
     """Persist real SQL and event files; the exporter consumes both boundaries."""
     from torch.utils.tensorboard import SummaryWriter
@@ -116,7 +116,7 @@ def _write_accounting_run(
     from townlet.demo.database import DemoDatabase
     from townlet.demo.run_identity import training_event_directory
 
-    survival, batch = lane_steps
+    duration, batch = lane_steps
     run_dir.mkdir()
     selected = declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     if old_columns:
@@ -134,16 +134,16 @@ def _write_accounting_run(
                 database.insert_episode(
                     episode_id=episode,
                     timestamp=1.0,
-                    survival_time=survival,
+                    live_transitions=duration,
                     batch_episode_steps=batch,
-                    live_agent_transitions=survival + batch,
+                    live_agent_transitions=duration + batch,
                     terminal_id="test_terminal",
-                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     total_reward=0.0,
                     extrinsic_reward=0.0,
                     intrinsic_reward=0.0,
                     shaping_reward=0.0,
+                    adjustment_reward=0.0,
                     composition_reward=0.0,
                     intrinsic_weight=0.0,
                     curriculum_stage=0,
@@ -153,10 +153,10 @@ def _write_accounting_run(
     writer = SummaryWriter(str(training_event_directory(run_dir / "demo.db", run_id=selected.run_id)), filename_suffix=".seg00000")
     try:
         for episode in range(episode_count):
-            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival + int(wrong_survival), episode)
-            _write_survival_event(writer, "agent_1/Episode/Survival_Time", batch, episode)
+            _write_duration_event(writer, "agent_0/Episode/Live_Transitions", duration + int(wrong_duration), episode)
+            _write_duration_event(writer, "agent_1/Episode/Live_Transitions", batch, episode)
         if duplicate:
-            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival, 0)
+            _write_duration_event(writer, "agent_0/Episode/Live_Transitions", duration, 0)
     finally:
         writer.close()
 
@@ -164,26 +164,26 @@ def _write_accounting_run(
 class TestEpisodeAccountingCurves:
     def test_lane_batch_and_live_units_are_distinct(self, baseline, tmp_path):
         run_dir = tmp_path / "run"
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
         baseline.cmd_curves(Namespace(run_dir=str(run_dir)))
         with (run_dir / "curves.csv").open() as stream:
             rows = list(csv.DictReader(stream))
-        assert [row["survival_steps_agent0"] for row in rows] == ["2", "2"]
+        assert [row["live_transitions_agent0"] for row in rows] == ["2", "2"]
         assert [row["batch_episode_steps"] for row in rows] == ["5", "5"]
         assert [row["live_agent_transitions"] for row in rows] == ["7", "7"]
         assert [row["total_live_agent_transitions_cumulative"] for row in rows] == ["7", "14"]
 
-    @pytest.mark.parametrize("survival", [16_777_217, 2**53 + 1])
-    def test_curves_preserve_exact_survival_counts(self, baseline, tmp_path, survival):
+    @pytest.mark.parametrize("duration", [16_777_217, 2**53 + 1])
+    def test_curves_preserve_exact_duration_counts(self, baseline, tmp_path, duration):
         run_dir = tmp_path / "run"
-        batch = survival + 2
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False, lane_steps=(survival, batch))
+        batch = duration + 2
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False, lane_steps=(duration, batch))
         baseline.cmd_curves(Namespace(run_dir=str(run_dir)))
         with (run_dir / "curves.csv").open() as stream:
             rows = list(csv.DictReader(stream))
-        assert [row["survival_steps_agent0"] for row in rows] == [str(survival)] * 2
+        assert [row["live_transitions_agent0"] for row in rows] == [str(duration)] * 2
         assert [row["batch_episode_steps"] for row in rows] == [str(batch)] * 2
-        assert [row["live_agent_transitions"] for row in rows] == [str(survival + batch)] * 2
+        assert [row["live_agent_transitions"] for row in rows] == [str(duration + batch)] * 2
 
     @pytest.mark.parametrize("source", ["summary", "second_lane", "missing_reason", "invalid_receipt"])
     def test_retired_ending_is_refused_on_export_and_committed_resume(self, baseline, tmp_path, source):
@@ -191,13 +191,11 @@ class TestEpisodeAccountingCurves:
         from townlet.demo.run_identity import read_training_run
 
         run_dir = tmp_path / "run"
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
         db = run_dir / "demo.db"
         with closing(sqlite3.connect(db)) as connection:
             if source == "summary":
-                connection.execute(
-                    "UPDATE episodes SET completion_reason=?, terminal_id=NULL, terminal_outcome=NULL WHERE episode_id=1", ("checkpoint",)
-                )
+                connection.execute("UPDATE episodes SET completion_reason=?, terminal_id=NULL WHERE episode_id=1", ("checkpoint",))
             else:
                 lanes = [{"completion_reason": "authored_terminal"}, {"completion_reason": "checkpoint"}]
                 if source == "missing_reason":
@@ -219,11 +217,11 @@ class TestEpisodeAccountingCurves:
         assert inspect_training_database(db, metrics_identity=identity, run_id=run_id, next_episode=1).has_tail
         assert db.read_bytes() == original
 
-    @pytest.mark.parametrize("control", ["duplicate", "wrong_survival", "old_columns", "missing_events"])
+    @pytest.mark.parametrize("control", ["duplicate", "wrong_duration", "old_columns", "missing_events"])
     def test_incompatible_or_inconsistent_accounting_refuses_without_input_changes(self, baseline, tmp_path, control):
         run_dir = tmp_path / "run"
         _write_accounting_run(
-            run_dir, duplicate=control == "duplicate", wrong_survival=control == "wrong_survival", old_columns=control == "old_columns"
+            run_dir, duplicate=control == "duplicate", wrong_duration=control == "wrong_duration", old_columns=control == "old_columns"
         )
         if control == "missing_events":
             for path in (run_dir / "tensorboard").rglob("events.out.tfevents.*"):

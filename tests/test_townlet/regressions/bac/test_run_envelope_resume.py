@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.regressions.bac.test_resume_truncation import (
     LEVEL,
     _check_recordings_and_events,
@@ -17,7 +18,6 @@ from tests.test_townlet.regressions.bac.test_resume_truncation import (
     _pack,
     _rows,
     _run,
-    _same,
     _state,
 )
 from townlet.demo import sink_truncation
@@ -162,7 +162,7 @@ def test_clean_resume_can_switch_recording_off_on_off(tmp_path):
         _assert_envelope(resumed, recording=setting, output_subdir="resumed")
 
     assert _rows(resumed) == _rows(expected)
-    _same(_state(resumed), _state(expected))
+    assert_checkpoint_equal(_state(resumed), _state(expected))
 
 
 @pytest.mark.parametrize("recording", [False, True], ids=["enable", "disable"])

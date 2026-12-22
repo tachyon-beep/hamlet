@@ -33,6 +33,7 @@ MIN_UPDATES = 20
 # Only so a deadlocked child cannot wedge the gate: two orders of magnitude above the idle run, not a speed bound.
 HANG_GUARD_SECONDS = 3600
 RECURRENT_SLOTS = {
+    "reward": "reward",
     "encoder": {
         "type": "token_set",
         "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},

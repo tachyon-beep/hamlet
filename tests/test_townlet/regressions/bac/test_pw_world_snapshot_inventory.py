@@ -129,6 +129,9 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
         step = actual_step(rig, monkeypatch)
     if profile == "items":
         item_id = seed_items_and_effect(env, row)
+        # Exercise the allocated generator as well as the invocation counts.
+        # A deterministic hook by itself no longer allocates a generator.
+        env.command_streams.world_rng(row, env.device)
     rng_before = torch.get_rng_state().clone()
     snap = api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
     assert torch.equal(torch.get_rng_state(), rng_before)
@@ -206,6 +209,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
         assert scheduled["effect_instance"] == scheduled["context_overrides"]["effect"]["instance_id"] == (snap.world_id, 4)
         assert effects["next_instance_id"] == 5
         assert effects["rng"]["state"] == reading(env.command_streams.world_rngs[row].get_state())
+        assert effects["command_cursors"]["counts"] == env.command_streams.cursors[row].counts
         other = api.capture_world_snapshot(env, row=3, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert not other.owned["effects"]["effects_in_world"] and not other.owned["effects"]["scheduled"]
         assert manager.collections.remove_at(row, path, manager.projected_slot(instance), owner=None) is instance

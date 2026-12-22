@@ -1,0 +1,26 @@
+variables:
+  version: '1.0'
+  traits: {}
+  declarations:
+  # The practice plan sets this once per episode. Nothing in the world writes it.
+  - id: open_counter
+    expression: null
+    type: int
+    lifetime: episode
+    readable_by: [engine]
+    writable_by: [engine]
+    exposed_to: []
+    initial_value: 0
+    bounds: null
+  # The worker sees which counter is open through one fixed formula.
+  - id: far_is_open
+    expression: "where(open_counter == 1, 1.0, 0.0)"
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    initial_value: 0.0
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+    bounds: null

@@ -99,6 +99,7 @@ CASES: dict[str, str] = {
     "all": "all(b, b)",
     "any": "any(b, true)",
     "xor": "xor(b, f > 0.5)",
+    "one_of": "one_of(i, 2, 5, 1000003)",
     "where": "where(b, f, g)",
     "masked_add": "masked_add(f, 1.0, b)",
     "masked_set": "masked_set(f, 1.0, b)",
@@ -126,12 +127,14 @@ CASES: dict[str, str] = {
     "within_radius": "within_radius(pos, goal, 0.5)",
     "nearest": "nearest(pos, sites)",
     "normalize": "normalize(pos)",
+    "vector": "vector(f, i)",
     # Affordance
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "in_range": 'in_range("WORK", 2.0)',
     "direction_to_affordance": 'direction_to_affordance("WORK")',
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
+    "interrupted": 'interrupted("WORK")',
     "interaction_progress": 'interaction_progress("WORK")',
     "acted": 'acted("WORK")',
     "acted_movement": "acted_movement()",
@@ -216,6 +219,7 @@ def make_context() -> ExecutionContext:
             torch.tensor([0, 0, -1]),
             {"WORK": 0},
             ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1}, torch.tensor([False, False, False])),
+            interrupted=torch.tensor([-1, -1, 0]),
             ticks=torch.tensor([0, 2, 0]),
             durations={"WORK": 3},
         ),
@@ -316,7 +320,7 @@ def _assert_agreement(expression: str) -> None:
     ],
 )
 def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: str) -> None:
-    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    schema = {**SCHEMA, "agent_id": "agent_ref", "item.held": "item_ref"}
     with pytest.raises(TypeCheckError, match="agent_ref|item_ref"):
         TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})"))
 
@@ -333,7 +337,7 @@ def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: 
     ],
 )
 def test_reference_choice_accepts_only_proven_world_local_values(choice: str) -> None:
-    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    schema = {**SCHEMA, "agent_id": "agent_ref", "item.held": "item_ref"}
     assert TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})")) == "bool"
 
 

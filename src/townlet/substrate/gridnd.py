@@ -13,7 +13,7 @@ from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 class GridNDSubstrate(DiscreteGridSubstrate):
     """N-dimensional hypercube grid for abstract state spaces.
 
-    GridND supports 4D to 100D discrete grid substrates. For 2D/3D grids,
+    GridND supports four or more dimensions for discrete grid substrates. For 2D/3D grids,
     use Grid2DSubstrate or Grid3DSubstrate for better ergonomics.
 
     Coordinate system:
@@ -60,9 +60,6 @@ class GridNDSubstrate(DiscreteGridSubstrate):
             raise ValueError(
                 f"GridND requires at least 4 dimensions, got {num_dims}. Use Grid2DSubstrate (2D) or Grid3DSubstrate (3D) instead."
             )
-
-        if num_dims > 100:
-            raise ValueError(f"GridND dimension count ({num_dims}) exceeds limit (100)")
 
         # Warn at N≥10 (action space grows large)
         if num_dims >= 10:

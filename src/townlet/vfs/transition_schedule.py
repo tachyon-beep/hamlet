@@ -10,6 +10,7 @@ import torch
 
 from townlet.config.rules_config import TransitionRuleConfig, effective_rule_sources
 from townlet.vfs.bounds import clamp_where
+from townlet.vfs.movement import MovementProgram
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef
@@ -31,6 +32,7 @@ from townlet.vfs.vtc import (
 )
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import InteractionSlots, VariableBounds
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import same_device
 
 
@@ -43,6 +45,8 @@ class VTCTransitionSchedule:
     interaction_progress_program: VTCInteractionProgressProgram
     transition_rule_program: VTCTransitionRuleProgram
     bounds_clamp_program: VTCBoundsClampProgram
+    #: What each action's move becomes. None where there is no space to move in.
+    movement_program: MovementProgram | None
 
 
 @dataclass(frozen=True)
@@ -100,7 +104,8 @@ class VTCTransitionRunner:
             low_t = torch.tensor(low, dtype=torch.float32, device=self.device)
             high_t = torch.tensor(high, dtype=torch.float32, device=self.device)
             self._bound_tensors[name] = (low_t, high_t, (low_t._version, high_t._version))
-        self._literals = schedule.transition_rule_program.bind_literals(self.device)
+        self._action_literals = schedule.action_write_program.bind_literals(self.device)
+        self._rule_literals = schedule.transition_rule_program.bind_literals(self.device)
         # A diagnostic seam (`check`): called with every write of a phase before it commits.
         # It observes; it never changes a write, and the step runs the same without it.
         self.write_observer: Callable[[PhaseWrite], None] | None = None
@@ -116,7 +121,11 @@ class VTCTransitionRunner:
         attempted: set[str] = set()
         for phase in phases:
             self.schedule.phase_graph.sort_key(phase)
-            state, written = self._commit_unit(phase, context, state)
+            try:
+                state, written = self._commit_unit(phase, context, state)
+            except ExpressionDomainError as error:
+                error.add_note(f"VFS phase={phase}")
+                raise
             attempted.update(written)
             state, clamped = self._run_bounds_clamps(phase, context, state)
             attempted.update(clamped)
@@ -150,6 +159,7 @@ class VTCTransitionRunner:
                 draws=context.draws,
                 variable_bounds=context.variable_bounds,
                 day_length=context.day_length,
+                literals=self._action_literals,
             )
             writes.extend(action_writes)
             attempted.update(action_targets)
@@ -163,7 +173,7 @@ class VTCTransitionRunner:
             interactions=context.interactions,
             variable_bounds=context.variable_bounds,
             day_length=context.day_length,
-            literals=self._literals,
+            literals=self._rule_literals,
         )
         writes.extend(rule_writes)
         attempted.update(rule_targets)
@@ -174,7 +184,7 @@ class VTCTransitionRunner:
         if not writes:
             return state, frozenset()
         committed = self._same_state(commit_phase_writes(snapshot, writes), state)
-        return self._clamp_written_rows(committed, written), frozenset(attempted)
+        return self.clamp_written_rows(committed, written), frozenset(attempted)
 
     @staticmethod
     def _same_state(updated: Mapping[str, torch.Tensor], state: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
@@ -182,7 +192,7 @@ class VTCTransitionRunner:
             raise KeyError(f"VTC transition produced unknown state variable(s) {sorted(set(updated) - set(state))}")
         return dict(updated)
 
-    def _clamp_written_rows(self, state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    def clamp_written_rows(self, state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         """Hold each bounded variable's rows a phase's writes fired in to its declared bounds, at the phase commit.
 
         The writes of one phase compose first (each reads the phase-entry snapshot; additive
@@ -242,6 +252,7 @@ def lower_transition_schedule(
     vfs_variables: Sequence[VariableDef],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
     checked: Mapping[str, Expr] | None,
+    movement: MovementProgram | None,
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
 
@@ -255,7 +266,7 @@ def lower_transition_schedule(
     phase_graph = TransitionPhaseGraph.default()
     # The occupancy-aware compiler is a superset of the plain action-writes
     # compiler: actions without a source_affordance compile identically, and
-    # actions WITH one get their claim writes bound to the affordance's registry
+    # actions WITH one get their reads and writes bound to the affordance's registry
     # row. The id order below is the registry's affordance-scope row order
     # (build_affordance_metadata enumerates the same sequence).
     affordance_ids = tuple(aff.name for aff in level.affordances.affordances)
@@ -292,6 +303,7 @@ def lower_transition_schedule(
         interaction_progress_program=interaction_progress,
         transition_rule_program=rule_program,
         bounds_clamp_program=bounds_clamps,
+        movement_program=movement,
     )
 
 

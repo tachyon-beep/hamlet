@@ -21,7 +21,6 @@ import torch
 
 from townlet.config.arena_config import ArenaPlacement, FixedPlacement, GridArena, RandomPlacement
 from townlet.config.exploration_policy import ExplorationRuntime, IntrinsicStepHandoff, IntrinsicTransitionContext
-from townlet.config.terminals_config import TerminalOutcome
 from townlet.config.world_roster import (
     WORLD_LIFECYCLE_SCHEMA,
     WorldAcceptedEpisode,
@@ -43,9 +42,10 @@ from townlet.environment.action_builder import ComposedActionSpace
 from townlet.environment.action_config import ActionConfig
 from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.action_labels import ActionLabels
-from townlet.environment.action_mask_builder import ActionMaskBuilder, NoLegalActionError
+from townlet.environment.action_mask_builder import ActionMaskBuilder, exhausted_mask
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.environment.arena_placement import draw_continuous_positions, draw_grid_positions
+from townlet.environment.interaction import InteractionBatch
 from townlet.environment.manual_physical import ManualPhysicalSession, ManualPhysicalStepResult
 from townlet.environment.observation_encoder import build_token_observation_encoder
 from townlet.environment.parent_custody import EnvCustody, EnvParentCustody, env_guard
@@ -57,28 +57,36 @@ from townlet.environment.token_publishers import (
     TokenPublishContext,
 )
 from townlet.items import ItemActionHandler, ItemManager
+from townlet.measures import MeasurementRuntime
 from townlet.universe.compilers.legality import Gate
+from townlet.universe.compilers.terminals import EventHistory, EventRecord
 from townlet.universe.dto import RuntimeActionSpace
 from townlet.universe.dto.token_spec import encode_effect_duration
+from townlet.universe.storage import require_storage, world_storage
 from townlet.vfs.collection_reads import batch_collection_read
 from townlet.vfs.evaluator import VFSEvaluator
-from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
-from townlet.vfs.profiles import CompiledGlobalProfile
+from townlet.vfs.movement import HookWrites, MovementRunner
+from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace, Symbol
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
+from townlet.vfs.schema import VariableScope
+from townlet.vfs.storage_dtype import storage_dtype
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE
 from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionRunner, VTCTransitionState
 from townlet.vfs.vtc import VTCActionWriteProgram, VTCInteractionProgressProgram
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ActionsTaken, InteractionSlots, VariableBounds
+from townlet.world.expression.context import ExecutionContext as ExpressionContext
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
+    from townlet.effects.manager import ActiveEffect
     from townlet.environment.restore_attempt import WorldRestoreAttempt
     from townlet.exploration.world_curiosity_state import CuriosityStepStamp
     from townlet.items.action_handlers import ObjectSelection
     from townlet.population.runtime_registry import AgentRuntimeRegistry
     from townlet.population.vectorized import VectorizedPopulation
+    from townlet.recording.data_structures import RecordedEffect
     from townlet.training.checkpoint_utils import TokenRosterReport
     from townlet.training.clock_ledger import PreparedVectorStep
     from townlet.training.transfer import ParameterPolicy, StatePolicy, TransferArtifact, TransferReport
@@ -402,6 +410,7 @@ class VectorizedHamletEnv:
         self.config_pack_path = Path(universe.experiment_dir or ".")
         self.num_agents = num_agents
         self.device = torch_device
+        require_storage(universe, level_name, world_storage(universe, level, worlds=num_agents), torch_device)
         self._action_executor = ActionExecutor(self)
         self._reward_calculator = RewardCalculator(self)
         self.metadata = self.universe.level_summary(level_name)
@@ -476,6 +485,14 @@ class VectorizedHamletEnv:
         self._effect_indices: dict[str, int] = {}
         if "effect" in catalogs:
             self._effect_indices = {ref.removeprefix("effect:"): index for ref, index in catalogs["effect"].items()}
+        self._effect_blocks: dict[str, list[int]] = {}
+        effect_type = self.token_spec.get_type("effect")
+        if effect_type is not None:
+            for binding in effect_type.slot_bindings:
+                scope = binding.filler_ref.split(":")[1]
+                if scope not in self._effect_blocks:
+                    self._effect_blocks[scope] = []
+                self._effect_blocks[scope].append(binding.slot_index)
         self._item_indices: dict[str, int] = {}
         if "item" in catalogs:
             self._item_indices = {group.name: catalogs["item"][f"group:{group.key}"] for group in level.group_table.of_kind("item")}
@@ -501,12 +518,15 @@ class VectorizedHamletEnv:
         # Note: Minimal configs without affordances have None catalog (expected behavior)
         # If affordances exist but catalog missing, compilation would have failed
 
+        self.vfs_registry.program_literals.bind_programs(level.legality_program, level.interactions, effect_catalog)
+        if level.spawn_program is not None:
+            self.vfs_registry.program_literals.bind_programs(*(rule.when_ast for rule in level.spawn_program.items))
         self.command_executor = CommandExecutor()
         # Every command pipeline draws from its world's stream, whether or not the pack declares effects.
         self.command_streams = CommandStreams(world_ids=self.world_ids, training_seed=self._world_seed)
         # Every `delay` schedules here and runs from here, whether or not the pack declares effects.
         self.delayed_commands = DelayedCommands(
-            scheduler=Scheduler(time_enabled=self.temporal_support_enabled),
+            scheduler=Scheduler(time_enabled=self.temporal_support_enabled, limits=level.execution_limits),
             command_executor=self.command_executor,
             streams=self.command_streams,
         )
@@ -544,6 +564,8 @@ class VectorizedHamletEnv:
         slot_refs = () if affordance_type is None else tuple(binding.filler_ref for binding in affordance_type.slot_bindings)
         slots = {name: slot for slot, name in enumerate(slot_refs)}
         # Keep declaration order for ties between eligible co-located affordances.
+        self._affordance_slot_names = slot_refs
+        self._effect_affordance_slots = tuple(slots[name] for name in all_affordance_names)
         self.affordance_slots = {name: slots[name] for name in affordance_names_to_deploy}
         self.affordance_positions = torch.zeros(
             (self.num_agents, len(slot_refs), self.substrate.position_dim), dtype=self.substrate.position_dtype, device=self.device
@@ -562,6 +584,9 @@ class VectorizedHamletEnv:
         self.vtc_transition_schedule = level.transition_schedule
         self.vtc_transition_runner = VTCTransitionRunner(self.vtc_transition_schedule, device=self.device)
         self._terminal_literals = level.terminal_program.bind_literals(self.device)
+        self._event_history = EventHistory(level.terminal_program, self.world_ids)
+        self.measurement_runtime = MeasurementRuntime(level, self.num_agents, self.device)
+        self._event_bindings = level.terminal_program.bindings
         self.vtc_action_write_program: VTCActionWriteProgram = self.vtc_transition_schedule.action_write_program
         self.vtc_interaction_progress_program: VTCInteractionProgressProgram = self.vtc_transition_schedule.interaction_progress_program
         self._interaction_durations = {
@@ -573,7 +598,20 @@ class VectorizedHamletEnv:
         # A diagnostic seam (`check`): called with each affordance's resolving worlds and its
         # `requires` verdict there. It observes; the step runs the same without it.
         self.requirement_observer: Callable[[str, torch.Tensor, torch.Tensor], None] | None = None
-        self._rules_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
+        self._programs_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
+        #: What each action's move becomes. None where there is no space to move in.
+        self.movement_runner: MovementRunner | None = None
+        movement = self.vtc_transition_schedule.movement_program
+        if movement is not None:
+            self._programs_read_actions |= movement.reads_actions
+            self.movement_runner = MovementRunner(
+                movement,
+                Namespace.of_registry(level.vfs_variables, item_profiles={}),
+                vectors=self._movement_deltas.float(),
+                stride=self.substrate.stride,
+                worlds=self.num_agents,
+                device=self.device,
+            )
         # Each custom action with a command list, by id, in authored order: the movement step runs
         # the list in the worlds where the action acted. One with `commands: []` is left out here.
         self._custom_action_lists = tuple(
@@ -613,6 +651,10 @@ class VectorizedHamletEnv:
         )
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
+        self._events_fired = torch.zeros((self.num_agents, len(self.level.terminal_program.entries)), dtype=torch.bool, device=self.device)
+        self._previous_events = self._events_fired
+        self._event_history.reset()
+        self.measurement_runtime.reset()
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.global_tick: int = 0  # HIGH-01: Track global time independently of agent 0
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Default: 1.0 (full exploration)
@@ -632,7 +674,7 @@ class VectorizedHamletEnv:
         self._exploration_runtime: ExplorationRuntime
         self._claim_vector_step: Callable[..., int]
 
-        # Temporal mechanics state
+        # Elapsed interaction progress does not depend on a repeating calendar.
         self.interaction_progress = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.last_interaction_affordance: list[str | None] = [None] * self.num_agents
         self.last_interaction_position = torch.zeros(
@@ -641,10 +683,6 @@ class VectorizedHamletEnv:
             device=self.device,
         )
         self.time_of_day = 0
-
-        if not self.enable_temporal_mechanics:
-            # When temporal mechanics are disabled, interaction progress is unused but kept for typing consistency.
-            self.interaction_progress.zero_()
 
         # Initialize positions only for the level's enabled affordances.
         self._place_episode_layout(self._current_vfs_context())
@@ -799,11 +837,11 @@ class VectorizedHamletEnv:
         at entry: the action mask of the step-entry state, taken before tick-scoped resets
         can change a predicate's read. The mask clears every row whose world is done, and
         it is built here from the same ``dones`` every caller reads its entry-live mask
-        from, so legality at entry already implies liveness. Only a level whose rules read
-        ``acted()``, or with a custom action that runs a command list, pays for the mask;
+        from, so legality at entry already implies liveness. Only a level whose rules or move
+        functions read ``acted()``, or with a custom action that runs a command list, pays for the mask;
         elsewhere nothing reads the verdict.
         """
-        if not self._rules_read_actions and not self._custom_action_lists:
+        if not self._programs_read_actions and not self._custom_action_lists:
             return torch.full_like(actions, -1)
         legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
         return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
@@ -816,6 +854,7 @@ class VectorizedHamletEnv:
             executor.interacted_slot,
             self.affordance_slots,
             ActionsTaken(executor.acted_action, self.action_ids, executor.moved) if include_actions else None,
+            interrupted=executor.interrupted_slot,
             ticks=self.interaction_progress,
             durations=self._interaction_durations,
         )
@@ -839,7 +878,39 @@ class VectorizedHamletEnv:
         lockstep, so the engine writes the same instant into every row.
         """
         self._participation_ingress()
-        self.vfs_registry.set_engine_value("tick", torch.full((self.vfs_registry.num_worlds,), float(self.global_tick), device=self.device))
+        self.vfs_registry.set_engine_value(
+            "tick", torch.full((self.vfs_registry.num_worlds,), self.global_tick, dtype=torch.long, device=self.device)
+        )
+
+    @property
+    def practice_stage(self) -> int:
+        """The stage of the current or last episode. 0 on a level without a practice plan."""
+        return self._practice_stage
+
+    def _require_practice_stage(self, stage: int) -> int:
+        """The stage an episode starts in. A level without a plan has exactly one, 0."""
+        program = self.level.practice_program
+        if program is not None:
+            return program.require_stage(stage)
+        if type(stage) is not int or stage != 0:
+            raise ValueError(f"Level {self.level_name!r} declares no practice, so its only stage is 0, not {stage!r}")
+        return stage
+
+    def _publish_practice_settings(self) -> None:
+        """Write the stage's settings into every world. The compiler refuses any authored write to them."""
+        program = self.level.practice_program
+        if program is None:
+            return
+        for setting in program.settings:
+            self.vfs_registry.set_engine_value(
+                setting.variable,
+                torch.full(
+                    (self.vfs_registry.num_worlds,),
+                    setting.values[self._practice_stage],
+                    dtype=storage_dtype(setting.type),
+                    device=self.device,
+                ),
+            )
 
     def _build_action_space_from_runtime_artifact(self, runtime_action_space: RuntimeActionSpace) -> ComposedActionSpace:
         """Build ComposedActionSpace from compiler-emitted runtime actions."""
@@ -883,9 +954,11 @@ class VectorizedHamletEnv:
         # The declared per-world arena sizes item tokens and state rows. Collection
         # membership never allocates an arena row. Row = world * capacity + slot.
         self.items_per_world = universe.group_table(self.level_name).rows("item")
+        # Bind once. A fresh artifact lookup would detach another copy per tick.
+        self.vfs_profiles = universe.compiled_vfs_profiles
         item_profiles = None
-        if universe.compiled_vfs_profiles is not None:
-            item_profiles = universe.compiled_vfs_profiles.item_profiles
+        if self.vfs_profiles is not None:
+            item_profiles = self.vfs_profiles.item_profiles
 
         self.vfs_registry = VariableRegistry(
             variables=self.vfs_variables,
@@ -904,9 +977,17 @@ class VectorizedHamletEnv:
         self.vfs_randomness = VFSRandomness(context=self._current_vfs_context())
         self.vfs_registry.draw_initial_values(self.vfs_randomness.instant(tick=0, device=self.device))
         self.vfs_evaluator: VFSEvaluator | None = None
-        if universe.compiled_vfs_profiles is not None:
+        if self.vfs_profiles is not None:
             self.vfs_evaluator = VFSEvaluator(history_spec=universe.vfs_history_spec)
             self.vfs_evaluation_marks = universe.vfs_evaluation_marks
+            for scope, profile, context in (
+                ("global", self.vfs_profiles.global_profile, GLOBAL_EXPRESSION),
+                ("agent", self.vfs_profiles.agent_profile, AGENT_EXPRESSION),
+            ):
+                if profile is not None and self.vfs_evaluation_marks and scope in self.vfs_evaluation_marks:
+                    self.vfs_evaluator.bind_profile(
+                        profile, self.vfs_evaluation_marks[scope], self.device, self._profile_namespace, context
+                    )
         else:
             self.vfs_evaluation_marks = None
 
@@ -918,7 +999,6 @@ class VectorizedHamletEnv:
         are allocated (the action handler captures the meter index map) and
         after the effect manager + command executor exist.
         """
-        universe = self.universe
         self.item_manager: ItemManager | None = None
         self.item_handler: ItemActionHandler | None = None
 
@@ -926,7 +1006,7 @@ class VectorizedHamletEnv:
         if item_program is None or not (item_program.item_types or self.items_per_world):
             return
 
-        if universe.compiled_vfs_profiles is None or not universe.compiled_vfs_profiles.item_profiles:
+        if self.vfs_profiles is None or not self.vfs_profiles.item_profiles:
             raise ValueError(
                 "items_catalog provided but compiled_vfs_profiles.item_profiles is missing. "
                 "For each item type, declare a group with kind: item and the same name as the item id. "
@@ -996,11 +1076,16 @@ class VectorizedHamletEnv:
         """
         position_dim = self.substrate.position_dim
 
+        # Fractional action directions retain their menu precision. The substrate
+        # scales them in binary64, including the split-product wrap reduction.
+        direction_dtype = self.substrate.position_dtype
+        if direction_dtype.is_floating_point:
+            direction_dtype = torch.float32
         # Initialize zero deltas for all actions
         deltas = torch.zeros(
             (self.action_dim, position_dim),
             device=self.device,
-            dtype=self.substrate.position_dtype,
+            dtype=direction_dtype,
         )
 
         # Fill in deltas from any action that declares a delta
@@ -1009,7 +1094,7 @@ class VectorizedHamletEnv:
                 deltas[action.id] = torch.tensor(
                     action.delta,
                     device=self.device,
-                    dtype=self.substrate.position_dtype,
+                    dtype=direction_dtype,
                 )
 
         return deltas
@@ -1040,9 +1125,11 @@ class VectorizedHamletEnv:
         `step()`'s observation describes the state the next action is taken in. Reset runs
         the tail of `step()`'s phase order from an empty world, at instant 0:
 
-        1. world state: affordance layout, positions, velocity, meters, dones, step counts;
+        1. world state: affordance layout, positions, velocity, meters, dones, step counts.
+           The layout is drawn before any variable is set, so no stage of practice moves it;
         2. clock: `global_tick = 0`, registry `tick` written after `reset_episode_scoped`
-           (tick is episode-lifetime, so an earlier write would be clobbered), hour 0;
+           (tick is episode-lifetime, so an earlier write would be clobbered), hour 0. The
+           practice stage's settings follow it, before anything reads the state;
         3. episode-scoped engine state: affordance tracking and overrides, effects,
            expression history, items and inventories;
         4. expressions: `_evaluate_vfs_profiles()` over that state (step: after the clock
@@ -1064,6 +1151,10 @@ class VectorizedHamletEnv:
 
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
+        self._events_fired = torch.zeros((self.num_agents, len(self.level.terminal_program.entries)), dtype=torch.bool, device=self.device)
+        self._previous_events = self._events_fired
+        self._event_history.reset()
+        self.measurement_runtime.reset()
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Reset to 1.0
 
@@ -1071,11 +1162,11 @@ class VectorizedHamletEnv:
         self.global_tick = 0
         self.vfs_registry.reset_episode_scoped(self._vfs_draws())
         self._publish_engine_tick()
+        self._publish_practice_settings()
         self.time_of_day = self._clock_hour()
-        if self.enable_temporal_mechanics:
-            self.interaction_progress.fill_(0)
-            self.last_interaction_affordance = [None] * self.num_agents
-            self.last_interaction_position.fill_(0)
+        self.interaction_progress.zero_()
+        self.last_interaction_affordance = [None] * self.num_agents
+        self.last_interaction_position.zero_()
 
         # 3. Episode-scoped engine state.
         # Effects are episode-scoped: discard every active effect and all delayed work
@@ -1240,68 +1331,123 @@ class VectorizedHamletEnv:
             source="item_manager",
         )
 
-    def _effect_slot_batch(self) -> EffectSlotBatch | None:
-        """Active observable effects keyed by compiled `effect` token slot.
+    def _effect_subject(self, effect: ActiveEffect) -> int | None:
+        """A live subject's world-local token row. Collection projections have their own index."""
+        if effect.scope == "item":
+            manager = self.item_manager
+            if manager is None:
+                raise ValueError("An item effect requires a live item manager")
+            item = manager.item_at_row(effect.target_entity_id)
+            if item is None or item.instance_id != effect.item_instance_id or manager.world_of(item) != effect.world:
+                raise ValueError(f"Effect {effect.effect_id!r} has lost its live subject in world {effect.world}")
+            return item.vfs_index % self.items_per_world
+        if effect.scope == "affordance":
+            return self._effect_affordance_slots[effect.target_entity_id]
+        if effect.scope == "agent":
+            return 0
+        return None
 
-        The compiled effect layout is scope-blocked in `EffectScope` vocabulary order,
-        each block sized `budget x denominator` (`effect_slot_refs`). Within a block a
-        live effect takes the next free index, per world — effect content is per world
-        because the agent-scope store is keyed by world (`num_agents` is a batch of
-        independent worlds). Overflowing a scope's declared budget raises at publish
-        time; it is never silently truncated.
-        """
+    def effect_records_for_lane(self, lane: int) -> tuple[RecordedEffect, ...]:
+        """Operator evidence at the successor, independent of the worker's disclosure permissions."""
+        if not 0 <= lane < self.num_agents:
+            raise IndexError("Effect record requested outside the current batch")
+        manager = self.effect_manager
+        if manager is None:
+            return ()
+        records: list[RecordedEffect] = []
+        for effect in sorted(manager.effects_in_world(lane), key=lambda row: row.instance_id):
+            generation = None
+            if effect.item_instance_id is not None:
+                generation = effect.item_instance_id // self.num_agents
+            records.append(
+                {
+                    "effect": effect.effect_id,
+                    "instance": effect.instance_id[1],
+                    "scope": effect.scope.value,
+                    "subject_slot": self._effect_subject(effect),
+                    "item_instance": generation,
+                    "duration_remaining": effect.duration_remaining,
+                    "elapsed_ticks": effect.elapsed_ticks,
+                    "intensity": effect.intensity,
+                }
+            )
+        return tuple(records)
+
+    def _effect_slot_batch(self) -> EffectSlotBatch | None:
+        """Compact within each world and scope without ordering by the subject or storage bucket."""
         manager = self.effect_manager
         effect_type = self.token_spec.get_type("effect")
         if manager is None or effect_type is None or effect_type.capacity == 0:
             return None
-        block_slots: dict[str, list[int]] = {}
-        for binding in effect_type.slot_bindings:
-            scope = binding.filler_ref.split(":")[1]
-            block_slots.setdefault(scope, []).append(binding.slot_index)
-
-        # Per world: slot, catalog index, remaining fraction, intensity and latest total ticks.
-        occupied: dict[int, list[tuple[int, int, float, float, int]]] = {}
-        for world in range(self.num_agents):
-            cursor = dict.fromkeys(block_slots, 0)
-            rows: list[tuple[int, int, float, float, int]] = []
-            for effect in self._observable_effects_for_world(world):
-                scope = effect.scope.value if hasattr(effect.scope, "value") else str(effect.scope)
-                slots = block_slots.get(scope)
-                if not slots:
-                    continue
-                index = cursor[scope]
-                if index >= len(slots):
-                    raise TokenCapacityError("effect", len(slots), index + 1, f"effect_manager scope {scope!r}")
-                cursor[scope] = index + 1
-                catalog_index = self._effect_indices.get(effect.effect_id)
-                if catalog_index is None:
-                    raise ValueError(f"Active effect {effect.effect_id!r} is not in the compiled effect catalog")
-                total = max(1, int(effect.duration_total))
-                remaining = max(0, int(effect.duration_remaining))
-                rows.append((slots[index], catalog_index, remaining / total, float(effect.intensity), total))
-            occupied[world] = rows
-
-        used = sorted({slot for rows in occupied.values() for slot, _, _, _, _ in rows})
-        if not used:
+        # A subject can share a bucket with other effects. Iterating the store in bucket
+        # order would reveal a hidden association even with both owner fields cleared.
+        effects = [effect for effect in manager.get_all_active_effects() if effect.observable]
+        if not effects:
             return None
+        effects.sort(
+            key=lambda effect: (
+                effect.world,
+                effect.effect_id,
+                effect.duration_total,
+                effect.duration_remaining,
+                effect.intensity,
+                effect.instance_id[1],
+            )
+        )
+        counts: Counter[tuple[int, str]] = Counter()
+        slots = []
+        owners = []
+        for effect in effects:
+            scope = effect.scope.value
+            block = self._effect_blocks[scope]
+            key = effect.world, scope
+            index = counts[key]
+            if index >= len(block):
+                raise TokenCapacityError("effect", len(block), index + 1, f"effect_manager scope {scope!r}")
+            counts[key] += 1
+            slots.append(block[index])
+            owner = -1
+            if manager.catalog.effects[effect.effect_id].subject_disclosure == "visible":
+                subject = self._effect_subject(effect)
+                if subject is None:
+                    raise ValueError(f"Observable effect {effect.effect_id!r} requires a subject")
+                owner = subject
+            owners.append(owner)
+        used = sorted(set(slots))
         column_of = {slot: column for column, slot in enumerate(used)}
-        k = len(used)
-        effect_indices = torch.zeros((self.num_agents, k), dtype=torch.long, device=self.device)
-        remaining_fraction = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
+        # Two transfers for the occupied rows regardless of world or effect count.
+        worlds, columns, indices, subjects = torch.tensor(
+            [
+                (effect.world, column_of[slot], self._effect_indices[effect.effect_id], owner)
+                for effect, slot, owner in zip(effects, slots, owners, strict=True)
+            ],
+            dtype=torch.long,
+            device=self.device,
+        ).unbind(1)
+        values = torch.tensor(
+            [(effect.duration_remaining / effect.duration_total, effect.intensity) for effect in effects],
+            dtype=torch.float32,
+            device=self.device,
+        )
+        shape = self.num_agents, len(used)
+        effect_indices = torch.zeros(shape, dtype=torch.long, device=self.device)
+        owner_slot = torch.full_like(effect_indices, -1)
+        remaining_fraction = torch.zeros(shape, dtype=torch.float32, device=self.device)
+        intensity = torch.zeros_like(remaining_fraction)
+        active = torch.zeros(shape, dtype=torch.bool, device=self.device)
+        effect_indices[worlds, columns] = indices
+        owner_slot[worlds, columns] = subjects
+        remaining_fraction[worlds, columns] = values[:, 0]
+        intensity[worlds, columns] = values[:, 1]
+        active[worlds, columns] = True
         encoded_duration = None
         if effect_type.has_dynamic_effect_duration:
             encoded_duration = torch.zeros_like(remaining_fraction)
-        intensity = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
-        active = torch.zeros((self.num_agents, k), dtype=torch.bool, device=self.device)
-        for world, rows in occupied.items():
-            for slot, catalog_index, fraction, live_intensity, ticks in rows:
-                column = column_of[slot]
-                effect_indices[world, column] = catalog_index
-                remaining_fraction[world, column] = fraction
-                if encoded_duration is not None:
-                    encoded_duration[world, column] = encode_effect_duration(ticks)
-                intensity[world, column] = live_intensity
-                active[world, column] = True
+            encoded_duration[worlds, columns] = torch.tensor(
+                [encode_effect_duration(effect.duration_total) for effect in effects],
+                dtype=torch.float32,
+                device=self.device,
+            )
         return EffectSlotBatch(
             slot_indices=torch.tensor(used, dtype=torch.long, device=self.device),
             effect_indices=effect_indices,
@@ -1309,15 +1455,9 @@ class VectorizedHamletEnv:
             encoded_duration=encoded_duration,
             intensity=intensity,
             active=active,
-            owner_slot=torch.full((k,), -1, dtype=torch.long, device=self.device),
+            owner_slot=owner_slot,
             source="effect_manager",
         )
-
-    def _observable_effects_for_world(self, world: int) -> list[Any]:
-        """Every observable active effect living in `world`, any scope (each effect has one world)."""
-        manager = self.effect_manager
-        assert manager is not None
-        return [effect for effect in manager.effects_in_world(world) if effect.observable]
 
     def _encode_velocity_observation(self) -> torch.Tensor | None:
         """Agent velocity (delta position per step), `[num_agents, position_dim]`; None when aspatial."""
@@ -1497,6 +1637,20 @@ class VectorizedHamletEnv:
             acted=acted,
         )
 
+        executor = self._action_executor
+        interaction = InteractionBatch(
+            world_ids=self.world_ids,
+            actor=0,
+            entry_tick=self.global_tick,
+            active=active_on_entry,
+            attempted_action=torch.where(active_on_entry, actions, -1),
+            slot_names=self._affordance_slot_names,
+            resolved_slot=executor.interacted_slot.clone(),
+            completed_slot=executor.completed_slot.clone(),
+            interrupted_slot=executor.interrupted_slot.clone(),
+            elapsed_ticks=executor.elapsed_ticks.clone(),
+        )
+
         # 2. The tick phases: authored rules that run every step, then the rules that react
         # to what the tick wrote. Each phase snapshots and commits on its own.
         self._run_tick_phase(active_on_entry)
@@ -1574,6 +1728,7 @@ class VectorizedHamletEnv:
         # 4. Terminals see raw meters and the expressions just committed at 3.7.
         terminal = self.level.terminal_program.apply(registry=self.vfs_registry, active=active_on_entry, literals=self._terminal_literals)
         self._terminal_winner = terminal.winner
+        self._previous_events, self._events_fired = self._events_fired, terminal.fired_all
         newly_terminal = terminal.winner >= 0
         self.dones = self.dones | newly_terminal
 
@@ -1594,7 +1749,7 @@ class VectorizedHamletEnv:
             components[name] = torch.where(active_on_entry, component, torch.zeros_like(component))
         self.intrinsic_weights = torch.where(active_on_entry, self.intrinsic_weights, torch.zeros_like(self.intrinsic_weights))
 
-        # Cancel any pending agent-scoped delayed work for agents that just became done
+        # Pin final samples before cancelling the completed worlds' pending work.
         self._cancel_terminal_effects(newly_terminal)
 
         # 7. time_of_day is DERIVED from global_tick — one temporal pipeline (token-obs
@@ -1610,24 +1765,31 @@ class VectorizedHamletEnv:
         live_empty = ~self.dones & ~successor_action_masks.any(dim=1)
         if live_empty.any():
             agent_ids = torch.nonzero(live_empty, as_tuple=False).flatten().tolist()
-            raise NoLegalActionError(
-                "nonterminal successor has no legal action: "
-                f"pack={self.config_pack_path}, level={self.level_name}, tick={self.global_tick}, agents={agent_ids}"
+            raise exhausted_mask(
+                self,
+                successor_action_masks,
+                live_empty,
+                phase="successor",
+                message=f"nonterminal successor has no legal action: pack={self.config_pack_path}, "
+                f"level={self.level_name}, tick={self.global_tick}, agents={agent_ids}",
             )
 
         item_refusals: tuple[dict[str, int | str], ...] = ()
         if self.item_manager is not None:
             delta = self.item_manager.capacity_refusals() - item_refusals_before
             item_refusals = tuple({"world": world, "group": group, "count": count} for (world, group), count in sorted(delta.items()))
+        events = self._event_history.append(terminal, self.vfs_randomness.context.world_episode_seqs, self.global_tick)
         info = {
             "successor_action_masks": successor_action_masks,
             "item_group_capacity_refusals": item_refusals,
             "active_on_entry": active_on_entry.clone(),
             "newly_terminal": newly_terminal,
-            "terminal": terminal.winner,
-            "terminals_fired": terminal.fired_all,
+            "terminal": events["winner"],
+            "terminals_fired": events["fired_all"],
+            "events": events,
             "step_counts": self.step_counts.clone(),
             "positions": self.positions.clone(),
+            "interaction": interaction,
             "successful_interactions": successful_interactions,  # {agent_idx: affordance_name}
             "reward_components": self._last_reward_components,  # the drive ledger
             "reward_terms": self._last_reward_terms,  # per-term telemetry, not part of the ledger
@@ -1647,13 +1809,14 @@ class VectorizedHamletEnv:
 
     def _cancel_terminal_effects(self, newly_terminal: torch.Tensor) -> None:
         if newly_terminal.any():
+            self.measurement_runtime.capture(self, newly_terminal)
             for idx in torch.nonzero(newly_terminal, as_tuple=False).flatten():
                 self.delayed_commands.scheduler.cancel(scope="agent", entity_id=int(idx))
 
     def _evaluate_vfs_profiles(self) -> None:
         """Evaluate global then agent profile expressions and commit them to the registry."""
         self._participation_ingress()
-        if self.vfs_evaluator is not None and self.universe.compiled_vfs_profiles is not None:
+        if self.vfs_evaluator is not None and self.vfs_profiles is not None:
             # Get current VFS state from registry (meters included: they are registry state)
             # HIGH-02: Use proper VFS API instead of direct _storage access
             current_vfs_state = self._current_vfs_state()
@@ -1668,7 +1831,7 @@ class VectorizedHamletEnv:
             live = ~self.dones
 
             # Evaluate global profile
-            global_profile = self.universe.compiled_vfs_profiles.global_profile
+            global_profile = self.vfs_profiles.global_profile
             if global_profile is not None:
                 marks = self.vfs_evaluation_marks.get("global", set()) if self.vfs_evaluation_marks else set()
 
@@ -1681,8 +1844,8 @@ class VectorizedHamletEnv:
                     vfs_state=current_vfs_state,
                     marks=marks,
                     device=self.device,
-                    agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
-                    affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
+                    agent_positions=self.positions,
+                    affordance_layout=self.affordance_layout,
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
@@ -1691,7 +1854,7 @@ class VectorizedHamletEnv:
                     live=live,
                 )
 
-                self._write_back_profile_expressions("Global-profile", "global_profile", global_profile, updated_vfs)
+                self._write_back_profile_expressions(VariableScope.GLOBAL, frame, updated_vfs)
                 # Agent expressions may read globals: re-snapshot so they see this tick's
                 # global expression values, not the pre-write-back snapshot.
                 current_vfs_state = self._current_vfs_state()
@@ -1703,7 +1866,7 @@ class VectorizedHamletEnv:
             # dependency-chased initial, as for globals), but
             # expressions here already produce [num_agents]-shaped tensors from
             # agent-scope reads, so write-back is checked against that exact shape.
-            agent_profile = self.universe.compiled_vfs_profiles.agent_profile
+            agent_profile = self.vfs_profiles.agent_profile
             if agent_profile is not None:
                 agent_marks = self.vfs_evaluation_marks.get("agent", set()) if self.vfs_evaluation_marks else set()
                 updated_agent_vfs = self.vfs_evaluator.evaluate_global_profile(
@@ -1715,8 +1878,8 @@ class VectorizedHamletEnv:
                     vfs_state=current_vfs_state,
                     marks=agent_marks,
                     device=self.device,
-                    agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
-                    affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
+                    agent_positions=self.positions,
+                    affordance_layout=self.affordance_layout,
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
@@ -1724,7 +1887,7 @@ class VectorizedHamletEnv:
                     interactions=self._step_interactions(include_actions=False),
                     live=live,
                 )
-                self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
+                self._write_back_profile_expressions(VariableScope.AGENT, frame, updated_agent_vfs)
 
             # A world whose agent is done is frozen: its history does not advance.
             self.vfs_evaluator.commit_instant(self._current_vfs_state(), live=live)
@@ -1736,7 +1899,10 @@ class VectorizedHamletEnv:
             if expected is None:
                 raise ValueError("reset-time VFS draws require a validated reservation projection")
         else:
-            self._require_phase("active-awaiting-activation", "active", "boundary-pending", "closed-awaiting-release", "released-completed")
+            # A draw reads the accepted identity and the tick, and changes neither. Preparing the initial participation
+            # may therefore draw for its legal mask. Every operation that writes refuses that window itself.
+            self._check_usable()
+            self._check_phase("active-awaiting-activation", "active", "boundary-pending", "closed-awaiting-release", "released-completed")
             expected = self._current_vfs_context()
         if self.vfs_randomness.context != expected:
             raise ValueError("VFS draw context contradicts ENV world identity")
@@ -1792,14 +1958,17 @@ class VectorizedHamletEnv:
         movement_at = phases.index(MOVEMENT_PHASE)
         interaction_at = phases.index(INTERACTION_PHASE)
         executor = self._action_executor
+        previous_subject = executor.interacted_slot
+        unfinished = self.interaction_progress
         executor.reset_interactions()
-        executor.acted_action = acted
-        # An illegal action writes nothing, a cost included: only a world that acted moved.
-        executor.moved = (acted >= 0) & self._movement_actions[acted.clamp(min=0)]
+        executor.record_actions(acted)
         self._run_vtc_transition_phases(phases[:movement_at], actions=write_actions, active_mask=active_on_entry)
         executor.move(actions, selections)
         self._run_vtc_transition_phases(phases[movement_at:interaction_at], actions=write_actions, active_mask=active_on_entry)
         successful_interactions = executor.interact(actions, availability=availability)
+        if self._interaction_durations:
+            interrupted = active_on_entry & (unfinished > 0) & (executor.elapsed_ticks <= 1)
+            executor.interrupted_slot = torch.where(interrupted, previous_subject, -1)
         self._run_vtc_transition_phases(phases[interaction_at:], actions=write_actions, active_mask=active_on_entry)
         return successful_interactions
 
@@ -1841,6 +2010,33 @@ class VectorizedHamletEnv:
         )
         self._commit_vtc_transition_state(result)
 
+    def _read_engine_value(self, name: str) -> torch.Tensor:
+        return self.vfs_registry.get(name, reader="engine")
+
+    def _movement_context(self, frame: Frame, reads: dict[str, tuple[Symbol, torch.Tensor]]) -> ExpressionContext:
+        """What a movement hook reads now. Positions are where each agent stands at that hook."""
+        return ExpressionContext(
+            frame,
+            reads,
+            self.device,
+            self.positions,
+            self.affordance_layout,
+            None,
+            None,
+            None,
+            substrate=self.substrate,
+            variable_bounds=self._variable_bounds_by_name,
+            interactions=self._step_interactions(include_actions=True),
+            day_length=self.vfs_registry.day_length,
+            collection_read=None,
+        )
+
+    def _commit_movement_writes(self, writes: HookWrites) -> None:
+        """Hold what a movement hook wrote to its declared bounds and store it, as a phase does."""
+        if writes.values:
+            state = self.vtc_transition_runner.clamp_written_rows(writes.values, writes.cells)
+            self._commit_vtc_transition_state(VTCTransitionState(state, frozenset(state)))
+
     def _commit_vtc_transition_state(self, state: VTCTransitionState) -> None:
         self._participation_ingress()
         # Authorize the complete selected operation before publishing any result.
@@ -1855,52 +2051,53 @@ class VectorizedHamletEnv:
 
     def _write_back_profile_expressions(
         self,
-        profile_label: str,
-        write_source: str,
-        profile: CompiledGlobalProfile,
+        scope: VariableScope,
+        frame: Frame,
         updated_vfs: dict[str, torch.Tensor],
     ) -> None:
-        """Commit profile expression outputs to the registry — the static-merge/refusal
-        block, hoisted out of step()'s `compiled_vfs_profiles is not None` gate
-        (comment-242 item 2) so the global and agent branches share one implementation.
+        """Commit only the current scope's computed variables.
 
-        The evaluator chases in-profile dependencies of marked variables, so
-        `updated_vfs` can contain a STATIC dependency, reported at its current runtime
-        value (evaluator.py's add_with_deps; statics also enter vars_to_eval via
-        history_spec). Statics are storage, not evaluation output: write back only
-        expression variables, or a dependency chase silently clobbers an engine-written
-        static every step. An unknown variable id is a refusal;
-        agent-profile expressions must land [num_agents]-shaped.
-
-        A global expression evaluates per world: one that reads a global or `tick`
-        yields one value per world; one that reads only literals is world-invariant and
-        can settle its singleton world axis to every world's row.
+        The evaluator can return static dependencies alongside expression results.
+        The registry already holds their compiled storage roles. Looking up each
+        result avoids scanning the entire profile and protects engine-written state.
         """
         self._participation_ingress()
-        expression_var_names = {var.name for var in profile.variables if var.ast is not None}
+        definitions = self.vfs_registry.variables
         for var_name, value in updated_vfs.items():
-            if var_name not in expression_var_names:
-                continue  # static: storage, never written back
-            if var_name not in self.vfs_registry.variables:
+            if var_name not in definitions:
                 raise KeyError(
-                    f"{profile_label} VFS write-back produced unknown variable id '{var_name}'.\n"
-                    f"  Write source: {write_source} expression evaluation "
+                    f"{scope.value.capitalize()}-profile VFS write-back produced unknown variable id '{var_name}'.\n"
+                    f"  Write source: {scope.value}_profile expression evaluation "
                     "(vfs_evaluator.evaluate_global_profile)."
                 )
-            frame = Frame(self.num_agents, ())
+            definition = definitions[var_name]
+            if definition.scope != scope or not definition.computed:
+                continue
             self.vfs_registry.set_engine_value(var_name, frame.settle(value, 0).clone())
 
     def _current_vfs_state(self) -> dict[str, torch.Tensor]:
         """Return the engine-readable VFS registry snapshot."""
         return {var_name: self.vfs_registry.get(var_name, reader="engine") for var_name in self.vfs_registry.variables.keys()}
 
-    def terminal_for_lane(self, lane: int) -> tuple[str | None, TerminalOutcome | None]:
+    def event_value(self, spelling: str) -> torch.Tensor:
+        """Bind a checked event operand to this step's existing decision."""
+        kind, index = self._event_bindings[spelling]
+        if kind == "selected":
+            return self._terminal_winner == index
+        matched = self._events_fired[:, index]
+        if kind == "rose":
+            return matched & ~self._previous_events[:, index]
+        return matched
+
+    def events_for_lane(self, lane: int, *, steps: int) -> tuple[EventRecord, ...]:
+        return self._event_history.records(lane, steps=steps)
+
+    def terminal_for_lane(self, lane: int) -> str | None:
         """Read the terminal identity for this lane's most recent step."""
         index = int(self._terminal_winner[lane].item())
         if index < 0:
-            return None, None
-        entry = self.level.terminal_program.entries[index]
-        return entry.id, entry.outcome
+            return None
+        return self.level.terminal_program.entries[index].id
 
     def _handle_interactions(self, interact_mask: torch.Tensor) -> dict:
         """Handle INTERACT actions with multi-tick accumulation."""
@@ -2011,6 +2208,7 @@ class VectorizedHamletEnv:
         self._world_accepted: WorldAcceptedEpisode | None = None
         self._world_reset: WorldRecord | None = None
         self._world_reservation: WorldEpisodeReservation | None = None
+        self._practice_stage = 0
         self._world_closure: WorldRecord | None = None
         self._world_last_closed: dict[str, Any] | None = None
         self._world_consumers: tuple[object, object] | None = None
@@ -2052,8 +2250,15 @@ class VectorizedHamletEnv:
 
     def _require_phase(self, *phases: str) -> None:
         self._participation_ingress()
+        self._check_phase(*phases)
+
+    def _check_phase(self, *phases: str) -> None:
         if self._world_phase not in phases:
             raise ValueError(f"operation is unavailable in world phase {self._world_phase}")
+
+    def _check_usable(self) -> None:
+        if self._world_restore_terminal:
+            raise ValueError("receiver is terminal after failed restore composition")
 
     def _record(self, kind: str, payload: Mapping[str, Any]) -> WorldRecord:
         result = WorldRecord(kind, self, self._world_generation, frozen_value(payload))
@@ -2169,10 +2374,11 @@ class VectorizedHamletEnv:
         return release
 
     @env_guard
-    def prepare_episode(self, *, batch_episode: int, release: WorldRecord) -> WorldEpisodeReservation:
-        return self._prepare_episode(batch_episode=batch_episode, release=release)
+    def prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int) -> WorldEpisodeReservation:
+        """Reserve the next batch at ``practice_stage``, which is 0 on a level that declares no practice."""
+        return self._prepare_episode(batch_episode=batch_episode, release=release, practice_stage=practice_stage)
 
-    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord) -> WorldEpisodeReservation:
+    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int) -> WorldEpisodeReservation:
         self._require_phase("bootstrap-ready", "released-completed")
         self._check_committed_participation()
         self._require_release(release)
@@ -2183,6 +2389,7 @@ class VectorizedHamletEnv:
             self.world_ids,
             tuple(self._world_cursors[key] + 1 for key in self.world_ids),
             batch_episode,
+            self._require_practice_stage(practice_stage),
             self,
             self._world_generation,
             release,
@@ -2201,7 +2408,9 @@ class VectorizedHamletEnv:
         for sequence in reservation.world_episode_seqs:
             exact_integer(sequence, 1, "reserved sequence")
         self._require_release(reservation._release)
-        expected = self._prepare_episode(batch_episode=reservation.batch_episode, release=reservation._release)
+        expected = self._prepare_episode(
+            batch_episode=reservation.batch_episode, release=reservation._release, practice_stage=reservation.practice_stage
+        )
         if (
             reservation._generation != expected._generation
             or reservation.world_ids != expected.world_ids
@@ -2224,6 +2433,8 @@ class VectorizedHamletEnv:
             and reservation._generation == previous._generation
             and reservation._release is previous._release
             and reservation.batch_episode == previous.batch_episode
+            and type(reservation.practice_stage) is int
+            and reservation.practice_stage == previous.practice_stage
             and reservation.world_ids == previous.world_ids
             and reservation.world_episode_seqs == previous.world_episode_seqs
         )
@@ -2246,6 +2457,7 @@ class VectorizedHamletEnv:
             # Acceptance remains below; this provisional context grants no checkpoint right.
             self._world_vfs_pending = candidate
             self.vfs_randomness = draws
+            self._practice_stage = reservation.practice_stage
             observation = self._reset_world_state()
             generation = self._world_generation + 1
             accepted = WorldAcceptedEpisode(
@@ -2281,14 +2493,12 @@ class VectorizedHamletEnv:
 
     def validate_accepted_episode(self, *, accepted: WorldAcceptedEpisode) -> None:
         """Authenticate current token identity; callers retain their phase checks."""
-        if self._world_restore_terminal:
-            raise ValueError("receiver is terminal after failed restore composition")
+        self._check_usable()
         self._accepted(accepted)
 
     def _participation_ingress(self) -> None:
         """Synchronous cooperative fence, not an inter-thread lock."""
-        if self._world_restore_terminal:
-            raise ValueError("receiver is terminal after failed restore composition")
+        self._check_usable()
         if self._participation_busy or self._participation_pending is not None:
             raise ValueError("initial participation owns the current operation window")
 
@@ -2320,6 +2530,7 @@ class VectorizedHamletEnv:
             "affordance_positions": self.affordance_positions,
             "affordance_deployed": self.affordance_deployed,
             "last_interaction": self.last_interaction_affordance,
+            "last_interaction_slot": self._action_executor.interacted_slot,
             "vfs": self._current_vfs_state(),
         }
         return {key: owned_value(value) for key, value in state.items()}
@@ -2433,8 +2644,11 @@ class VectorizedHamletEnv:
             candidate_mask = legal.detach().clone()
             candidate_dones = torch.tensor([key in retired for key in self.world_ids], dtype=torch.bool, device=self.device)
             candidate_mask[candidate_dones] = False
-            if bool((~candidate_dones & ~candidate_mask.any(dim=1)).any()):
-                raise NoLegalActionError("initial participation leaves a live world without a legal action")
+            empty = ~candidate_dones & ~candidate_mask.any(dim=1)
+            if bool(empty.any()):
+                raise exhausted_mask(
+                    self, candidate_mask, empty, phase="reset", message="initial participation leaves a live world without a legal action"
+                )
             self._check_participation_state(before)
             self._initial_participation_window(accepted)
             candidate_state = owned_value(before)
@@ -2676,8 +2890,10 @@ class VectorizedHamletEnv:
         # Initial participation has already validated its live rows. Manual sessions
         # that activate directly must satisfy the same first-decision contract.
         if self._world_phase == "active-awaiting-activation" and self._participation_committed is None:
-            if bool((~self.dones & ~self._build_action_masks().any(dim=1)).any()):
-                raise NoLegalActionError("nonterminal reset has no legal action")
+            masks = self._build_action_masks()
+            empty = ~self.dones & ~masks.any(dim=1)
+            if bool(empty.any()):
+                raise exhausted_mask(self, masks, empty, phase="reset", message="nonterminal reset has no legal action")
         result = self._equal_record(
             "activation", "activation", {"accepted": accepted, "population": population_receipt, "curiosity": curiosity_receipt}
         )

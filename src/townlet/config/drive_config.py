@@ -1,19 +1,19 @@
-"""The drive declaration: a level's reward as authored terms.
+"""BAC reward program identified by the selected brain.
 
-A drive is two ordered lists of terms, ``extrinsic`` and ``shaping``, each booked to the ledger
-column it names. A term is a checked expression pair:
-``when`` gates it (``"true"`` for unconditional) and ``value`` is what it pays. ``kind`` says on
-which transitions it may pay:
+A drive names its ``id``, the transition scope for ``novelty``, the final ``delivery``
+expression and two ordered lists of terms, ``extrinsic`` and ``shaping``. Each list
+contributes to its own ledger column. Ordinary and terminal terms contribute
+``value * weight`` where ``when`` holds. The term's ``kind`` determines eligibility.
 
-- ``step``: every transition of a world live on entry on which no terminal fired;
+- ``step``: every live transition or only continuing transitions, as declared;
 - ``terminal``: the transition on which the named authored terminal wins;
 - ``potential`` (shaping only): every transition of a world live on entry, paying
   ``gamma * Phi(s') - Phi(s)`` with ``Phi(s') := 0`` when a terminal fired. ``value`` is Phi, a
-  function of state alone, so a potential has no ``when``; gamma is the level learner's
+  function of state alone. A potential has no ``when`` or independent weight. Gamma is the level learner's
   ``learner.algorithm.gamma``, bound by the compiler.
 
 The compiler lowers each level's drive to its reward program
-(``universe/compilers/rewards.py``); every name and type is checked there, at the term's origin.
+(``universe/compilers/rewards.py``). Every name and type is checked there, at the term's origin.
 No field has a default.
 """
 
@@ -36,12 +36,14 @@ class _Drive(BaseModel):
 
 
 class StepTerm(_Drive):
-    """Pays ``value`` where ``when`` holds, on every transition of a live world that no terminal ended."""
+    """Pays the weighted value where the authored transition scope and predicate hold."""
 
     kind: Literal["step"]
+    eligibility: Literal["live", "continuing"]
     id: str = Field(pattern=TERM_ID_PATTERN)
     when: Expression
     value: Expression
+    weight: Expression
 
 
 class TerminalTerm(_Drive):
@@ -52,6 +54,7 @@ class TerminalTerm(_Drive):
     terminal: str = Field(pattern=TERMINAL_ID_PATTERN)
     when: Expression
     value: Expression
+    weight: Expression
 
 
 class PotentialTerm(_Drive):
@@ -90,18 +93,10 @@ DriveTerm = StepTerm | TerminalTerm | PotentialTerm
 
 
 class DriveConfig(_Drive):
-    """A level's extrinsic and shaping terms, each list summed in authored order.
+    """Ordered contributions and the VFS calculation applied to their subtotal."""
 
-    Example::
-
-        drive:
-          extrinsic:
-          - {id: alive, kind: step, when: "true", value: "0.01 + 0.5 * energy"}
-          - {id: arrived, kind: terminal, terminal: goal, when: "true", value: "1.0"}
-          shaping:
-          - {id: slept, kind: step, when: 'completed("SLEEP")', value: "0.1"}
-          - {id: toward_eat, kind: potential, value: '-distance_to_affordance("EAT")'}
-    """
-
+    id: str = Field(pattern=TERM_ID_PATTERN)
+    delivery: Expression
+    novelty: Literal["live", "continuing"]
     extrinsic: list[ExtrinsicTerm]
     shaping: list[ShapingTerm]

@@ -29,9 +29,11 @@ def _pack(tmp_path, *, scope, fail_at_limit):
     write_level_documents(level, docs)
     (level / "measures.yaml").write_text("""measures:
   goals:
-    source: {outcome: success, stat: rate}
+    source: {terminal: goal, stat: rate}
     aggregate: {over: worlds, by: mean}
     empty: -42
+    select: "true"
+    perspective: actor
     better: higher
 """)
     if fail_at_limit:
@@ -63,7 +65,7 @@ def test_same_tick_success_and_failure_gate_private_weights_across_resume(tmp_pa
     source = build_authored_parent(pack, WORLDS, level_name=LEVEL)
     endings = _episode(source, 0, 3)
     assert [event.outcome.survival_time for event in endings] == [3, 3]
-    assert [event.outcome.terminal_outcome for event in endings] == ["success", "failure"]
+    assert [event.outcome.terminal for event in endings] == ["goal", "out_of_fuel"]
     assert [event.progress_value for event in endings] == [1.0, 0.0]
     assert _adaptive(source, "winner") == ([1.0], 0.8)
     assert _adaptive(source, "other") == ([0.0], 0.8)
@@ -111,6 +113,8 @@ def test_lower_final_variable_controls_learning_independently_of_success(tmp_pat
     source: {variable: progress, stat: final}
     aggregate: {over: worlds, by: mean}
     empty: -42
+    select: "true"
+    perspective: actor
     better: lower
 """)
     parent = build_authored_parent(pack, WORLDS, level_name=LEVEL)
@@ -407,10 +411,9 @@ def test_no_progress_cuts_resume_with_empty_adaptive_windows(tmp_path, scope):
 @pytest.mark.parametrize(
     "source_spec,total",
     [
-        ("{outcome: success, stat: rate}", -1.0),
-        ("{outcome: success, stat: rate}", 2.5),
-        ("{outcome: success, stat: rate}", 1000.0),
-        ("{outcome: success, stat: rate}", 1.0),
+        ("{terminal: goal, stat: rate}", -1.0),
+        ("{terminal: goal, stat: rate}", 2.5),
+        ("{terminal: goal, stat: rate}", 1000.0),
         ("{terminal: goal, stat: rate}", 1.0),
         ("{episode: live_transitions, stat: final}", 6.0),
         ("{episode: live_transitions, stat: final}", 8.5),
@@ -419,7 +422,7 @@ def test_no_progress_cuts_resume_with_empty_adaptive_windows(tmp_path, scope):
 def test_native_clock_total_respects_the_declared_measure_source(tmp_path, source_spec, total):
     pack = _pack(tmp_path, scope="per_world", fail_at_limit=True)
     path = pack / "levels" / LEVEL / "measures.yaml"
-    path.write_text(path.read_text().replace("{outcome: success, stat: rate}", source_spec))
+    path.write_text(path.read_text().replace("{terminal: goal, stat: rate}", source_spec))
     source = build_authored_parent(pack, WORLDS, level_name=LEVEL)
     for batch in range(3):
         _episode(source, batch, 3)
@@ -432,3 +435,19 @@ def test_native_clock_total_respects_the_declared_measure_source(tmp_path, sourc
     with pytest.raises(ValueError, match="(?i)curriculum"):
         destination.restore_completed(saved)
     assert destination.env.world_phase == "fresh-bound"
+
+
+def test_excluded_samples_never_move_the_progress_or_curiosity_clock(tmp_path):
+    pack = _pack(tmp_path, scope="per_world", fail_at_limit=False)
+    path = pack / "levels" / LEVEL / "measures.yaml"
+    path.write_text(path.read_text().replace('select: "true"', 'select: "selected.goal"'))
+    source = build_authored_parent(pack, WORLDS, level_name=LEVEL)
+    for batch in range(2):
+        outcomes = _episode(source, batch, 3)
+        assert [event.progress_value for event in outcomes] == [1.0, None]
+    assert _adaptive(source, "winner") == ([1.0, 1.0], 0.4)
+    assert _adaptive(source, "other") == ([], 0.8)
+    destination = build_compiled_parent(source.env.universe, WORLDS, level_name=LEVEL)
+    destination.restore_completed(source.completed_transport())
+    assert destination.population.curriculum.get_stage_info(1)["episodes_at_stage"] == 0
+    assert _adaptive(destination, "other") == ([], 0.8)

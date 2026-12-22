@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet.helpers.reward_ledger import synthetic_evidence
 from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
 from tests.test_townlet.regressions.fixtures.episode_lanes import resumed_scheduled_parents
 from townlet.config.brain_config import (
@@ -23,6 +24,7 @@ from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION, VectorizedPopulation
 from townlet.training.prioritized_replay_buffer import PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION
 
 POPULATION_CHECKPOINT_KEYS = {
     "version",
@@ -163,6 +165,7 @@ def simple_brain_config():
     return BrainConfig.model_validate(
         dict(
             description="Test brain config",
+            reward="reward",
             encoder=dict(type="flat_mlp", hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=False),
             memory=dict(type="none"),
             head=dict(type="q", hidden=[], activation="relu", layer_norm=True, dropout=0.0),
@@ -345,12 +348,16 @@ class TestPopulationCheckpointSchema:
             **overrides,
         )
         observations = torch.zeros((2, basic_env.observation_dim), dtype=torch.float32, device=cpu_device)
-        population.replay_buffer.push(
+        rewards = torch.zeros(2, dtype=torch.float32, device=cpu_device)
+        population.replay_buffer.push_recorded(
             observations,
             torch.zeros(2, dtype=torch.long, device=cpu_device),
-            torch.zeros(2, dtype=torch.float32, device=cpu_device),
+            rewards,
             observations.clone(),
             torch.zeros(2, dtype=torch.bool, device=cpu_device),
+            torch.ones((2, population.action_dim), dtype=torch.bool, device=cpu_device),
+            synthetic_evidence(population._reward_layout, rewards),
+            collected_stage=0,
         )
         return population
 
@@ -482,7 +489,7 @@ class TestPopulationCheckpointSchema:
         checkpoint = population.get_checkpoint_state()
         assert checkpoint["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         replay_state = checkpoint["replay_buffer"]
-        assert replay_state["format_version"] == 8
+        assert replay_state["format_version"] == REPLAY_BUFFER_FORMAT_VERSION
         assert replay_state["replay_kind"] == "standard"
         expected_message = ""
         if invalid_case == "replay-kind":

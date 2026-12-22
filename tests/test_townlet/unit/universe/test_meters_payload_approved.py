@@ -15,8 +15,8 @@ from typing import Any
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.token_hashes import _hash_payload, canonical_token_type_schema
 
-ASSET = Path(__file__).with_name("meters-payload-APPROVED-5381c650.json")
-APPROVED_HASH = "5381c6505095d4909b9342baccfc2b6a1d3dae8bf13da056f154884e3e7daa68"
+ASSET = Path(__file__).with_name("meters-payload-APPROVED-56125837.json")
+APPROVED_HASH = "56125837a547f7aad3f4511ac2e677b11c4dd21de564e8e0f0855311f8ef636b"
 
 
 def _named_diff(approved: dict[str, Any], compiled: dict[str, Any]) -> list[str]:

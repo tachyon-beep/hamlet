@@ -179,3 +179,67 @@ def test_worker_keeps_the_output_exclusive_if_the_orchestrator_dies(tmp_path):
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
         assert (tmp_path / "finished").exists()
+
+
+@pytest.mark.parametrize(
+    ("episodes", "budget", "reason"),
+    [
+        (5, 36, "budget_already_exhausted"),
+        (6, 36, "budget_already_exhausted"),
+        (5, 32, "budget_already_exhausted"),
+        (2, 40, "episode_limit_already_reached"),
+    ],
+)
+def test_repeating_a_completed_budget_reuses_saved_training_without_claiming_new_work(short_run, episodes, budget, reason):
+    assert train_worker.main() == 0
+    output = Path("train/train_summary.json")
+    first = json.loads(output.read_text())
+    sys.argv[sys.argv.index("--episodes") + 1] = str(episodes)
+    sys.argv[sys.argv.index("--max-world-steps") + 1] = str(budget)
+    assert train_worker.main() == 0
+    again = json.loads(output.read_text())
+    run.verify_training(again, LEVEL, 84, episodes, budget, full=False)
+    assert again["receipt"]["stop_reason"] == reason
+    assert again["receipt"]["retained"]["eligible_transitions"] == 0
+    assert again["training_view"] == first["training_view"]
+    assert again["checkpoint_training"] == first["checkpoint_training"]
+    assert again["world_steps_per_second"] == 0
+    again["receipt"]["retained"]["eligible_transitions"] = 1
+    with pytest.raises(ValueError):
+        run.verify_training(again, LEVEL, 84, episodes, budget, full=False)
+
+
+def test_changed_request_without_a_fitting_tick_records_no_work_and_preserves_publication(short_run):
+    assert train_worker.main() == 0
+    output = Path("train/train_summary.json")
+    first = json.loads(output.read_text())
+    budget = sys.argv.index("--max-world-steps") + 1
+    sys.argv[budget] = "37"
+    for _ in range(2):
+        assert train_worker.main() == 2
+        assert json.loads(output.read_text()) == first
+        report = json.loads(Path("train/no_work.json").read_text())
+        assert report["status"] == "no_work" and report["receipt"]["stop_reason"] == "no_fitting_tick"
+        assert report["checkpoint_training"] == first["checkpoint_training"]
+        assert report["world_steps_per_second"] == 0
+        with pytest.raises(ValueError):
+            run.verify_training(report, LEVEL, 84, 5, 37, full=False)
+    sys.argv[budget] = "36"
+    assert train_worker.main() == 0
+    restored = json.loads(output.read_text())
+    assert restored["checkpoint_training"] == first["checkpoint_training"]
+    run.verify_training(restored, LEVEL, 84, 5, 36, full=False)
+
+
+def test_read_only_inspection_of_a_completed_run_cannot_count_as_training(short_run):
+    assert train_worker.main() == 0
+    output = Path("train/train_summary.json")
+    first = json.loads(output.read_text())
+    sys.argv[sys.argv.index("--episodes") + 1] = "0"
+    assert train_worker.main() == 0
+    inspection = json.loads(Path("train/inspection.json").read_text())
+    assert inspection["receipt"]["stop_reason"] == "inspection"
+    assert inspection["checkpoint_training"] == first["checkpoint_training"]
+    assert json.loads(output.read_text()) == first
+    with pytest.raises(ValueError):
+        run.verify_training(inspection, LEVEL, 84, 0, 36, full=False)

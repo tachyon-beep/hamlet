@@ -38,7 +38,9 @@ Every custom action also declares `commands`, a list in the
 [command language](effects.md#command-pipeline-language) shared by
 effects, affordances and item programs. Write `commands: []` for none.
 The list runs in the movement step in each world that took the action
-while live and legal. Each command sees earlier writes. Bounded variables
+while live and legal. The `before_movement` writes have already committed.
+Commands run in sequence. Sibling branches of `parallel` share their
+entry snapshot. Bounded variables
 are clamped when the list ends. `target` names the acting agent. There
 is no `self` or bound item on entry. A collection loop or the body of
 [`spawn_item`](effects.md#spawn_item-command) supplies an item binding.
@@ -62,6 +64,14 @@ fix, which is to declare the drawn quantity as a global or agent expression vari
 name. An affordance's `available_when` may draw, because it reads what that affordance's commands
 read. Either way the mask and the step read the same value: draws are keyed by tick, and legality is
 evaluated before the tick advances.
+
+For `INTERACT`, the mask checks reach and availability at entry. A
+legal attempt can still fail every `requires` check. Use `acted("INTERACT")`
+in a rule that charges for the attempt. Use `interacted("WORK")` after
+resolution to charge only when WORK ran, or `completed("WORK")` to
+pay once at completion. If a different offer wins while WORK was
+unfinished, `interrupted("WORK")` identifies the abandoned job. See
+[interaction selection](affordances.md#interaction-selection).
 
 The compiler refuses a level with no potentially legal action, such as an
 aspatial level whose only enabled actions have `when: "false"`. A live world
@@ -160,6 +170,154 @@ actions:
 On a Grid2D substrate without diagonals or item actions that is four movement actions,
 INTERACT and these four custom actions. Ask the compiled `level.action_metadata` for ids and counts.
 
+### Selecting a place once
+
+An action's `source_affordance` binds the named affordance's row in the
+acting world. Its transition write values and conditions can read that row
+by bare member id. Ordinary writes to affordance members change only the
+bound row. This binding applies to `writes`, independently of the action's
+`when` and `commands`. Binding a row confers no movement, proximity check
+or interaction.
+
+For example, let a worker reserve up to two places at WORK. Add these
+members to **each affordance group** in `groups.yaml`, in the same order.
+Only WORK will change in this example. The group's `capacity: 1` counts
+instances of the offer. The two reference members supply its two places.
+
+```yaml
+- id: holder_a
+  type: agent_ref
+  lifetime: persistent
+  initial_value: null
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: holder_b
+  type: agent_ref
+  lifetime: persistent
+  initial_value: null
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: open_places
+  type: int
+  lifetime: episode
+  initial_value: 2
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+```
+
+Add these two members to the **agent group**. At the start of each tick
+`selected_place` resets to −1 for no request. A request records 0 or 1
+for a grant and 2 for a refusal. `granted` exposes the decision to later
+rules and the drive.
+
+```yaml
+- id: selected_place
+  type: int
+  lifetime: tick
+  initial_value: -1
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: granted
+  type: bool
+  lifetime: tick
+  initial_value: false
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+```
+
+Append these entries to `actions.custom_actions`. Enable `RESERVE` and
+`RELEASE_A` in `level.enabled_actions.custom` on the desired level.
+Each eligible empty place scores 2. The final argument scores 1 for
+refusal. `argmax` chooses the first highest score. Each later write
+uses that one result.
+
+```yaml
+- name: RESERVE
+  description: Reserve the first open place at WORK
+  when: "true"
+  source_affordance: WORK
+  commands: []
+  writes:
+    - variable_id: selected_place
+      expression: >-
+        argmax(where(open_places >= 1 and is_null(holder_a), 2, 0),
+               where(open_places >= 2 and is_null(holder_b), 2, 0), 1)
+      condition: null
+      composition: overwrite
+      phase: resolve_affordance_access_and_occupancy
+      priority: 0
+      clamp: null
+      telemetry_label: select_place
+    - variable_id: holder_a
+      expression: "agent_id"
+      condition: "selected_place == 0"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: assign_a
+    - variable_id: holder_b
+      expression: "agent_id"
+      condition: "selected_place == 1"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: assign_b
+    - variable_id: granted
+      expression: "selected_place == 0 or selected_place == 1"
+      condition: null
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: record_grant
+- name: RELEASE_A
+  description: Clear only the first place at WORK
+  when: "true"
+  source_affordance: WORK
+  commands: []
+  writes:
+    - variable_id: holder_a
+      expression: "-1"
+      condition: "not is_null(holder_a)"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: release_a
+```
+
+With both places open, three requests select 0, 1 and 2. The third
+request fails even though the worker holds both places. `RELEASE_A`
+preserves the second holder, and the next request can reuse the first
+place. `persistent` retains the typed holders through episode resets
+and remaps them when saved worlds change batch rows. Use `episode` for
+reservations that end with the episode.
+
+This example permits repeated reservations. To refuse repeats under
+the single-agent model, guard the selection with
+`is_null(holder_a) and is_null(holder_b)` and choose 2 otherwise.
+Changing `open_places` controls new admissions. Declare it `scalar`
+instead of `int` to give each offer's group its own limit. The example
+leaves existing holders alone when the limit drops. Put any eviction,
+fee or payment in an explicit write or drive term.
+
 ### Occupancy writes (affordance contention)
 
 A custom action in the pack's `actions.yaml` may bind an affordance and declare
@@ -191,12 +349,18 @@ actions:
 
 To use this action, include `CLAIM_BED` in the level’s `level.enabled_actions.custom` list.
 
+`occupied_by` is an `agent_ref` here, so it records who holds the bed. `capacity_claim` fills
+the slots of a numeric vector, and there the write is a number the author chooses, such as `1`
+for a slot taken. `agent_id` names an agent and is not a number. Writing it into a numeric
+member is refused, because the number would depend on where the world sits in the batch. To
+record who holds each of several places, declare one `agent_ref` for each place, as above.
+
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.
 
 Today a world has one agent, so a claim never contends: each world's claimant takes its own
-world's row (`src/townlet/vfs/vtc.py:1224-1279`). Ruling q38: when several agents in one world
+world's row (`_apply_affordance_claim_if_free` and `_apply_affordance_capacity_claim` in `src/townlet/vfs/vtc.py`). Ruling q38: when several agents in one world
 act on one thing in the same step, a declared tie-break decides, seeded and recorded, rather
 than an implicit "first valid claimant" or slot order *(not built yet: it comes with several
 agents per world, step B)*.
@@ -217,8 +381,10 @@ hashes, and token transfer applies its own compatibility rules.
 ## Validation
 
 Duplicate names fail when the level is parsed. The compiler checks each entry against
-the level's substrate, custom actions and available item actions before checking grid
-reachability. An unknown name produces `ENABLED_ACTIONS_INVALID` at the entry's source line.
+the level's substrate, custom actions and available item actions. An unknown name produces
+`ENABLED_ACTIONS_INVALID` at the entry's source line. A level may restrict travel
+to one direction or leave a worker stationary. See [grid travel](declarations.md#grid-travel)
+for the distinction between a route warning and a lack of legal choices.
 
 ## Best Practices
 

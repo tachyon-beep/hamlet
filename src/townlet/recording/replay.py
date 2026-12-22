@@ -12,12 +12,10 @@ from typing import TYPE_CHECKING, Any
 
 import msgpack  # type: ignore[import-untyped]
 
-from townlet.environment.reward_ledger import accumulate
 from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import (
     UnsupportedRecordingFormatError,
     deserialize_metadata,
-    finite_recording_reward,
     require_recording_format,
     validate_recording_episode,
 )
@@ -98,7 +96,19 @@ class ReplayManager:
             raise ValueError("Recording size differs from its index")
         payload = require_recording_format(msgpack.unpackb(decoded, raw=False))
         metadata = payload.get("metadata")
-        if not isinstance(metadata, dict) or any(metadata.get(key) != recording[key] for key in ("terminal_id", "terminal_outcome")):
+        if not isinstance(metadata, dict) or any(
+            metadata.get(key) != recording[key]
+            for key in (
+                "terminal_id",
+                "completion_reason",
+                "total_reward",
+                "extrinsic_reward",
+                "intrinsic_reward",
+                "shaping_reward",
+                "adjustment_reward",
+                "composition_reward",
+            )
+        ):
             raise ValueError("Recording terminal identity differs from its index")
         return payload
 
@@ -130,7 +140,7 @@ class ReplayManager:
         self.current_step_index = 0
         logger.info(
             f"Loaded episode {episode_id}: {len(self.steps)} steps, "
-            f"survival={self.metadata['survival_steps']}, "
+            f"live transitions={self.metadata['live_transitions']}, "
             f"reward={self.metadata['total_reward']:.1f}"
         )
 
@@ -159,12 +169,6 @@ class ReplayManager:
             return None
 
         return self.steps[self.current_step_index]
-
-    def get_current_cumulative_reward(self) -> float:
-        """Inclusive canonical prefix at the selected frame, independent of playback history."""
-        if self.get_current_step() is None:
-            raise ValueError("No selected replay frame")
-        return inclusive_recording_reward_prefix(self.steps, self.current_step_index)
 
     def get_metadata(self) -> dict | None:
         """Get episode metadata.
@@ -296,9 +300,3 @@ class ReplayManager:
                 continue
             selected.append({**metadata, **row})
         return selected
-
-
-def inclusive_recording_reward_prefix(steps: list[dict], index: int) -> float:
-    if type(index) is not int or not 0 <= index < len(steps):
-        raise ValueError("No selected replay frame")
-    return accumulate(finite_recording_reward(row["reward"]) for row in steps[: index + 1])

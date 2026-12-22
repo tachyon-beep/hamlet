@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-import torch
 
 from townlet.config.arena_config import (
     BoxZone,
@@ -17,17 +16,23 @@ from townlet.config.arena_config import (
     GridCell,
     RandomSpawn,
     grid_axis_sizes,
+    in_box,
 )
 from townlet.config.brain_config import BrainConfig
 from townlet.numeric import require_float32
 from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
-from townlet.training.per_sampling import SUCCESSIVE
+from townlet.substrate.grid_sampling import placement_regions
+from townlet.training.opportunity import forced_by_bounds, training_opportunity
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
 from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
+from townlet.universe.validation.grid_routes import first_intersection, isolated_boxes, isolated_lattice, isolated_placement
+from townlet.universe.validation.grid_visibility import local_overflow
+from townlet.universe.validation.item_supply import replaceable_creations
+from townlet.world.expression.checked import Expr
 
 
 def validate_item_placements(
@@ -128,16 +133,11 @@ def _fixed_position_error(arena: GridArena | ContinuousArena, placement: FixedPl
         if tuple(position) in arena.blocked:
             return "is blocked"
     else:
-        # The runtime stores positions as float32, so check the value it will actually hold.
-        try:
-            stored = [require_float32(coordinate, field="fixed coordinate") for coordinate in position]
-        except ValueError as exc:
-            return f"has no float32 runtime value ({exc})"
-        if any(
-            not require_float32(low, field="bound") <= coordinate <= require_float32(high, field="bound")
-            for coordinate, (low, high) in zip(stored, arena.bounds, strict=True)
-        ):
-            return "lies outside the continuous bounds"
+        for axis, (coordinate, (low, high)) in enumerate(zip(position, arena.bounds, strict=True)):
+            if not low <= coordinate <= high:
+                return "lies outside the continuous bounds"
+            if float(coordinate) != coordinate:
+                return f"cannot distinguish fixed coordinate {coordinate} on axis {axis} in float64 storage"
     return None
 
 
@@ -168,30 +168,70 @@ def _zone_label(zone: str | None) -> str:
     return f"zone '{zone}'"
 
 
+def _can_exhaust(arena: GridArena, zone: str | None, earlier: list[str | None], fixed: set[GridCell], free: int) -> bool:
+    """Could distinct earlier draws take *all* remaining cells in this zone?
+
+    Every earlier prefix passed the same check. A covering matching can be
+    realised in draw order. Give a matched draw its cell. If an unmatched
+    draw takes a reserved cell, its later owner becomes unmatched instead.
+    A preference order listing the chosen cells first produces that trace.
+    """
+    if len(earlier) < free:
+        return False
+    if earlier.count(zone) >= free:
+        return True
+
+    # Only a zone with at most one cell per earlier draw reaches this point.
+    candidates = arena.zone_cells(zone).difference(fixed)
+    edges: dict[str | None, tuple[GridCell, ...]] = {}
+    for name in dict.fromkeys(earlier):
+        other = arena.zone(name)
+        if isinstance(other, BoxZone):
+            edges[name] = tuple(cell for cell in candidates if in_box(cell, other.box))
+        else:
+            edges[name] = tuple(candidates.intersection(other.cells))
+    if len(set().union(*edges.values())) < free:
+        return False
+
+    assigned: dict[GridCell, int] = {}
+
+    def match(draw: int, seen: set[GridCell]) -> bool:
+        for cell in edges[earlier[draw]]:
+            if cell in seen:
+                continue
+            seen.add(cell)
+            if cell not in assigned or match(assigned[cell], seen):
+                assigned[cell] = draw
+                return True
+        return False
+
+    for index in range(len(earlier)):
+        if match(index, set()) and len(assigned) == free:
+            return True
+    return False
+
+
 def _validate_grid_capacity(
     arena: GridArena, draws: list[str | None], fixed_cells: set[GridCell], location: str, errors: CompilationErrorCollector
 ) -> None:
-    """Bound how many cells earlier draws could consume in each draw's zone."""
-    free_cells = {zone: arena.zone_cells(zone).difference(fixed_cells) for zone in dict.fromkeys(draws)}
-    # The last draw in a zone has at least as many competitors as any earlier draw there.
-    prior: Counter[str | None] = Counter()
-    required: dict[str | None, int] = {}
-    for zone in draws:
-        prior[zone] += 1
-        required[zone] = sum(count for other, count in prior.items() if other == zone or not free_cells[zone].isdisjoint(free_cells[other]))
-    for zone, count in required.items():
-        free = len(free_cells[zone])
-        if count > free:
-            if zone is None:
-                label = "the whole arena (zone: null)"
-            else:
-                label = _zone_label(zone)
-            errors.add(
-                f"Grid capacity exceeded in {label}: {free} cell(s) free after walls and fixed affordances, "
-                f"but up to {count} distinct cells are needed including earlier draws in overlapping zones.",
-                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
-                location=location,
-            )
+    """Prove each placement can proceed, without re-rolling earlier choices."""
+    free = {zone: arena.zone_capacity(zone, fixed_cells) for zone in dict.fromkeys(draws)}
+    for index, zone in enumerate(draws):
+        if free[zone] > index or not _can_exhaust(arena, zone, draws[:index], fixed_cells, free[zone]):
+            continue
+        label = _zone_label(zone)
+        if zone is None:
+            label = f"the whole arena ({label})"
+        prior = ", ".join(f"{count} × {_zone_label(other)}" for other, count in Counter(draws[:index]).items())
+        reason = "No placement is possible."
+        if free[zone]:
+            reason = f"Earlier draws ({prior}) can occupy all of them."
+        errors.add(
+            f"Grid capacity exceeded in {label} at draw {index + 1}: {free[zone]} cell(s) free after walls and fixed affordances. {reason}",
+            code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+            location=location,
+        )
+        return
 
 
 def validate_arena_placement(level: ParsedLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
@@ -228,7 +268,8 @@ def validate_arena_placement(level: ParsedLevel, location: str, errors: Compilat
             if message := grid_cell_error(cell, arena.sizes):
                 errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                 grid_valid = False
-        if grid_valid and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
+        partial_local = arena.structure_disclosure == "local" and level.settings.vision_range is not None
+        if grid_valid and not partial_local and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
             errors.add(
                 f"Grid has {count} blocked region{'s' if count != 1 else ''}, "
                 f"exceeding arena.max_structure_regions={arena.max_structure_regions}.",
@@ -252,7 +293,7 @@ def validate_arena_placement(level: ParsedLevel, location: str, errors: Compilat
                 for value in bound:
                     require_float32(value, field=f"bounds[{axis}]")
             except ValueError as exc:
-                # Positions are float32 at runtime; a bound with no float32 value cannot place anything.
+                # Spatial VFS readings must stay representable when lowered to float32.
                 errors.add(f"Continuous arena {exc}.", code=ErrorCode.ARENA_INVALID, location=location)
                 return
         if arena.zones:
@@ -288,7 +329,17 @@ def validate_arena_placement(level: ParsedLevel, location: str, errors: Compilat
     if isinstance(arena, GridArena) and grid_valid:
         _validate_grid_capacity(arena, draws, fixed_cells, location, errors)
         spawn = arena.spawn
-        if isinstance(spawn, RandomSpawn) and not spawn.avoid_affordances and not arena.zone_cells(spawn.zone):
+        if arena.sparse_placement:
+            canonical = arena.lower_zones()
+            try:
+                if isinstance(spawn, RandomSpawn) and (arena.placement.resample == "never" or not spawn.avoid_affordances):
+                    placement_regions(canonical, [spawn.zone])
+                    if spawn.avoid_affordances:
+                        draws = draws[:-1]
+                placement_regions(canonical, draws)
+            except ValueError as exc:
+                errors.add(str(exc), code=ErrorCode.CONFIG_LIMIT_EXCEEDED, location=location)
+        if isinstance(spawn, RandomSpawn) and not spawn.avoid_affordances and not arena.zone_capacity(spawn.zone, set()):
             errors.add(
                 f"Grid capacity exceeded: Spawn {_zone_label(spawn.zone)} has no unblocked cells.",
                 code=ErrorCode.GRID_CAPACITY_EXCEEDED,
@@ -303,7 +354,7 @@ def validate_level_actions(
     location: str,
     errors: CompilationErrorCollector,
 ) -> None:
-    """Resolve names before interpreting a complete set or checking grid reachability."""
+    """Check action names and physical walls independently of one-way or stationary play."""
     actions = substrate.get_default_actions()
     enabled_actions = level.settings.enabled_actions
     custom_names = {action.name for action in raw.actions.actions.custom_actions}
@@ -319,100 +370,44 @@ def validate_level_actions(
         )
     if unknown:
         return
-    enabled = enabled_actions.complete_set(custom_names)
-
     if level.arena is None or not isinstance(level.arena.arena, GridArena):
         return
     arena = level.arena.arena
     assert isinstance(substrate, DiscreteGridSubstrate)
-    full_movement = [action for action in actions if action.type == "movement"]
-    moves = [action.delta for action in full_movement if enabled is None or action.name in enabled]
-    if not arena.blocked and len(moves) == len(full_movement):
+    if arena.structure_disclosure == "local" and level.settings.vision_range is not None:
+        overflow = local_overflow(arena, substrate, level.settings.vision_range)
+        if overflow is not None:
+            observer, count = overflow
+            errors.add(
+                f"Grid has {count} visible fragment{'s' if count != 1 else ''} at {list(observer)}, "
+                f"exceeding arena.max_structure_regions={arena.max_structure_regions}.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=locate(raw.source_map, f"levels/{level.name}/arena:max_structure_regions", location),
+            )
+    isolated = isolated_boxes(arena, substrate.enable_diagonals)
+    if isolated is None:
         return
-
-    # Use exactly the transitions that the action mask and executor allow.
-    free = sorted(arena.zone_cells(None))
-    positions = torch.tensor(free, dtype=torch.long, device="cpu")
-    deltas = torch.tensor(moves, dtype=torch.long, device="cpu").reshape(len(moves), substrate.position_dim)
-    legal = torch.ones((len(free), len(deltas)), dtype=torch.bool, device="cpu")
-    substrate.mask_blocked_moves(legal, positions, deltas)
-    targets = substrate.apply_movement(positions[:, None, :], deltas).tolist()
-    neighbors = {
-        cell: [tuple(target) for target, allowed in zip(row, mask, strict=True) if allowed]
-        for cell, row, mask in zip(free, targets, legal.tolist(), strict=True)
-    }
-
-    def closure(start: GridCell, edges: dict[GridCell, list[GridCell]]) -> set[GridCell]:
-        seen, pending = {start}, [start]
-        while pending:
-            for cell in edges[pending.pop()]:
-                if cell not in seen:
-                    seen.add(cell)
-                    pending.append(cell)
-        return seen
-
-    sources: dict[GridCell, list[GridCell]] = {cell: [] for cell in free}
-    for cell, cell_targets in neighbors.items():
-        for target in cell_targets:
-            sources[target].append(cell)
-
-    # The spawn's strongly connected component: cells an agent can reach from spawn and come back from.
-    # Every spawn and placement cell must lie in it, so any world reaches every affordance from any spawn.
-    zones: dict[str | None, frozenset[GridCell]] = {None: frozenset(free)}
+    anchor, pockets = isolated
     entries = [("Spawn", arena.spawn), *((f"Affordance '{name}'", entry) for name, entry in arena.placement.affordances.items())]
-    reachable: set[GridCell] = set()
-    connected: set[GridCell] = set()
     for subject, entry in entries:
+        first = isolated_placement(pockets, arena, entry)
+        if first is None:
+            continue
         if isinstance(entry, FixedPlacement):
-            cells = frozenset({tuple(int(c) for c in entry.at)})
             label = f"fixed position {entry.at}"
         else:
-            if entry.zone not in zones:
-                zones[entry.zone] = arena.zone_cells(entry.zone)
-            cells = zones[entry.zone]
             label = _zone_label(entry.zone)
         if subject == "Spawn":
-            anchor = min(cells)
-            reachable = closure(anchor, neighbors)
-            connected = reachable & closure(anchor, sources)
-        if not cells <= connected:
-            first = list(min(cells - connected))
-            if subject == "Spawn":
-                problem = f"is not connected: cells {list(anchor)} and {first} cannot both reach each other"
-            elif tuple(first) in reachable:
-                problem = f"cannot be left back to spawn cell {list(anchor)} (e.g. cell {first})"
-            else:
-                problem = f"is unreachable from spawn cell {list(anchor)} (e.g. cell {first})"
-            errors.add(
-                f"{subject} {label} {problem} over the level's enabled moves.",
-                code=ErrorCode.ARENA_INVALID,
-                location=location,
-            )
-            return
-    if not neighbors[anchor]:
-        errors.add(
-            f"Spawn cell {list(anchor)} has no legal move over the level's enabled moves, so an agent there has no "
-            "movement action at all. Open a neighbouring cell or enable a move into one.",
-            code=ErrorCode.ARENA_INVALID,
-            location=location,
-        )
+            problem = f"is not connected through the walls between cells {list(anchor)} and {list(first)}"
+        else:
+            problem = f"is unreachable from spawn cell {list(anchor)} through the walls (e.g. cell {list(first)})"
+        errors.add(f"{subject} {label} {problem}.", code=ErrorCode.ARENA_INVALID, location=location)
         return
-    trap = reachable - connected
-    if trap:
-        errors.add(
-            f"Free cell {list(min(trap))} can be entered from spawn cell {list(anchor)} but never left back to it over "
-            "the level's enabled moves. Mark it blocked, open a way back, or enable the moves.",
-            code=ErrorCode.ARENA_INVALID,
-            location=location,
-        )
+
+    if level.items_appearance is None:
         return
-    # Authored item cells must be in the spawn's component, as fixed affordances are.
-    appearance = level.items_appearance
-    rules = []
-    if appearance is not None:
-        rules = appearance.items
-    free_set = frozenset(free)
-    for rule in rules:
+    creations = replaceable_creations(raw, level)
+    for rule in level.items_appearance.items:
         placement = rule.placement
         raw_cells: list[Any] = []
         if placement.mode == "fixed":
@@ -421,30 +416,31 @@ def validate_level_actions(
             raw_cells = [event.position for event in placement.script]
         for raw_cell in raw_cells:
             cell = tuple(int(c) for c in raw_cell)
-            if cell in free_set and cell not in connected:
+            if first_intersection(pockets, [(cell, cell)]) is not None:
                 errors.add(
-                    f"Item '{rule.item_type}' {placement.mode} placement cell {list(cell)} is not connected both ways to "
-                    f"spawn cell {list(anchor)} over the level's enabled moves.",
+                    f"Item '{rule.item_type}' {placement.mode} placement cell {list(cell)} is not connected to "
+                    f"spawn cell {list(anchor)} through the walls.",
                     code=ErrorCode.ARENA_INVALID,
                     location=location,
                 )
                 return
-    # Random items can use any free cell; grid items can only use their spacing lattice.
-    pocket = free_set - reachable
-    for rule in rules:
+        # Random items can use any free cell. Grid items use their spacing lattice.
+        if placement.mode not in ("random", "grid"):
+            continue
+        supply = ""
         if rule.spawn_count == 0:
-            continue
-        placement = rule.placement
-        if placement.mode == "random":
-            eligible = pocket
-        elif placement.mode == "grid":
-            eligible = frozenset(cell for cell in pocket if placement.matches_grid_spacing(cell))
-        else:
-            continue
-        if eligible:
+            # An empty rule places nothing until a created object departs under its schedule.
+            if rule.schedule is None or rule.item_type not in creations:
+                continue
+            supply = (
+                f" The rule starts with none, but the command at {locate(raw.source_map, creations[rule.item_type])} can create "
+                f"one, and the {rule.schedule.type} schedule replaces it when it departs."
+            )
+        first = isolated_lattice(pockets, placement.grid_spacing if placement.mode == "grid" else 1)
+        if first is not None:
             errors.add(
-                f"Free cell {list(min(eligible))} is unreachable from spawn cell {list(anchor)}, and random or grid item "
-                "placement may put an item there. Mark the enclosed cells blocked or open a path to them.",
+                f"Free cell {list(first)} is unreachable from spawn cell {list(anchor)}, and the {placement.mode} placement of "
+                f"item '{rule.item_type}' may put one there.{supply} Mark the enclosed cells blocked or open a path to them.",
                 code=ErrorCode.ARENA_INVALID,
                 location=location,
             )
@@ -482,6 +478,28 @@ def _validate_per_affordance_initial_values(raw: ParsedPack, source_map: SourceM
                 )
 
 
+def validate_resolved_training(raw: ParsedPack, levels: Mapping[str, Mapping[str, Expr]], errors: CompilationErrorCollector) -> None:
+    """Check training on both fresh and artifact resolution, after binding the actual stop expressions."""
+    bounds = {v.id: v.bounds for v in raw.variables.declarations if v.scope in ("agent", "global") and v.bounds is not None}
+    for name, level in raw.levels.items():
+        guaranteed = None
+        if level.terminals is not None:
+            conditions = level.terminals.terminals
+            for index, condition in enumerate(conditions.conditions):
+                expr = levels[name][f"levels/{name}/terminals:conditions[{index}].when"]
+                if condition.id in conditions.stops and forced_by_bounds(expr.ast, bounds):
+                    guaranteed = f"stop {condition.id!r} ({condition.when}) at {expr.origin.location} is guaranteed on tick one by bounds"
+                    break
+        _learner_cross_checks(
+            level,
+            brain=raw.brain_for_level(level),
+            directory=raw.experiment_dir,
+            source_map=raw.source_map,
+            errors=errors,
+            guaranteed=guaranteed,
+        )
+
+
 def _learner_cross_checks(
     level: ParsedLevel,
     *,
@@ -489,6 +507,7 @@ def _learner_cross_checks(
     directory: Path,
     source_map: SourceMap | None,
     errors: CompilationErrorCollector,
+    guaranteed: str | None,
 ) -> None:
     """Refuse geometry that cannot reach an update, even at the declared time limit."""
     prefix = f"levels/{level.name}"
@@ -537,25 +556,24 @@ def _learner_cross_checks(
     horizon = label("run.identity.episodes", identity.episodes)
     time_limit = label("level.episode.time_limit", limit)
     cadence = label("learner.update.train_frequency", update.train_frequency)
-    max_ticks = identity.episodes * limit
-    last_tick = max_ticks - max_ticks % update.train_frequency
+    if guaranteed:
+        limit = 1
+        time_limit += f" reduced to one tick because {guaranteed}"
+    opportunity = training_opportunity(learner, worlds=worlds, episodes=identity.episodes, limit=limit, ticks=0, retained=0, budget=None)
     if sequential:
         code = ErrorCode.RECURRENT_REPLAY_UNTRAINABLE
     else:
         code = ErrorCode.FLAT_REPLAY_UNTRAINABLE
-    if last_tick == 0:
-        refuse(code, "learner.update.train_frequency", f"{horizon} x {time_limit} cannot reach {cadence}, the first training opportunity.")
+    if opportunity.last_update_tick is None:
+        refuse(
+            code,
+            "learner.update.train_frequency",
+            f"{horizon} x {time_limit} cannot reach {cadence}, the first training opportunity. "
+            f"At most {opportunity.max_additional_transitions} transition(s) for {label('learner.replay.min_size', replay.min_size)}.",
+        )
         return
-
-    if replay.type == "uniform" or replay.type == "prioritized":
-        admitted = worlds * last_tick
-        rows = min(admitted, replay.capacity)
-    else:
-        # Learner service precedes completed-lane admission on the update tick.
-        prior_ticks = last_tick - 1
-        earlier_ticks = min(prior_ticks, (identity.episodes - 1) * limit)
-        admitted = earlier_ticks * worlds + (prior_ticks - earlier_ticks) * (worlds - 1)
-        rows = min(admitted, replay.capacity)
+    prior_ticks = opportunity.last_update_tick - 1
+    rows = opportunity.max_retained_at_update
 
     budget = (
         f"{horizon}, {time_limit}, {label('run.identity.worlds', worlds)}, and {cadence} allow "
@@ -566,7 +584,7 @@ def _learner_cross_checks(
     if rows < replay.min_size:
         refuse(code, "learner.replay.min_size", f"{budget}, fewer than {label('learner.replay.min_size', replay.min_size)}.")
 
-    units = rows
+    units = opportunity.max_units_at_update
     if replay.type == "sequential_uniform" or replay.type == "sequential_prioritized":
         window = update.sequence_length
         if window is None:
@@ -578,7 +596,8 @@ def _learner_cross_checks(
                     refuse(
                         code,
                         "learner.update.sequence_length",
-                        f"{sequence} exceeds {label(path, value)}: in fixed_full mode no full window can ever be stored.",
+                        f"{sequence} exceeds {time_limit if path == 'level.episode.time_limit' else label(path, value)}: "
+                        "in fixed_full mode no full window can ever be stored.",
                     )
             if prior_ticks < window <= min(limit, replay.capacity):
                 refuse(
@@ -588,7 +607,7 @@ def _learner_cross_checks(
                 )
             # A qualifying fragment spends at least one full window of the
             # retained row budget, and cannot contribute more than one episode.
-            eligible = min(rows, (rows // window) * min(limit, prior_ticks))
+            eligible = opportunity.max_eligible_at_update
             if window <= min(limit, replay.capacity, prior_ticks) and eligible < replay.min_size <= rows:
                 refuse(
                     code,
@@ -597,12 +616,8 @@ def _learner_cross_checks(
                     f"{sequence} under {label('learner.replay.capacity', replay.capacity)}, fewer than "
                     f"{label('learner.replay.min_size', replay.min_size)}.",
                 )
-            units = max(0, rows - window + 1)
 
-    successive = replay.type == "uniform"
-    if replay.type in ("prioritized", "sequential_prioritized"):
-        successive = replay.sampling_mode == SUCCESSIVE
-    if successive and units < replay.batch_size:
+    if opportunity.minimum_units > 1 and units < opportunity.minimum_units:
         refuse(
             code,
             "learner.replay.batch_size",
@@ -624,9 +639,8 @@ def validate_evaluation_inputs(raw: ParsedPack, source_map: SourceMap | None, er
                 code=ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
                 location=evaluation,
             )
-        training = set(identity.world_roster.world_ids)
         for index, world in enumerate(raw.evaluation_worlds.world_ids):
-            if world in training:
+            if identity.contains_world(world):
                 location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
                 errors.add(
                     f"Evaluation world {world!r} overlaps the training roster for level {level.name!r} "
@@ -645,33 +659,6 @@ def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: S
     errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
 
     validate_evaluation_inputs(raw, source_map, errors)
-    temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-
-    # A multi_tick affordance needs a tick schedule to progress through. Without
-    # active temporal mechanics its interaction can be started and never completes,
-    # which is a config error the compiler should refuse rather than a runtime
-    # behaviour to debug. The closed vocabulary has no hybrid fallback: every
-    # multi_tick declaration requires active temporal mechanics.
-    for level_name, level in raw.levels.items():
-        temporal_active = temporal_supported and level.settings.active_temporal
-        if temporal_active:
-            continue
-        for affordance in level.affordances.affordances:
-            if affordance.interaction_type == "multi_tick":
-                errors.add(
-                    (
-                        f"Affordance '{affordance.name}' is interaction_type: multi_tick, but level "
-                        f"'{level_name}' has no active temporal mechanics "
-                        "(stratum.temporal_support='enabled' and level.active_temporal=true). "
-                        "A multi-tick interaction cannot progress without a tick schedule."
-                    ),
-                    code=ErrorCode.MULTI_TICK_REQUIRES_TEMPORAL,
-                    location=locate(
-                        source_map,
-                        f"levels/{level_name}/affordances:{affordance.name}",
-                        str(experiment_dir / "levels" / level_name / "affordances"),
-                    ),
-                )
 
     if raw.stratum.stratum.substrate.type == "aspatial":
         for level_name, level in raw.levels.items():
@@ -687,15 +674,6 @@ def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: S
                         suggested_edit="active_vision: global\nvision_range: null",
                     )
                 )
-
-    for level in raw.levels.values():
-        _learner_cross_checks(
-            level,
-            brain=raw.brain_for_level(level),
-            directory=experiment_dir,
-            source_map=source_map,
-            errors=errors,
-        )
 
     groups_location = locate(source_map, "groups", str(experiment_dir / "groups"))
     env_affordance_names = {a.name for a in raw.groups.affordances}

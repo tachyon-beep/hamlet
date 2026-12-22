@@ -86,18 +86,17 @@ def _with_runtime_action_surface(
 
     runtime_action_space = replace(level.runtime_action_space, actions=tuple(patched_actions))
     patched_level = replace(level, runtime_action_space=runtime_action_space)
+    profiles = None if disable_vfs_profiles else universe.compiled_vfs_profiles
     transition_schedule = lower_transition_schedule(
         runtime_action_space=runtime_action_space,
         level=patched_level,
         level_name=level_name,
         checked=None,
         vfs_variables=level.vfs_variables,
-        expression_profiles=(
-            () if disable_vfs_profiles else (universe.compiled_vfs_profiles.global_profile, universe.compiled_vfs_profiles.agent_profile)
-        ),
+        expression_profiles=() if profiles is None else (profiles.global_profile, profiles.agent_profile),
+        movement=level.transition_schedule.movement_program,
     )
     transition_graph_hash = identity(transition_schedule)
-    profiles = None if disable_vfs_profiles else universe.compiled_vfs_profiles
     vfs_hash = compute_vfs_hash(
         level.variable_schema_hash,
         level.observation_schema_hash,
@@ -118,9 +117,9 @@ def _with_runtime_action_surface(
     all_levels[level_name] = patched_level
     return replace(
         universe,
-        all_levels=all_levels,
-        compiled_vfs_profiles=None if disable_vfs_profiles else universe.compiled_vfs_profiles,
-        vfs_evaluation_marks=None if disable_vfs_profiles else universe.vfs_evaluation_marks,
+        _all_levels=all_levels,
+        _compiled_vfs_profiles=profiles,
+        _vfs_evaluation_marks=None if disable_vfs_profiles else universe.vfs_evaluation_marks,
     )
 
 
@@ -565,13 +564,7 @@ class TestVFSWriteBackLoudness:
             ],
             dependencies={"__unknown_global_expr__": tuple()},
         )
-        env.universe = replace(
-            env.universe,
-            compiled_vfs_profiles=CompiledVFSProfiles(
-                global_profile=profile,
-                item_profiles={},
-            ),
-        )
+        env.vfs_profiles = CompiledVFSProfiles(global_profile=profile, item_profiles={})
         env.vfs_evaluation_marks = {"global": {"__unknown_global_expr__"}}
 
         assert env.vfs_evaluator is not None
@@ -603,13 +596,7 @@ class TestVFSWriteBackLoudness:
             ],
             dependencies={"__unknown_agent_expr__": tuple()},
         )
-        env.universe = replace(
-            env.universe,
-            compiled_vfs_profiles=CompiledVFSProfiles(
-                agent_profile=agent_profile,
-                item_profiles={},
-            ),
-        )
+        env.vfs_profiles = CompiledVFSProfiles(agent_profile=agent_profile, item_profiles={})
         env.vfs_evaluation_marks = {"agent": {"__unknown_agent_expr__"}}
 
         assert env.vfs_evaluator is not None
@@ -983,6 +970,7 @@ class TestHandleInteractions:
                 affordance_name,
                 current_tick,
                 agent_mask,
+                start_mask,
                 completion_mask,
             ):
                 assert affordance_name == "REST"

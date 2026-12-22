@@ -179,7 +179,7 @@ def test_ordinary_runner_db_tb_curriculum_and_snapshots_match_two_episode_ledger
         counts = torch.stack([item["active"] for item in observed]).sum(dim=0).tolist()
         assert counts == list(end_ticks)
         assert len(observed) == row["batch_episode_steps"] == 5
-        assert row["survival_time"] == end_ticks[0]
+        assert row["live_transitions"] == end_ticks[0]
         assert row["live_agent_transitions"] == sum(counts) == 7
         assert row["completion_reason"] == "authored_terminal"
         assert chart_value(acc, "Batch/Vector_Ticks", episode=episode, dtype=DT_INT64) == 5
@@ -187,7 +187,7 @@ def test_ordinary_runner_db_tb_curriculum_and_snapshots_match_two_episode_ledger
         assert curricula[episode][0].tolist() == counts
         assert curricula[episode][1].tolist() == [True, True]
         for agent in range(2):
-            assert chart_value(acc, f"agent_{agent}/Episode/Survival_Time", episode=episode, dtype=DT_INT64) == counts[agent]
+            assert chart_value(acc, f"agent_{agent}/Episode/Live_Transitions", episode=episode, dtype=DT_INT64) == counts[agent]
             reason = acc.Tensors(f"agent_{agent}/Episode/Completion_Reason/text_summary")[episode]
             assert reason.tensor_proto.string_val == [b"authored_terminal"]
     assert runner.population is not None
@@ -248,8 +248,8 @@ def test_budget_six_retains_terminal_and_once_only_survivor_truncation(tmp_path:
     outcomes = tuple(runner.population.episode_completions)
     assert [(item.survival_time, item.reason) for item in outcomes] == [(2, "authored_terminal"), (4, "budget")]
     cut = runner.curriculum.get_stage_info(1)
-    assert cut["survival_time"] == 4 and cut["success"] is None
-    assert runner.curriculum.get_stage_info(0)["success"] == float(outcomes[0].terminal_outcome == "success")
+    assert cut["live_transitions"] == 4 and "success" not in cut
+    assert runner.curriculum.get_stage_info(0)["terminal_id"] == outcomes[0].terminal
     replay = runner.population.replay_buffer
     assert len(replay) == 6
     assert replay.dones[:6].sum() == 1
@@ -278,7 +278,7 @@ def test_task_cap_keeps_authored_terminal_and_live_bootstrap(tmp_path: Path, end
     assert len(replay) == 5 and replay.dones[:5].sum() == 1 and not replay.dones[4]
     with closing(sqlite3.connect(runner.db_path)) as connection:
         row = connection.execute(
-            "SELECT survival_time,batch_episode_steps,live_agent_transitions,completion_reason FROM episodes"
+            "SELECT live_transitions,batch_episode_steps,live_agent_transitions,completion_reason FROM episodes"
         ).fetchone()
     assert row == (expected[0], 3, 5, "authored_terminal" if end_ticks[0] == 2 else "cap")
 
@@ -317,7 +317,7 @@ def test_declared_recording_lane_records_that_world(tmp_path: Path) -> None:
     assert row["frame_count"] == 5 and row["final_done"]
     payload = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / row["file_path"]).read_bytes()), raw=False)
     metadata = payload["metadata"]
-    assert metadata["survival_steps"] == 5 and metadata["completion_reason"] == "authored_terminal"
+    assert metadata["live_transitions"] == 5 and metadata["completion_reason"] == "authored_terminal"
     observed = [tick for tick in ticks if bool(tick["active"][1])]
     assert len(payload["steps"]) == len(observed) == 5
     for frame, tick in zip(payload["steps"], observed, strict=True):
@@ -327,7 +327,7 @@ def test_declared_recording_lane_records_that_world(tmp_path: Path) -> None:
         assert frame["reward"] == pytest.approx(float(tick["rewards"][1]), rel=1e-5, abs=1e-6)
     # The metrics episodes row is still world 0's.
     with closing(sqlite3.connect(runner.db_path)) as connection:
-        assert connection.execute("SELECT survival_time FROM episodes").fetchall() == [(2,)]
+        assert connection.execute("SELECT live_transitions FROM episodes").fetchall() == [(2,)]
 
 
 def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp_path: Path) -> None:

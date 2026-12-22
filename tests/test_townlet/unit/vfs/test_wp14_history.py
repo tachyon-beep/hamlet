@@ -161,11 +161,10 @@ def test_r9_operator_compiles_is_collected_and_tracks(tmp_path: Path, case: str)
     [
         ("rising_edge(tick > 1.0)", "first argument is a computed expression"),
         ("lag(public_state + 1.0, 1)", "first argument is a computed expression"),
-        ("lag(public_state, 0)", r"depth n must be in 1\.\.256; got 0"),
-        ("lag(public_state, 300)", r"depth n must be in 1\.\.256; got 300"),
+        ("lag(public_state, 0)", r"depth n must be positive; got 0"),
         ("lag(public_state, hidden_score)", "integer"),
         ("ema(public_state, 1.5)", r"alpha must be in \(0, 1\]"),
-        ("moving_average(public_state, 0)", r"window must be in 1\.\.256"),
+        ("moving_average(public_state, 0)", r"window must be positive"),
     ],
 )
 def test_a_temporal_call_the_runtime_cannot_serve_refuses_at_compile(tmp_path: Path, expression: str, message: str) -> None:
@@ -491,3 +490,79 @@ def test_l5_time_since_last_sleep_counts_ticks_since_energy_last_rose() -> None:
         values.append(_reg(env, "time_since_last_sleep"))
     assert [v[0] for v in values] == [values[0][0] + i for i in range(4)] + [0.0, 1.0, 2.0]
     assert [v[1] for v in values] == [values[0][1] + i for i in range(7)]
+
+
+@pytest.mark.parametrize("depth", [256, 257, 300])
+def test_large_authorised_windows_use_one_ring_per_input(tmp_path: Path, depth: int) -> None:
+    pack = _pack(
+        tmp_path,
+        [
+            _decl("earlier", expression=f"lag(public_state, {depth})"),
+            _decl("average", expression=f"moving_average(public_state, {depth})"),
+        ],
+    )
+    universe = _compile(pack)
+    assert universe.vfs_history_spec["vfs.public_state"] == depth
+    env, step = _env(universe)
+    step(_all(env, "ADVANCE"))
+    assert _reg(env, "earlier") == [0, 0]
+    assert _reg(env, "average") == pytest.approx([1 / depth, 1 / depth])
+
+
+def test_storage_lists_each_ring_with_the_expression_that_sets_its_depth(tmp_path: Path) -> None:
+    from townlet.universe.storage import world_storage
+
+    pack = _pack(tmp_path, [_decl("recent", expression="lag(public_state, 3)"), _decl("earlier", expression="lag(public_state, 500001)")])
+    universe = _compile(pack)
+    needs = world_storage(universe, universe.get_level(LEVEL), worlds=4096)
+    (ring,) = (need for need in needs if need.what == "History of public_state")
+    assert ring.shape == (4096, 500_001) and ring.bytes == 4096 * 500_001 * 4
+    assert ring.field == "earlier.expression" and universe.source_map.lookup(ring.key)
+
+
+def test_long_and_short_reads_share_a_ring_with_independent_cursors() -> None:
+    from townlet.world.expression.history import TemporalHistory
+
+    history = TemporalHistory({"vfs.tick": 300}, torch.device("cpu"))
+    first = 2**24
+    tick = torch.tensor([first, first])
+    history.seed({"tick": tick})
+    for i in range(1, 603):
+        tick = torch.tensor([first + i, first + i // 2])
+        history.commit({"tick": tick}, torch.tensor([True, i % 2 == 0]))
+    assert history.lag("vfs.tick", 300).tolist() == [first + 303, first + 2]
+    for window in (1, 10, 256, 257, 301):
+        actual = history.moving_average("vfs.tick", tick + 1, window)
+        expected = (tick.double() + 1 - (window - 1) / 2).float()
+        assert torch.equal(actual, expected)
+
+
+@pytest.mark.parametrize("window", [1, 2, 257, 250_000, 2**21 + 3])
+def test_integer_history_preserves_low_bits_before_dividing(device: torch.device, window: int) -> None:
+    """Adjacent ticks, cancelling totals and opposite int64 extremes all produce float32."""
+    profile = VFSProfileCompiler().compile_profile(
+        [
+            _declaration("clock", None, type_="int", initial=0),
+            _declaration("debt", None, type_="int", initial=0),
+            _declaration("rate", f"rate_of_change(clock, {window})"),
+            _declaration("mean", f"moving_average(debt, {window})"),
+        ],
+        cross_scope=[],
+    )
+    evaluator = VFSEvaluator(history_spec=collect_history_requirements(None, profile))
+    high, low = 2**63 - 1, -(2**63)
+    # Past 2**21 samples of -1 the low halves alone add up beyond a float64's whole numbers.
+    part = high // max(1, window - 1)
+    total = part * (window - 1)
+    before = [2**53, -(2**53), low, high, 0]
+    after = [2**53 + 1, -(2**53) - 1, high, low, 0]
+    seed = [part, -part, low, high, -1]
+    current = [1 - total, total - 1, high, low, -1]
+    evaluator.begin_instant({"clock": torch.tensor(before, device=device), "debt": torch.tensor(seed, device=device)}, device)
+    inputs = {"clock": torch.tensor(after, device=device), "debt": torch.tensor(current, device=device)}
+    result = evaluate_profile(evaluator, profile, {}, inputs, device=device, marks={"rate", "mean"})
+    rate = [(now - past) / window for now, past in zip(after, before, strict=True)]
+    mean = [(now + (window - 1) * past) / window for now, past in zip(current, seed, strict=True)]
+    for name, expected in (("mean", mean), ("rate", rate)):
+        assert result[name].dtype == torch.float32
+        assert torch.equal(result[name], torch.tensor(expected, dtype=torch.float32, device=device))

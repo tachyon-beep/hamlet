@@ -110,7 +110,7 @@ def test_n2_continuousnd_rank_below_four_refuses_at_the_declaration(tmp_path: Pa
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "type: continuous\n", "type: continuousnd\n")
     error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert "type='continuousnd' serves 4 to 8 dimensions" in str(error)
+    assert "type='continuousnd' serves 4 or more dimensions" in str(error)
 
 
 def test_n2_continuous_rank_above_three_refuses_at_the_declaration(tmp_path: Path) -> None:
@@ -201,7 +201,7 @@ def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path:
     assert torch.isfinite(observation).all()
 
 
-@pytest.mark.parametrize("bounds", ["[0.0, 1.0e39]", "[-1.0e308, 1.0e308]", "[-3.0e38, 3.0e38]"])
+@pytest.mark.parametrize("bounds", ["[0.0, 1.0e+39]", "[-1.0e+308, 1.0e+308]", "[-3.0e+38, 3.0e+38]"])
 def test_green_call_r2_bounds_beyond_float32_refuse_at_the_declaration(tmp_path: Path, bounds: str) -> None:
     """Positions are float32: a bound or span beyond its range compiled and overflowed on step 1."""
     pack = _pack(tmp_path, CONTINUOUS[0])
@@ -212,7 +212,7 @@ def test_green_call_r2_bounds_beyond_float32_refuse_at_the_declaration(tmp_path:
 
 def test_green_call_r2_large_float32_bounds_still_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
-    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", "[0.0, 1.0e30]")
+    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", "[0.0, 1.0e+30]")
     universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=CONTINUOUS[1], worlds=("control-a", "control-b"))
     step(torch.zeros(2, dtype=torch.long))

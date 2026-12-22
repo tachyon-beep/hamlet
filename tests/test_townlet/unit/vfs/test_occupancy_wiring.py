@@ -29,13 +29,13 @@ OCCUPIED_BY_VARIABLE = {
     "writable_by": ["engine"],
     "id": "occupied_by",
     "scope": "affordance",
-    "type": "scalar",
+    "type": "agent_ref",
     "bounds": None,
-    "initial_value": -1.0,
+    "initial_value": None,
     "lifetime": "episode",
     "expression": None,
     "exposed_to": [],
-    "description": "Agent id currently claiming this affordance, -1 when free",
+    "description": "The agent holding this affordance, or none",
 }
 
 
@@ -104,9 +104,9 @@ def test_each_world_claims_its_own_bed(temp_config_pack: Path) -> None:
     occupied = env.vfs_registry.get("occupied_by", reader="engine")
     sleep_index = universe.level_summary(LEVEL_NAME).affordance_id_to_index["SLEEP"]
     assert occupied.shape == (2, universe.level_summary(LEVEL_NAME).affordance_count)
-    assert occupied[:, sleep_index].tolist() == [0.0, 1.0]
+    assert occupied[:, sleep_index].tolist() == [0, 1]
     others = [index for index in range(occupied.shape[1]) if index != sleep_index]
-    assert bool((occupied[:, others] == -1.0).all())
+    assert bool((occupied[:, others] == -1).all())
 
 
 def test_unknown_source_affordance_fails_at_compile(temp_config_pack: Path) -> None:

@@ -3,16 +3,10 @@
 Start with the root [README](../README.md) for what Townlet is and how to run it. This page
 says where everything else is and how far to rely on it.
 
-> **Source code is the authority.** Townlet is mid-rewrite and some documents describe designs
-> that are only partly built. When a document and `src/townlet/` disagree, the code is right, and
-> where a document disagrees with the root README, the README is right. Several reference pages
-> open with a dated banner listing what is known to be out of date; read it before the body.
->
-> The documents in [architecture/](architecture/) are the decided design: John's rulings of
-> 11-13 Dec 2026, recorded by number in [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md) with the
-> decisions log in [CHANGES](architecture/CHANGES.md). The code is being brought into line with
-> them, and each marks what is not built yet. Older design documents that had drifted have been
-> removed from the published tree; they remain in git history.
+Start with the [architecture overview](architecture/HLD.md) and
+[recovery amendments](architecture/OPEN_QUESTIONS.md#recovery-decisions).
+The chapters distinguish working features, agreed targets and proposals.
+The [change history](architecture/CHANGES.md) preserves the earlier rulings.
 
 ## By task
 
@@ -21,15 +15,16 @@ says where everything else is and how far to rely on it.
 | Run training and the live viewer | [manual/UNIFIED_SERVER_USAGE.md](manual/UNIFIED_SERVER_USAGE.md) |
 | Write or change a config pack | [config-schemas/](config-schemas/), starting with [declarations.md](config-schemas/declarations.md) and [variables.md](config-schemas/variables.md); the packs under `configs/` are working examples |
 | Build an editor or explain a validation error | [Python authoring queries](config-schemas/authoring.md) and [compiler diagnostics](compiler-diagnostics.md) |
+| Interpret a live decision, recording or comparison | [Visualisation](architecture/VISUALISATION.md) |
 | Understand how the system fits together | [architecture/HLD.md](architecture/HLD.md) |
 | Understand where the project is going | [vision.md](vision.md) |
-| Find a design decision and why it was made | [architecture/OPEN_QUESTIONS.md](architecture/OPEN_QUESTIONS.md) (every ruling, q1 to q66) and [architecture/CHANGES.md](architecture/CHANGES.md) |
+| Find a design decision and why it was made | [architecture/OPEN_QUESTIONS.md](architecture/OPEN_QUESTIONS.md) (q1–q66 and later amendments) and [architecture/CHANGES.md](architecture/CHANGES.md) |
 
 ## Directory guide
 
 | Directory | Contents | Reliability |
 | --- | --- | --- |
-| [architecture/](architecture/) | The decided design: [HLD](architecture/HLD.md), [compiler](architecture/COMPILER.md), [spatial substrates](architecture/STRATA.md), [universe as code](architecture/UAC.md), [brain as code](architecture/BAC.md), [variables](architecture/VFS.md), [agents](architecture/AGENTS.md), [runtime](architecture/RUNTIME.md), [curriculum as code](architecture/CAC.md), [experiments](architecture/EXPERIMENTS.md), [reference experiments](architecture/REFERENCE_EXPERIMENTS.md), [primitives and templates](architecture/PRIMITIVES.md), [model export](architecture/EXPORT.md); decisions log: [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md), [CHANGES](architecture/CHANGES.md) | Decided 11-13 Dec 2026 and updated for main 00f971ec (13 Dec 2026). Design that is not built is marked so; file:line evidence cites main 07b865072 unless it names 00f971ec. |
+| [architecture/](architecture/) | [HLD](architecture/HLD.md), [compiler](architecture/COMPILER.md), [spatial substrates](architecture/STRATA.md), [universe as code](architecture/UAC.md), [brain as code](architecture/BAC.md), [variables](architecture/VFS.md), [agents](architecture/AGENTS.md), [runtime](architecture/RUNTIME.md), [visualisation](architecture/VISUALISATION.md), [curriculum as code](architecture/CAC.md), [experiments](architecture/EXPERIMENTS.md), [reference experiments](architecture/REFERENCE_EXPERIMENTS.md), [primitives and templates](architecture/PRIMITIVES.md), [model export](architecture/EXPORT.md); decisions log: [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md), [CHANGES](architecture/CHANGES.md) | Updated 21 Dec 2026 against OpenSpec and `2ce7dbc0e27`. Historical reviews retain their dates and source revisions. |
 | [config-schemas/](config-schemas/) | Reference for each declaration family | Current, except pages carrying a staleness banner. The DTOs in `src/townlet/config/` are authoritative. |
 | [design/](design/) | The token observation design spec and the [token identity v3](design/token-identity-v3.md) build spec | Accepted designs that the code cites. |
 | [manual/](manual/) | Operator guides: training and the live viewer, TensorBoard, replay, video export, POMDP support | Current. |

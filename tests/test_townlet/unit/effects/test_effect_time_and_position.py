@@ -29,6 +29,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
@@ -47,6 +48,7 @@ def _effect(effect_id: str, *, scope: str, on_tick: list[dict]) -> dict:
         "duration": 50,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": on_tick,
         "on_despawn": [],
@@ -57,7 +59,13 @@ def _effect(effect_id: str, *, scope: str, on_tick: list[dict]) -> dict:
 def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    effects = {"version": "1.0", "traits": {}, "effect_definitions": [effect], "max_active_effects": BUDGET}
+    effects = {
+        "execution_limits": STARTING_LIMITS,
+        "version": "1.0",
+        "traits": {},
+        "effect_definitions": [effect],
+        "max_active_effects": BUDGET,
+    }
     (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     if metric is not None:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())
@@ -98,6 +106,10 @@ def _wait(env, step):
 def test_tick_compiles_in_an_effect_and_reads_the_engine_tick(tmp_path: Path) -> None:
     """A global effect copies the engine tick into a global variable every tick."""
     pack = _pack(tmp_path, _effect("clock", scope="global", on_tick=[{"modify": "day_count", "value": "tick"}]))
+    variables = pack / "variables.yaml"
+    doc = yaml.safe_load(variables.read_text())
+    next(v for v in doc["variables"]["declarations"] if v["id"] == "day_count")["type"] = "int"
+    variables.write_text(yaml.safe_dump(doc, sort_keys=False))
     env, step = _env(pack, num_agents=2)
     _spawn(env, "clock", world=0)
 

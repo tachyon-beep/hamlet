@@ -47,6 +47,7 @@ def _effect(effect_id: str, policy: str, on_spawn: list[dict]) -> dict:
         "duration": 5,
         "reapply_policy": policy,
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": on_spawn,
         "on_tick": [],
         "on_despawn": [],
@@ -174,6 +175,10 @@ EVERY_KIND: dict[CommandType, list[dict]] = {
     CommandType.MODIFY: [{"modify": "apples", "value": "apples - 1"}],
     CommandType.LET: [{"let": "left", "value": "apples - 1"}, {"modify": "apples", "value": "left"}],
     CommandType.SPAWN_EFFECT: [{"spawn_effect": "sated", "target": "target", "intensity": 1.0}],
+    CommandType.INTERRUPT_EFFECT: [
+        {"spawn_effect": "sated", "target": "target", "intensity": 1.0},
+        {"interrupt_effect": "sated", "target": "target", "which": "all", "if_absent": "error"},
+    ],
     CommandType.SPAWN_ITEM: [{"spawn_item": "apple", "position": "target", "quantity": 1, "do": []}],
     CommandType.INSERT: [{"insert": "item", "into": "bag", "slot": None}],
     CommandType.DISCARD: [{"insert": "item", "into": "bag", "slot": None}, {"discard": "item", "from": "bag"}],
@@ -346,7 +351,8 @@ def test_a_conditional_cycle_that_reaches_the_depth_limit_fails_naming_its_cycle
         step(torch.tensor([env.action_ids["WAIT"], env.action_ids["EAT"]], dtype=torch.long))
     message = str(failed.value)
     assert "world 1" in message
-    assert "depth 10 (limit 10)" in message
+    assert "at depth 10 reached `execution_limits.max_cascade_depth` 10 declared at " in message
+    assert "effects.yaml:" in message
     assert "The cycle `loop` -> `loop`" in message
 
 
@@ -355,7 +361,7 @@ def test_check_restores_a_delayed_command_bound_to_the_live_effect(tmp_path: Pat
     from townlet.environment.viewer_world import ViewerWorld
     from townlet.universe.behavior_check import _apply, _restore_branch, _world_state, check
 
-    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "elapsed_ticks"}]}])
+    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "1.0 * elapsed_ticks"}]}])
     universe = _compile(_pack(tmp_path, [{**_spawn("timer"), "target": "target"}], effects=(timer,), temporal=True))
 
     def viewer():

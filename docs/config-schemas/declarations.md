@@ -1,10 +1,17 @@
 # Declaration discovery and authoring transport
 
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
-one explicit wrapper key. The contents under that key must satisfy the registered Pydantic
-schema, which rejects unknown fields. The path locates the declaration but never identifies it.
+one explicit wrapper key. Declaration contract 8.0.0 checks
+[fragment order](#identity-fragments-and-order) before validating each combined declaration
+against its registered schema. Unknown fields fail validation. The path locates a declaration
+and its scope. A filename carries no behavioural priority.
 
 ## Checking pack behavior
+
+First run `python -m townlet.universe validate <pack>`. Compilation already
+reports predictable clipping, item ambiguity, token warnings and
+[estimated resource costs](../compiler-diagnostics.md#resource-estimates).
+These findings require no sampled play. They also appear at trainer preflight.
 
 After a pack compiles, sample one world with random legal actions to check its authored behavior.
 All three options are required.
@@ -17,6 +24,8 @@ python -m townlet.universe check configs/default_curriculum --level L1_full_obse
 are pairwise indistinguishable wherever they were legal together. An indistinguishable group
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
+The heading identifies the level, seed and sampled tick count. A sample
+finding alone never makes the pack invalid.
 
 Two actions can leave the same live effects but trigger different [effect spawn refusals](effects.md).
 `check` compares each step's refusals when grouping actions and verifying the seeded replay.
@@ -91,25 +100,29 @@ declarations, not required filenames.
 
 | Wrapper | Scope | Required | Merge | Identity |
 | --- | --- | --- | --- | --- |
-| `experiment` | Pack | Yes | Singleton | Resume |
+| `experiment` | Pack | Yes | Singleton | Recorded experiment metadata |
 | `stratum` | Pack | Yes | Singleton | Resume |
 | [`groups`](groups.md) | Pack | Yes | Catalog | Resume |
 | `actions` | Pack | Yes | Singleton | Resume |
-| `brain` | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
+| [`brain`](brain.md) | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
 | [`variables`](variables.md) | Pack | Yes | Catalog | Resume |
+| [`functions`](functions.md) | Pack | No | Catalog | None. The hash of each declaration that calls or attaches one covers what it does. |
 | `items` | Pack | No | Catalog | Resume |
-| `effects` | Pack | No | Catalog | Resume |
+| `effects` | Pack | If the pack runs [commands](effects.md#execution-limits) | Catalog | Resume |
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
 | [`level`](#level-settings) | Level | Yes | Singleton | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
+| [`movement`](movement.md) | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume, by what its functions do |
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
-| `drive` | Level or pack | Yes | Singleton | Resume |
+| [`drive`](drive.md) | Level or pack | Yes | Singleton | Resume |
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
 | [`learner`](learner.md) | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
 | [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation. The selected progress measure gates resume. |
+| [`practice`](practice.md) | Level or pack | No | Singleton | Resume |
+| [`candidate`](candidate.md) | Level or pack | No | Singleton | Recorded |
 | [`evaluation_worlds`](evaluation.md) | Pack | Yes | Singleton | Ordered held-out IDs recorded for evaluation |
 | [`evaluation`](evaluation.md) | Level or pack | Yes | Singleton | Evaluation protocol and named baselines |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
@@ -118,6 +131,14 @@ Each level supplies its own `level` settings and `run` identity and output desti
 Levels can share an arena, including its geometry, placement and spawn rules. Use `items:` at pack scope for the item
 catalog and `items_appearance:` for spawn rules, with its `items` list inside that mapping.
 Recording and output naming live in `run.envelope`. Bare shapes and overloaded wrappers are refused.
+
+Check what each level inherits before overriding its rewards. The effective
+`brain.reward` must name the effective `drive.id`. A drive declares `novelty`
+and `delivery` even if it pays zero. Step terms require `eligibility`. Step
+and terminal terms both require `weight`. Conditions in `terminals` record
+events and `stops` orders the ones that end play. Each measure names its
+`perspective` and declares which worlds to `select`. The compiler rejects
+old declarations that leave these choices implicit or supply an `outcome` verdict.
 
 A file combining two wrapped sections can look like this schematic excerpt:
 
@@ -147,17 +168,18 @@ The supported ranks are:
 | `aspatial` | 0 | None; rank is fixed at 0 and the `aspatial` block is an empty marker |
 | `grid` with `grid.topology: square` | 2 | `grid.topology` |
 | `grid` with `grid.topology: cubic` | 3 | `grid.topology` |
-| `gridnd` | 4 to 8 | `gridnd.rank` |
+| `gridnd` | 4 and above | `gridnd.rank` |
 | `continuous` | 1 to 3 | `continuous.dimensions` |
-| `continuousnd` | 4 to 8 | `continuous.dimensions` |
+| `continuousnd` | 4 and above | `continuous.dimensions` |
 
-For `grid`, the rank is derived from `topology` rather than stated as a number.
-For continuous space, both types use the `continuous` block and differ only in
-the range `continuous.dimensions` may take under that type; a rank outside the
-row's range is refused. No substrate may exceed rank 8.
+For `grid`, topology determines the rank. Both continuous families use
+the `continuous` block. Choose the family by rank. Positions use at least
+eight coordinate fields in the token schema. Higher ranks widen the
+schema. Check [resource estimates](#resource-estimates) before running.
 
 ```yaml
 arena:
+  structure_disclosure: whole_region
   max_structure_regions: 2
   axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]
   blocked: [[2, 0], [2, 2]]
@@ -179,7 +201,7 @@ A grid declares one `axes` entry per axis in coordinate order and a required
 an open grid. A zone is either a box with inclusive corners `[low, high]` or a
 list of cells, such as `{cells: [[0, 0], [1, 0], [1, 1]]}`. All coordinates
 must have the grid's rank and be in bounds. Box corners satisfy
-`low <= high` on each axis. Both forms compile to free cell sets. Zones may
+`low <= high` on each axis. Both forms select free cells. Large boxes can stay as bounds. Zones may
 overlap and do not restrict movement. Declare `zones: {}` when there are none.
 
 In rank 2, `boundary` and `map` replace `axes`, `blocked` and `zones`. The
@@ -192,6 +214,7 @@ from the example above.
 
 ```yaml
 arena:
+  structure_disclosure: whole_region
   max_structure_regions: 2
   boundary: [clamp, clamp]
   map:
@@ -201,18 +224,21 @@ arena:
 
 See the [runnable two-room pack](../../configs/test/two_rooms/levels/L1_two_rooms/arena.yaml).
 
-Both grid spellings require `max_structure_regions`, a nonnegative integer.
-Use `0` for an open grid. The compiler counts connected groups of blocked
-cells and refuses a count above the cap. Cells sharing a face belong to the
-same region, including across a `wrap` seam. Diagonal contact alone leaves
-two regions, even if diagonal moves are enabled. A solid rectangle counts as
-one region. The doorway in the example leaves two.
+Both grid spellings require `structure_disclosure` and a nonnegative
+integer `max_structure_regions`. Use zero for an open grid. Cells sharing
+a face belong to the same region, including across a `wrap` seam.
+Diagonal contact alone leaves two regions, even if diagonal moves are enabled.
 
-Each region has one `structure` slot. A larger cap leaves the slot count
-unchanged. In partial vision a region is absent when all its cells are out
-of range. Otherwise the token reports a visible cell, its offset from the
-observer and the visible cells' extent and count. [Walls in the observation](../architecture/STRATA.md#74-walls-and-the-structure-token)
-defines those fields.
+| `structure_disclosure` | What the policy can learn | Number of `structure` rows |
+| --- | --- | --- |
+| `whole_region` | Which wall a visible cell belongs to, including connections out of sight | One per whole wall. The cap must cover them all. |
+| `local` | How visible cells connect to each other, in order of the first visible cell in each fragment | Exactly the declared cap. It must cover the largest number of simultaneous visible fragments from any free cell. |
+
+The compiler refuses an insufficient cap. Each present token reports a
+visible cell, its offset from the observer and the visible extent and count.
+Unused rows are zero. See [walls in the observation](../architecture/STRATA.md#74-walls-and-the-structure-token).
+The choice leaves other readings and action masks independent. Review
+[spatial disclosures](../compiler-diagnostics.md#spatial-disclosure) before training.
 
 The action mask excludes moves whose destination is blocked, and a move
 submitted anyway leaves the agent in place. Diagonals check only the
@@ -224,7 +250,7 @@ cells, and a `fixed` or `scripted` item cell on a wall refuses at compile.
 
 A continuous arena instead declares `bounds` (one `[low, high]` pair per
 axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
-`map`, `max_structure_regions` and random spawn with `avoid_affordances: true`.
+`map`, `structure_disclosure`, `max_structure_regions` and random spawn with `avoid_affordances: true`.
 
 - The keys under `placement.affordances` must match the level's
   `level.enabled_affordances` exactly. Use `{}` when none are enabled.
@@ -247,41 +273,124 @@ axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
   and world ID. Resume re-derives it. Random spawn still draws each episode,
   using that episode's key even if the layout does not change.
 
-Grid capacity counts only unblocked cells. For random placement and avoiding
-spawn, subtract the distinct fixed affordance cells in each used zone. The
-remaining cells must fit the zone's draws plus earlier competing draws in
-zones that overlap on available cells. The compiler charges each such draw one cell even when it
-could land outside the intersection. This conservative rule can reject layouts
-that a different draw order or a favorable ranking could place, but a level
-that passes has room at every step for any ranking. Fixed and non-avoiding
-spawns require no reserved cell, but random spawn always needs an unblocked candidate.
+The compiler subtracts walls and distinct fixed offers. It checks whether
+earlier draws could occupy **every** available cell of a later zone. Two
+earlier draws that can each take only the same one of the later zone’s cells
+can consume at most one such cell. A possible shortage fails compilation
+at the placement. The check never changes the declared order.
 
-Reachability is checked over the level's enabled moves, which a
-`level.enabled_actions` complete set can make one-way. Every possible
-spawn cell, every fixed affordance cell and every free cell of a zone used for
-random placement must lie in the spawn's two-way component: reachable from
-spawn and able to return. So any world reaches every affordance from any spawn
-cell. The check follows the level's actual movement deltas and boundary rules,
-including wraps and enabled diagonals, and a refusal names the entry at the
-arena. Also refused:
+[Grid placement](../architecture/STRATA.md#drawing-a-layout) uses a shared
+ordering even for overlapping zones. Large spaces use a separate, seeded
+draw domain bound into `arena_hash`. A changed domain requires a fresh
+run. Resuming a current checkpoint reproduces its own layout sequence.
 
-- a free cell that can be entered from spawn but never left back to it;
-- a spawn cell with no legal move;
-- a `fixed` or `scripted` item cell outside the spawn's two-way component;
-- an unreachable free pocket that can receive an item. Random placement can
-  use any free cell. Grid placement can only use free cells whose coordinates
-  are all multiples of the placement's grid spacing. A pocket nothing can use
-  is allowed.
+### Resource estimates
 
-Open grids skip this check only when every substrate movement action is enabled.
-A spatial level whose agent can never move (every movement action disabled)
-therefore refuses, since its spawn cell has no legal move; a stationary agent
-belongs on an `aspatial` stratum. The check is bounded by the
-grid cell limit (10,000 cells), so it stays cheap.
+Read `RESOURCE_ESTIMATE` in the compiler report. `RESOURCE_WARNING` flags
+large expansions during compilation and again before the trainer opens
+its outputs. Costs include the declared batch size and replay capacity.
+These estimates cover the named tensors.
+
+- Each grid or axis-controlled continuous dimension adds two moves.
+  Continuous 2-D uses `num_directions × (num_magnitudes − 1)` moves.
+  Directions are evenly spaced from +x, so 1 moves only along +x, 2 adds −x
+  and 4 gives the axis moves. Magnitudes are evenly spaced speeds from 0 to 1.
+  Speed 0 adds no action, so 2 magnitudes give one speed and 1 is refused.
+  For 64 directions, seven magnitudes, INTERACT and WAIT, that gives 386
+  actions. The direction table has 772 entries. Every saved successor
+  mask takes 386 bytes. Disabled actions still have slots.
+- A 100-axis grid with two cells per axis, INTERACT and WAIT has 202
+  actions. Its direction table contains 20,200 int64 entries, or 161,600
+  bytes. Empty volume alone costs no rows. Each grid size must fit int64.
+- `All declared storage totals` adds up the worlds, the replay buffer at capacity, the
+  network with its target and optimiser copies, and the curiosity predictors. World
+  storage covers the movement table, masks, positions, observations, every state field,
+  history rings, pooled item state, collection references and recurrent state. For
+  example, three item types sharing 13 rows, with at most two state columns per item
+  and four worlds, use `4 × 13 × 2 = 104` item state elements.
+
+There is no fixed limit on that total. A pack compiles to the same result on
+every machine, however much memory it needs. A launch adds up the same list for
+the worlds and transitions it will really use, and compares it with the memory
+free on its device. If the device has too little, the launch stops before it
+opens its outputs or allocates anything:
+
+```text
+Level 'L0' declares 16384000000681652 bytes of storage and cpu has 25081769984 bytes available.
+The largest: History of money 4096 × 1000000000000 × 4 bytes = 16384000000000000 bytes
+(was.expression, groups.yaml:74). Reduce these declarations or the number of worlds.
+```
+
+Each entry gives the shape, the bytes, the declaration that sets the size and its
+line. A replay buffer on CPU counts only the transitions the run can collect. On
+CUDA a flat replay buffer counts at full capacity, because it is reserved at once.
+Passing the check does not promise that a run fits, because training batches,
+temporary results and device overhead come on top.
+
+Some limits remain because of how a value is held:
+
+| Limit | Reason |
+| --- | --- |
+| 1,048,576 observation slots and actions in one level | The compiled pack holds a separate record for each, at 1 to 4 KB. Slots are item rows, effect slots for every owner, affordances, structure regions and exposed values. |
+| A grid axis of 2^63 − 1 cells | Positions are int64. |
+| A grid move below 16,777,216 cells | Moves are float32, which cannot tell larger whole numbers apart. |
+| A zone partition of 1,000,000 coordinates | Overlapping boxes split each other on every axis, so a few boxes can multiply into very many regions. |
+| 128 levels of nesting in an expression | The compiler follows an expression by recursion, and Python stops it a little past 200 levels. Bracket a long sum into groups to make it shallower. |
+| 16,384 calculations in an expression and 4,096 steps in a function | A helper that calls another twice doubles the work each time. |
+
+Warnings start above eight axes, 300 actions, 64 effect or structure slots,
+256 history or collection entries, 100 affordances, 200 VFS declarations, item
+types or storage profiles, and replay payloads or world storage of at least 1
+GiB. A VFS declaration counts once per variable or named collection. Exceeding
+a threshold never silently truncates a declaration. A collection declared for
+three members still holds three.
+
+### Grid travel
+
+A course can have a finish line with no way back. On a clamped 3 × 1 grid,
+put the worker at `[0, 0]`, a job at `[2, 0]` and enable
+`{custom: [RIGHT, INTERACT, WAIT]}`. The worker can take two steps and
+interact. A stationary worker on one cell can use
+`{custom: [WAIT, INTERACT]}` when WAIT is a declared action.
+
+`GRID_TRAVEL` warns when restricting directions can prevent travel or
+a return trip. The compiler checks physical connections using all substrate
+directions, including configured diagonals and wrapping. Walls must leave
+a route from every possible spawn cell to each possible affordance and
+item cell. A random item can occupy any free cell. A grid placement can
+only use coordinates divisible by its spacing. A pocket no placement can
+use is allowed. This check works on free boxes separated by wall coordinates.
+
+`NO_LEGAL_ACTION` identifies a proven lack of choices at spawn. Later
+legality depends on actual positions and predicates. An empty choice set
+for a live decision stops execution without substituting another action.
+
+### Continuous distance
+
+With clamped bounds `[[100000000, 100000005]]`, a step and interaction
+radius of 5 let a worker at the low end interact across the interval or
+move to its high end in one step. Positions use binary64 through movement
+and recording. Normalised coordinates and VFS distances use float32 after
+subtraction. Preflight checks the [precision limits](../architecture/STRATA.md)
+and identifies the affected arena when a declared position cannot be represented.
+A reach shorter than a step is allowed and reported as
+[`STEP_OVER_TARGET`](../compiler-diagnostics.md#step-over-target).
+
+Use `distance_to_affordance("SLEEP", "euclidean")` for a straight-line
+reading alongside the configured Manhattan metric. Reach, vision and
+`in_range` keep the configured metric. See the
+[expression guide](expressions.md#affordance) for metric and fallback arguments.
 
 Changing an arena moves the level's `arena_hash` (a resume gate) without
 changing the pack's `stratum_hash`.
 
+## Numbers
+
+Every number field takes a YAML number. `true`, `false` and a quoted number such as
+`"64"` are refused at their own line and field. An integer field also refuses a decimal point:
+write `64` rather than `64.0`. A field that takes a decimal accepts an integer, so `1` means `1.0`.
+In scientific notation, write the decimal point and the sign of the exponent: `1.0e-4` or `1.0e+5`.
+YAML reads `1e-4` as text. The refusal shows the number to write.
 
 ## Identity, fragments and order
 
@@ -292,8 +401,60 @@ members. For example, two item groups can both declare `durability`. Duplicate
 catalog entries fail with **both declaring `file:line` origins**. Renaming a file
 leaves those identities intact.
 
-Catalog fragments merge in sorted pack-relative path order, then document order within each
-file. Each authored array keeps its order. Repeated structural headers must agree.
+The compiler discovers files in sorted path order and documents in source order.
+Each authored list keeps its order. **When two or more fragments contribute to
+one ordered list in the same scope, supply `fragment_order` in each contributor.**
+Map the list name to a distinct YAML integer. Lower positions come first. Gaps
+are fine. Use a separate position for each split list. Omit the entry for an
+empty list or a list with only one contributor.
+
+| Where to split | Ordered lists |
+| --- | --- |
+| Pack `variables` | `declarations` |
+| Pack `groups` | `groups` |
+| Pack `items` | `item_types`, `actions` |
+| Pack `functions` | `functions` |
+| Level `affordances` | `affordances` |
+| Level `rules` | `rules` |
+
+For example, these two level documents replace one list containing Job
+followed by Bed. Both offers are available. In an aspatial level, the first
+interaction pays 10 even if the Bed file is discovered first. Change Job’s
+position to 30 and the same interaction rests instead. The pack must declare
+both groups, the `money` and `energy` members and both enabled affordances.
+
+```yaml
+affordances:
+  version: "1.0"
+  traits: {}
+  fragment_order: {affordances: 10}
+  affordances:
+    - name: Job
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start: [{modify: money, value: "money + 10.0"}]
+        per_tick: []
+        on_completion: []
+---
+affordances:
+  version: "1.0"
+  traits: {}
+  fragment_order: {affordances: 20}
+  affordances:
+    - name: Bed
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start: [{modify: energy, value: "energy + 0.5"}]
+        per_tick: []
+        on_completion: []
+```
+
+The top-level `actions` family stays a singleton. Effect definitions bind
+by ID and need no position. Repeated structural headers must agree.
 Every fragment of `variables`, `effects`, `affordances` and `groups` supplies its `traits`
 mapping. Each `groups` fragment also supplies `member_traits`. Entries merge by trait
 name within each mapping. Repeating a trait in a second fragment reports both
@@ -306,12 +467,17 @@ that would resolve to the same numeric identifier collide before any coercion ca
 The variable catalog has one explicit initialization, lifetime and exposure contract. Historical
 profile and static-overlay shapes are refused. See [the variable reference](variables.md).
 
-Array ordering is part of the existing semantics and ABI. Do not alphabetize entity arrays to
-make discovery appear deterministic. Moving fragments so their relative order changes can
-change semantics. For a family that allows a pack default, moving identical content to pack scope
-preserves the selected declaration hash. The transport `metadata.config_hash` includes document paths
-and can change when files are moved or consolidated. Source locations continue to identify the
-real document after relocation or combination.
+**Upgrading a split pack from 0.2.1.** Check the original behaviour, including
+any split output from the schema 4 to 5 converter. To retain it, assign positions
+in the previous pack-relative path and document order. Check the resolved order
+and recompile. Missing, tied, noninteger and irrelevant positions fail validation.
+
+Rearranging files within a scope or renumbering positions without changing
+relative order preserves the effective order and its identities. Rule phases and
+priorities still apply. For a family that allows a pack default, moving identical
+content to pack scope preserves the selected declaration hash. The transport
+`metadata.config_hash` includes document paths and text. Source locations
+identify the real document after relocation or combination.
 
 ## Level settings
 
@@ -335,7 +501,7 @@ level:
 
 All eight fields are required. Set `progress_measure` to the name of a
 [declared measure](measures.md#measure-progress) for the training clock, or to
-`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` is a positive number of ticks.
+`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` requires a positive YAML integer in ticks.
 `enabled_affordances` lists deployed names and may be empty. See
 [enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
 
@@ -352,8 +518,9 @@ replacement. Remove the old declaration. Change `enabled_actions: null` to
 
 ## Clock period reference
 
-`day_phase` must identify a declared global temporal variable derived from ambient engine
-`tick`, with cyclical normalization. After all families parse, the compiler resolves the
+`day_phase` must identify a declared global temporal variable of `type: int`
+derived from ambient engine `tick`, with cyclical normalization. See the
+[clock declaration](variables.md). After all families parse, the compiler resolves the
 normalization `period` into an integer `day_length`. Both literal and linked periods must be
 positive whole numbers no greater than 2⁶³ − 1, the largest signed tick. Missing and wrong-kind targets are refused. The artifact keeps the authored
 `period_of` link and resolves it again on load. Changing the period on the variable moves
@@ -372,8 +539,12 @@ vision sees every entity and has no radius. The other combinations are refused a
 omitting the key is refused. A global level therefore cannot carry an inert radius that would
 still move `level_hash`.
 
-The reference changes authoring authority only. It does not redesign time units, clock runtime,
-normalization, observation or reward semantics.
+Every decision has a signed 64-bit integer `tick` starting at zero.
+Availability and resolution read the same entry tick. The next observation
+sees the next tick. Calendar operations reduce integer ticks modulo the
+declared period before projecting to floating point. Use the integer value
+for exact comparisons and remainders. Elapsed interactions can advance
+with `day_length: null`.
 
 ## Presentation
 

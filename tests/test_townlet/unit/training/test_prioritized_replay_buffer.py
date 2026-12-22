@@ -275,7 +275,7 @@ def test_prioritized_replay_buffer_serialize():
     rewards = torch.tensor([float(i) for i in range(10)])
     next_obs = torch.randn(10, 5)
     dones = torch.zeros(10, dtype=torch.bool)
-    buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((10, 3), dtype=torch.bool))
+    buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((10, 3), dtype=torch.bool), collected_stage=0)
 
     # Serialize a current captured artifact, independently of historical PER4.
     state = buffer.serialize()
@@ -335,7 +335,9 @@ def test_restore_preserves_future_samples_and_pushes(pushes):
 
     def push(buffer, i):
         obs = torch.tensor([[float(i)]])
-        buffer.push_recorded(obs, torch.tensor([0]), obs[:, 0], obs + 1, torch.tensor([False]), torch.ones((1, 1), dtype=torch.bool))
+        buffer.push_recorded(
+            obs, torch.tensor([0]), obs[:, 0], obs + 1, torch.tensor([False]), torch.ones((1, 1), dtype=torch.bool), collected_stage=0
+        )
         buffer.update_unit_priorities(np.array([i], dtype=np.int64), torch.tensor([float(i + 1)]))
 
     for i in range(pushes):
@@ -597,8 +599,11 @@ class TestCompactPrioritizedReplayCheckpointABI:
             "size_current",
             "action_dim",
             "legality_mode",
+            "reward_layout",
+            "reward_evidence",
             "next_action_masks",
             "legality_recorded",
+            "collected_stage",
             "unit_ids",
             "next_unit_id",
             "sampling_mode",
@@ -715,6 +720,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
             observations + 1,
             torch.tensor([False]),
             torch.tensor([[False, True, False]]),
+            collected_stage=0,
         )
         source.anneal_beta(total_steps=10, current_step=10)
         state = source.serialize()
@@ -1054,7 +1060,7 @@ class TestPrioritizedReplayBufferStatsAPI:
         rewards = torch.ones(5)
         next_obs = torch.randn(5, 5)
         dones = torch.zeros(5, dtype=torch.bool)
-        buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((5, 6), dtype=torch.bool))
+        buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((5, 6), dtype=torch.bool), collected_stage=0)
 
         stats = buffer.stats()
 
@@ -1070,6 +1076,7 @@ class TestPrioritizedReplayBufferStatsAPI:
             + 10 * 4  # priorities (numpy float32)
             + 10 * 6 * 1  # successor action masks (bool)
             + 10 * 1  # recorded legality (bool)
+            + 10 * 4  # collected stage (int32)
         )
 
         assert stats["memory_bytes"] == expected_bytes

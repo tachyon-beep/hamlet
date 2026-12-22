@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from townlet.vfs.collections import MAX_COLLECTION_SIZE
 from townlet.world.expression.references import is_identifier
 
 from . import explicit_fields, expressions
@@ -20,6 +19,7 @@ from .yaml_edit import LINE_BREAK, _last_value, comments, expand_aliases, mappin
 if TYPE_CHECKING:
     from .groups import Family
 
+SCHEMA_5_SLOT_LIMIT = 256
 _LOG = logging.getLogger(__name__)
 Row = dict[str, Any]
 _HEADERS = {"actions", "arena_capacity", "projection"}
@@ -175,7 +175,7 @@ def _convert_file(text: str, fragments: list[Family], header: Row | None, holds:
         if header is not None:
             data.update(header)
             header = None
-        for item in explicit_fields._rows(data, "item_types"):
+        for item in explicit_fields.rows(data, "item_types"):
             item.pop("exclusive")
 
     text = explicit_fields.convert_fields(text, fields)
@@ -235,8 +235,8 @@ def upgrade(files: dict[Path, str], fragments: list[Family], catalog: Row, *, gr
         raise ValueError("Duplicate item type IDs")
     slots, holds = (catalog["max_items_per_agent"], ids) if groups is None else _legacy_bag(groups, ids)
     ground = catalog["max_items_in_world"]
-    if type(slots) is not int or not 0 <= slots <= MAX_COLLECTION_SIZE or type(ground) is not int or ground < 0:
-        raise ValueError(f"Expected nonnegative ground space and a bag capacity no greater than {MAX_COLLECTION_SIZE}")
+    if type(slots) is not int or not 0 <= slots <= SCHEMA_5_SLOT_LIMIT or type(ground) is not int or ground < 0:
+        raise ValueError(f"Expected nonnegative ground space and a bag capacity no greater than {SCHEMA_5_SLOT_LIMIT}")
     if slots and not holds:
         raise ValueError("Cannot migrate a positive bag capacity without any item groups")
     if not slots:

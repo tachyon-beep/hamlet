@@ -58,7 +58,7 @@ class ActionConfig(BaseModel):
         description="Where this action came from. REQUIRED: must explicitly specify.",
     )
     source_affordance: str | None = Field(
-        description="If source='affordance', which affordance provided it. Pass None for substrate/custom.",
+        description="The affordance bound to this action's transition writes, or None when no affordance is bound.",
     )
 
     # VFS Integration (Phase 1 - TASK-002C)

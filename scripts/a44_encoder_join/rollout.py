@@ -56,6 +56,12 @@ def compile_probe(scratch: Path, *, members: int, brain: str, identity: str, ite
             "version": "1.0",
             "traits": {},
             "max_active_effects": {"global": 0, "agent": 0, "item": 1, "affordance": 0},
+            "execution_limits": {
+                "max_work_per_world_tick": 100_000,
+                "max_pending_per_world": 10_000,
+                "max_delay_ticks": 1_000,
+                "max_cascade_depth": 10,
+            },
             "effect_definitions": [
                 {
                     "id": "decay",
@@ -63,6 +69,7 @@ def compile_probe(scratch: Path, *, members: int, brain: str, identity: str, ite
                     "duration": 12,
                     "reapply_policy": "renew",
                     "observable": False,
+                    "subject_disclosure": None,
                     "on_spawn": [],
                     "on_despawn": [],
                     "on_interrupt": [],

@@ -1,5 +1,6 @@
 # Three boxes can coexist. Each starts with three ticks of freshness.
 groups:
+  fragment_order: {groups: 10}
   version: "1.0"
   traits: {}
   member_traits: {}
@@ -34,6 +35,12 @@ groups:
 
 effects:
   version: "1.0"
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   traits: {}
   max_active_effects: {global: 0, agent: 2, item: 0, affordance: 0}
   effect_definitions:
@@ -42,6 +49,7 @@ effects:
     duration: 3
     reapply_policy: renew
     observable: true
+    subject_disclosure: null
     on_spawn: []
     on_tick:
     - {modify: energy, value: 'energy + 1.0'}
@@ -52,6 +60,7 @@ effects:
     duration: 10
     reapply_policy: renew
     observable: false
+    subject_disclosure: null
     on_spawn: []
     on_tick:
     - for_each: satchel

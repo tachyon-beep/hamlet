@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -25,7 +26,7 @@ def test_delay_respects_current_tick_anchor():
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(delay_cmd)
 
-    scheduler = Scheduler(time_enabled=True)
+    scheduler = Scheduler(time_enabled=True, limits=declared_limits())
     executor = CommandExecutor()
 
     bars = {"energy": torch.tensor([0], dtype=torch.int)}

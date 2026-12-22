@@ -12,6 +12,7 @@ from pathlib import Path
 import lz4.frame
 import msgpack
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.environment.reward_ledger import derive_composition
@@ -39,11 +40,15 @@ class TestReplayLoading:
 
             # Create sample episode data
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=100,
-                survival_steps=50,
+                live_transitions=50,
                 total_reward=50.0,
-                extrinsic_reward=45.0,
-                intrinsic_reward=5.0,
+                extrinsic_reward=43.75,
+                intrinsic_reward=6.25,
                 curriculum_stage=2,
                 epsilon=0.15,
                 intrinsic_weight=0.5,
@@ -55,7 +60,6 @@ class TestReplayLoading:
                 affordance_visits={"Bed": 5, "Job": 3},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -63,19 +67,21 @@ class TestReplayLoading:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 49, 1.0, width=6, intrinsic=0.125),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(3 + i % 2, 4),
                     state=(1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3),
                     action=i % 6,
                     reward=1.0,
-                    intrinsic_reward=0.1,
+                    intrinsic_reward=0.125,
                     done=(i == 49),
                     q_values=(0.1, 0.2, 0.3, 0.4, 0.5),
                     time_of_day=i % 24,
                     interaction_progress=0.5 if i % 5 == 0 else 0.0,
-                    extrinsic_reward=0.9,
+                    extrinsic_reward=0.875,
                     shaping_reward=0.0,
-                    composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
+                    composition_reward=derive_composition(1.0, 0.875, 0.125, 0.0, 0.0),
                 )
                 for i in range(50)
             ]
@@ -84,6 +90,7 @@ class TestReplayLoading:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
             }
@@ -102,7 +109,7 @@ class TestReplayLoading:
             assert recording is not None
             assert recording["episode_id"] == 100
             assert recording["frame_count"] == 50
-            assert json.loads(recording["metadata_json"])["survival_steps"] == 50
+            assert json.loads(recording["metadata_json"])["live_transitions"] == 50
 
             # Close database to prevent resource warnings
             db.close()
@@ -118,11 +125,15 @@ class TestReplayLoading:
 
             # Create sample episode data
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=200,
-                survival_steps=30,
+                live_transitions=30,
                 total_reward=30.0,
-                extrinsic_reward=28.5,
-                intrinsic_reward=1.5,
+                extrinsic_reward=28.125,
+                intrinsic_reward=1.875,
                 curriculum_stage=1,
                 epsilon=0.3,
                 intrinsic_weight=0.7,
@@ -134,7 +145,6 @@ class TestReplayLoading:
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -142,19 +152,21 @@ class TestReplayLoading:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 29, 1.0, width=6, intrinsic=0.0625),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(2, 3),
                     state=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
                     action=0,
                     reward=1.0,
-                    intrinsic_reward=0.05,
+                    intrinsic_reward=0.0625,
                     done=(i == 29),
                     q_values=None,
                     time_of_day=None,
                     interaction_progress=None,
-                    extrinsic_reward=0.95,
+                    extrinsic_reward=0.9375,
                     shaping_reward=0.0,
-                    composition_reward=derive_composition(1.0, 0.95, 0.05, 0.0),
+                    composition_reward=derive_composition(1.0, 0.9375, 0.0625, 0.0, 0.0),
                 )
                 for i in range(30)
             ]
@@ -163,6 +175,7 @@ class TestReplayLoading:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
             }
@@ -292,7 +305,7 @@ class TestReplayMessageFormat:
             "q_values": [0.1, 0.2, 0.3, 0.4, 0.5],
             "replay_metadata": {
                 "total_steps": 50,
-                "survival_steps": 50,
+                "live_transitions": 50,
                 "total_reward": 123.4,
                 "curriculum_stage": 2,
             },
@@ -310,7 +323,7 @@ class TestReplayMessageFormat:
             "type": "replay_loaded",
             "episode_id": 123,
             "metadata": {
-                "survival_steps": 50,
+                "live_transitions": 50,
                 "total_reward": 123.4,
                 "curriculum_stage": 2,
             },
@@ -338,7 +351,7 @@ class TestReplayMessageFormat:
             "recordings": [
                 {
                     "episode_id": 100,
-                    "survival_steps": 50,
+                    "live_transitions": 50,
                     "total_reward": 123.4,
                     "curriculum_stage": 2,
                     "recording_reason": "periodic_100",
@@ -346,7 +359,7 @@ class TestReplayMessageFormat:
                 },
                 {
                     "episode_id": 200,
-                    "survival_steps": 75,
+                    "live_transitions": 75,
                     "total_reward": 234.5,
                     "curriculum_stage": 3,
                     "recording_reason": "top_10.0pct",

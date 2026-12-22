@@ -29,7 +29,8 @@ END_MARKER = "<!-- END GENERATED: expression-functions -->"
 
 FAMILY_NOTES: dict[str, str] = {
     "Math": (
-        "Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared "
+        "Over numbers (`xor` over two bools). `floor`, `ceil` and `round` also take a vector. "
+        "`fraction(x)` scales one variable by its declared "
         "bounds. For `fraction(item.<name>)`, declare `bounds` on that member in every item group the expression "
         "can reach. An item action predicate checks its candidate groups. A program checks its own group, "
         "a collection loop checks the groups the collection holds, and an item-scoped effect checks all item groups."
@@ -66,8 +67,23 @@ FAMILY_NOTES: dict[str, str] = {
         "Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. "
         "`gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie "
         "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
-        "the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. "
-        "The evaluator checks dynamic indices in the rows that use their results."
+        "the last index is 2. See [constant indices and guards](#world-axis) for computed indices. "
+        "Use [`type: int`](variables.md#integer-indices) for a changing index. "
+        "The evaluator checks dynamic indices in the rows that use their results.\n\n"
+        "**Test a code against a fixed list** with `one_of(code, 2, 5, 1000003)`. The code and every member are integers. "
+        "Members are literals and none may repeat. The members are sorted once at launch, so a check costs one short search "
+        "and a large code takes no extra storage. To use one list in several places, name it in a [function](functions.md) "
+        "and edit it there.\n\n"
+        "```yaml\n"
+        "- name: flagged\n"
+        "  parameters: {seen: int}\n"
+        "  returns: bool\n"
+        "  writes: []\n"
+        "  body:\n"
+        '    - {return: "one_of(seen, 2, 5, 1000003)"}\n'
+        "```\n\n"
+        "`if flagged(code) then 9 else code` hides those codes in a report. `flagged(code)` in a rule's condition acts on "
+        "the same ones. For a list that changes while the experiment runs, use a [collection](#named-collections)."
     ),
     "Sampling": (
         "`uniform` and `normal_dist` take numeric arguments and draw once per element, even when all arguments are literals. "
@@ -86,16 +102,20 @@ FAMILY_NOTES: dict[str, str] = {
         "or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per "
         "tick, which is episode-scoped and seeded with the value the argument held when the episode began. See "
         "[variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's "
-        "resolved `day_length`. Every level using the expression must have an active clock."
+        "resolved `day_length`. Every level using the expression must have an active clock. "
+        "Use the signed 64-bit engine `tick` or an integer variable to keep adjacent ticks distinct. "
+        "The window includes its start and excludes its end. A wrap can cross midnight."
     ),
     "Spatial": (
         "Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, "
         "as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and "
-        "the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, "
+        "the last axis of `shape`. `vector` has one element per argument and `one_hot` supplies its class count. "
+        "`normalize`, `scatter` and the rounding functions preserve the input width, "
         "and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a "
         "shared branch width. A `modify` value must have the width of its destination. "
         "The compiler reports known mismatches at the expression. The evaluator checks any remaining "
-        "unknown widths. Integer and float vectors mix freely and distances are measured in float. "
+        "unknown widths, except that [`+` and `-`](#vector-arithmetic) refuse one. "
+        "Integer and float vectors mix freely and distances are measured in float. "
         "For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. "
         "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an "
         "expression variable of type `scalar`, `int` or `bool`."
@@ -103,8 +123,14 @@ FAMILY_NOTES: dict[str, str] = {
     "Affordance": (
         "`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the "
         "substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring "
-        "in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own "
-        "world's layout from the first observation at `reset()`. Effect ticks read positions after movement.\n\n"
+        "in world units on a continuous substrate. Each agent reads its own world's layout from the first observation "
+        "at `reset()`. Effect ticks read positions after movement.\n\n"
+        '**Two distance readings.** Pass a literal `"manhattan"`, `"euclidean"` or `"chebyshev"` to '
+        "`distance_to_affordance` to select the metric for one reading. For displacement (3, 4), "
+        '`distance_to_affordance("SLEEP", "manhattan")` reads 7 and `distance_to_affordance("SLEEP", "euclidean")` '
+        "reads 5. Both measure the same boundary-adjusted displacement directly. `in_range`, direction, "
+        "reach and visibility keep the metric declared by the substrate. When a target can be undeployed, "
+        'supply a fallback after the metric, as in `distance_to_affordance("EAT", "euclidean", -1.0)`.\n\n'
         "Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, "
         "item action `where` predicates, item and custom action commands, and an affordance's commands, `available_when` "
         "and `requires`. Transition writes and rules, custom action `when` conditions, terminals and spawn predicates "
@@ -124,10 +150,11 @@ FAMILY_NOTES: dict[str, str] = {
         "cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws "
         "still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate "
         "always fails a geometry read at compile time.\n\n"
-        "`completed` and `interacted` read this step's interactions, one "
-        "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
-        "false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) "
-        "for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a "
+        "`completed` and `interacted` identify this step's resolved offer, one per world. "
+        "`interrupted` identifies the unfinished offer that lost progress, even if a different offer ran this step. "
+        "All three read false at reset. `interaction_progress` reads the "
+        "[unfinished fraction](variables.md#observe-an-unfinished-interaction) "
+        "for the selected slot. All four work in an agent expression, a transition rule and a drive term (not a "
         "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
         "consecutive interaction ticks: "
         '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at '
@@ -135,8 +162,8 @@ FAMILY_NOTES: dict[str, str] = {
         "earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be "
         "read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
         "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
-        "there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates "
-        "read false and progress reads zero. The three interaction functions also work on an aspatial substrate."
+        "there. Use a literal name declared by the pack. When a level omits the affordance, the interaction predicates "
+        "read false and progress reads zero. These functions also work on an aspatial substrate."
     ),
 }
 

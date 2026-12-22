@@ -1,336 +1,421 @@
 # Experiments: what you measure, what you call done, and how you compare
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-The status table includes the 0.2.1 implementation. The dated rulings and sketches
-preserve the original design decisions.
-
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
-notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current.
-
-The five pillars say what a world is (Strata, UAC on VFS), what a mind is (BAC) and how both
-become one artifact (the compiler). This document is the layer above them: the experiment. In
-John's words, Hamlet is "a system that lets you build any DRL experiment you can think of out of
-primitives and compare it against another one of a similar design", and on a 0-D stratum with one
-meter called `zyjkl` an experiment is just "what are you measuring and what are you calling done".
-
-The reference experiments identified three gaps. In 0.2.1 authors can declare episode
-measures and compare two published policies on one of them. A starter tier for training
-settings remains open. See the [reference experiment audit](REFERENCE_EXPERIMENTS.md).
-
----
+**21 December 2026.** A world can record a fact, stop play, pay a brain
+and supply evidence for a study. The author specifies each independently.
+A worker reaching a target can earn nothing. A study can value reaching
+it even when a learner has been paid to do something else.
 
 ## Status
 
-| Capability | Status | Evidence |
-| --- | --- | --- |
-| "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
-| Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
-| Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
-| Evaluation of one checkpoint or named baseline under a declared protocol, per drive term | Built | `demo/policy_evaluation.py`, `scripts/evaluate_policy.py` |
-| A held-out world set per experiment (q56) | Built in 0.2.1 | [Evaluation declarations](../config-schemas/evaluation.md), RUNTIME.md §10 |
-| Learning check (#8) | Built with held-out worlds and declared measures | [Three training seeds per arm, random and WAIT baselines, paired Delirium treatment](../experiments/learning-0.2.1.md) |
-| Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
-| Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
-| Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
-| Comparing two experiments of similar design | Built for two runs and one declared measure | [Comparison command](../config-schemas/comparison.md) |
-| Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration. A launch may override the run seed and its episode bound, recorded in the run (#89) | COMPILER.md §11.2; [launch overrides](../config-schemas/run.md#launch-overrides) |
-| Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
-| Changing the experiment during a run (CAC, a sixth pillar, q45) | Target, not built | none in `src/`; `StaticCurriculum` never leaves stage 0 (RUNTIME.md §7); CAC.md |
-| Evolutionary primitives (selection, mutation, elitism; set ruled in q21, built after per-brain learners) | Target, not built | `population/base.py:4-5` promises them; nothing implements them |
+| Available today | Remaining work |
+| --- | --- |
+| [Events and ordered stops](../config-schemas/terminals.md), [delivery](../config-schemas/drive.md) and [episode measures](../config-schemas/measures.md) | Live and event-based measures, separate participant endings and orderly stop requests. |
+| [Training receipts](../config-schemas/run.md), directed progress, curiosity annealing, a [candidate](../config-schemas/candidate.md) kept by an authored training criterion and [practice](../config-schemas/practice.md) that advances and retreats | Several learners, scheduled reward changes and manual interventions. |
+| [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two checkpoints](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
+| Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
----
+See the [owner rulings](OPEN_QUESTIONS.md) and
+[recovery amendments](OPEN_QUESTIONS.md#recovery-decisions) for decisions.
+A reference experiment illustrates a question. Its settings and predicted
+strategies need measurement before anyone treats them as evidence.
 
 ## 1. Who an experiment is for
 
-John named three users on 11 Dec 2026. Each needs something different from this layer.
+| User | What the experiment must support |
+| --- | --- |
+| Students and game designers | Write, run, watch and change a small experiment without programming. Inspect all values supplied by a starter or library. |
+| Professional game developers | Test a decision in a small world and [continue training in a game](EXPORT.md) through a developer-owned plugin. |
+| Researchers | Reproduce an intervention, inspect exclusions and compare repeated training on matched conditions. |
 
-| User | What they want | What it asks of this layer |
-| --- | --- | --- |
-| **Students and game designers** (year 10 to designer) | "Look, just declare an agent, health, money, tiredness and then give them a job and a bed", and "get into AI before they realise it's just maths". The end state is a web front end that writes the configs. | Short packs through templates and starters (§5, PRIMITIVES.md); every diagnostic located and in plain words, so a front end can show it. |
-| **Professional game developers** | Build "the lightest possible version of Stellaris" in Hamlet, pre-train, then plug the model into the real game for further training. Hamlet provides a guide, not an integration layer. | A stable observation/action contract and a way to take the model out (EXPORT.md). |
-| **Pro/am researchers** | Try a throwaway idea without setting up an environment. "Zero setup means take 20 minutes to write out a config and then send it." | Measures, side-by-side comparison and reproducibility (§3, §4). |
+The [20-minute authoring goal](HLD.md) is a design target. To assess it,
+identify the author's prior experience, the starting pack or blank page,
+available tools and help. Time a declared change through running it and
+explaining the expanded rules. Report incomplete attempts and where the
+author needed assistance. For the future authoring interface q23 calls
+for schema generation from the family DTOs, with source locations,
+diagnostics and visible expansions.
+[Visualisation](VISUALISATION.md) distinguishes watching training from
+replaying evidence or trying out a saved policy.
 
-The **20-minute target** is the concrete authoring budget. Today the high-school pack takes 16
-files, about 159 lines and about 200 values, of which about 38 describe the world
-(REFERENCE_EXPERIMENTS.md §1, counted in the grammar of 07b865072; the 12 Dec grammar drops the
-`bars` file but adds authored rules and terminals, and has not been recounted). That gap is the main measurable target for templates (PRIMITIVES.md
-§4) and the starter tier (§5.3).
+## 2. Episode boundaries
 
-The web front end is a **downstream consumer**, not something these documents design. What it
-needs from the pillars:
-
-- a machine-readable schema for every family (which fields, which are required, which tier);
-- `compile` and `check` diagnostics with stable codes and source locations (COMPILER.md §6-7);
-- templates it can list and expand, with the expansion visible (PRIMITIVES.md §4).
-
-> **Open question for John:** should the schema the front end reads be generated from the
-> family DTOs (`universe/families.py`), so it cannot drift from what the compiler accepts?
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q23):** The front end's schema is generated from the family DTOs.
-
----
-
-## 2. Done (built, with leaks)
-
-An episode ends only on a declared terminal (UAC.md §4.7). The pack says which terminals mean
-success and which mean failure; the engine has no notion of survival, death or winning. Reaching
-the step cap is a **cut**, not a terminal: the capped transition bootstraps from its stored
-successor (RUNTIME.md §6).
+Each world reports all its [matching events](../config-schemas/terminals.md)
+on the committed successor. The first matching ID in `terminals.stops`
+ends it. A time cap without that stop retains a real successor observation
+and legal mask for bootstrapping. A terminal at the cap wins and suppresses
+bootstrapping. Budget, shutdown and fault are separate reasons. The run
+keeps failed attempts outside the accepted history.
 
 The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
-a measure chosen by the experiment. An early successful terminal and a failure
-of the same duration therefore give different samples under a success-rate measure.
-The static curriculum stays at stage 0. Adaptive RND uses the same sample and
-the declared direction of improvement. Duration remains available as an explicit
-choice. See [episode results](../config-schemas/evaluation.md#episode-results).
+a directed measure chosen by the experiment. For example, equally long
+episodes can have different `dispatch_rate` samples when only one ship
+leaves on time. A [practice plan](../config-schemas/practice.md) moves between
+stages on these samples. Adaptive RND uses the selected sample and the
+declared direction of improvement. Duration
+remains an explicit choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
-> **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
-> read a declared measure, not survival time. Each evaluation record names the terminal that
-> fired (the evaluator fix ruled 11 Dec to land before step B, q53).
+For example, if one world saves enough, one hits its cap and a third is
+interrupted by the budget, the saver rate is one in two eligible worlds.
+The duration among savers answers a different question from duration
+across both completed worlds. Never silently change the denominator.
 
-With several agents per world (AGENTS.md §5, step B, which John ruled on 11 Dec 2026 comes
-first), "done" splits in two: an instance can
-finish (a per-instance terminal) while its world runs on, and the world's episode ends on a world
-terminal or a cut.
+**Target.** With [several agents per world](AGENTS.md), one agent can finish while
+play continues. Q7 requires an explicit setting per group. The first
+option to implement is leaving, with presence false until the episode
+ends and capacity unchanged. Waiting and staying brainless come later.
+If the last worker leaves, [unattended play](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+requires explicit VFS rules governing advancement and how the world
+ends or admits another participant. Diagnose a missing policy when
+no world stop applies.
+The [continuing world design](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
+also separates reporting and learning intervals from world resets.
 
-> **Open question for John:** when an agent instance finishes mid-episode, does it leave the
-> world (presence false), stay as a brainless group, or wait? This fixes what presence means in
-> VFS.md §9.2.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q7):** What happens to an agent instance that finishes mid-episode is a required setting per agent group, with no default. The first option built is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless and waiting stay on the list as later options.
+Give a [VFS condition](../../openspec/recovery/uac-review.md#3-define-stopping-conditions-through-vfs)
+each intended consequence explicitly. An empty queue could update a
+display, end a worker's shift or end the episode. To finish the queue
+**when asked to stop**, the control rule also needs permission to read
+a pending request. An empty queue on its own leaves the run open in
+that example. The [runtime](RUNTIME.md#6-one-batch-episode-and-lane-outcomes)
+still enforces hard limits and shutdown.
 
 ## 3. Measures
 
 A **measure** records what the experimenter wants to assess. The score is never
 an observation or a reward term. A selected progress measure can affect subsequent
-curiosity weights. Only that selection and its definition gate training resume.
+curiosity weights. Among measures today, only that selection and its definition
+gate resume.
 
-VFS.md §10.1 draws the line this rests on:
+Keep calculations inside the world separate from reporting across worlds.
 
-| | In-world reduction | Experiment measure |
+| | In-world reduction | Episode measure today |
 | --- | --- | --- |
-| Reduces over | instances of a group in one world | worlds, episodes or runs |
+| Reduces over | instances of a group in one world | selected worlds in one batch episode |
 | Visible to agents | yes, if a variable exposes it | never |
-| Lives in | VFS expressions (`mean_over(...)`, VFS.md §10.2; q27) | this document |
+| Lives in | [VFS](VFS.md) expressions (q27) | [Measure declarations](../config-schemas/measures.md) |
 | May cross worlds | never (S1 isolation holds) | yes, by design |
 
-Consider the average health of the living agents in a world. Under S1 each box holds
-one agent. A global expression variable can hold a per-world result, including an
+Consider the average health of the living agents in a world. Each independent world
+currently holds one agent. A global expression variable can hold a per-world result, including an
 explicit value for the case where that agent is absent from the selection (§10 of
 [VFS](VFS.md)). A measure can then average the final value of that variable across
 completed worlds. The two empty cases are different. A world whose filter selects
-no agent still contributes its chosen value. A batch containing only external cuts
-has no eligible world and uses the measure's own `empty`.
+no agent still contributes its chosen value. A committed batch with no eligible
+world uses the measure's own `empty`. A discarded batch publishes nothing.
 
 ### Declaring an episode measure
 
-An author can name a winning terminal, a terminal outcome, or the final value of
-a global or agent scalar. Each [measure](../config-schemas/measures.md) declares its
-source, aggregation over worlds, empty value and direction. For example, the
+An author can name a selected stop, a final scalar, a VFS expression or
+the number of live transitions. Each [measure](../config-schemas/measures.md)
+declares its source, selection, perspective, aggregation over worlds
+(`mean`, `min` or `max`), empty value and direction. A null direction
+leaves a reading unranked. For example, the
 [terminal goal pack](../../configs/test/terminal_goal) can use this declaration.
 
 ```yaml
 measures:
   goal_rate:
     source: {terminal: goal, stat: rate}
+    select: "true"
+    perspective: actor
     aggregate: {over: worlds, by: mean}
     empty: null
     better: higher
 ```
 
-Training takes one reading per world at batch completion. A world that ended
-early retains its last live values. An authored terminal or a cap contributes a
-sample. A budget or shutdown cut contributes none. Training publishes
-the readings, aggregate and sample count with the committed episode, alongside
-the exact declarations and their hash. Evaluation applies the same rules.
+A terminal rate counts the selected stop. A final expression can read
+`event.goal` for a match on the closing transition, `rose.goal` for a
+new match then, or `selected.goal` for the chosen ending. The previous
+event reading starts false, so a match on the first transition always
+counts as a rise. [Variable history](../../openspec/recovery/vfs-review.md#one-event-with-several-readers)
+can give a different answer.
+
+To count earlier occurrences today, store a counter in the world using
+the underlying condition. Check its initial reading and update phase
+against the event you intend to count. The perspective labels the
+author's question. It grants no additional access. A calculation can
+read a draw already stored in the committed state but cannot draw again.
+
+Training pins the selected value at each world's own terminal or cap,
+including the final action. A retained budget cut excludes unfinished
+worlds. Shutdown discards the open batch. Training publishes the
+samples, aggregate, count and exclusions
+with the committed episode, alongside the exact declarations and their
+hash. Evaluation applies the same rules.
 `check` validates the declaration and samples one seeded trajectory.
 
-Rolling windows over episodes, time to terminal, medians and comparisons across
-runs are possible extensions. None are part of this declaration.
+The optional `measures` mapping is a user setting (q16). A level can
+replace it in full, including with `measures: {}`. Reporting-only edits
+change the recorded measure identity. Changing `level.progress_measure`
+or the chosen measure's definition changes `level_hash` and requires a
+new run. Broader studies can combine episode results without making
+cross-world statistics readable by an acting agent.
 
-> **Open question for John:** are measures part of the experiment (user settings) or of the
-> world (define)? COMPILER.md §11.2 asks the same of `terminals` and `drive`.
+**Target.** Trace what consumes the reading, including indirect
+[VFS dependencies](VFS.md#experiment-values). A change to what the
+learner practises affects continuation identity. A criterion used
+only to select a publication needs its own reproducible selection
+history. A display edit alone leaves both decisions intact.
 
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
+### Choosing when and whom to measure (target)
 
-In 0.2.1 the declaration is an optional user setting with its own recorded identity.
-A level can replace the pack mapping, including with `measures: {}`. Reporting-only
-edits leave checkpoint resume compatible. The measure selected by
-`level.progress_measure` also contributes to `level_hash`. Changing the selection
-or its declaration requires a new run. Compare hashes before combining results.
+For a [live or event-based reading](../../openspec/recovery/uac-review.md#a-question-with-no-preferred-answer),
+declare the sample instant, population, selection, value, order of
+reductions, empty result and perspective. Keep the counts and exclusions
+at each reduction. If the question concerns everyone who started,
+retain departed participants in that population.
+
+For example, one worker completes a single shift four hours late.
+Another finishes three shifts on time. Average overtime is **one hour**
+when each shift counts equally. The workers' individual averages are
+four and zero hours, so the mean is **two hours** when each worker
+counts equally. Declare how to handle a worker with no completed shifts.
+A report can accumulate permitted readings outside world state without
+adding policy inputs.
 
 ## 4. Comparing experiments
 
-The [comparison command](../config-schemas/comparison.md) implements the run-against-run
-decision in q20. Give each side a pack, level and published checkpoint. Choose one declared
-measure and the number of evaluation episodes. The [Dispatch pair](../../configs/reference/README.md)
-holds the physical world fixed and changes the reward for sorting a parcel.
+The [comparison command](../config-schemas/comparison.md) implements q20
+and the [paired evaluation contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/paired-evaluation/spec.md).
+Give each side a pack, level and published checkpoint. Select one common
+measure and a repeat count. Each publication must pass admission against
+its own experiment, identity and information rights. Duplicate copies
+of one checkpoint are refused. Comparison grants no permission to serve,
+resume or transfer between experiments.
 
-- The evaluator verifies each checkpoint against its own training declarations. The report
-  lists changed configuration families. A different brain, learner, training roster or reward
-  is possible. If several change together, the result describes their joint difference.
-- The comparison matches physical identity, ordered held-out worlds, the evaluation protocol
-  including the seed and time cap, and the selected measure. It pairs each world by its
-  episode sequence. A missing sample cannot become a win through the declared empty value.
-- The JSON includes the world readings and the per-episode aggregates. The mean paired
-  difference takes A minus B. The range describes these episodes from these checkpoints.
-  A claim about training variability needs independent training seeds.
+**Common conditions.** Match level name, physical rules, access rights,
+vision, stops, ordered held-out worlds, protocol including evaluation seed,
+cap and the whole selected measure declaration. Q56 gives the experiment
+one evaluation roster disjoint from its training rosters. Match worlds
+by ID and episode sequence, starting at one. Each policy can make
+different choices and receive different results.
 
-The [learning study](../../scripts/learning_check/PROTOCOL.md) supplies a separate protocol
-for a training-seed cohort and baselines. Comparing two brains within one run still depends
-on agent and brain scoping.
+| Treatment | What may differ |
+| --- | --- |
+| `--treatment reward` (default) | The [Dispatch comparison](../config-schemas/comparison.md#try-the-dispatch-experiment) varies sorting incentives. Training seeds, rosters, brains and learners may also differ. Inspect `family_differences` and describe the joint change if several vary. |
+| [`--treatment information`](../config-schemas/comparison.md#compare-what-a-policy-sees) | Change only publication through `exposed_to` and the semantic type and normalisation required for that publication. Both sides retain the underlying variables, read and write rights and physical input generation. |
+
+The [information checks](../../scripts/compare_runs.py) also hold
+reward, learner, brain, training seed, horizon, requested limits, prior
+budget cuts, transfer report digest and completed batch episodes fixed.
+Actual transitions and updates can differ. The
+[comparison guide](../config-schemas/comparison.md#compare-what-a-policy-sees)
+extends **both** copies of the [Transaction alerts draft](../../openspec/recovery/examples/transaction-alerts/)
+with a threshold flag and the `fatigue_end` measure. It exposes the exact
+amount in one copy and the flag in the other. The comparison matches
+all 64 ordered inputs across two worlds. Equal observation width cannot
+establish this.
+
+[Input matching](../../scripts/compare_runs.py) checks the sources,
+sequence and digests of recorded external inputs at every decision both
+policies made. If one policy stops early, the inputs only the other met are
+reported as unmatched. A draw that play can change withholds an information
+pair. A reward pair stands and discloses it. A mismatch leaves independently
+valid scores with `paired: false` and no paired difference. See [which random values must match](../config-schemas/comparison.md#which-random-values-must-match).
+A future external event protocol must distinguish a fixed offer from
+an answer caused by the policy's previous choice. Define which inputs
+can be matched and how early stops affect coverage before comparing them.
+
+**Reading the result.** For each episode, take only worlds with eligible
+samples on both sides. Apply the declared aggregation separately to each
+side on that same population, then subtract B from A. Average the
+differences across episodes with common samples. An empty fallback
+cannot supply a missing score. With no common samples the difference is
+null. Check direction before interpreting the sign.
+
+For example, suppose both policies finish an easy shift equally quickly
+and only B finishes a hard shift. A duration measure restricted to
+completed shifts reports a tie on the one common shift. B completed two
+out of two and A completed one. Report eligible counts on each side,
+the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py).
+Keep the declared denominator. Use a separate completion measure to ask
+how often each policy finishes. Pairing alone cannot isolate the effect
+of an incentive when the brain or learner changed too.
+
+**What counts as independent evidence.** Read the effective training
+seeds, source runs, checkpoint identities, retained work, interruptions,
+updates and evaluation repeats. Two checkpoints from one run share
+history. Replaying one trained policy a hundred times supplies one
+trained policy. The [0.2.1 study](../experiments/learning-0.2.1.md)
+used three training seeds per arm and named baselines. Neither Delirium
+arm encountered a decision below the energy threshold, so that study
+could not establish the hypothesised behaviour in a crisis.
+
+**Limit after transfer.** A [recipient](BAC.md#210-transfer) can begin
+with trained weights and zero local updates. The
+[comparison counts](../../scripts/compare_runs.py) describe the local run.
+Standalone evaluation records a transfer report digest and checks the
+recipient's training roster. It does not verify disjointness from every
+donor. For example, a recipient trained only on `w0` could evaluate on
+`w1` with the same seed and episode sequence used to train its donor.
+A valid pair therefore establishes matched evaluation conditions.
+
+**[Approved evidence rule](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+for inherited experience.** Preserve an otherwise valid descriptive
+comparison. For each side, trace relevant exposure through the donor
+chain, teaching examples, validation and any reuse as practice. Report
+known overlap and unknown exposure separately. Only verified disjoint
+histories support a claim that the cases were unseen by both policies.
+In the example, report the matched results for `w1` and disclose the
+donor's exposure. Separate recipient seeds cannot establish independent
+origins when two runs share a trained ancestor.
+
+Authors can use VFS to select cases, impose stricter eligibility and
+define measures over permitted evidence. The runtime preserves the
+evidence for those choices. A predicate cannot certify a missing
+history or turn a known overlap into an unseen case.
+
+### Selecting a save and running a study
+
+The runner makes periodic and final saves. A
+[`candidate`](../config-schemas/candidate.md) declaration adds a separate
+VFS criterion over **training** evidence. For example, keep the first
+model with the highest eligible goal rate, skipping empty samples. The
+author states which batches are compared and how ties count. The batch
+receipt records the held model, its boundary, score, sample count and
+reason. It names the lesson that produced the score, even when the same
+batch selects another lesson. Every save carries the held model, and a
+rewind brings back that save's candidate. The run still resumes from the
+latest safe save, even when its score is poor. Training scores are
+in-sample evidence. This selection is independent
+of [changing practice](CAC.md#2-the-drift-plan) and
+q43's seeded draw of a frozen opponent.
+
+The [later validation design](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
+chooses among named candidates on separate validation worlds with declared
+ties and missing-value rules. Keep validation isolated from training state
+and final held-out evaluation. Record the candidates, evidence, rule and
+result. Once a failed test becomes a lesson, disclose that reuse and
+obtain fresh evidence for an unseen-case claim.
+
+A [declared set of trials](../../openspec/recovery/execution-review.md#run-a-set-of-trials)
+would expand alternatives, seeds, starting models, budgets, evaluation
+conditions and measures before launch. Two alternatives by three training
+seeds require six runs regardless of parallelism. Show estimated costs
+including validation, keep each attempt and intervention identifiable,
+and report missing pairs, differences within seeds and spread across
+seeds. The existing study harness is one specific protocol.
 
 ## 5. Settings tiers and no hidden defaults
 
 ### 5.1 The rule
 
-Every setting lives in exactly one of three tiers (John):
+Q15 assigns each field one tier. **Defines** establish the world's
+rules. **Operator configuration** describes machinery and may live
+outside the pack if every value is recorded. **User settings** describe
+the experiment. For example, q16 fixes the terminal rules and drive
+term list, while measures and drive weights are user settings. Q55 limits
+[a scheduled weight change](CAC.md#scheduled-reward-changes).
 
-1. **define**: "just the physics of the world";
-2. **operator config**: "stuff you probably shouldn't change but might anyway";
-3. **user-level settings**.
-
-Nothing is filled in silently. A value the author did not write must come from a tier the author
-can see and name.
+In the [target design](OPEN_QUESTIONS.md#experiment-values-and-level-overrides),
+an author can derive a fixed training horizon from VFS constants. The
+compiler still validates the count and includes it in the run identity.
+A progress rule reads evidence later, when samples exist. Neither
+definition can override a launch budget or alter held-out world IDs.
 
 ### 5.2 Where it stands
 
-Training and evaluation record all declared measures. Only the one selected for
-progress gates resume (§3). The broader settings tier mechanism is pending.
-The pack and its level replacements supply the settings. A training launch may
-replace two of them without a pack copy, the run seed and its episode bound, and
-the run records each as declared, overridden and effective
-([launch overrides](../config-schemas/run.md#launch-overrides), #89). In 0.2.1 action
-bindings, writes, item behavior, priorities and rule write overrides must
-be explicit. [Q heads](../config-schemas/brain.md) specify activation,
-layer normalization and dropout (q57). The [source check](../../scripts/README-no-defaults-lint.md)
-names exceptions by field or function. It cannot detect every implicit value.
+Today the family schemas require explicit behavioural settings. The
+compiler checks declarations and exposes derived values such as training
+world IDs. The [source lint](../../scripts/README-no-defaults-lint.md)
+tracks exceptions. Full per-field tier resolution and compiler enforcement
+through starter expansion remain design work (q18).
 
-> **John's ruling (12 Dec 2026, CHANGES.md q18):** the compiler, not a lint, enforces no hidden
-> defaults. *Not built yet: at 00f971ec it is still the source lint
-> (`scripts/no_defaults_lint.py`, `.defaults-whitelist.txt`).*
-
-COMPILER.md §11.2 has a first mapping of families onto tiers; it is a proposal.
-
-> **Open question for John:** is a tier a property of a family, of a field, or of a file the
-> user is given? a `level` declaration includes both the vision and clock defines (q62)
-> and the episode cap, which suggests per field.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q15):** A tier is a property of each field. Operator config may live outside the pack (decided 12 Dec 2026): it describes the machine rather than the experiment, and every value is recorded in the run record.
+[Launch controls](../config-schemas/run.md#launch-overrides) have different
+effects. `--run-seed` sets the effective seed and must agree on resume.
+`--episodes` limits completed batch episodes for this launch.
+`--max-world-steps` bounds retained live transitions counted from the
+start of the run. Neither limit changes the declared training horizon.
+Read attempted and retained work, unused budget and the last safe save.
+A vector tick may need more live transitions than the remaining budget.
 
 ### 5.3 Starters (target, not built)
 
-Brain, learner, evaluation and run need 44 required values in the high-school pack, none of
-which a student understands (REFERENCE_EXPERIMENTS.md §1). A default would break the rule. An
-explicit, named starter does not.
-
-> **Proposal (accepted in q17, below):** a starter is a template (PRIMITIVES.md §4) for operator config: a
-> named, versioned fragment the pack selects in one line (`learner: {starter: small_dqn_v1}`).
-> The compiler expands it, records the expansion in the artifact, hashes the expanded values,
-> and `inspect` shows every one. Overriding a field is writing it. The alternative is a command
-> that writes the full files into the pack for the student to read and edit.
-
-> **Open question for John:** named starters expanded at compile, or files written into the
-> pack, or both?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q17):** Both: a pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and shows in `inspect`; and a command writes the starter's full files into the pack for a student to see and edit. This is the shorter on-ramp.
+Q17 allows both an explicitly selected, versioned starter expanded at
+compile time and a command that writes the editable files. Record and
+hash the expansion and show it in `inspect`. The
+[author enables each required primitive](../../openspec/recovery/bac-review.md#who-enables-a-primitive-inside-a-library)
+that needs explicit opt-in, even through nested templates or a bundled starter. Identify missing
+permissions and how to enable them. Libraries use the same
+[primitives](PRIMITIVES.md) available directly to the author.
 
 ## 6. Evolution in the box (target, not built)
 
-Users never write Python, so any genetic or evolutionary manipulation has to be a built-in,
-declared primitive. `population/base.py:4-5` promises "Pareto frontier tracking" and "genetic
-reproduction"; nothing implements either.
+Q21 places evolution after per-brain learners. The author names a directed
+measure for fitness independently of teaching reward. A worker can learn
+from its own payments while selection favours the health of a group.
+Authors compose the selection policy from general operations. The first
+cases are seeded tournament or truncation selection, an elite count and
+weight-noise mutation. Q50 lets CAC schedule a generation boundary.
+The selection operators remain here.
 
-The operator set below is ruled (q21: built after per-brain learners). The split between training
-and selection signals is the rest of this section's proposal; q50 keeps evolution's operators out
-of CAC.
+**[Approved inheritance rule](OPEN_QUESTIONS.md#later-product-scope).**
+For each replacement the author defines selection and inheritance in
+VFS. Specify the source and treatment of each applicable component
+separately, including learned parameters, target parameters, optimiser
+state, replay, acting memory and progress history. For example, a child
+could copy a parent's online weights, initialise its target from the
+copy and start the other four components fresh. Declare this even when
+the two learners have identical interfaces.
 
-> **Proposal (not decided):** separate the two signals.
->
-> - The **training signal** is each agent's reward from the drive. The learner optimises it.
-> - The **selection signal** is a declared measure (§3), such as group health. Evolution ranks
->   brains on it.
->
-> A brain can then learn from its own reward while being selected on group fitness, and a pack
-> that wants the two to be the same says so explicitly.
+Check the entire [replacement](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
+for compatibility, ownership and continuing permission before installing
+it. Copying weights grants no access to private examples. Live sharing
+initially requires [one accountable updater](OPEN_QUESTIONS.md#later-learning-choices)
+per mutable parameter set. Refuse an incompatible choice and identify
+the affected component. Record fitness evidence, parent and recipient
+identities, effective component choices, replacements and draws.
 
-> **Proposal (accepted in q21, below):** a minimal operator set, all declared, all seeded:
->
-> | Operator | Declaration |
-> | --- | --- |
-> | Fitness | a named measure (§3), with its direction |
-> | Selection | `tournament: {size: k}` or `truncation: {keep_fraction: f}`; Pareto ranking when several measures are named |
-> | Elitism | `elites: n` copied unchanged |
-> | Mutation | `weight_noise: {std: s}` on the copied brain's parameters |
-> | Generation | every `g` batch episodes |
-> | Reset on replace | whether a replaced brain gets a fresh optimizer and replay (explicit) |
->
-> Crossover is left out of the minimal set: averaging two networks' weights rarely works without
-> alignment, and it can be added later as another declared operator.
+## 7. Changing the experiment during a run
 
-The runtime proposal puts the generation boundary at the batch commit, the one point where every
-state is settled and checkpointable, and records ranks, parents and mutation seeds in the
-checkpoint and metrics database (RUNTIME.md §13.4). It needs per-brain identity and checkpoints
-(BAC.md §4.2) and so depends on AGENTS.md §5 step A, which comes after several agents per world
-(John's ruling, 11 Dec 2026). A single brain over several agents has nothing to select between,
-so evolution starts no earlier than step A.
-
-> **Open question for John:** is this the right minimal set, and does evolution come before or
-> after per-brain learners?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q21):** The evolution set is right (tournament or truncation selection, an elitism count, weight-noise mutation, fitness = a declared measure), and it is built after per-brain learners.
-
-## 7. Changing the experiment during a run (target, not built)
-
-Changing an experiment while it runs (staged curriculum, self-play snapshots, rotating brains,
-adding agents and affordances) is its own subsystem, **CAC, Curriculum as Code**, a sixth pillar
-(q45), in [CAC.md](CAC.md). That document holds the drift plan (stages and controls), what can and cannot
-drift, how the compiler checks every stage, and how each step is recorded so a run stays
-comparable and resumable. Its triggers read the declared measures of §3, and evolution's
-generation boundary (§6) is one of its triggers.
+[Curriculum as Code](CAC.md) owns the compilation and record of stage
+changes. A [practice plan](../config-schemas/practice.md) changes what one
+learner practises, using a VFS condition over a training measure. The rest
+of this section is the target. An operator's mid-run intervention is
+recorded separately from the original plan.
+Include that distinction when comparing runs.
+Make [replay eligibility](OPEN_QUESTIONS.md#changing-lessons) explicit
+in VFS. Preserve each retained sample's collection task, original
+payment and draws. Record what happens to priorities and scaling.
+Later plans with multiple learners need to identify which recipient
+and lesson an intervention affects when it coincides with a replacement.
+Declare the scope of any change to a shared world. One learner's
+progress cannot silently change another's practice.
 
 ## 8. Reference experiments as the yardstick
 
-The [0.2.1 packs](../../configs/reference/README.md) include Zyjkl, the Dispatch pair,
-a solitaire economy and a catalogue of eight mechanics. Schoolyard and competing empires
-need several agents per world. The original decision below refers to the earlier audit.
+Q22 selects Schoolyard, Zyjkl, a competing-empires example and an
+A-against-B pair as the authoring and CI yardstick. Current
+[reference packs](../../configs/reference/README.md) include Zyjkl and
+the Dispatch pair. The [Schoolyard working example](../../openspec/recovery/examples/schoolyard/README.md)
+starts with one worker. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
+adds a second worker to the same world by configuration. Independent
+worlds cannot demonstrate competition for the same job.
 
-> **Decided (q22, 12 Dec 2026):** three small experiments, each writable in 20 minutes once
-> templates and starters exist, serve as the audit yardstick for every landing:
-> **Schoolyard** (the high-school example), **Zyjkl** (one meter, 0-D, no survival) and
-> **Stellaris-like** (several empires, competing brains, group measures), plus an A-against-B
-> pair; they become packs compiled in CI. REFERENCE_EXPERIMENTS.md sketches each with a verdict
-> per line, in the grammar of 07b865072. On that reading: Schoolyard is expressible with heavy
-> friction, Zyjkl is expressible, Stellaris-like is blocked mainly by S1. *Not built yet: none is
-> a pack at 00f971ec (only `configs/reference/model_pack`), and the sketches still use grammar
-> removed on 12 Dec (`bars`, `costs`, `opening_hours`).*
+Read the [status of each example](REFERENCE_EXPERIMENTS.md#what-can-i-run)
+separately from CI discovery and evidence of learning. Zyjkl's one
+legal action can demonstrate reaching a target. It cannot demonstrate
+learning a preference. Where there is a choice, compare the trained
+policy with uniform-legal and constant baselines on the same evidence.
+An [authored policy](BAC.md#3-target-the-brain-pipeline-target-not-built)
+can supply a further baseline when available.
 
-## 9. Open questions for John (collected)
+The future four-empire comparison needs to identify each seat, controller,
+training history and opponent. State which assignments change, how seats
+are balanced and whose outcome counts. Replacing a rival changes the
+decision problem beyond either treatment in §4.
 
-1. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the front end's schema is generated from the family DTOs.** (CHANGES.md q23) Was: Should the front end's schema be generated from the family DTOs?
-2. **Decided 12 Dec 2026 (John accepted the lean): what happens to an agent instance that finishes mid-episode is a required setting per agent group, with no default. The first option built is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless and waiting stay on the list as later options.** (CHANGES.md q7) Was: When an agent instance finishes mid-episode, what happens to it?
-3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.** (CHANGES.md q16) Was: Are measures part of the experiment (user settings) or the world (define)?
-4. **Decided 12 Dec 2026 (John accepted the lean): a minimal run-against-run comparison (one declared measure, the experiment's held-out worlds from q56) is built right after the evaluator fix, not left for brain-against-brain.** (CHANGES.md q20) Was: Build run-vs-run comparison alongside step B, or wait to ship it with brain-vs-brain? (Brain-vs-brain
-   needs step A, which now comes after step B.)
-5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): a tier is a property of each field; operator config may live outside the pack, with every value recorded in the run.** (CHANGES.md q15) Was: Is a tier a property of a family, a field or a file?
-6. **Decided 12 Dec 2026 (John accepted the lean): both: a pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and shows in `inspect`; and a command writes the starter's full files into the pack for a student to see and edit. This is the shorter on-ramp.** (CHANGES.md q17) Was: Starters as named fragments expanded at compile, files written into the pack, or both?
-7. **Decided 12 Dec 2026 (John accepted the lean): the evolution set is right (tournament or truncation selection, an elitism count, weight-noise mutation, fitness = a declared measure), and it is built after per-brain learners.** (CHANGES.md q21) Was: Is the proposed evolution set right, and does it come before or after per-brain learners?
-8. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Are the three reference experiments the right yardstick (REFERENCE_EXPERIMENTS.md asks whether
-   to add an A-against-B pair)?
-9. Changing a running experiment by hand, and which settings a control may change: moved to
-   CAC.md §9.
+<a id="9-open-questions-for-john-collected"></a>
+
+## 9. Decisions on inherited experience
+
+The [comparison rule](#4-comparing-experiments) governs the claims
+supported by inherited experience. The [evolution rule](#6-evolution-in-the-box-target-not-built)
+governs what a replacement learner can receive. Both are approved design
+requirements. The current transfer report alone cannot enforce either.
 
 ## 10. Related
 
-- AGENTS.md: the agent model, brain bindings, the path from S1
-- CAC.md: Curriculum as Code, changing the experiment during a run
-- PRIMITIVES.md: primitives and templates; starters are templates
-- VFS.md §10: in-world reductions with filters
-- BAC.md §4: brains as bindable units; training vs selection signal
-- RUNTIME.md §7, §13: the completion clock, group signals, the generation boundary
-- COMPILER.md §9, §11: identity hashes; how "no hidden defaults" is enforced
-- REFERENCE_EXPERIMENTS.md: the three yardstick experiments
-- EXPORT.md: taking a trained model out of Hamlet
+- [Events, rewards and measures](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs)
+- [Brain, training and transfer](BAC.md)
+- [Run boundaries and recovery](RUNTIME.md)
+- [Reference experiment designs](REFERENCE_EXPERIMENTS.md)

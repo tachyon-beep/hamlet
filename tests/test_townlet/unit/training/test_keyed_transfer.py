@@ -24,7 +24,6 @@ from tests.test_townlet.unit.environment.test_group_selectors import LEVEL as IT
 from tests.test_townlet.unit.environment.test_group_selectors import selector_pack
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import QNetwork
-from townlet.demo.policy_transfer import _ReportEncoder
 from townlet.training.checkpoint_utils import (
     TokenRosterReport,
     load_token_network_state_by_type,
@@ -306,7 +305,7 @@ def test_trait_transfer_between_roles_a_and_b() -> None:
     assert report.identity_line == (
         "Carried by id: REFUEL, REPAIR, fatigued, fuel, self, shielded. Cold: armor, reserve_fuel. Dropped: hull. "
         "Traits carried: burned_by_moving, lost_to_hazards, protective, repairs. Cold: none. Dropped: none. "
-        "Carried identities assume the same declared parameters in both packs."
+        "This matches ids and names only, not what each pack declares under them."
     )
 
     target = _net(ROLES_B, ROLES_LEVEL, seed=2, random_identities=False)
@@ -396,7 +395,7 @@ def _published_report(donor: Path, receiver: Path, level: str, policy: str) -> d
     params = _load(_net(donor, level, seed=1, random_identities=True), _net(receiver, level, seed=2, random_identities=False), policy)
     provenance = TransferProvenance(donor, "donor", 1, 1, "execution", "parameters", donor / "metrics.db", "digest")
     report = TransferReport(provenance, identity(donor), identity(receiver), (), params, policy, "fresh_target", ())
-    return json.loads(json.dumps(report, cls=_ReportEncoder))
+    return json.loads(report.encode())
 
 
 def test_item_selectors_carry_by_key_on_reorder_and_resize(tmp_path: Path) -> None:

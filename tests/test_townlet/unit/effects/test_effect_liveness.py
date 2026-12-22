@@ -16,7 +16,7 @@ _OWNER = {"spawn_effect": "buff_replace", "target": "target", "intensity": 1.0}
 _PEER = {"spawn_effect": "energy_regen", "target": "target", "intensity": 1.0}
 
 
-def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
+def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict], reorder: bool = False, limits: dict | None = None):
     pack = _pack(tmp_path, 12)
     path = pack / "stratum.yaml"
     stratum = yaml.safe_load(path.read_text())
@@ -27,7 +27,10 @@ def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
     effects = {effect["id"]: effect for effect in data["effects"]["effect_definitions"]}
     effects["buff_replace"].update(owner)
     effects["energy_regen"].update(peer)
+    if reorder:
+        data["effects"]["effect_definitions"].reverse()
     data["effects"]["max_active_effects"]["global"] = 1
+    data["effects"]["execution_limits"].update(limits or {})
     path.write_text(yaml.safe_dump(data))
     _enable_actions(pack, START=start, OWNER=[_OWNER])
     include_end_lane_action(pack, LEVEL)
@@ -37,6 +40,37 @@ def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
         return step(torch.tensor([env.action_ids[left], env.action_ids[right]]))
 
     return env, act
+
+
+def test_effect_hooks_keep_their_sites_when_an_independent_effect_draws_first(tmp_path):
+    def play(extra):
+        draw = {"modify": "day_count", "value": "day_count + uniform()"}
+        owner = {
+            "duration": "where(uniform() < 0.5, 4, 5)",
+            "on_spawn": [draw, {"delay": "where(uniform() < 1.0, 2, 3)", "do": [draw]}],
+            "on_tick": [draw],
+            "on_interrupt": [draw],
+            "on_despawn": [draw],
+        }
+        spare = {"let": "unused", "value": "uniform()"}
+        peer = {"on_spawn": [spare, {"delay": "2", "do": [spare]}], "on_tick": [spare]}
+        env, act = _episode(
+            tmp_path / ("extra" if extra else "base"),
+            owner=owner,
+            peer=peer,
+            start=[_PEER, _OWNER] if extra else [_OWNER],
+            reorder=extra,
+        )
+        trace = []
+        for action in ["START", "WAIT", "WAIT", "OWNER", "WAIT", "WAIT", "WAIT", "WAIT"]:
+            act(action, "WAIT")
+            values = env.vfs_registry.get("day_count", reader="engine")
+            remaining = [e.duration_remaining for e in env.effect_manager.effects_in_world(0) if e.effect_id == "buff_replace"]
+            trace.append((values[0].item(), remaining))
+        assert trace[0][1] and trace[2][1] and trace[-1][1] == []
+        return trace
+
+    assert play(False) == play(True)
 
 
 @pytest.mark.parametrize("delay", [0, 2])
@@ -121,15 +155,14 @@ def test_replaced_owner_cannot_leave_orphaned_jobs_in_a_running_delay(tmp_path: 
 
 
 @pytest.mark.parametrize("hook", ["on_despawn", "on_interrupt"])
-def test_final_hook_delays_need_no_room_in_the_schedule(tmp_path: Path, monkeypatch, hook: str) -> None:
-    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 1)
+def test_final_hook_delays_need_no_room_in_the_schedule(tmp_path: Path, hook: str) -> None:
     owner = {hook: [{"delay": "1", "do": [_INCREMENT]}, _INCREMENT]}
     start = [{"delay": "2", "do": [_INCREMENT]}, _OWNER]
     if hook == "on_despawn":
         owner["duration"] = 1
     else:
         start.append(_OWNER)
-    env, act = _episode(tmp_path, owner=owner, peer={}, start=start)
+    env, act = _episode(tmp_path, owner=owner, peer={}, start=start, limits={"max_pending_per_world": 1})
     act("START", "WAIT")
     assert env.vfs_registry.get("day_count", reader="engine").tolist() == [1.0, 0.0]
     act("WAIT", "WAIT")

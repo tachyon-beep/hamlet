@@ -54,9 +54,8 @@ def test_gridnd_get_all_positions_raises_on_huge_grid():
         substrate.get_all_positions()
 
 
-def test_gridnd_rejects_dimension_count_above_100():
-    """Test GridND rejects dimension count > 100."""
-    with pytest.raises(ValueError, match="exceeds limit"):
+def test_gridnd_above_100_warns_about_generated_moves():
+    with pytest.warns(UserWarning, match="203 substrate actions"):
         GridNDSubstrate(
             dimension_sizes=[3] * 101,  # 101 dimensions
             boundaries=("clamp",) * len([3] * 101),

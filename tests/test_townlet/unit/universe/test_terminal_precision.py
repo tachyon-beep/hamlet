@@ -41,7 +41,7 @@ def test_sampled_float32_warning_never_changes_terminal_tick(tmp_path, capsys):
     residual = env.vfs_registry.get("fuel", reader="engine").item()
     assert 0 < residual < 2e-8
     assert step("WAIT").dones.item()
-    assert env.terminal_for_lane(0) == ("out_of_fuel", "failure")
+    assert env.terminal_for_lane(0) == "out_of_fuel"
 
     findings = check(universe, level_name=LEVEL, ticks=3, seed=7)
     assert "out_of_fuel" in findings.never_fired

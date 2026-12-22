@@ -15,12 +15,14 @@ import logging
 import shutil
 import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import torch
+import yaml
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
@@ -29,12 +31,13 @@ from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.run_config import RunIdentityConfig
 from townlet.demo import inference_worker, unified_server
-from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, encode_launch_overrides
+from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, encode_launch_overrides, recorded_episode_limit
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.demo.unified_server import UnifiedServer
 from townlet.training.load_modes import select_latest_checkpoint
+from townlet.universe.compiler import UniverseCompiler
 
 LEVEL = "L0_test"
 DECLARED_SEED = 42  # configs/test/model_config/levels/L0_test/run.yaml
@@ -86,13 +89,11 @@ def _tree(directory: Path) -> dict[str, str]:
 
 
 def _record(out: Path) -> dict[str, Any]:
-    with sqlite3.connect(out / "run.db") as connection:
-        (value,) = connection.execute("SELECT value FROM system_state WHERE key=?", (LAUNCH_OVERRIDES_KEY,)).fetchone()
-    return json.loads(value)
+    return _system_state(out, LAUNCH_OVERRIDES_KEY)
 
 
 def _system_state(out: Path, key: str) -> Any:
-    with sqlite3.connect(out / "run.db") as connection:
+    with closing(sqlite3.connect(out / "run.db")) as connection:
         (value,) = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()
     return json.loads(value)
 
@@ -198,6 +199,18 @@ def test_launch_record_refuses_an_effective_value_nothing_accounts_for(values):
         encode_launch_overrides(declared=RunIdentityConfig(seed=42, worlds=8, episodes=100), **values)
 
 
+@pytest.mark.parametrize("override", [True, 1.0, -1, 2**63])
+def test_launch_record_refuses_an_unrepresentable_stop(override):
+    with pytest.raises(ValueError, match="episodes"):
+        encode_launch_overrides(
+            declared=RunIdentityConfig(seed=42, worlds=8, episodes=100),
+            seed_override=None,
+            episodes_override=override,
+            seed=42,
+            episodes=int(override),
+        )
+
+
 # --- Selecting a seed on the runner ----------------------------------------------------------
 
 
@@ -222,7 +235,9 @@ def test_runner_selects_a_seed_once_and_keeps_the_declared_launch(tmp_path):
         with pytest.raises(TypeError):
             runner.launch_overrides["seed"] = 9  # type: ignore[index]
         assert runner.level.run.identity.seed == SEED and runner.level.run_hash != declared_hash
-        assert runner.level is runner.compiled.get_level(LEVEL)
+        selected = runner.compiled.get_level(LEVEL)
+        assert runner.level is not selected
+        assert runner.level.run == selected.run and runner.level.family_hashes == selected.family_hashes
         # The declared launch is still what the pack says.
         assert runner.declared_run.seed == DECLARED_SEED
         assert runner.resolved_launch.compiled.get_level(LEVEL).run_hash == declared_hash
@@ -244,6 +259,59 @@ def test_runner_without_overrides_records_that_nothing_was_overridden(tmp_path):
             "seed": {"declared": DECLARED_SEED, "override": None, "effective": DECLARED_SEED},
             "episodes": {"declared": DECLARED_EPISODES, "override": None, "effective": DECLARED_EPISODES},
         }
+
+
+def test_selected_preflight_uses_effective_limits_and_recorded_sources_before_any_run_output(tmp_path, caplog):
+    pack = _pack(tmp_path, "pack", seed=None)
+    root = pack / "levels" / LEVEL
+    shutil.copytree(root, root.with_name("L1_other"))
+    config = yaml.safe_load((pack / "brain.yaml").read_text())
+    config["brain"]["encoder"]["hidden"] = [64, 64]
+    (root / "choice.yml").write_text(yaml.safe_dump(config))
+    groups = (pack / "groups.yaml").rename(pack / "readings.yml")
+    groups.write_text(groups.read_text().replace("clip: true, min: 0.0, max: 1.0", "clip: true, min: 0.0, max: 0.5", 1))
+    compiled = UniverseCompiler().compile(pack)
+    out = tmp_path / "out"
+    caplog.set_level(logging.INFO, logger="townlet.demo.runner")
+    with _runner(pack, out, episodes=1, seed=SEED) as runner:
+        caplog.clear()
+        # Stop collecting once the trainer admits any run outputs.
+        before = []
+        runner.on_outputs_preflight = lambda: before.extend(caplog.messages)
+        runner.run()
+        assert runner.current_episode == 1
+        text = "\n".join(before)
+        assert "L1_other" not in text and text.count("OBSERVATION_CLIPPED") == 1
+        for fact in (
+            LEVEL,
+            "energy",
+            str(groups),
+            "RESOURCE_ESTIMATE",
+            "256 transitions",
+            "seed 7",
+            "declared 42",
+            "seed override",
+            "stop after 1",
+            "declared 10",
+            "16 live transitions",
+            "replacement",
+            "choice.yml",
+            "[64, 64]",
+            compiled.pack_brain_hash[:16],
+            runner.level.brain_hash[:16],
+            runner.level.run_hash[:16],
+            "priority 1",
+            "move_cost",
+            "WAIT",
+        ):
+            assert fact in text
+    original = _tree(out)
+    with _runner(pack, out, episodes=2, seed=SEED + 1) as refused:
+        caplog.clear()
+        with pytest.raises(ValueError, match="seed"):
+            refused.run()
+        assert "OBSERVATION_CLIPPED" in caplog.text
+    assert _tree(out) == original
 
 
 def test_launch_record_reaches_the_run_log_and_database_before_any_episode(tmp_path, caplog):
@@ -292,7 +360,13 @@ def test_override_moves_only_the_run_identity_stamps_and_the_learned_state(runs)
     changed = {field for field in runs.override.keys() - WRITER_FIELDS if not _same(runs.override[field], runs.declared[field])}
     # The seed reaches training, and no stamp but the run's own moves: every other family hash is the pack's.
     assert {"run_hash", "run_identity", "population_state", "native_boundary", "vfs_random_state"} <= changed
-    assert changed <= {"run_hash", "run_identity", *LEARNED_FIELDS}
+    assert changed <= {"run_hash", "run_identity", "training_evidence", *LEARNED_FIELDS}
+    for checkpoint, seed in ((runs.override, SEED), (runs.declared, DECLARED_SEED)):
+        evidence = checkpoint["training_evidence"]
+        assert evidence["seed"] == seed
+        assert evidence["declared_episodes"] == DECLARED_EPISODES
+        assert evidence["requested_episodes"] == SHORT
+        assert evidence["lifetime"] == checkpoint["population_state"]["clock_ledger"]
     assert runs.declared["run_identity"] == {"seed": DECLARED_SEED, "worlds": 8, "episodes": DECLARED_EPISODES}
     # The episode bound is not identity: a five-episode launch keeps the declared horizon and its run_hash.
     declared = resolve_launch(runs.pack, level_name=LEVEL).compiled.get_level(LEVEL)
@@ -445,6 +519,40 @@ async def test_viewer_is_told_the_seed_and_each_checkpoint_verifies_it(runs, tmp
         assert server.current_checkpoint_path is None
 
 
+@pytest.mark.parametrize("explicit", [None, 0, 3])
+def test_viewer_uses_recorded_launch_limit_unless_explicit(runs, tmp_path, monkeypatch, explicit):
+    monkeypatch.chdir(tmp_path)
+    out = runs.root / "declared"
+    run = read_training_run(out / "run.db")
+    pack = _pack(tmp_path, "pack", seed=None)
+    before = _tree(pack)
+    server = LiveInferenceServer(
+        out / "checkpoints",
+        level_name=LEVEL,
+        config_dir=pack,
+        total_episodes=explicit,
+        world_roster=run.world_roster,
+        source_run_id=run.run_id,
+        source_db_path=out / "run.db",
+    )
+    server._initialize_components()
+    assert server.total_episodes == (SHORT if explicit is None else explicit)
+    assert _tree(pack) == before
+
+
+def test_viewer_refuses_a_damaged_launch_record():
+    declared = RunIdentityConfig(seed=42, worlds=8, episodes=100)
+    record = encode_launch_overrides(declared=declared, seed_override=None, episodes_override=0, seed=42, episodes=0)
+    assert recorded_episode_limit(record, declared=declared) == 0
+    for key, value in (("declared", 50), ("effective", False), ("override", 100)):
+        data = json.loads(record)
+        data["episodes"][key] = value
+        with pytest.raises(ValueError, match="Invalid recorded"):
+            recorded_episode_limit(json.dumps(data), declared=declared)
+    with pytest.raises(ValueError, match="Invalid recorded"):
+        recorded_episode_limit("{}", declared=declared)
+
+
 def test_viewer_child_selects_the_launch_seed(tmp_path, monkeypatch):
     import uvicorn
 
@@ -466,7 +574,9 @@ def test_viewer_child_selects_the_launch_seed(tmp_path, monkeypatch):
     )
     for seed in (None, SEED):
         with pytest.raises(RuntimeError, match="failed to start"):
-            inference_worker.serve_live_viewer(tmp_path, tmp_path, LEVEL, 1, 0, tmp_path / "run.db", "127.0.0.1", (), seed, on_ready=print)
+            inference_worker.serve_live_viewer(
+                tmp_path, tmp_path, LEVEL, 1, 0, tmp_path / "run.db", "127.0.0.1", (), seed, "operator", None, on_ready=print
+            )
     assert selected == [SEED]
 
 
@@ -475,6 +585,29 @@ def test_viewer_child_selects_the_launch_seed(tmp_path, monkeypatch):
 
 def _server(pack: Path, tmp_path: Path, episodes: int | None) -> UnifiedServer:
     return UnifiedServer(str(pack), episodes, str(tmp_path / "run" / "checkpoints"), 8897, LEVEL, metrics_db=tmp_path / "run" / "run.db")
+
+
+def test_training_cannot_be_edited_through_a_level_view(tmp_path):
+    pack = _pack(tmp_path, "pack", seed=None)
+    with _runner(pack, tmp_path / "run", episodes=1, seed=SEED) as runner:
+        declared = runner.compiled.get_level(LEVEL).settings.episode.time_limit
+        runner.level.settings.episode.time_limit = declared + 1
+        assert runner.level.settings.episode.time_limit == declared
+        assert runner.level.run.identity.seed == SEED
+
+
+@pytest.mark.parametrize("requested", [None, 0, 3])
+def test_server_readmits_the_same_episode_limit_for_trainer_and_viewer(tmp_path, requested):
+    pack = _pack(tmp_path, "pack", seed=None)
+    server = _server(pack, tmp_path, requested)
+    level = pack / "levels" / LEVEL
+    document = read_level_documents(level)
+    document["run"]["identity"]["episodes"] = 17
+    write_level_documents(level, document)
+    server.shutdown_requested = True  # finish admission, without starting any threads
+    server.start()
+    assert server._load_run_config().identity.episodes == 17
+    assert server.total_episodes == (17 if requested is None else requested)
 
 
 def test_server_keeps_an_absent_episode_bound_absent(tmp_path):
@@ -515,6 +648,7 @@ def test_server_hands_the_seed_and_bound_to_the_trainer_and_the_viewer(tmp_path,
 
         def __init__(self, *args: object, **kwargs: object) -> None:
             received["session"] = kwargs
+            received["viewer_pack"] = args[1]
 
         def start(self) -> None:
             return None
@@ -534,11 +668,20 @@ def test_server_hands_the_seed_and_bound_to_the_trainer_and_the_viewer(tmp_path,
         with pytest.raises(RuntimeError, match="selected once"):
             server.select_run_seed(SEED)
         server._run_training()
+        snapshot = server._persist_config_snapshot(tmp_path / "run")
+        server._snapshot_dir = snapshot
+        # A pack edit after admission belongs to a future launch.
+        level = pack / "levels" / LEVEL
+        document = read_level_documents(level)
+        document["run"]["identity"]["episodes"] = 17
+        write_level_documents(level, document)
         server._start_inference()
     finally:
         server.stop()
     assert received["runner"]["max_episodes"] is None and received["selected"] == SEED and received["ran"]
     assert received["session"]["run_seed"] == SEED
+    assert received["viewer_pack"] == snapshot
+    assert resolve_launch(snapshot, level_name=LEVEL).compiled.get_level(LEVEL).run.identity.episodes == DECLARED_EPISODES
     # The server's own launch stays the declared pack: the snapshot it takes is the pack as written.
     assert server.resolved_launch.compiled.get_level(LEVEL).run.identity.seed == DECLARED_SEED
 
@@ -574,11 +717,13 @@ def test_cli_forwards_the_seed_and_the_episode_bound(tmp_path, monkeypatch):
     assert received["total_episodes"] == 200 and selected == [SEED]
 
 
-@pytest.mark.parametrize("flag", ("--run-seed", "--episodes"))
-def test_cli_refuses_a_negative_override(tmp_path, monkeypatch, capsys, flag):
+@pytest.mark.parametrize(
+    ("flag", "value"), [("--run-seed", "-1"), ("--episodes", "-1"), ("--run-seed", str(2**64)), ("--episodes", str(2**63))]
+)
+def test_cli_refuses_an_out_of_range_override(tmp_path, monkeypatch, capsys, flag, value):
     from scripts import run_demo
 
-    monkeypatch.setattr(sys, "argv", ["run_demo.py", "--config", "pack", "--level", LEVEL, "--inference-port", "8766", flag, "-1"])
+    monkeypatch.setattr(sys, "argv", ["run_demo.py", "--config", "pack", "--level", LEVEL, "--inference-port", "8766", flag, value])
     with pytest.raises(SystemExit) as stopped:
         run_demo.parse_args()
     assert stopped.value.code == 2 and f"{flag} must be non-negative" in capsys.readouterr().err
@@ -610,9 +755,14 @@ def test_standalone_viewer_takes_the_run_seed_by_the_same_flag(monkeypatch, tmp_
         patched.setattr(live_inference, "run_server", lambda *args, **kwargs: launches.append(kwargs["run_seed"]))
         live_inference.main(required)
         live_inference.main([*required, "--run-seed", str(SEED)])
-        with pytest.raises(SystemExit) as stopped:
-            live_inference.main([*required, "--run-seed", "-1"])
-        assert stopped.value.code == 2 and "--run-seed must be non-negative" in capsys.readouterr().err
+        for value in ("-1", str(2**63)):
+            with pytest.raises(SystemExit) as stopped:
+                live_inference.main([*required, "--episodes", value])
+            assert stopped.value.code == 2 and "--episodes" in capsys.readouterr().err
+        for value in ("-1", str(2**64)):
+            with pytest.raises(SystemExit) as stopped:
+                live_inference.main([*required, "--run-seed", value])
+            assert stopped.value.code == 2 and "--run-seed must be non-negative" in capsys.readouterr().err
     assert launches == [None, SEED]
 
     viewer = SimpleNamespace(app=object(), allowed_origins=(), select_run_seed=selected.append)

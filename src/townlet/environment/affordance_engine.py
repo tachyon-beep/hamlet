@@ -166,6 +166,7 @@ class AffordanceEngine:
         affordance_name: str,
         current_tick: int,
         agent_mask: torch.Tensor,
+        start_mask: torch.Tensor,
         completion_mask: torch.Tensor,
     ) -> None:
         """
@@ -177,6 +178,7 @@ class AffordanceEngine:
             current_tick: The world clock (``global_tick``), as every command list reads it;
                 never the interaction's progress tick
             agent_mask: [num_agents] bool mask of agents to apply to
+            start_mask: [num_agents] bool mask of agents starting or restarting the interaction
             completion_mask: [num_agents] bool mask of agents completed by the VTC rule
         """
         affordance = self.affordance_map.get(affordance_name)
@@ -189,21 +191,25 @@ class AffordanceEngine:
                 "not multi_tick. Use apply_instant_interaction instead."
             )
 
+        if start_mask.shape != agent_mask.shape:
+            raise ValueError(f"start_mask shape {tuple(start_mask.shape)} must match agent_mask shape {tuple(agent_mask.shape)}")
         if completion_mask.shape != agent_mask.shape:
             raise ValueError(f"completion_mask shape {tuple(completion_mask.shape)} must match agent_mask shape {tuple(agent_mask.shape)}")
 
         meters = self.vfs_registry.agent_state()
         agent_mask = agent_mask.to(device=meters.device, dtype=torch.bool)
-        completion_mask = completion_mask.to(device=meters.device, dtype=torch.bool)
+        start_mask = start_mask.to(device=meters.device, dtype=torch.bool) & agent_mask
+        completion_mask = completion_mask.to(device=meters.device, dtype=torch.bool) & agent_mask
 
-        # Execute compiled Effects commands (per_tick stage)
+        if self.compiled_affordances[affordance_name].on_start and start_mask.any():
+            self._execute_affordance_effects(affordance_name, "on_start", start_mask, current_tick=current_tick)
         self._execute_affordance_effects(affordance_name, "per_tick", agent_mask, current_tick=current_tick)
 
         if completion_mask.any():
             self._execute_affordance_effects(affordance_name, "on_completion", completion_mask, current_tick=current_tick)
 
         # This tick's lists have run: commit the interacting worlds once.
-        self.vfs_registry.commit_worlds(agent_mask | completion_mask)
+        self.vfs_registry.commit_worlds(agent_mask)
 
     def get_affordance_action_map(self) -> dict[str, int]:
         """

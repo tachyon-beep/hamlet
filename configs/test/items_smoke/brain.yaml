@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Brain config for items_smoke (migrated from agent.yaml)
   encoder:
     type: flat_mlp

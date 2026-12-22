@@ -16,7 +16,7 @@ from townlet.universe.compilers.rewards import RewardRuntime
 from townlet.universe.compilers.terminals import CompiledTerminals
 
 # One lethal terminal: a world whose winner is 0 ends on this step and is paid its 0.0 term.
-_TERMINALS = CompiledTerminals((lethal_terminal("energy"),))
+_TERMINALS = CompiledTerminals((lethal_terminal("energy"),), (0,))
 
 
 def _engine(base: float, modifier: float) -> RewardRuntime:

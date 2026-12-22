@@ -9,7 +9,6 @@ from types import MappingProxyType
 
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.stages import CompilationStage
@@ -53,7 +52,8 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
     else:
         direct_level = None
         root = entry
-    declarations = DeclarationStore.discover(root)
+    compiler = UniverseCompiler()
+    declarations = compiler._preflight(root)
     available = declarations.level_names
     levels_path = root / "levels"
 
@@ -90,8 +90,9 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
             levels_path,
         )
 
+    # Reuse the snapshot that selected this level, including its source marks.
     # Launch validation must not create a compiled artifact in the authored pack.
-    compiled = UniverseCompiler().compile(root, write_cache=False)
+    compiled = compiler._compile_declarations(declarations, use_cache=True, write_cache=False)
     return ResolvedLaunch(
         root=root,
         level_name=selected,

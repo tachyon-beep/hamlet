@@ -60,6 +60,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "duration": 3,
             "reapply_policy": "renew",
             "observable": True,
+            "subject_disclosure": "hidden",
             "on_spawn": [],
             "on_tick": [command],
             "on_despawn": [],

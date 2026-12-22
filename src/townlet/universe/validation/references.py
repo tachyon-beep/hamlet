@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from townlet.config.measures_config import EpisodeLength, FinalVariable, TerminalRate
+from townlet.config.measures_config import EpisodeLength, FinalExpression, FinalVariable, TerminalRate
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector, CompilationMessage
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.symbol_table import UniverseSymbolTable
+from townlet.universe.validation.practice import validate_practice
 
 
 def build_symbol_table(raw: ParsedPack, source_map: SourceMap | None = None) -> UniverseSymbolTable:
@@ -67,28 +68,30 @@ def validate_measure_sources(raw: ParsedPack, source_map: SourceMap | None, erro
             )
         if level.measures is None:
             continue
-        terminals = {}
+        if selected in level.measures.measures and level.measures.measures[selected].better is None:
+            errors.add(
+                f"Level '{level.name}': progress_measure '{selected}' requires a direction. Set better to higher or lower.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/level:progress_measure"),
+            )
+        terminals: set[str] = set()
         if level.terminals is not None:
-            terminals = {condition.id: condition.outcome for condition in level.terminals.terminals.conditions}
+            terminals.update(level.terminals.terminals.stops)
         for name, measure in level.measures.measures.items():
             source = measure.source
-            if isinstance(source, EpisodeLength):
+            if isinstance(source, (EpisodeLength, FinalExpression)):
                 continue
             if isinstance(source, FinalVariable):
                 if source.variable in scalars:
                     continue
                 field = "variable"
                 problem = f"'{source.variable}' must name a declared global or agent scalar"
-            elif isinstance(source, TerminalRate):
+            else:
+                assert isinstance(source, TerminalRate)
                 if source.terminal in terminals:
                     continue
                 field = "terminal"
                 problem = f"unknown terminal '{source.terminal}' (declared: {sorted(terminals)})"
-            else:
-                if source.outcome in terminals.values():
-                    continue
-                field = "outcome"
-                problem = f"no terminal declares outcome '{source.outcome}'"
             errors.add(
                 f"Level '{level.name}', measure '{name}': {problem}.",
                 code=ErrorCode.UAC_RES_MEASURE,
@@ -130,6 +133,7 @@ def resolve_references(
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
     validate_measure_sources(raw, source_map, errors)
+    validate_practice(raw, source_map, errors)
     for index, action in enumerate(raw.actions.actions.custom_actions):
         if action.source_affordance is not None and action.source_affordance not in symbol_table.affordances:
             errors.add(

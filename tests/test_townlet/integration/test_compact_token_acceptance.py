@@ -754,7 +754,9 @@ def test_multiworld_effect_context() -> None:
     layout = spec.compact_layout().get_type("effect")
     assert schema is not None and layout is not None
     rows = torch.zeros((2, 1, layout.compact_row_width), dtype=torch.float32)
-    EffectTokenPublisher(schema, layout, owner_slot_capacity=2).publish(
+    from townlet.substrate.aspatial import AspatialSubstrate
+
+    EffectTokenPublisher(schema, layout, AspatialSubstrate(), torch.device("cpu"), item_capacity=0, affordance_capacity=0).publish(
         rows,
         TokenPublishContext(
             effect_slots=EffectSlotBatch(
@@ -762,7 +764,7 @@ def test_multiworld_effect_context() -> None:
                 effect_indices=torch.tensor([[0], [1]]),
                 remaining_fraction=torch.tensor([[0.5], [0.25]]),
                 intensity=torch.tensor([[1.0], [2.0]]),
-                owner_slot=torch.tensor([0]),
+                owner_slot=torch.tensor([[-1], [-1]]),
                 active=torch.tensor([[True], [True]]),
             )
         ),

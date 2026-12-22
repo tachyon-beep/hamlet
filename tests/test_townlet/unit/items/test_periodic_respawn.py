@@ -179,5 +179,5 @@ def test_process_respawns_respects_max_items_capacity():
     # Apple should NOT spawn (at capacity)
     assert len(manager.worlds[0].active) == 2  # Still just 2 coins
 
-    # Timer should remain (will retry next tick)
-    assert "apple" in manager.worlds[0].respawn_timers
+    # The refused replacement stays pending for the next interval.
+    assert manager.worlds[0].respawn_timers == {"apple": 20}

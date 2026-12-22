@@ -420,17 +420,45 @@ def _activation(activation: Activation) -> nn.Module:
     return factories[activation]()
 
 
+class PolicyDropout(nn.Dropout):
+    """Use native dropout for training and a world-keyed mask for served decisions.
+
+    The viewer binds masks only around its synchronous action selection. A single
+    recurrent module receives a separate slice for each inter-layer boundary.
+    """
+
+    def __init__(self, p: float, *, site: str, width: int, calls: int) -> None:
+        super().__init__(p)
+        self.site = site
+        self.width = width
+        self.calls = calls
+        self.selection_masks: torch.Tensor | None = None
+
+    def forward(self, input: torch.Tensor, *boundary: int) -> torch.Tensor:
+        if self.selection_masks is None or not self.training:
+            return super().forward(input)
+        # Each served decision has exactly one frame per world. Encoder frames
+        # are flat [N, D] while recurrent memory and its head see [N, 1, D].
+        mask = self.selection_masks
+        if boundary:
+            (index,) = boundary
+            mask = mask[:, index]
+        if input.shape[0] != mask.shape[0] or input.shape[-1] != self.width:
+            raise RuntimeError("Policy dropout input disagrees with the bound world rows and layer width")
+        return input * mask.reshape_as(input) / (1.0 - self.p)
+
+
 def _hidden_layers(
-    in_features: int, hidden: list[int], *, activation: Activation, layer_norm: bool, dropout: float
+    in_features: int, hidden: list[int], *, slot: str, activation: Activation, layer_norm: bool, dropout: float
 ) -> tuple[list[nn.Module], int]:
     layers: list[nn.Module] = []
-    for width in hidden:
+    for index, width in enumerate(hidden):
         layers.append(nn.Linear(in_features, width))
         if layer_norm:
             layers.append(nn.LayerNorm(width))
         layers.append(_activation(activation))
         if dropout > 0.0:
-            layers.append(nn.Dropout(dropout))
+            layers.append(PolicyDropout(dropout, site=f"{slot}/{index}", width=width, calls=1))
         in_features = width
     return layers, in_features
 
@@ -453,7 +481,7 @@ class StackedLSTM(nn.Module):
         self.layers = nn.ModuleList(
             nn.LSTM(input_size if index == 0 else hidden_size, hidden_size, batch_first=True) for index in range(num_layers)
         )
-        self.inter_layer_dropout = nn.Dropout(dropout)
+        self.inter_layer_dropout = PolicyDropout(dropout, site="memory", width=hidden_size, calls=num_layers - 1)
 
     def forward(self, inputs: torch.Tensor, hidden: HiddenState) -> tuple[torch.Tensor, HiddenState]:
         h_0, c_0 = hidden
@@ -462,7 +490,7 @@ class StackedLSTM(nn.Module):
         c_n: list[torch.Tensor] = []
         for index, layer in enumerate(self.layers):
             if index > 0:
-                features = self.inter_layer_dropout(features)
+                features = self.inter_layer_dropout(features, index - 1)
             features, (h, c) = layer(features, (h_0[index : index + 1], c_0[index : index + 1]))
             h_n.append(h)
             c_n.append(c)
@@ -487,6 +515,7 @@ class QNetwork(nn.Module):
             raise ValueError("action_dim must be positive")
         self.action_dim = action_dim
         self.obs_dim = obs_dim
+        self._serving_rows: tuple[torch.Tensor, torch.Tensor] | None = None
 
         self.encoder: TokenSetEncoder | None = None
         encoder, head = config.encoder, config.head
@@ -509,7 +538,12 @@ class QNetwork(nn.Module):
                 self.flat_selector = FlatItemSelector(token_spec)
                 flat_width = self.flat_selector.width
             layers, width = _hidden_layers(
-                flat_width, encoder.hidden, activation=encoder.activation, layer_norm=encoder.layer_norm, dropout=encoder.dropout
+                flat_width,
+                encoder.hidden,
+                slot="encoder",
+                activation=encoder.activation,
+                layer_norm=encoder.layer_norm,
+                dropout=encoder.dropout,
             )
             if head.type == "dueling_q":
                 self.shared = nn.Sequential(*layers)
@@ -534,7 +568,7 @@ class QNetwork(nn.Module):
         self._q_layers: tuple[nn.Module, ...] = ()
         if head.type == "q":
             layers, out_width = _hidden_layers(
-                width, head.hidden, activation=head.activation, layer_norm=head.layer_norm, dropout=head.dropout
+                width, head.hidden, slot="head", activation=head.activation, layer_norm=head.layer_norm, dropout=head.dropout
             )
             layers.append(nn.Linear(out_width, action_dim))
             if encoder.type == "flat_mlp":
@@ -544,10 +578,12 @@ class QNetwork(nn.Module):
                 self._q_layers = (self.q_head,)
         else:
             value, advantage = head.value_stream, head.advantage_stream
-            layers, out_width = _hidden_layers(width, value.hidden, activation=value.activation, layer_norm=head.layer_norm, dropout=0.0)
+            layers, out_width = _hidden_layers(
+                width, value.hidden, slot="value", activation=value.activation, layer_norm=head.layer_norm, dropout=0.0
+            )
             self.value_stream = nn.Sequential(*layers, nn.Linear(out_width, 1))
             layers, out_width = _hidden_layers(
-                width, advantage.hidden, activation=advantage.activation, layer_norm=head.layer_norm, dropout=0.0
+                width, advantage.hidden, slot="advantage", activation=advantage.activation, layer_norm=head.layer_norm, dropout=0.0
             )
             self.advantage_stream = nn.Sequential(*layers, nn.Linear(out_width, action_dim))
 
@@ -618,6 +654,21 @@ class QNetwork(nn.Module):
         shape = (self.lstm.num_layers, batch_size, self.lstm.hidden_size)
         return torch.zeros(shape, device=device), torch.zeros(shape, device=device)
 
+    def bind_serving_rows(self, world_ids: tuple[str, ...], device: torch.device) -> torch.Tensor | None:
+        """Fix batched arithmetic order for a frozen policy, returning the mask permutation.
+
+        A CPU linear kernel can give different last bits for the same dot product
+        at different row offsets. Keep one vectorised pass and restore caller order
+        before selecting actions or committing memory. Training keeps its own order.
+        """
+        order = sorted(range(len(world_ids)), key=world_ids.__getitem__)
+        if order == list(range(len(world_ids))):
+            self._serving_rows = None
+            return None
+        rows = torch.tensor(order, dtype=torch.long, device=device)
+        self._serving_rows = rows, rows.argsort()
+        return rows
+
     def _evaluate(self, features: torch.Tensor) -> torch.Tensor:
         if self.value_stream is None:
             return _run_layers(features, self._q_layers)
@@ -633,10 +684,14 @@ class QNetwork(nn.Module):
     def forward(self, observations: torch.Tensor, hidden: HiddenState, /) -> tuple[torch.Tensor, HiddenState]: ...
 
     def forward(self, observations: torch.Tensor, *hidden: HiddenState) -> torch.Tensor | tuple[torch.Tensor, HiddenState]:
+        rows = self._serving_rows
+        if rows is not None:
+            observations = observations.index_select(0, rows[0])
         if self.lstm is None:
             if hidden:
                 raise ValueError("Hidden state is only accepted with brain.memory.type=lstm")
-            return self._evaluate(_run_layers(observations, self._frame_layers))
+            scores = self._evaluate(_run_layers(observations, self._frame_layers))
+            return scores if rows is None else scores.index_select(0, rows[1])
         if len(hidden) != 1:
             raise ValueError("brain.memory.type=lstm requires one (h, c) state")
         if observations.dim() != 3 or observations.shape[-1] != self.obs_dim:
@@ -646,5 +701,11 @@ class QNetwork(nn.Module):
             )
         batch, sequence, width = observations.shape
         encoded = _run_layers(observations.reshape(batch * sequence, width), self._frame_layers).reshape(batch, sequence, -1)
-        features, new_hidden = self.lstm(encoded, hidden[0])
-        return self._evaluate(features), new_hidden
+        h, c = hidden[0]
+        if rows is not None:
+            h, c = h.index_select(1, rows[0]), c.index_select(1, rows[0])
+        features, (h, c) = self.lstm(encoded, (h, c))
+        scores = self._evaluate(features)
+        if rows is not None:
+            scores, h, c = scores.index_select(0, rows[1]), h.index_select(1, rows[1]), c.index_select(1, rows[1])
+        return scores, (h, c)

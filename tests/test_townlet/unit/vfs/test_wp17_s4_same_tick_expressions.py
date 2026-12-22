@@ -16,6 +16,7 @@ its stored value, and a `tick`-lifetime one refuses at compile.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -29,10 +30,18 @@ from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.vfs import schema_hashes
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.vfs.schema import VariableDef, WriteSpec
-from townlet.vfs.vtc import VTCWriteRefusalError, compile_vtc_action_writes, compile_vtc_transition_rules, vtc_write_targets
-from townlet.world.expression import ExpressionParser, read_paths
+from townlet.vfs.vtc import (
+    VTCTransitionRuleProgram,
+    VTCWriteRefusalError,
+    compile_vtc_action_writes,
+    compile_vtc_transition_rules,
+    vtc_write_targets,
+)
+from townlet.world.expression import BinaryOp, Evaluator, ExpressionParser, OperatorType, read_paths
+from townlet.world.expression.domain import ExpressionDomainError, Typed
 
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
 LEVEL = "L0_simple"
@@ -79,6 +88,12 @@ def _write(variable_id: str, expression: str, *, phase: str = LATE_PHASE, condit
     }
 
 
+def _record(variable_id: str, expression: str, *, phase: str = RULE_PHASE, condition: str | None = None) -> dict:
+    write = _write(variable_id, expression)
+    write.update(composition="overwrite", phase=None, priority=None, telemetry_label=None)
+    return {"id": f"record_{variable_id}", "priority": None, "phase": phase, "condition": condition, "writes": [write]}
+
+
 def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules: list[dict] | None = None, name: str = "pack") -> Path:
     """The witness pack with extra variables, ADVANCE's writes replaced, and optional transition rules."""
     pack = tmp_path / name
@@ -95,6 +110,14 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
 
 def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, use_cache=False)
+
+
+def _compilations(pack: Path) -> tuple[CompiledUniverse, CompiledUniverse, CompiledUniverse]:
+    compiler = UniverseCompiler()
+    fresh = compiler.compile(pack)
+    # Use the cache reader directly so a failed load cannot silently become a fresh compilation.
+    cache = compiler.cache_artifact_path(pack, fresh.metadata.provenance_id)
+    return fresh, CompiledUniverse.load_from_cache(cache), CompiledUniverse.from_dict(fresh.to_dict())
 
 
 def _episode(universe: CompiledUniverse, num_agents: int = 1):
@@ -167,6 +190,283 @@ def test_condition_reads_the_expression_on_the_state_the_write_sees(tmp_path: Pa
     assert _read(env, "cash") == [1.0]
     assert _read(env, "hits_t") == [1.0]
     assert _read(env, "hits_e") == [1.0]
+
+
+def _restock_pack(tmp_path: Path, restock_phase: str) -> Path:
+    return _pack(
+        tmp_path,
+        declarations=[
+            _decl("stock", initial_value=2.0, bounds=[0.0, 10.0]),
+            _decl("portion", expression="fraction(stock)"),
+            _decl("enough", type="bool", expression="portion >= 0.5"),
+            _decl("direct"),
+            _decl("named"),
+            _decl("direct_choice"),
+            _decl("nested_choice"),
+        ],
+        writes=[],
+        rules=[
+            _record("stock", "8.0", phase=restock_phase),
+            _record("direct", "fraction(stock)"),
+            _record("named", "portion"),
+            _record("direct_choice", "1.0", condition="fraction(stock) >= 0.5"),
+            _record("nested_choice", "1.0", condition="enough"),
+        ],
+    )
+
+
+@pytest.mark.parametrize(("restock_phase", "first_fraction", "first_choice"), [(EARLY_PHASE, 0.8, 1.0), (RULE_PHASE, 0.2, 0.0)])
+def test_named_fraction_reads_the_current_snapshot(tmp_path: Path, restock_phase: str, first_fraction: float, first_choice: float) -> None:
+    pack = _restock_pack(tmp_path, restock_phase)
+    for universe in _compilations(pack):
+        env, step = _episode(universe)
+        for fraction, choice in [(first_fraction, first_choice), (0.8, 1.0)]:
+            step("WAIT")
+            assert _read(env, "direct_choice") == [choice]
+            assert _read(env, "nested_choice") == [choice]
+            assert _read(env, "direct") == pytest.approx([fraction])
+            assert _read(env, "named") == pytest.approx([fraction])
+
+
+def test_incompatible_expression_timing_cannot_reuse_a_stored_vfs_identity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = _restock_pack(tmp_path, EARLY_PHASE)
+    with monkeypatch.context() as patch:
+        patch.setattr(schema_hashes, "EXPRESSION_SEMANTICS_VERSION", "old-timing")
+        stale = _compile(pack)
+        payload = stale.to_dict()
+    assert _compile(pack).get_level(LEVEL).vfs_hash != stale.get_level(LEVEL).vfs_hash
+    with pytest.raises(ValueError, match="vfs_hash"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_a_tick_fraction_in_an_action_guard_and_value_reads_the_prior_phase(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("stock", initial_value=2.0, bounds=[0.0, 10.0]),
+            _decl("portion", lifetime="tick", expression="fraction(stock)"),
+            _decl("seen"),
+        ],
+        writes=[_write("stock", "6.0", phase=EARLY_PHASE), _write("seen", "portion", condition="portion >= 0.5")],
+    )
+    env, step = _episode(_compile(pack))
+    step("ADVANCE")
+    assert _read(env, "seen") == pytest.approx([0.8])
+
+
+def test_saved_predicate_and_lag_keep_their_instant_after_restock(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("stock", initial_value=2.0, bounds=[0.0, 10.0]),
+            _decl("enough", type="bool", expression="fraction(stock) >= 0.5"),
+            _decl("previous", expression="lag(stock, 1)"),
+            _decl("saved", type="bool", initial_value=True),
+            _decl("current", type="bool"),
+            _decl("old_stock"),
+        ],
+        writes=[],
+        rules=[
+            _record("saved", "enough", phase=EARLY_PHASE),
+            _record("stock", "8.0", phase=EARLY_PHASE),
+            _record("current", "enough"),
+            _record("old_stock", "previous"),
+        ],
+    )
+    env, step = _episode(_compile(pack))
+    step("WAIT")
+    assert _read(env, "saved") == [False]
+    assert _read(env, "old_stock") == [2.0]
+    assert _read(env, "current") == [True]
+    step("WAIT")
+    assert _read(env, "saved") == [True]
+    assert _read(env, "old_stock") == [2.0]
+
+
+def test_unbounded_fraction_refuses_at_its_declaration_before_inlining(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[_decl("stock"), _decl("portion", expression="fraction(stock)"), _decl("seen")],
+        writes=[_write("seen", "portion")],
+    )
+    with pytest.raises(CompilationError) as error:
+        _compile(pack)
+    issue = next(issue for issue in error.value.issues if issue.code == "EXPRESSION-FRACTION-UNBOUNDED")
+    assert "stock" in issue.message
+    assert issue.location is not None and "groups.yaml:" in issue.location
+
+
+def test_command_re_reads_the_fraction_after_modifying_private_stock(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("stock", initial_value=2.0, bounds=[0.0, 10.0], readable_by=["engine"]),
+            _decl("portion", expression="fraction(stock)"),
+            _decl("before"),
+            _decl("after"),
+            _decl("after_direct"),
+        ],
+        writes=[],
+    )
+    path = pack / "actions.yaml"
+    actions = _yaml(path)
+    advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
+    advance["commands"] = [
+        {"modify": "before", "value": "portion"},
+        {"modify": "stock", "value": "8.0"},
+        {"modify": "after", "value": "portion"},
+        {"modify": "after_direct", "value": "fraction(stock)"},
+    ]
+    _dump(path, actions)
+    env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("restocked", "unchanged"))
+    step(torch.tensor([env.action_ids["ADVANCE"], env.action_ids["WAIT"]]))
+    assert _read(env, "before") == pytest.approx([0.2, 0.0])
+    assert _read(env, "after") == pytest.approx([0.8, 0.0])
+    assert _read(env, "after_direct") == _read(env, "after")
+    assert _read(env, "stock") == [8.0, 2.0]
+    with pytest.raises(PermissionError, match="stock"):
+        env.vfs_registry.get("stock", reader="agent")
+
+
+def test_declared_scalar_rounds_before_inlined_arithmetic(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("counted", type="int", initial_value=16_777_217),
+            _decl("rounded", expression="counted"),
+            _decl("seen"),
+        ],
+        writes=[],
+        rules=[_record("seen", "rounded - 16777216")],
+    )
+    env, step = _episode(_compile(pack))
+    step("WAIT")
+    assert _read(env, "counted") == [16_777_217]
+    assert _read(env, "rounded") == [16_777_216.0]
+    assert _read(env, "seen") == [0.0]
+
+
+def _isolated_reader(universe: CompiledUniverse) -> Callable[[dict[str, torch.Tensor], list[bool]], torch.Tensor]:
+    """Bind the one lowered rule. Profile publication and compilation do their own work."""
+    rules = universe.get_level(LEVEL).transition_schedule.transition_rule_program
+    target = next(rule for rule in rules.rules if rule.variable_id == "seen")
+    program = VTCTransitionRuleProgram((target,), rules.symbols)
+    device = torch.device("cpu")
+    literals = program.bind_literals(device)
+
+    def run(state: dict[str, torch.Tensor], active: list[bool]) -> torch.Tensor:
+        return program.apply(
+            vfs_state=state,
+            active_mask=torch.tensor(active),
+            device=device,
+            draws=None,
+            interactions=None,
+            variable_bounds={},
+            day_length=None,
+            literals=literals,
+        ).values["seen"]
+
+    return run
+
+
+def _doubling_pack(tmp_path: Path, depth: int) -> Path:
+    chain = [_decl(f"x{i + 1}", expression=f"x{i} + x{i}") for i in range(depth)]
+    return _pack(
+        tmp_path,
+        declarations=[_decl("x0", initial_value=1.0), *chain, _decl("seen")],
+        writes=[],
+        rules=[_record("seen", f"x{depth}")],
+    )
+
+
+@pytest.mark.parametrize(("depth", "expected"), [(4, [16.0, 32.0]), (8, [256.0, 512.0]), (9, [512.0, 1024.0])])
+def test_repeated_doubling_costs_one_addition_per_named_formula(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, depth: int, expected: list[float]
+) -> None:
+    pack = _doubling_pack(tmp_path, depth)
+    visit = Evaluator.visit_binary_op
+
+    def count_additions(self: Evaluator, node: BinaryOp) -> Typed:
+        nonlocal additions
+        if node.op == OperatorType.ADD:
+            additions += 1
+        return visit(self, node)
+
+    for universe in _compilations(pack):
+        run = _isolated_reader(universe)
+        additions = 0
+        with monkeypatch.context() as patch:
+            patch.setattr(Evaluator, "visit_binary_op", count_additions)
+            result = run({"x0": torch.tensor([1.0, 2.0]), "seen": torch.zeros(2)}, [True, True])
+        assert result.tolist() == expected
+        assert additions <= depth
+
+
+def _quotient_pack(tmp_path: Path, expression: str) -> Path:
+    return _pack(
+        tmp_path,
+        declarations=[_decl("divisor", initial_value=1.0), _decl("quotient", expression="1.0 / divisor"), _decl("seen")],
+        writes=[_write("divisor", "-1.0", phase=EARLY_PHASE)],
+        rules=[_record("seen", expression)],
+    )
+
+
+@pytest.mark.parametrize(
+    ("expression", "site"),
+    [
+        ("where(divisor > 0.0, quotient, 0.0) + quotient", "rule record_seen expression"),
+        ("quotient + where(divisor > 0.0, quotient, 0.0)", "rule record_seen expression"),
+        ("where(divisor > 0.0, quotient, 0.0) + where(divisor > 0.0, quotient, 0.0)", "profile quotient"),
+    ],
+)
+@pytest.mark.parametrize("bad", [0, 1])
+def test_reused_division_checks_only_each_selected_use_and_the_scheduled_profile(
+    tmp_path: Path, expression: str, site: str, bad: int
+) -> None:
+    universe = _compile(_quotient_pack(tmp_path, expression))
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    actions = torch.full((2,), env.action_ids["WAIT"])
+    actions[bad] = env.action_ids["ADVANCE"]
+    with pytest.raises(ExpressionDomainError) as error:
+        step(actions)
+    assert error.value.site == site
+    assert error.value.worlds == (bad,)
+
+
+def test_reused_invalid_rows_are_checked_only_when_active(tmp_path: Path) -> None:
+    universe = _compile(_quotient_pack(tmp_path, "quotient + quotient"))
+    run = _isolated_reader(universe)
+    state = {"divisor": torch.tensor([0.0, 2.0]), "seen": torch.tensor([5.0, 5.0])}
+    assert run(state, [False, True]).tolist() == [5.0, 1.0]
+    with pytest.raises(ExpressionDomainError) as error:
+        run(state, [True, False])
+    assert error.value.worlds == (0,)
+    assert run(state, [False, True]).tolist() == [5.0, 1.0]
+
+
+def test_the_combined_rule_and_write_guard_share_the_same_calculation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rule = _record("seen", "1.0", condition="quotient > 0.0")
+    rule["writes"][0]["condition"] = "quotient <= 1.0"
+    pack = _pack(
+        tmp_path,
+        declarations=[_decl("divisor", initial_value=1.0), _decl("quotient", expression="1.0 / divisor"), _decl("seen")],
+        writes=[],
+        rules=[rule],
+    )
+    run = _isolated_reader(_compile(pack))
+    visit = Evaluator.visit_binary_op
+    divisions = 0
+
+    def count_divisions(self: Evaluator, node: BinaryOp) -> Typed:
+        nonlocal divisions
+        if node.op == OperatorType.DIV:
+            divisions += 1
+        return visit(self, node)
+
+    monkeypatch.setattr(Evaluator, "visit_binary_op", count_divisions)
+    result = run({"divisor": torch.tensor([2.0, 0.5]), "seen": torch.zeros(2)}, [True, True])
+    assert result.tolist() == [1.0, 0.0]
+    assert divisions == 1
 
 
 def test_nested_expression_variables_inline_recursively(tmp_path: Path) -> None:
@@ -465,10 +765,10 @@ def _ref_action(variable_id: str, expression: str) -> _Action:
 
 @pytest.mark.parametrize(
     "expression",
-    ["agent_id * 0", "agent_id + 1", "agent_id - agent_id", "max(agent_id, 0)", "where(state > 0.5, agent_id, 0)"],
+    ["agent_id * 0", "agent_id + 1", "agent_id - agent_id", "max(agent_id, 0)", "where(state > 0.5, agent_id, 0)", "argmax(state)"],
 )
 def test_an_agent_ref_write_that_can_name_another_world_refuses(expression: str) -> None:
-    with pytest.raises(VTCWriteRefusalError, match="not provably an entity of the writing world") as excinfo:
+    with pytest.raises(VTCWriteRefusalError, match="numeric|not provably an entity of th") as excinfo:
         compile_vtc_action_writes([_ref_action("buddy", expression)], _ref_targets())
     assert excinfo.value.refusals[0].kind == "type"
 
@@ -479,7 +779,7 @@ def test_self_null_and_choices_between_them_are_the_agent_ref_writes(expression:
 
 
 def test_agent_id_is_not_an_item_ref() -> None:
-    with pytest.raises(VTCWriteRefusalError, match="item_ref 'held'"):
+    with pytest.raises(VTCWriteRefusalError, match="'held', declared item_ref"):
         compile_vtc_action_writes([_ref_action("held", "agent_id")], _ref_targets())
 
 
@@ -487,7 +787,7 @@ def test_a_reference_write_refuses_at_compile_with_file_line(tmp_path: Path) -> 
     pack = _pack(
         tmp_path,
         declarations=[_decl("aref", type="agent_ref", initial_value=-1)],
-        writes=[{**_write("aref", "agent_id * 0"), "composition": "overwrite"}],
+        writes=[{**_write("aref", "where(is_null(aref), 0, 1)"), "composition": "overwrite"}],
     )
     with pytest.raises(CompilationError) as excinfo:
         _compile(pack)

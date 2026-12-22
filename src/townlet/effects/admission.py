@@ -8,14 +8,15 @@ It shares immutable catalog/compiler objects and retains original runtime
 objects. It is not a transaction for arbitrary callbacks, environment ticks,
 variable declaration changes, or future delayed execution.
 
-The manager captures once at the outer admission boundary, lets nested spawns
-execute in their normal order, and restores only on PermissionError. In
+The manager captures once at the outer admission boundary, lets nested hooks
+execute in their normal order, and restores on a denied write, membership failure or required missing instance. In
 particular, dynamic targets see earlier sibling writes and random expressions
 are evaluated once. Successful cascades require no commit/copy-back step.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
@@ -27,25 +28,33 @@ if TYPE_CHECKING:
     from townlet.effects.context import ExecutionContext
     from townlet.effects.manager import ActiveEffect, EffectManager
     from townlet.effects.scheduler import ScheduledItem, Scheduler
+    from townlet.effects.streams import CommandCursors
     from townlet.items.instance import ItemInstance, SpatialParent
-    from townlet.items.manager import ItemManager, WorldItemState
+    from townlet.items.manager import FreeRows, ItemManager, WorldItemState
     from townlet.vfs.collections import CollectionSnapshot
     from townlet.vfs.registry import VariableRegistry
 
-__all__ = ["EffectAdmissionSnapshot", "permission_denial_rng"]
+__all__ = ["EffectAdmissionError", "EffectAdmissionSnapshot", "permission_denial_rng"]
+
+
+class EffectAdmissionError(ValueError):
+    """An immediate effect operation could not acquire or change a required subject or membership."""
 
 
 @contextmanager
 def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
-    """Undo target-expression sampling if resolving/admitting a spawn is denied."""
+    """Undo target-expression sampling if the effect command is denied."""
     # The target is evaluated before the manager starts the admission transaction.
     # Capture its one stream without materializing an unused world generator.
     stream = context.rng
     streams = context.streams
     world = None
+    cursor = None
     if stream is None and streams is not None:
         world = context.world_row()
         stream = streams.world_rngs.get(world)
+        if world in streams.cursors:
+            cursor = streams.cursors[world].copy()
     before = None
     if stream is not None:
         before = stream.get_state()
@@ -56,11 +65,16 @@ def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
         cuda_rng = None
     try:
         yield
-    except PermissionError:
+    except PermissionError, EffectAdmissionError:
         if stream is not None and before is not None:
             stream.set_state(before)
         elif streams is not None and world is not None:
             streams.world_rngs.pop(world, None)
+        if streams is not None and world is not None:
+            if cursor is None:
+                streams.cursors.pop(world, None)
+            else:
+                streams.cursors[world] = cursor
         torch.set_rng_state(cpu_rng)
         if cuda_rng is not None:
             torch.cuda.set_rng_state_all(cuda_rng)
@@ -148,8 +162,8 @@ class _WorldSpawnState:
     cooldowns: dict[str, int]
     respawn_timers: dict[str, int]
     capacity_refusals: dict[str, int]
-    free_rows: set[int]
-    free_values: set[int]
+    free_rows: FreeRows
+    live: Counter[str]
     positions: dict[Any, set[int]]
     position_entries: dict[Any, set[int]]
     position_values: list[tuple[set[int], set[int]]]
@@ -167,8 +181,8 @@ class _WorldSpawnState:
             cooldowns=state.cooldown_until.copy(),
             respawn_timers=state.respawn_timers.copy(),
             capacity_refusals=state.capacity_refusals.copy(),
-            free_rows=state.free_rows,
-            free_values=state.free_rows.copy(),
+            free_rows=state.free_rows.copy(),
+            live=state.live.copy(),
             positions=state.position_index,
             position_entries=state.position_index.copy(),
             position_values=[(values, values.copy()) for values in state.position_index.values()],
@@ -191,9 +205,8 @@ class _WorldSpawnState:
         self.state.respawn_timers.update(self.respawn_timers)
         self.state.capacity_refusals.clear()
         self.state.capacity_refusals.update(self.capacity_refusals)
-        self.state.free_rows = self.free_rows
-        self.free_rows.clear()
-        self.free_rows.update(self.free_values)
+        self.state.free_rows = self.free_rows.copy()
+        self.state.live = self.live.copy()
         self.state.position_index = self.positions
         self.positions.clear()
         self.positions.update(self.position_entries)
@@ -259,6 +272,7 @@ class EffectAdmissionSnapshot:
     current_step: int
     scheduler: Scheduler
     pending: _ListMappingState[int, ScheduledItem]
+    cancelled: Counter[tuple[int, int]]
     scheduler_tick: int
     registry: _RegistryState | None
     item_manager: _ItemSpawnState | None
@@ -266,6 +280,7 @@ class EffectAdmissionSnapshot:
     cuda_rng: list[torch.Tensor] | None
     world_rngs: dict[int, torch.Generator]
     world_rng_entries: dict[int, tuple[torch.Generator, torch.Tensor]]
+    command_cursors: dict[int, CommandCursors]
 
     @classmethod
     def capture(
@@ -288,6 +303,7 @@ class EffectAdmissionSnapshot:
             current_step=manager.current_step,
             scheduler=manager.scheduler,
             pending=_ListMappingState.capture(manager.scheduler.pending),
+            cancelled=manager.scheduler.cancelled.copy(),
             scheduler_tick=manager.scheduler.current_tick,
             registry=None if registry is None else _RegistryState.capture(registry),
             item_manager=None if item_manager is None else _ItemSpawnState.capture(item_manager),
@@ -295,6 +311,7 @@ class EffectAdmissionSnapshot:
             cuda_rng=torch.cuda.get_rng_state_all() if torch.cuda.is_initialized() else None,
             world_rngs=manager.streams.world_rngs,
             world_rng_entries={world: (generator, generator.get_state()) for world, generator in manager.streams.world_rngs.items()},
+            command_cursors={world: cursor.copy() for world, cursor in manager.streams.cursors.items()},
         )
 
     def restore(self) -> None:
@@ -321,11 +338,14 @@ class EffectAdmissionSnapshot:
         self.manager.scheduler = self.scheduler
         self.pending.restore()
         self.scheduler.restore_pending(self.pending.mapping)
+        self.scheduler.cancelled = self.cancelled
         self.scheduler.current_tick = self.scheduler_tick
         torch.set_rng_state(self.cpu_rng)
         if self.cuda_rng is not None:
             torch.cuda.set_rng_state_all(self.cuda_rng)
         self.manager.streams.world_rngs = self.world_rngs
+        self.manager.streams.cursors.clear()
+        self.manager.streams.cursors.update(self.command_cursors)
         self.world_rngs.clear()
         for world, (generator, state) in self.world_rng_entries.items():
             generator.set_state(state)

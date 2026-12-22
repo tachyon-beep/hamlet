@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass, field, fields
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    pass  # Forward references handled by quotes
+    from townlet.world.expression.checked import Origin
 
 
 class OperatorType(enum.Enum):
@@ -56,6 +57,12 @@ class ASTNode:
     line: int | None = field(default=None, metadata={"identity": False})
     column: int | None = field(default=None, metadata={"identity": False})
     type_annotation: str | None = None
+    # A checked operation can move into a different expression during lowering.
+    origin: Origin | None = field(default=None, kw_only=True, compare=False, repr=False, metadata={"identity": False, "runtime": True})
+    source_text: str | None = field(default=None, compare=False, repr=False, metadata={"identity": False, "runtime": True})
+    # Extra incoming edges to a shared pure calculation in one lowered consumer.
+    # Never persisted or accepted from an artifact. Rebuilt after checking the source.
+    reuse_count: int = field(default=0, compare=False, repr=False, metadata={"identity": False, "runtime": True})
 
     def accept(self, visitor: Any) -> Any:
         """Accept a visitor for traversal.
@@ -126,13 +133,9 @@ class Constant(ASTNode):
 
 @dataclass(frozen=True)
 class WindowBound(Constant):
-    """A decimal window bound whose literal partner is an integral number of ticks away.
+    """An authored decimal bound, preserved as an exact rational on the wire."""
 
-    Keep the exact span with the authored pair before inlining or float32 storage.
-    A pair of float literals can span more ticks than MessagePack's integer range.
-    """
-
-    span_ticks: str
+    exact: str
 
 
 @dataclass(frozen=True)
@@ -226,6 +229,9 @@ class FunctionCall(ASTNode):
 
     function_name: str
     arguments: tuple[ASTNode, ...]
+    # The type checker proves the recipient's width before named formulas
+    # have been resolved. Keep that fact for the constant-index proof.
+    index_width: int | None = field(default=None, kw_only=True, compare=False, repr=False, metadata={"identity": False, "runtime": True})
 
     def accept(self, visitor: Any) -> Any:
         return visitor.visit_function_call(self)
@@ -252,6 +258,48 @@ class IfThenElse(ASTNode):
         return visitor.visit_if_then_else(self)
 
 
+def rewrite(node: ASTNode, transform: Callable[[ASTNode], ASTNode], **changes: Any) -> ASTNode:
+    """Retain the original node whenever its operands and metadata are unchanged."""
+    for ast_field in fields(node):
+        value = getattr(node, ast_field.name)
+        if isinstance(value, ASTNode):
+            updated = transform(value)
+            if updated is not value:
+                changes[ast_field.name] = updated
+        elif isinstance(value, tuple):
+            items = tuple(transform(item) if isinstance(item, ASTNode) else item for item in value)
+            if any(old is not new for old, new in zip(value, items, strict=True)):
+                changes[ast_field.name] = items
+    return replace(node, **changes) if changes else node
+
+
+def children(node: ASTNode) -> tuple[ASTNode, ...]:
+    """Direct operands in evaluation order, including repeated references."""
+    if isinstance(node, BinaryOp):
+        return node.left, node.right
+    if isinstance(node, UnaryOp):
+        return (node.operand,)
+    if isinstance(node, FunctionCall):
+        return node.arguments
+    if isinstance(node, IfThenElse):
+        return node.condition, node.true_branch, node.false_branch
+    return ()
+
+
+def walk_nodes(roots: Iterable[ASTNode]) -> Iterator[ASTNode]:
+    """Visit shared subexpressions once, keeping independent syntax sites distinct."""
+    visited: set[int] = set()
+    pending = list(roots)
+    pending.reverse()
+    while pending:
+        node = pending.pop()
+        if id(node) in visited:
+            continue
+        visited.add(id(node))
+        yield node
+        pending.extend(reversed(children(node)))
+
+
 def read_paths(node: ASTNode) -> frozenset[str]:
     """The dotted name of every state read in `node`: each ``Variable`` and ``PathAccess``.
 
@@ -259,21 +307,9 @@ def read_paths(node: ASTNode) -> frozenset[str]:
     world (a literal, or arithmetic and pure functions over literals).
     """
     found: set[str] = set()
-    visited: set[int] = set()
-    pending: list[Any] = [node]
-    while pending:
-        value = pending.pop()
-        if isinstance(value, ASTNode):
-            identity = id(value)
-            if identity in visited:
-                continue
-            visited.add(identity)
+    for value in walk_nodes((node,)):
         if isinstance(value, Variable):
             found.add(value.name)
         elif isinstance(value, PathAccess):
             found.add(".".join(value.segments))
-        elif isinstance(value, ASTNode):
-            pending.extend(getattr(value, field.name) for field in fields(value))
-        elif isinstance(value, list | tuple):
-            pending.extend(value)
     return frozenset(found)

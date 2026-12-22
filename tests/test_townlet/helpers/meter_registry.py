@@ -33,6 +33,23 @@ def meter_def(name: str, *, initial: float = 0.0, bounds: tuple[float, float] = 
     )
 
 
+def agent_ref_def(name: str) -> VariableDef:
+    """An engine-only reference that starts null in every world."""
+    return VariableDef(
+        computed=False,
+        id=name,
+        scope="agent",
+        type="agent_ref",
+        lifetime="episode",
+        default=-1,
+        readable_by=["engine"],
+        writable_by=["engine"],
+        exposed_to=[],
+        bounds=None,
+        description=None,
+    )
+
+
 def meter_registry(
     values: Mapping[str, torch.Tensor],
     *,

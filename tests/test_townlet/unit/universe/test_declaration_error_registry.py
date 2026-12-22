@@ -55,8 +55,7 @@ WITNESSES = {
     ErrorCode.LEVEL_LOAD_ERROR: "invalid_level",
     ErrorCode.NO_LEVELS: "absent_levels",
     ErrorCode.TRAIT_DECLARATION: "unknown_trait_entity",
-    ErrorCode.CONFIG_LIMIT_EXCEEDED: "variable_budget",
-    ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED: "item_budget",
+    ErrorCode.CONFIG_LIMIT_EXCEEDED: "row_budget",
     ErrorCode.GRID_SIZE_LIMIT_EXCEEDED: "grid_budget",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordance_vocabulary",
 }
@@ -82,11 +81,10 @@ def change_document(path: Path, mutation) -> None:
 )
 def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monkeypatch, family: str, code: ErrorCode) -> None:
     case = WITNESSES[code]
-    item_case = case == "item_budget"
-    source = Path("configs/test/items_smoke" if item_case else "configs/test/model_config")
+    source = Path("configs/test/model_config")
     root = tmp_path / "pack"
     shutil.copytree(source, root, ignore=shutil.ignore_patterns(".compiled"))
-    level = root / "levels" / ("L0_smoke" if item_case else "L0_test")
+    level = root / "levels" / "L0_test"
     target = root
 
     if case == "absent_pack":
@@ -119,12 +117,10 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         change_document(root / "variables.yaml", lambda doc: doc["variables"].update(traits={"vital": ["no_such_variable"]}))
     elif case == "absent_levels":
         shutil.rmtree(root / "levels")
-    elif case == "variable_budget":
-        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
-    elif case == "item_budget":
-        monkeypatch.setattr(limits, "MAX_ITEM_TYPES", 0)
+    elif case == "row_budget":
+        monkeypatch.setattr(limits, "MAX_COMPILED_ROWS", 0)
     elif case == "grid_budget":
-        monkeypatch.setattr(limits, "MAX_GRID_CELLS", 0)
+        monkeypatch.setattr(limits, "MAX_GRID_AXIS", 0)
     elif case == "affordance_vocabulary":
         change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["affordances"].pop())
     else:

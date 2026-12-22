@@ -15,13 +15,11 @@ from typing import TYPE_CHECKING
 
 from townlet.world.expression.ast_nodes import (
     ASTNode,
-    BinaryOp,
     Constant,
     FunctionCall,
-    IfThenElse,
-    PathAccess,
-    UnaryOp,
     Variable,
+    children,
+    walk_nodes,
 )
 from townlet.world.expression.functions import TEMPORAL_FUNCTIONS
 from townlet.world.expression.history import history_key
@@ -32,23 +30,9 @@ if TYPE_CHECKING:
 __all__ = ["TEMPORAL_FUNCTIONS", "collect_history_requirements", "expression_history", "same_instant_refs", "walk"]
 
 
-def _children(node: ASTNode) -> tuple[ASTNode, ...]:
-    if isinstance(node, BinaryOp):
-        return (node.left, node.right)
-    if isinstance(node, UnaryOp):
-        return (node.operand,)
-    if isinstance(node, FunctionCall):
-        return tuple(node.arguments)
-    if isinstance(node, IfThenElse):
-        return (node.condition, node.true_branch, node.false_branch)
-    return ()
-
-
 def walk(node: ASTNode) -> Iterator[ASTNode]:
-    """Every node of a profile expression, the root first."""
-    yield node
-    for child in _children(node):
-        yield from walk(child)
+    """Every distinct node of a profile expression, the root first."""
+    yield from walk_nodes((node,))
 
 
 def same_instant_refs(node: ASTNode) -> set[str]:
@@ -59,13 +43,21 @@ def same_instant_refs(node: ASTNode) -> set[str]:
     it is not an edge, and ``t: where(e, 0.0, lag(t, 1) + 1.0)`` is no cycle. Every other
     temporal operator also reads its argument's current value, so its read is an edge.
     """
-    if isinstance(node, Variable):
-        return {node.name}
-    if isinstance(node, PathAccess):
-        return set()  # item state (``item.x``): never a profile variable
-    if isinstance(node, FunctionCall) and node.function_name == "lag":
-        return set().union(*(same_instant_refs(argument) for argument in node.arguments[1:]))
-    return set().union(*(same_instant_refs(child) for child in _children(node)))
+    found: set[str] = set()
+    pending = [node]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, Variable):
+            found.add(current.name)  # Item state (``item.x``) is a path, never a profile variable.
+        elif isinstance(current, FunctionCall) and current.function_name == "lag":
+            pending.extend(current.arguments[1:])
+        else:
+            pending.extend(children(current))
+    return found
 
 
 def _ring_depth(call: FunctionCall) -> int:

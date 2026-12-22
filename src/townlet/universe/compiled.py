@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, fields, is_dataclass, replace
+from math import isfinite
 from pathlib import Path
 from stat import S_IMODE
 from tempfile import TemporaryDirectory
@@ -20,16 +21,18 @@ from townlet.config.drive_config import DriveConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
-from townlet.config.level_config import LevelConfig
+from townlet.config.level_config import AuthoredLevelConfig, ClockReference, LevelConfig
 from townlet.config.measures_config import MeasureConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig, effective_rule_sources
 from townlet.config.run_config import RunConfig, RunIdentityConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
+from townlet.curriculum.practice_program import CandidateProgram, PracticeProgram
 from townlet.effects.catalog import EffectCatalog
+from townlet.effects.limits import ExecutionLimits
 from townlet.effects.programs import LevelInteractions
 from townlet.effects.schema import CommandNode
 from townlet.identity import identity
@@ -43,6 +46,8 @@ from townlet.universe.ast_codec import (
 )
 from townlet.universe.clocks import collect_clock_periods
 from townlet.universe.compilers.legality import CompiledLegality, lower_legality
+from townlet.universe.compilers.movement import compile_movement
+from townlet.universe.compilers.practice import lower_candidate, lower_practice
 from townlet.universe.compilers.rewards import CompiledRewards, lower_rewards
 from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
 from townlet.universe.dto import (
@@ -57,7 +62,6 @@ from townlet.universe.dto import (
 from townlet.universe.dto.group_table import GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
     EFFECT_SCOPE_VOCABULARY,
-    MAX_POSITION_RANK,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_ROSTER,
     BindingDegradation,
@@ -72,9 +76,13 @@ from townlet.universe.dto.token_spec import (
 from townlet.universe.families import (
     AUTHORED_LEVEL,
     LEVEL_ARENA,
+    LEVEL_CANDIDATE,
     LEVEL_MEASURES,
+    LEVEL_MOVEMENT,
+    LEVEL_PRACTICE,
     PACK_EFFECTS,
     PACK_GROUPS,
+    WORLD_VARIABLES,
     FamilyHash,
     FamilyHashes,
     FamilyValues,
@@ -91,6 +99,7 @@ from townlet.universe.families import (
     level_hashes,
     lowered_items,
     lowered_variables,
+    measure_as_written,
     pack_hashes,
     resume_gate_hash,
     scoped_families,
@@ -107,6 +116,7 @@ from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.schema import VariableDef
 from townlet.vfs.schema_hashes import (
+    EXPRESSION_SEMANTICS_VERSION,
     compute_action_schema_hash,
     compute_expression_schema_hash,
     compute_variable_schema_hash,
@@ -117,6 +127,7 @@ from townlet.vfs.transition_schedule import (
     lower_transition_schedule,
     write_order_refusals,
 )
+from townlet.vfs.vtc import VTCWriteRefusalError
 from townlet.world.expression.checked import Expr, Origin
 
 # 1.17: every compiled `ObservationField` carries a required `feature` (and `feature_ref` for
@@ -268,7 +279,22 @@ from townlet.world.expression.checked import Expr, Origin
 # declarations, Q heads declare their hidden stack, and region and item tokens change.
 # 1.95 stores the group table and uses catalog_contexts for every selector.
 # 1.96 binds named object programs, collection member paths, slots and owner contexts.
-COMPILED_SCHEMA_VERSION = "1.96"
+# 1.97 preserves source and ordering evidence and binds the corrected VFS
+# read timing and independent command draws. Rebuild older plans from source.
+# 1.98 binds world interaction layouts, event order, reward delivery and checked measurement expressions.
+# 1.99 binds independent command branches, bounded delivery and source-row transition reads.
+# 1.100 stores the declared execution limits in the effects declaration. An older artifact
+# ran under engine constants, so rebuild it from a pack that declares them.
+# 1.101 types an effect hook's elapsed and remaining ticks as int. An older hook was checked against floats.
+# It also binds the spawn attempt rules into items_appearance_hash.
+# 1.102 stores each level's practice plan and candidate rule with their checked expressions and compiled
+# programs. Every level now carries a practice_hash, null without a plan, and the resume gate binds it.
+# 1.103 stores the pack's functions, and each distinct calculation of an expression once where its written-out
+# tree could not say which random draws are shared, or would be too large. No identity of an earlier pack changes.
+# 1.104 stores each level's movement attachments and binds the programs they name into the transition
+# schedule and a movement_hash, both null without space. The resume gate covers them.
+# 1.105 types agent_id as an agent_ref. An expression that did arithmetic on it no longer compiles.
+COMPILED_SCHEMA_VERSION = "1.105"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -278,6 +304,7 @@ _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "effect_expressions",
     "vfs_evaluation_marks",
     "experiment_dir",
+    "source_map",
     "all_levels",
 )
 """Every top-level key ``to_dict`` writes. A payload with a key outside this set is a foreign or stale artifact."""
@@ -289,6 +316,8 @@ _LEVEL_PRODUCT_FIELDS = (
     "terminal_program",
     "legality_program",
     "reward_program",
+    "practice_program",
+    "candidate_program",
     "group_table",
     "token_spec",
     "token_type_schema_hash",
@@ -337,17 +366,43 @@ class CompiledVFSProfiles:
 
 @dataclass(frozen=True)
 class CompiledUniverse:
-    """Compiled universe representation with multi-level support."""
+    """An owned, checked pack. Readers bind a detached view of the selected level.
+
+    A frozen dataclass alone cannot protect nested Pydantic models, mutable
+    substrate tensors or expression trees. Keep the executable graph private,
+    take ownership on publication and copy mutable products out at binding.
+    """
 
     # Pack-scope facts and provenance. Every per-level product lives only in `all_levels`;
     # a level's public shape is `level_summary(name)`.
     metadata: UniverseMetadata
+    source_map: SourceMap
 
-    family_values: FamilyValues
-    family_hashes: FamilyHashes
-    all_levels: dict[str, CompiledUniverse.LevelMetadata]
-    effect_expressions: dict[str, Expr]
-    effect_commands: dict[str, tuple[CommandNode, ...]]
+    _family_values: FamilyValues
+    _family_hashes: FamilyHashes
+    _all_levels: dict[str, CompiledUniverse.LevelMetadata]
+    _effect_expressions: dict[str, Expr]
+    _effect_commands: dict[str, tuple[CommandNode, ...]]
+
+    @property
+    def family_values(self) -> FamilyValues:
+        return deepcopy(self._family_values)
+
+    @property
+    def family_hashes(self) -> FamilyHashes:
+        return self._family_hashes.copy()
+
+    @property
+    def all_levels(self) -> Mapping[str, CompiledUniverse.LevelMetadata]:
+        return _LevelViews(self._all_levels)
+
+    @property
+    def effect_expressions(self) -> dict[str, Expr]:
+        return deepcopy(self._effect_expressions)
+
+    @property
+    def effect_commands(self) -> dict[str, tuple[CommandNode, ...]]:
+        return deepcopy(self._effect_commands)
 
     experiment = RequiredConfig("experiment", ExperimentConfig)
     evaluation_worlds = RequiredConfig("evaluation_worlds", EvaluationWorlds)
@@ -368,19 +423,35 @@ class CompiledUniverse:
         return lowered_items(self.family_values)
 
     # Compiled VFS profiles (experiment-level artifact)
-    compiled_vfs_profiles: CompiledVFSProfiles | None = None
+    _compiled_vfs_profiles: CompiledVFSProfiles | None = None
+
+    @property
+    def compiled_vfs_profiles(self) -> CompiledVFSProfiles | None:
+        return deepcopy(self._compiled_vfs_profiles)
 
     # Pack-scoped effect programs (derived, not serialized)
-    compiled_effect_catalog: EffectCatalog | None = None
+    _compiled_effect_catalog: EffectCatalog | None = None
+
+    @property
+    def compiled_effect_catalog(self) -> EffectCatalog | None:
+        return deepcopy(self._compiled_effect_catalog)
 
     # Temporal history requirements for VFS expressions
-    vfs_history_spec: dict[str, int] | None = None
+    _vfs_history_spec: dict[str, int] | None = None
+
+    @property
+    def vfs_history_spec(self) -> dict[str, int] | None:
+        return deepcopy(self._vfs_history_spec)
 
     # Marks for which VFS expression variables are evaluated (for mark-and-sweep evaluation).
     # Derived from exposure (profile exposed_to, plus overlay observable), not observation
     # directly — the field is named for what it does.
-    vfs_evaluation_marks: dict[str, set[str]] | None = None
+    _vfs_evaluation_marks: dict[str, set[str]] | None = None
     # Format: {"global": {"day_count", "is_night"}, "agent": {"motivation"}}
+
+    @property
+    def vfs_evaluation_marks(self) -> dict[str, set[str]] | None:
+        return deepcopy(self._vfs_evaluation_marks)
 
     # Provenance
     experiment_dir: Path | None = None
@@ -396,9 +467,9 @@ class CompiledUniverse:
 
     def resume_family_hashes_for_level(self, level_name: str) -> FamilyHashes:
         """Select the registered resume families, not launch settings."""
-        level = self.get_level(level_name)
+        level = self._level(level_name)
         return {
-            field.key: (level.family_hashes if field.stored_at_level else self.family_hashes)[field.key]
+            field.key: (level.family_hashes if field.stored_at_level else self._family_hashes)[field.key]
             for level_scope in (False, True)
             for field in checkpoint_fields(level_scope)
             if field.role is Role.GATES_RESUME
@@ -419,10 +490,14 @@ class CompiledUniverse:
         level_expressions: dict[str, Expr]
         level_commands: dict[str, tuple[CommandNode, ...]]
         interactions: LevelInteractions
+        # Derived from the effects declaration and its source origins, never encoded directly.
+        execution_limits: ExecutionLimits | None
         spawn_program: ItemsAppearanceConfig | None
         terminal_program: CompiledTerminals
         legality_program: CompiledLegality
         reward_program: CompiledRewards
+        practice_program: PracticeProgram | None
+        candidate_program: CandidateProgram | None
         # Derived from family_values and the variable declarations, never encoded directly.
         settings: LevelConfig
 
@@ -439,6 +514,9 @@ class CompiledUniverse:
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
         measures = LEVEL_MEASURES
+        movement = LEVEL_MOVEMENT
+        practice = LEVEL_PRACTICE
+        candidate = LEVEL_CANDIDATE
 
         @property
         def progress_declaration(self) -> MeasureConfig | None:
@@ -448,6 +526,12 @@ class CompiledUniverse:
             if self.measures is None or name not in self.measures.measures:
                 raise ValueError(f"Missing declared progress measure {name!r}")
             return self.measures.measures[name]
+
+        def measure_identity(self, name: str) -> dict[str, Any]:
+            """The declared measure in plain values, with what each function call stands for."""
+            assert self.measures is not None
+            measure = measure_as_written(self.measures.measures[name], name, self.level_name, self.level_expressions)
+            return measure.model_dump(mode="json")
 
         items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
@@ -483,6 +567,9 @@ class CompiledUniverse:
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
         measures_hash = FamilyHash("measures_hash")
+        movement_hash = FamilyHash("movement_hash")
+        practice_hash = FamilyHash("practice_hash")
+        candidate_hash = FamilyHash("candidate_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
         brain_hash = FamilyHash("brain_hash")
         token_advisories: tuple[str, ...]
@@ -491,18 +578,24 @@ class CompiledUniverse:
         identity_keys: Mapping[str, tuple[IdentityKey, ...]]
 
     def __post_init__(self) -> None:
-        if not self.all_levels:
+        object.__setattr__(self, "source_map", self.source_map.sealed())
+        object.__setattr__(self, "_family_values", deepcopy(self._family_values))
+        object.__setattr__(self, "_family_hashes", self._family_hashes.copy())
+        object.__setattr__(self, "_all_levels", {name: _clone_level(level) for name, level in self._all_levels.items()})
+        object.__setattr__(self, "_effect_expressions", deepcopy(self._effect_expressions))
+        object.__setattr__(self, "_effect_commands", deepcopy(self._effect_commands))
+        object.__setattr__(self, "_compiled_vfs_profiles", deepcopy(self._compiled_vfs_profiles))
+        object.__setattr__(self, "_compiled_effect_catalog", deepcopy(self._compiled_effect_catalog))
+        object.__setattr__(self, "_vfs_history_spec", deepcopy(self._vfs_history_spec))
+        object.__setattr__(self, "_vfs_evaluation_marks", deepcopy(self._vfs_evaluation_marks))
+        if not self._all_levels:
             raise ValueError("all_levels must be a non-empty dict of LevelMetadata")
         self._validate_level_names()
         self._validate_export_stamps()
-        # Expand once per validated run, including on cache load. Parsing raw
-        # counts must not allocate lanes before the learner geometry checks.
-        for level in self.all_levels.values():
-            _ = level.run.identity.world_roster
 
     def _validate_level_names(self) -> None:
         """Keep the embedded level labels consistent before publication or export."""
-        for name, level in self.all_levels.items():
+        for name, level in self._all_levels.items():
             _require_level_name(name, level.level_name)
 
     def _validate_export_stamps(self) -> None:
@@ -515,27 +608,38 @@ class CompiledUniverse:
         for family in scoped_families(False):
             if family.verify_on_export:
                 field = family.hash_field(False)
-                pack_stamps[field] = family.hash(self.family_values[family.key], HashContext({}, {}, None, None), level=False)
-        for name, level in self.all_levels.items():
+                pack_stamps[field] = family.hash(self._family_values[family.key], HashContext({}, {}, None, None, {}), level=False)
+        for name, level in self._all_levels.items():
             expected: FamilyHashes = {}
+            context = HashContext({}, level.level_expressions, name, None, level.reward_program.written_as)
             for family in scoped_families(True):
                 if not family.verify_on_export:
                     continue
                 field = family.hash_field(True)
-                digest = family.hash(level.family_values[family.key], HashContext({}, {}, name, None), level=True)
+                digest = family.hash(level.family_values[family.key], context, level=True)
                 expected[field] = digest
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
                     pack_field = family.hash_field(False)
                     if family.key not in level.replacements and digest != pack_stamps[pack_field]:
                         raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
-            if level.settings.progress_measure != level.authored_settings.progress_measure:
-                raise ValueError(f"Compiled universe level {name!r} progress_measure disagrees with its declaration")
-            bind_progress_measure(level.family_values, expected, name)
+            # Resolution preserves every field except the authored clock link.
+            # Compare that link to its checked period, never to a second stored literal.
+            for setting in AuthoredLevelConfig.model_fields:
+                declared = getattr(level.authored_settings, setting)
+                if isinstance(declared, ClockReference):
+                    world = WORLD_VARIABLES.read(self._family_values)
+                    for variable in world.declarations:
+                        if variable.id == declared.period_of and variable.normalization is not None:
+                            declared = variable.normalization.period
+                            break
+                if getattr(level.settings, setting) != declared:
+                    raise ValueError(f"Compiled universe level {name!r} {setting} disagrees with its declaration")
+            bind_progress_measure(level.family_values, expected, context)
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
-        _require_hashes(self.family_hashes, pack_stamps, prefix="")
+        _require_hashes(self._family_hashes, pack_stamps, prefix="")
 
     def exploration_policy_for_level(self, level_name: str) -> ResolvedExplorationPolicy:
-        level = self.get_level(level_name)
+        level = self._level(level_name)
         progress = level.progress_declaration
         return resolve_exploration_policy(
             level.learner.intrinsic,
@@ -547,16 +651,24 @@ class CompiledUniverse:
 
     @property
     def available_levels(self) -> list[str]:
-        return sorted(self.all_levels.keys())
+        return sorted(self._all_levels)
+
+    def _level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
+        if level_name not in self._all_levels:
+            raise ValueError(f"Level '{level_name}' not found. Available: {list(self._all_levels)}")
+        return self._all_levels[level_name]
 
     def get_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
-        if level_name not in self.all_levels:
-            raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
-        return self.all_levels[level_name]
+        """Bind one independent reader or runtime to this level."""
+        return _clone_level(self._level(level_name))
+
+    def family_hashes_for_level(self, level_name: str) -> FamilyHashes:
+        """Read checkpoint stamps without materialising a level's executable products."""
+        return self._level(level_name).family_hashes.copy()
 
     def group_table(self, level_name: str) -> GroupTable:
         """The stored level table. Deserialization independently rebuilds and verifies it."""
-        return self.get_level(level_name).group_table
+        return self._level(level_name).group_table
 
     def with_run_seed(self, level_name: str, seed: int) -> CompiledUniverse:
         """The launch view of this artifact whose selected level runs on an explicit seed.
@@ -566,7 +678,7 @@ class CompiledUniverse:
         every other family and every other level stay as compiled. The rule that a level's
         evaluation seed differs from its training seed is applied to the selected seed.
         """
-        level = self.get_level(level_name)
+        level = self._level(level_name)
         declared = level.run.identity
         if type(seed) is not int or seed < 0:
             raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
@@ -584,13 +696,13 @@ class CompiledUniverse:
         selected = replace(
             level,
             family_values={**level.family_values, family.key: run},
-            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None), level=True)},
+            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None, {}), level=True)},
         )
-        return replace(self, all_levels={name: selected if name == level_name else other for name, other in self.all_levels.items()})
+        return replace(self, _all_levels={**self._all_levels, level_name: selected})
 
     def level_summary(self, level_name: str) -> LevelSummary:
         """The public shape of one level, derived from its compiled products."""
-        level = self.get_level(level_name)
+        level = self._level(level_name)
         affordances = level.affordance_metadata.affordances
         ticks_per_day = 0
         if self.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal:
@@ -612,20 +724,8 @@ class CompiledUniverse:
         )
 
     def clone(self) -> CompiledUniverse:
-        """Clone the compiled universe."""
-        return CompiledUniverse(
-            metadata=deepcopy(self.metadata),
-            family_values=deepcopy(self.family_values),
-            family_hashes=dict(self.family_hashes),
-            all_levels={name: _clone_level(level) for name, level in self.all_levels.items()},
-            effect_expressions=deepcopy(self.effect_expressions),
-            effect_commands=deepcopy(self.effect_commands),
-            compiled_vfs_profiles=deepcopy(self.compiled_vfs_profiles) if self.compiled_vfs_profiles is not None else None,
-            compiled_effect_catalog=deepcopy(self.compiled_effect_catalog) if self.compiled_effect_catalog is not None else None,
-            vfs_history_spec=deepcopy(self.vfs_history_spec) if self.vfs_history_spec is not None else None,
-            vfs_evaluation_marks=deepcopy(self.vfs_evaluation_marks) if self.vfs_evaluation_marks is not None else None,
-            experiment_dir=self.experiment_dir,
-        )
+        """Publication takes fresh ownership of every mutable input."""
+        return replace(self, metadata=deepcopy(self.metadata))
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to a serialization-friendly dictionary."""
@@ -634,18 +734,19 @@ class CompiledUniverse:
         return {
             "compiled_schema_version": COMPILED_SCHEMA_VERSION,
             "metadata": _dataclass_to_plain(self.metadata),
-            **encode_families(self.family_values, self.family_hashes, frozenset(), level=False),
+            **encode_families(self._family_values, self._family_hashes, frozenset(), level=False),
             "compiled_vfs_profiles": (
-                _serialize_vfs_profiles(self.compiled_vfs_profiles) if self.compiled_vfs_profiles is not None else None
+                _serialize_vfs_profiles(self._compiled_vfs_profiles) if self._compiled_vfs_profiles is not None else None
             ),
             "compiled_effect_catalog": (
-                _serialize_effect_catalog(self.compiled_effect_catalog, self.effect_commands)
-                if self.compiled_effect_catalog is not None
+                _serialize_effect_catalog(self._compiled_effect_catalog, self._effect_commands)
+                if self._compiled_effect_catalog is not None
                 else None
             ),
-            "effect_expressions": {key: encode_expr(expr, root=self.experiment_dir) for key, expr in self.effect_expressions.items()},
-            "vfs_evaluation_marks": (_serialize_evaluation_marks(self.vfs_evaluation_marks)),
+            "effect_expressions": {key: encode_expr(expr, root=self.experiment_dir) for key, expr in self._effect_expressions.items()},
+            "vfs_evaluation_marks": (_serialize_evaluation_marks(self._vfs_evaluation_marks)),
             "experiment_dir": None if self.experiment_dir is None else str(self.experiment_dir),
+            "source_map": self.source_map.to_plain(self.experiment_dir),
             "all_levels": {
                 name: {
                     "level_name": meta.level_name,
@@ -654,6 +755,8 @@ class CompiledUniverse:
                     "terminal_program": meta.terminal_program.to_plain(),
                     "legality_program": meta.legality_program.to_plain(),
                     "reward_program": meta.reward_program.to_plain(),
+                    "practice_program": None if meta.practice_program is None else meta.practice_program.to_plain(),
+                    "candidate_program": None if meta.candidate_program is None else meta.candidate_program.to_plain(),
                     **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
                     "group_table": _dataclass_to_plain(meta._group_table),
                     "token_spec": _serialize_token_spec(meta.token_spec),
@@ -672,7 +775,7 @@ class CompiledUniverse:
                     "binding_degradations": [degradation.to_plain() for degradation in meta.binding_degradations],
                     "identity_keys": _plain_identity_keys(meta.identity_keys),
                 }
-                for name, meta in self.all_levels.items()
+                for name, meta in self._all_levels.items()
             },
         }
 
@@ -689,11 +792,12 @@ class CompiledUniverse:
             validate_stored_commands,
         )
         from townlet.universe.compilers.effects import EffectsCompiler, level_command_prefixes
+        from townlet.universe.compilers.functions import pack_functions, pack_programs
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
         from townlet.universe.error_codes import ErrorCode
-        from townlet.universe.errors import CompilationError, CompilationErrorCollector
+        from townlet.universe.errors import CompilationError, CompilationErrorCollector, refused_writes
 
         _validate_compiled_schema_version(payload, source="dictionary")
         known_fields = compiled_universe_fields()
@@ -705,6 +809,7 @@ class CompiledUniverse:
         stored_metadata = _required_mapping(payload, "metadata")
         _require_exact_keys(stored_metadata, {member.name for member in fields(UniverseMetadata)}, field_name="metadata")
         experiment_dir = _experiment_dir(_required_field(payload, "experiment_dir"))
+        source_map = SourceMap.from_plain(_required_mapping(payload, "source_map"), experiment_dir)
         raw_levels = _required_mapping(payload, "all_levels")
         level_families = {}
         for name in raw_levels:
@@ -723,6 +828,7 @@ class CompiledUniverse:
         clocks = collect_clock_periods(
             variables,
             _required_mapping(payload, "variables")["declarations"],
+            functions=pack_functions(pack_values, source_map, Path(".") if experiment_dir is None else experiment_dir),
             at=lambda pointer: Origin.synthetic(f"variables.{pointer}", pointer),
             errors=clock_errors,
         )
@@ -742,7 +848,7 @@ class CompiledUniverse:
             family_values=pack_values,
             levels=levels,
             experiment_dir=Path(".") if experiment_dir is None else experiment_dir,
-            source_map=SourceMap(),
+            source_map=source_map,
         )
         stratum = declarations.stratum.stratum
         substrates = {name: SubstrateFactory.build(stratum.substrate, level.arena) for name, level in levels.items()}
@@ -763,6 +869,10 @@ class CompiledUniverse:
             root=experiment_dir,
         )
         sources = expression_sources(expression_profiles)
+        try:
+            pack_programs(declarations.function_library, sources)
+        except CompilationError as exc:
+            raise ValueError(f"Compiled universe cache field 'functions' cannot be rebuilt: {exc}") from exc
         items = declarations.items
         time_enabled = stratum.temporal_support == "enabled"
         effects_compiler = EffectsCompiler()
@@ -782,6 +892,18 @@ class CompiledUniverse:
             None if effect_metadata is None else _serialize_effect_catalog(effect_metadata, effect_commands),
             field_name="compiled_effect_catalog",
         )
+        compiled_effect_catalog = effects_compiler.lower_catalog(
+            effect_metadata,
+            effects_compiler.build_symbols(
+                collections=declarations.groups.collections,
+                variables=pack_registry_variables(declarations),
+                compiled_vfs_profiles=compiled_vfs_profiles,
+                expressions=sources,
+                time_enabled=time_enabled,
+            ),
+            effect_expressions,
+            effect_commands,
+        )
         action_compiler = ActionCompiler()
         observation_compiler = ObservationCompiler()
         all_levels: dict[str, CompiledUniverse.LevelMetadata] = {}
@@ -798,7 +920,7 @@ class CompiledUniverse:
                 items,
                 declarations.action_label_overrides,
                 level_name=name,
-                source_map=None,
+                source_map=source_map,
             )
             level_runtime_action_space = action_compiler.build_runtime_action_space(level_action_metadata)
             require_product(
@@ -835,14 +957,25 @@ class CompiledUniverse:
                 {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(name))},
                 field_name=f"{level_field}.level_commands",
             )
-            level_schedule = lower_transition_schedule(
-                runtime_action_space=level_runtime_action_space,
-                level=level,
-                level_name=name,
-                vfs_variables=vfs_variables,
-                expression_profiles=expression_profiles,
-                checked=level_expressions,
-            )
+            try:
+                movement = compile_movement(
+                    declarations, level, tuple(action.name for action in level_runtime_action_space.actions), sources
+                )
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.movement' cannot be rebuilt: {exc}") from exc
+            try:
+                level_schedule = lower_transition_schedule(
+                    runtime_action_space=level_runtime_action_space,
+                    level=level,
+                    level_name=name,
+                    vfs_variables=vfs_variables,
+                    expression_profiles=expression_profiles,
+                    checked=level_expressions,
+                    movement=movement,
+                )
+            except VTCWriteRefusalError as exc:
+                refusal = refused_writes(exc, source_map)
+                raise ValueError(f"Compiled universe cache field '{level_field}' declares a refused write: {refusal}") from exc
             # The resolved hash cannot distinguish deliberate ordering from a
             # declaration that only happens to derive those same priorities.
             refusals = write_order_refusals(level_schedule, rule_sources=effective_rule_sources(level.rules))
@@ -854,15 +987,24 @@ class CompiledUniverse:
                 )
             terminal_program = lower_terminals(level, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
-            legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
+            legality_program = lower_legality(
+                level, level_runtime_action_space, level_expressions, source_map=source_map, substrate=substrate
+            )
             require_product(meta["legality_program"], legality_program.to_plain(), field_name=f"{level_field}.legality_program")
             try:
-                reward_program = lower_rewards(declarations, name, terminal_program, source_map=None)
+                reward_program = lower_rewards(declarations, name, terminal_program, source_map=source_map)
             except CompilationError as exc:
                 raise ValueError(f"Compiled universe cache field '{level_field}.reward_program' cannot be rebuilt: {exc}") from exc
             require_product(meta["reward_program"], reward_program.to_plain(), field_name=f"{level_field}.reward_program")
+            try:
+                practice_program = lower_practice(level, level_expressions, declarations.variables)
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.practice_program' cannot be rebuilt: {exc}") from exc
+            candidate_program = lower_candidate(level, level_expressions)
+            for product, program in (("practice_program", practice_program), ("candidate_program", candidate_program)):
+                require_product(meta[product], None if program is None else program.to_plain(), field_name=f"{level_field}.{product}")
             appearance = level.items_appearance
-            context = HashContext(checked.sites, checked.levels[name], name, level_schedule.transition_rule_program)
+            context = HashContext(checked.sites, checked.levels[name], name, level_schedule, reward_program.written_as)
             hashes = level_hashes(values, context)
             for family in scoped_families(True):
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL and family.key not in replacements:
@@ -887,11 +1029,12 @@ class CompiledUniverse:
                     effect_metadata,
                     vfs_variables,
                     declarations.brain_for_level(level),
+                    arena=level.arena,
                     traits=declared_traits(declarations.variables, declarations.effects, level.affordances, declarations.groups),
                     enabled_affordances=level.settings.enabled_affordances,
                     partial_vision=level.settings.active_vision == "partial",
                     level_name=name,
-                    source_map=None,
+                    source_map=source_map,
                 )
             except CompilationError as exc:
                 raise ValueError(f"Compiled universe cache field '{level_field}.token_spec' cannot be rebuilt: {exc}") from exc
@@ -914,6 +1057,7 @@ class CompiledUniverse:
                 replacements=replacements,
                 level_expressions=level_expressions,
                 level_commands=level_commands,
+                execution_limits=checked.execution_limits,
                 interactions=effects_compiler.lower_interactions(
                     name,
                     level.affordances.affordances,
@@ -926,18 +1070,21 @@ class CompiledUniverse:
                         expressions=sources,
                         time_enabled=time_enabled,
                     ),
-                    source_map=None,
+                    source_map=source_map,
                     checked=level_expressions,
                     commands=level_commands,
+                    catalog=compiled_effect_catalog,
                 ),
                 terminal_program=terminal_program,
                 legality_program=legality_program,
                 reward_program=reward_program,
+                practice_program=practice_program,
+                candidate_program=candidate_program,
                 spawn_program=(
                     None
                     if appearance is None
                     else compile_item_spawn_conditions(
-                        appearance, checked=level_expressions, expressions=sources, source_map=None, level_name=name
+                        appearance, checked=level_expressions, expressions=sources, source_map=source_map, level_name=name
                     )
                 ),
                 _group_table=group_table,
@@ -969,38 +1116,37 @@ class CompiledUniverse:
         for field, value in universe_summary.items():
             field_name = f"metadata.{field}"
             require_product(_required_field(stored_metadata, field_name), _dataclass_to_plain(value), field_name=field_name)
+        # A detached load cannot verify local freshness, but it can reject malformed
+        # provenance before a cache lookup compares a timestamp or displays a path.
+        for field in stored_metadata.keys() - universe_summary.keys():
+            value = stored_metadata[field]
+            if field == "config_mtime":
+                if type(value) is not float or not isfinite(value):
+                    raise ValueError("Compiled metadata.config_mtime requires a finite timestamp. Recompile the config pack.")
+            elif not isinstance(value, str) or not value:
+                raise ValueError(f"Compiled metadata.{field} requires a nonempty string. Recompile the config pack.")
         metadata = UniverseMetadata(**{**stored_metadata, **universe_summary})
-        computed_pack_hashes = pack_hashes(pack_values, HashContext(checked.sites, checked.pack_operands, None, None))
+        computed_pack_hashes = pack_hashes(pack_values, HashContext(checked.sites, checked.pack_operands, None, None, {}))
         _require_hashes(stored_pack_hashes, computed_pack_hashes, prefix="")
         compiled = CompiledUniverse(
             metadata=metadata,
-            family_values=pack_values,
-            family_hashes=computed_pack_hashes,
-            compiled_vfs_profiles=compiled_vfs_profiles,
-            compiled_effect_catalog=effect_metadata,
-            effect_expressions=effect_expressions,
-            effect_commands=effect_commands,
-            vfs_history_spec=history_spec,
-            vfs_evaluation_marks=evaluation_marks,
+            source_map=source_map,
+            _family_values=pack_values,
+            _family_hashes=computed_pack_hashes,
+            _compiled_vfs_profiles=compiled_vfs_profiles,
+            _effect_expressions=effect_expressions,
+            _effect_commands=effect_commands,
+            _vfs_history_spec=history_spec,
+            _vfs_evaluation_marks=evaluation_marks,
             experiment_dir=experiment_dir,
-            all_levels=all_levels,
+            _all_levels=all_levels,
+            _compiled_effect_catalog=compiled_effect_catalog,
         )
         _validate_compiled_product_hashes(compiled)
-        return replace(
-            compiled,
-            compiled_effect_catalog=effects_compiler.lower_catalog(
-                effect_metadata,
-                effects_compiler.build_symbols(
-                    collections=declarations.groups.collections,
-                    variables=pack_registry_variables(declarations),
-                    compiled_vfs_profiles=compiled_vfs_profiles,
-                    expressions=sources,
-                    time_enabled=time_enabled,
-                ),
-                effect_expressions,
-                effect_commands,
-            ),
-        )
+        _require_declaration_origins(source_map, payload, None)
+        for name, level_payload in raw_levels.items():
+            _require_declaration_origins(source_map, level_payload, name)
+        return compiled
 
     def save_to_cache(self, path: Path) -> None:
         """Serialize compiled universe to MessagePack file."""
@@ -1026,6 +1172,25 @@ class CompiledUniverse:
         return cls.from_dict(payload)
 
 
+class _LevelViews(Mapping[str, CompiledUniverse.LevelMetadata]):
+    """Expose names and lookups without eagerly copying sibling levels."""
+
+    def __init__(self, levels: Mapping[str, CompiledUniverse.LevelMetadata]) -> None:
+        self._levels = levels
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._levels)
+
+    def __len__(self) -> int:
+        return len(self._levels)
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._levels
+
+    def __getitem__(self, name: str) -> CompiledUniverse.LevelMetadata:
+        return _clone_level(self._levels[name])
+
+
 def _clone_level(level: CompiledUniverse.LevelMetadata) -> CompiledUniverse.LevelMetadata:
     """Deep-copy one level; the two action products go through their own plain round trip.
 
@@ -1033,10 +1198,11 @@ def _clone_level(level: CompiledUniverse.LevelMetadata) -> CompiledUniverse.Leve
     `copy.deepcopy` cannot pickle. The artifact serializers already know how to take
     them apart and rebuild them, so a clone uses that path instead of sharing them.
     """
+    memo: dict[int, Any] = {}
     return replace(
         level,
         **{
-            field.name: deepcopy(getattr(level, field.name))
+            field.name: deepcopy(getattr(level, field.name), memo)
             for field in fields(level)
             if field.name not in {"action_metadata", "runtime_action_space"}
         },
@@ -1094,13 +1260,36 @@ def _required_mapping(payload: Mapping[str, Any], field_name: str) -> Mapping[st
     return value
 
 
+def _require_declaration_origins(sources: SourceMap, payload: Mapping[str, Any], level: str | None) -> None:
+    for family in scoped_families(level is not None):
+        body = payload[family.field(level is not None)]
+        if body is None:
+            continue
+        if family.dto_wrapper:
+            body = body[family.key]
+        if family.key == LEVEL_ARENA.key:
+            # Lowered grids can replace an authored map or zone box with
+            # generated cells. Only the wrapper is guaranteed to survive.
+            body = {}
+        if level is None:
+            sources.require_declaration(family.key, body)
+        else:
+            sources.require_declaration(f"levels/{level}/{family.key}", body)
+
+
 def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str) -> None:
     schema_version = _required_field(payload, "compiled_schema_version")
     if schema_version != COMPILED_SCHEMA_VERSION:
         raise ValueError(
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
-            "The 0.2.1 migration changes level.yaml, Q head settings and structure and item tokens. "
+            f"Expression semantics are now {EXPRESSION_SEMANTICS_VERSION!r}: each `parallel` branch reads the values its group "
+            "was entered with, not an earlier sibling's writes, and an effect hook reads `elapsed_ticks` and `duration_remaining` "
+            "as exact ints, and `agent_id` is a reference and not a number. "
+            f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
+            "and one random replacement tries one position. "
+            "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
+            "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."
         )
 
@@ -1129,6 +1318,8 @@ def _require_exact_keys(payload: Mapping[str, Any], expected: set[str], *, field
 def _experiment_dir(raw: str | None) -> Path | None:
     if raw is None:
         return None
+    if not isinstance(raw, str) or not raw or "\x00" in raw:
+        raise ValueError("Invalid compiled experiment_dir. Recompile the config pack.")
     return Path(raw)
 
 
@@ -1163,10 +1354,10 @@ def _verify_token_spec(level_name: str, stored: TokenSpec, rebuilt: TokenSpec) -
 
 
 def _validate_compiled_product_hashes(compiled: CompiledUniverse) -> None:
-    profiles = compiled.compiled_vfs_profiles
+    profiles = compiled._compiled_vfs_profiles
     assert profiles is not None and profiles.item_profiles is not None
     expression_hash = compute_expression_schema_hash(global_profile=profiles.global_profile, agent_profile=profiles.agent_profile)
-    for level_name, level in compiled.all_levels.items():
+    for level_name, level in compiled._all_levels.items():
         if level.substrate.position_dim != compiled.metadata.position_dim:
             raise _token_coherence_error(
                 level_name,
@@ -1232,7 +1423,7 @@ def _runtime_action_space_from_plain(payload: Mapping[str, Any], field_name: str
 def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
     """Serialize a TokenSpec to a msgpack-safe dict.
 
-    `payload_features` are serialized even though they are engine constants: the artifact
+    `payload_features` are serialized with their derived coordinate widths: the artifact
     is self-describing (token-obs spec §2), and `TokenTypeSchema.__post_init__` compares
     them against the running engine's schema on load — a cache whose payload schema
     disagrees with the engine refuses loudly instead of deserializing a lie.
@@ -1282,8 +1473,8 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
     position_rank = payload["position_rank"]
     if isinstance(position_rank, bool) or not isinstance(position_rank, int):
         raise ValueError(f"Compiled universe cache token_spec.position_rank must be an integer, got {position_rank!r}")
-    if not 0 <= position_rank <= MAX_POSITION_RANK:
-        raise ValueError(f"Compiled universe cache token_spec.position_rank must be within [0, {MAX_POSITION_RANK}], got {position_rank}")
+    if position_rank < 0:
+        raise ValueError(f"Compiled universe cache token_spec.position_rank must be nonnegative, got {position_rank}")
     transport_version = payload["transport_version"]
     if transport_version != TOKEN_TRANSPORT_VERSION:
         raise ValueError(
@@ -1447,6 +1638,7 @@ def _serialize_effect_catalog(catalog: EffectCatalog, commands: Mapping[str, tup
                 "duration": effect.duration,
                 "reapply_policy": effect.reapply_policy,
                 "observable": effect.observable,
+                "subject_disclosure": effect.subject_disclosure,
                 **{hook: encode_commands(commands[effect_key(position, hook)]) for hook in EFFECT_HOOKS},
             }
             for position, (effect_id, effect) in enumerate(catalog.effects.items())

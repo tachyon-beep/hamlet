@@ -1,69 +1,52 @@
 # Variable & Feature System (VFS): the state, observation and transition ABI
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
+**Recovery implementation `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+· [Field reference](../config-schemas/variables.md) · [Release scope](../../README.md)
 
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
-notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current. **A44 update, 19 December 2026.** Sections 3, 5 and 7–9 describe
-declaration schema 5. Historical source locations refer to the revisions named above.
+VFS supplies the common language for definitions, the typed state of
+the world, the observation contract and the transition schedule. This
+chapter distinguishes the current one-agent implementation from accepted
+extensions and open choices. Historical file and line references at
+`07b865072` and `00f971ec` describe earlier designs.
 
-**Audience:** engineers working on the engine, the compiler or the brain; designers who want
-to know what a declared variable *is* once it is compiled.
-
-**How to read this document.** It is the design of the VFS ABI. The authoring contracts
-(every field, every refusal) live in the config-schema pages and are not repeated here:
-[groups](../config-schemas/groups.md), [variables](../config-schemas/variables.md),
-[expressions](../config-schemas/expressions.md),
-[rules](../config-schemas/rules.md), [terminals](../config-schemas/terminals.md). The README is
-the status authority for what ships; this document says what is built and what is designed,
-and marks the difference. Sections marked *(target, not built)* are design.
-The dated notes distinguish the historical implementations from A44.
-
-Related documents: [UAC](UAC.md) (the world-rules surface that compiles down to VFS),
-[COMPILER](COMPILER.md), [STRATA](STRATA.md) (position and space, which are not VFS state),
-[BAC](BAC.md) (the brain that reads VFS observations), [AGENTS](AGENTS.md) (the agent model,
-instancing and brain binding), [EXPERIMENTS](EXPERIMENTS.md) (measures, "done", group
-reductions, comparison), [RUNTIME](RUNTIME.md) (the environment, effects, items and custody
-around the store).
-
----
+The current formats are declaration contract 8.0.0, compiled artifact 1.105,
+token 2.2 and native checkpoint 42. Contract 7.0.0 added the declared
+[execution limits](../config-schemas/effects.md#execution-limits) and 8.0.0 the
+[functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md)
+declarations. The [earlier changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+still hold. In particular, named formulas now read their
+[consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
+The semantics change affects `vfs_hash` and resume identity.
 
 ## 0. What VFS is
 
-VFS is the typed store that every world mechanic reads and writes, the contract that says who
-may read and write each value, the compiled observation built from it, and the compiled
-transition schedule (the **VFS Transition Compiler**, VTC) that changes it each tick.
+[UAC](UAC.md) defines world rules and named facts. [Strata](STRATA.md)
+owns space and movement. The [compiler](COMPILER.md) builds the typed
+registry, item bindings, transition programs and observation layout.
+[Runtime](RUNTIME.md) executes these products. The VFS Transition
+Compiler (VTC) owns the phase schedule (§6). [BAC](BAC.md) consumes
+permitted observations and legal choices and binds its reward function.
 
-```text
-UAC declarations (groups, variables, actions, affordances, rules, terminals, drive)
-        │  compiled by the universe compiler
-        ▼
-VFS  ── one variable store, with scopes, bounds, lifetimes and an access policy per variable
-     ── the observation ABI: a TokenSpec built from what is exposed
-     ── the transition schedule (VTC): phase-ordered, typed, hashed writes
-        │
-        ▼
-BAC  ── a brain reads the tokens and chooses an action; the learner trains on rewards
-```
+**Shared language, separate inputs.** The [design principle](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+extends VFS definitions to learning, reporting and visualisation. A
+function can use only inputs supplied at its evaluation point. Giving
+a learner access to a training statistic gives no such input to a
+worker. [Measures](EXPERIMENTS.md#3-measures) can aggregate across
+worlds. A simulation rule cannot.
 
-In one sentence: **VFS says what exists, who can see it, who can change it, how it reaches a
-brain, and how declared rules change it over time, all as compiled, hashed data.**
+**Objects, time and progress are VFS state.** Use global, participant
+or object scope according to who owns each fact. Time of day, opening
+windows, interaction progress, eligibility to spawn and expiry all fall
+within [authored definitions](PRIMITIVES.md#which-settings-belong-in-vfs).
+The compiler can specialise their execution. A dedicated runtime path
+today does not settle what authors should be able to express. See the
+[history of time in VFS](CHANGES.md#time-in-vfs).
 
-Two things follow from John's framing of the kit:
-
-- **VFS has no built-in notion of survival.** A meter is only a bounded variable (#119), and
-  how an episode ends is only a declared terminal. By design, a world of one variable called
-  `zyjkl` on an aspatial stratum is as legitimate a VFS world as Hamlet's eight needs: an
-  experiment is "what are you measuring and what are you calling done", and VFS supplies the
-  first half's raw material. (Whether that world compiles today, given the families a pack
-  must still declare, is checked in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md); this
-  pass did not compile it.)
-- **An agent is an instance of a named group of variables.** In A44 every world has
-  exactly one agent. The group declares capacity 1. §9 explains how the same declaration
-  mechanism gives items and affordances their state. [AGENTS](AGENTS.md) covers the
-  proposed extension to several agents and brain bindings.
+**Survival and calendars are author choices.** A meter is a bounded variable.
+An author can declare a stop, set a time limit or record a fact without
+stopping play. An author can also compose time of day and dates from
+ordinary [VFS definitions](PRIMITIVES.md#clocks-and-dates). The current
+window and display code still has specialised dependencies (§7).
 
 The high-school example ("just declare an agent, health, money, tiredness and then give them a
 job and a bed") is, in VFS terms, three bounded `agent` variables. The job and the bed are
@@ -102,35 +85,19 @@ with an agent, three item groups and an affordance.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
-| One variable store: every global, agent and affordance variable in one `VariableRegistry`, item state in its arena | Built | #114; `vfs/registry.py:165-254` |
-| Meters are bounded `agent` variables; depletion, recovery and cascades are authored `rules`, a lethal bound an authored terminal | Built (#121, 12 Dec): the `bars` family and the `meter` token are deleted (§3.2, §5.3) | At 00f971ec: no `bars` entry in `FAMILIES` (`universe/families.py:394-523`); `configs/default_curriculum/rules.yaml`, `terminals.yaml` |
-| Scopes `global`, `agent`, `item`, `affordance` | Built | `vfs/schema.py:48-59` |
-| Several agents in one world (scopes or storage that relate two agents) | Target (not built): S1 | `vfs/registry.py:188` (`self.num_worlds = num_agents`); README "Several agents in one world: Intended" |
-| Named agent, item and affordance groups with fixed capacity | Built in A44 | §9, `universe/dto/group_table.py` |
-| Static access control, actors `engine` and `agent` | Built | `vfs/access_policy.py:6-31`; `vfs/registry.py:1078-1110` |
-| Richer actors (other agents, roles, brains) | Target (not built) | §11 |
-| `readable_by: [agent]` on an unexposed variable | Built but has no reader | the only `reader="agent"` call sites are token publishers (`environment/token_publishers.py:861, 1029, 1197, 1226`), which bind exposed variables only |
-| `writable_by` binding engine dynamics | Built (q24) at 00f971ec: the cost paths that wrote around it were removed with costs (#121, §4.3) | checked for authored writes at compile (`universe/validation/static_access.py:120-126` at 00f971ec) and for VTC commits at run time (`environment/vectorized_env.py:1813-1823` at 00f971ec); only `engine` can be a writer until q66 |
-| Exposure to the agent as `variable_element` tokens | Built | `universe/dto/token_spec.py`; `environment/token_publishers.py` |
-| Exposure per experiment, not per level (q29) | Built | `variables` is a pack-only family (`universe/families.py:360-367`); levels vary presence, not exposure (§4.4) |
-| Normalisation `minmax`, `log_scaled` (both with `clip: true`), `cyclical_sin_cos`, `binary` | Built | `universe/dto/token_spec.py:974-1033` |
-| Normalisation `none`, `zscore`, `one_hot`, `rank_scaled`, `masked_value` | Parses but inert (can never compile) | normalisation exists only at exposure (`config/variables_config.py:126-127`), and exposure refuses these five (`token_spec.py:999-1031`) |
-| Expression variables (derived state), mark-and-sweep evaluation, history operators, counter-based draws | Built | `vfs/profiles.py`, `vfs/evaluator.py`, `vfs/history.py`, `vfs/random_draws.py` |
-| Expression type and shape checking, domain errors | Built | `world/expression/type_checker.py`, `world/expression/domain.py`; #91 |
-| Filtered reductions (`*_over`, q27) | Built for one agent per world. Group arguments remain pending. | [Expressions](../config-schemas/expressions.md), §10 |
-| Held-item counts, with an optional group filter | Built in A44 | §7, `world/expression/functions.py` |
-| `time_in_window` on a day of any length | Built with the level's active `day_length` (q32) | `world/expression/functions.py` |
-| Gradient noise | `perlin_noise` is the sole name | `world/expression/functions.py` |
-| Transition phase graph, eleven named phases | Built | `vfs/transition_graph.py:25-39`; #91 |
-| Action writes, occupancy claims, interaction progress, transition `rules`, bounds clamps | Built (the generated meter programs went with `bars`, #121) | At 00f971ec: `vfs/transition_schedule.py:37-45`; `vfs/vtc.py` |
-| `rules` in a shipped pack | Built (#121): the survival worlds author their meters' dynamics as rules | At 00f971ec: `configs/default_curriculum/rules.yaml` and others |
-| Compile-time write type and shape checks | Built | `vfs/vtc.py:564-627` (`_write_shape_refusal`, `_element_payload_refusal`); code `VTC-WRITE-TYPE` |
-| Compositions `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `priority_write`, `claim_if_free`, `capacity_claim` | Built | `vfs/vtc.py:630-655` |
-| `clamp` and `last_write_wins` as compositions | Removed in 0.2.1 | Use `overwrite`. Declare write bounds separately in `clamp`. |
-| `telemetry_label` on writes | Used for diagnostics | A null rule-write label resolves to `rule_id:variable_id`. Labels do not affect resume identity. |
-| `NotImplementedError` branches in generated programs | Unreachable | `vfs/vtc.py:1440, 1507, 1509, 1607, 1609`; their compilers fix the composition and condition (`vfs/vtc.py:2940, 3053-3055, 3150-3152`) |
-| Identity hashes (`variable_schema_hash` ... `vfs_hash`) and the checkpoint identity gate | Built | `vfs/schema_hashes.py:19-66`; `universe/compiler.py:566-573`; `training/checkpoint_utils.py:598-632` |
-| Variables created at run time | Target (not built) | README; the registry's dynamic mode was deleted |
+| Global, agent and affordance columns in the registry, item state in the arena | Built | [Variables](../config-schemas/variables.md), §3 |
+| Groups with fixed capacity, typed members and collections | Built | [Groups](../config-schemas/groups.md), §9 |
+| One agent per world with static engine and agent permissions | Built | [Access policy](../../src/townlet/vfs/access_policy.py), §4 |
+| Several agents per world and observer-relative access | Accepted, pending | [Agent model](AGENTS.md), §11 |
+| Seven token types, normalisation, identity checks and binding reports | Built | [Brain inputs](../config-schemas/brain.md), §5 |
+| Exposure per experiment, presence per observation | Built | q29, §4.4 |
+| Phase writes, progress, rules, bounds and single-holder claims | Built | [Transition schedule](../../src/townlet/vfs/transition_schedule.py), §6 |
+| Several places on one offer | Built from source-bound typed members and authored selection. One agent per world. | [Occupancy claims](#64-occupancy-claims) |
+| Pure formulas, saved readings, history and reproducible sampling | Built | [Expression language](../config-schemas/expressions.md), §§3.5 and 7 |
+| In-world filtered reductions | Built for one agent | Group argument and general collection reductions pending, §10 |
+| Identity and exact resume | Built | [Schema hashes](../../src/townlet/vfs/schema_hashes.py), §8 |
+| Typed constants across families, general initialisers and captured payloads | Target | [Experiment values](#experiment-values) and [compiler](COMPILER.md#constants-and-level-overrides) |
+| Sparse relationships, reusable contention outcomes and editable constant sets | Representation open | §§6.4, 7 and 9.3 |
 
 ---
 
@@ -138,22 +105,98 @@ with an agent, three item groups and an affordance.
 
 1. **Physics are data; values are data.** The engine enforces rules; declarations state them.
    Rewards and endings are declared (drive terms, terminals), not engine code.
-2. **No hidden defaults.** Every declaration field is required and written out, `null`
-   included. Where the code still carries a default, it is a gap to close (§4.1, §12).
+2. **No hidden defaults.** Authors declare behavioural choices, including
+   meaningful nulls. Derived values and optional descriptions follow the
+   [declaration contract](../config-schemas/declarations.md).
 3. **State is typed.** The declaration supplies type, shape, lifetime, bounds,
-   initial value and access policy. Its location determines scope. The compiler
-   proves the type and row shape of every expression and write.
+   initial value and access policy. Its location determines scope. Check
+   types and row shapes before execution wherever declarations suffice.
+   Some [command checks](UAC.md#43-expressions) still run at execution.
+   Proving the expression's shape alone can miss a storage constraint (§6.4).
 4. **Visibility is modelled.** Read access and exposure say what an observer may know, not only
    what code may touch. Today the only observers are the engine and "the agent" (§4, §11).
 5. **The observation layout is an ABI.** It is compiled, hashed and checked at resume, never
    hand-counted. Do not copy a dimension into a document: read `token_spec.total_dims`,
    `token_spec.census` and `token_spec.row_layout()` from the compiled level.
 6. **Transitions are compiled and hashed.** The transition schedule is part of run identity.
-7. **No engine notion of survival, position or HP in VFS.** A meter is a bounded variable;
-   death is a terminal someone declared; position is stratum state ([STRATA](STRATA.md)), not a
-   registry variable.
+7. **One authority for each fact.** A meter is a bounded variable. An author
+   can declare death as a terminal. [Strata](STRATA.md) supplies position
+   to permitted VFS queries and resolves movement. Storing another writable
+   position would create two authorities for the same fact.
 8. **No user Python.** Everything a designer can express, including anything advanced, is a
    declared primitive "in the box". The expression language is closed (§7).
+
+### Experiment values
+
+**Target · [21 December decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+Every experiment state value must be expressible in VFS. Start with the
+author’s change. Can the author give one worker night hours, change how
+fatigue builds during those hours and pay for a completed shift without
+changing Python? Follow each value all the way to the operation that uses
+it. A literal-only operand, an unavailable subject or an expensive scan
+can defeat an otherwise adequate expression language.
+
+| When a value is needed | What the author defines | What compilation and execution must preserve |
+| --- | --- | --- |
+| Before allocation | A typed constant, such as the number of cells per room | Resolve it in the [effective scope](COMPILER.md#constants-and-level-overrides). Validate each use. A constant needs no mutable per-world storage. |
+| Creation, reset or spawn | An initial balance derived from a grant, or a tool’s initial condition | Bind the new instance, order dependencies and sample once per declared lifetime. Resume restores the existing value and draw position. |
+| Decision or transition phase | A predicate, amount or computed member such as current fatigue cost | Check owner, reader, inputs and snapshot. Simultaneous writes see phase entry. Ordered commands can see earlier commits. |
+| An event and its later consequence | A quoted wage captured on acceptance or a price read on delivery | Preserve the selected instant, instance identity, due time, cancellation and outcome. A reused slot cannot inherit someone else’s payment. |
+| No participant is present | Whether the world stops, advances queued work or admits a new actor under [declared conditions](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves) | Run world rules without fabricating an actor, a decision or an action draw. |
+| Lesson change or learning update | Replay eligibility, permitted successor choices, contributions to a shared update and their weights | Check access to retained facts and the objective's authority. Preserve the source task, payment and draws. Keep one updater per live parameter set initially. |
+| Replacement | Which model and learning state each successor inherits | Resolve each source, component and recipient. Reject incompatible state or an unauthorised transfer. |
+| Measurement, learning or presentation | An overtime count, teaching weight or viewer reading | Bind only the permitted evidence and population at that instant. A cross-world report never becomes an input to a worker. |
+
+These [authoring decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+apply to behaviour as well as values. Bind typed facts at the point of
+use. For instance a learner can compare an example's collection task
+with the active task. The comparison needs no new field in an actor's
+observation. A compiler may specialise that predicate once, provided
+the next sample still reflects the right task and permissions.
+
+The compiler should identify which part is missing. If a rule needs
+an existing count at a new point, supply a checked live read there.
+If no general operation can compute or apply the value efficiently,
+investigate a [primitive gap](PRIMITIVES.md#2-what-a-primitive-is).
+Optimise the expanded program before adding a primitive for cost alone.
+The author must be able to replace a library with its ordinary declarations.
+For each [consumer](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+show which forms it accepts today, how it handles failure, what changes
+its identity and which costs recur on each use.
+
+#### One clock and two workers
+
+This example uses mathematical notation to describe an experiment.
+One turn is an hour. The world starts at midnight, with a positive integer
+period `P = 24`. Define the hour as `tick % P`. Complete days are the
+integer quotient of `tick` by `P`. An exact day counter can instead advance
+once at rollover. Ordinary [division](../../src/townlet/world/expression/types.py)
+produces a float. Reduce the phase before computing a sine/cosine reading.
+Clock arithmetic works even when the author hides every time reading.
+
+Give each worker a start in `[0, P)` and length in `[0, P]`. In this
+example the worker is on shift when
+`((hour - start + P) % P) < length`. A zero length gives no shift.
+Length `P` covers the whole day.
+
+| Tick | Day and hour | Start 08, length 8 | Start 22, length 8 |
+| --- | --- | --- | --- |
+| 15 | Day 0 at 15:00 | On | Off |
+| 16 | Day 0 at 16:00 | Off | Off |
+| 24 | Day 1 at 00:00 | Off | On |
+| 30 | Day 1 at 06:00 | Off | Off |
+
+The author can use that predicate for eligibility, fatigue or a premium.
+An accepted job can keep its quoted wage even if the rate changes.
+Completion can update XP, trigger a brain-specific reward and increment a
+report independently. The same window works for maintenance on a machine.
+No calendar, payroll or machine mode belongs in the engine.
+
+**Current boundary.** The author can already use tick arithmetic and
+agent state for a single schedule. S1 still limits a world to one worker.
+Separate worlds cannot stand in for a [second worker in the same world](AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
+The example also requires general constant binding and broader object
+members for the machine case. See the [OpenSpec walkthrough](../../openspec/recovery/vfs-review.md#one-clock-many-schedules).
 
 ---
 
@@ -172,10 +215,10 @@ supported initialiser. Only exposed variables carry `semantic_type` and `normali
 | Field | What it decides |
 | --- | --- |
 | Location in the pack | The scope the compiler supplies to `VariableDeclaration` (§3.3) |
-| `type` | `scalar` (float32), `bool`, fixed or N-wide int/float vectors, references (`agent_ref`, `item_ref`, `affordance_ref`, `effect_ref`), tensors (`vfs/schema.py:449-466`) |
+| `type` | `scalar` (float32), `int` (signed 64-bit), `bool`, vectors, tensors and typed references, subject to [scope restrictions](../config-schemas/variables.md) |
 | `lifetime` | `tick` (reset before each step), `episode` (reset with the environment), `persistent` (carried across resets and saved in checkpoints) |
-| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and clock detector read this field. |
-| `bounds` | `[low, high]` on a stored numeric scalar of any scope, or `null`; the engine clamps a bounded variable after every write that fires and at `clamp_and_validate` |
+| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and current level clock binding read this field (§7). |
+| `bounds` | `[low, high]` on a stored float scalar or `null`. Phase writes compose before the variable bounds apply (§6.3). |
 | `readable_by`, `writable_by`, `exposed_to` | the access policy (§4) |
 | `normalization` | how an exposed value is scaled into its token (§5.2) |
 | `expression` | `null` for stored state, otherwise an expression recomputed each instant (§3.5) |
@@ -187,36 +230,15 @@ the schema and refuses resume.
 
 ### 3.2 Meters are bounded variables
 
-At 07b865072 a meter was a stored, bounded, exposed `agent` scalar declared in `variables`. A level's
-`bars` named it by id and added its per-tick rates, cascades and lethal flags (#119,
-`config/bars_v2_config.py:225-275`). It is read and written by its bare id like any other
-variable. A lethal flag lowers to a failure terminal ([terminals](../config-schemas/terminals.md)).
-Nothing in VFS treats a meter as "health" or "survival": the name is the designer's.
-
-Two meter-era assumptions remained at that revision (§4.3 and §12).
-
-- **Costs can name only meters.** An affordance's `costs` is checked against the level's
-  meters (`universe/validation/semantics.py:840-843`), and movement costs come from each
-  meter's `depletion.move`. A bounded non-meter variable cannot be a cost.
-- **Cascade and modulation thresholds are read as raw values but capped at 1.0.** The DTOs
-  take `threshold` in `[0, 1]` (`config/bars_v2_config.py:131`,
-  `config/affordances_v2_config.py:216`), and the generated cascade compares the source's raw
-  value against it (`vfs/vtc.py:2908`). For a meter bounded wider than `[0, 1]` (the shipped
-  `money` is `[0, 999999]`) a cascade could fire only below 1.0. No pack does this yet; the
-  defect is latent *(inferred, not run)*.
-
-*Landed since (#121, 12 Dec; 00f971ec):* the `bars` family is deleted, and both assumptions with
-it. A meter is a bounded `agent` variable read and written by its bare id, and nothing else:
-depletion, recovery and cascades are authored transition rules (§6.5), and a lethal bound is an
-authored failure terminal (for example `energy_lethal_min`, `when: energy <= 0.0`, in
-`configs/default_curriculum/terminals.yaml`). A rule's condition compares raw values, so a
-threshold on any bounded variable works (q26). Affordance `costs`, `costs_per_tick` and
-`opening_hours` are refused with the authored replacement named: a price is a `requires`
-conjunct plus a leading command on any variable (`config/affordances_v2_config.py:35-39`), and a
-modulation is a `let` in a command list that scales an interaction's benefit, never its cost
-(`affordances_v2_config.py:173-181`). The `presentation` family names the viewer's critical cue
-(`critical_below`/`critical_above`, `config/presentation_config.py:14`); the viewer no longer
-infers it from a meter.
+A meter is a bounded member of the agent group, read by its bare id.
+The [demonstration pack](../../configs/default_curriculum/rules.yaml)
+uses transition rules for depletion, recovery and cascades (§6.5).
+A lethal threshold is an authored [stop](../config-schemas/terminals.md).
+A raw comparison with 2 and a comparison of `fraction(x)` with 0.2
+coincide on [0, 10] and differ on [0, 20]. The author chooses which
+meaning to preserve. Any bounded variable can carry a cost (q26).
+A meter can stay hidden (q28). A [viewer cue](../config-schemas/presentation.md)
+is an independent declaration. The former `bars` family is refused.
 
 ### 3.3 Scopes and the S1 world axis
 
@@ -227,34 +249,45 @@ infers it from a meter.
 | `affordance` | affordance, in each world | `[num_worlds, affordance_count, *payload]` |
 | `item` | item instance, by profile | the item arena, `[num_worlds * items_per_world, max_profile_vars]` (`item_vfs`) |
 
-**The batch is N independent single-agent worlds** (owner ruling S1, 2026-10-25, recorded in
-the remediation STATUS §3, which #125 deleted; at 00f971ec the rule is
-`CONTRIBUTING.md:120-123`). The registry bakes it in: `num_worlds = num_agents`
-(`vfs/registry.py:188`), and world `i` is agent `i`'s. Every reader and writer addresses its own world's row; episode resets
-are batch-wide; the engine `tick` is written into every row in lockstep. There is no scope that
-relates two agents, because no two agents share a world. `pair`, `message`, `zone`, `group` and
-`agent_private` were deleted; a declaration naming one fails at parse.
+**S1 has one agent per independent world.** Agent and world row numbers
+coincide. Episode resets are batched. The engine advances an integer
+`tick` in lockstep. Each live world updates only its own resources,
+items, histories and simulation draws. With actions and shared inputs
+fixed, changing a neighbour's actions must leave these values bitwise
+unchanged. Shared learner updates can affect future decisions.
 
-The named agent group still has one instance in each world. Lifting that limit
-requires a separate agent axis and a mapping from agent rows to worlds (§9).
+Under S1 an `agent_ref` is the world's own agent or null. An `item_ref`
+can name a storage row in that world or null. Both use −1 for null.
+A raw row can later have a different occupant. Use a live reference in
+a collection when membership must end on removal (§9.1). The retired
+`pair`, `message`, `zone`, `group` and `agent_private` scopes remain invalid.
 
-References stay in their world: an `agent_ref` in world w names w or -1, an `item_ref` a row of
-world w or -1, checked on every write and restore. A constant reference is refused at compile.
+[Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+needs distinct world and actor identities. A policy can share weights
+across instances while each keeps its own history, legal choices and
+reward. Bind presence, subject, controller and observation to the
+appropriate world, episode, actor and tick (§11). A row number alone
+cannot identify the participant through a controller change.
 
 ### 3.4 Affordance and item state
 
 Each affordance group declares the same ordered member schema. Descriptions may
 differ and each group supplies its own scalar initial values. The loader combines
 the repeated roster into **one registry column per member**, indexed in the level's
-affordance order. Occupancy claims (§6.4) and transition rules write these columns.
+affordance order. Transition rules and the writes of an action with a
+declared `source_affordance` can update these columns (§6.4).
 An affordance's own `available_when`, `requires` and commands can read its row.
-Exposed rows follow their affordance's presence.
+Hidden members may include integers. Only scalars can have distinct
+initial values across groups or be exposed. Exposed rows follow their
+affordance's presence. An [effect attached to that offer](UAC.md#52-bindings-and-budgets)
+does not yet receive the same variable bindings.
 
 Each item group has its own roster. At spawn the manager binds the instance to
 one row in the world's pooled arena (§9.1). `read_item` and `write_item` check the
 member's access policy. The compiled VFS calls this roster an item profile. An
-item member can be a scalar, bool or reference, with episode lifetime and no
-expression. A member can have the same id in several groups.
+item member can be a scalar, bool or reference with episode lifetime.
+Neither item nor affordance members currently support
+computed expressions. A member can have the same id in several item groups.
 
 The same member has different spellings at three interfaces.
 
@@ -267,19 +300,52 @@ The same member has different spellings at three interfaces.
 The last two spellings cannot select an instance in an expression. Where the
 owner is chosen at run time the member must be available on every possible owner.
 
+**Target.** Give object and affordance owners the same means to define
+initial state and computed members as other owners wherever the inputs
+exist. A machine can hold an exact integer deadline and derive availability
+from it. Check a common member across all possible owners or require a
+typed selection that narrows them. Bind creation, placement and removal
+results to the actual instance. The [object walkthrough](../../openspec/recovery/uac-review.md#follow-an-object-past-its-owner)
+applies this to expiry, transfers and replacement.
+
 ### 3.5 Expression variables (derived state)
 
-A `global` or `agent` variable that carries an `expression` is derived: the compiler parses
-and type-checks it, proves its row shape, orders the dependency graph (a cycle refuses unless a
-`lag` closes it) and the evaluator recomputes it once per instant by mark-and-sweep, after the
-transition phases and before terminals (`vfs/profiles.py`, `vfs/evaluator.py`). Writing to one
-is refused (`UAC-STATIC-WRITE`). A write or rule that reads one gets the expression inlined, so
-it sees the value on the state the write sees; history operators, position functions and draws
-are the exceptions and read the stored value.
+The compiler checks each `global` or `agent` formula, proves its row
+shape and orders dependencies. A cycle requires a `lag` to break it.
+Profile evaluation runs after the transition phases and before
+terminal checks. Authored writes to a formula are refused.
 
-This is what the old design called a `FeatureDef`: there is no separate feature declaration.
-"Distance to the nearest bed" is an agent expression variable,
-`distance_to_affordance("BED")`.
+Writes, rules, command operands and item spawn predicates evaluate pure
+formulas on their own snapshot. Those reads preserve declared bounds
+and the level period where configured. For example, a guard using a named
+`fraction(stock)` sees a committed restock immediately. Simultaneous
+rules see the same entry stock. See the [phase example](../config-schemas/variables.md#transition-phases-and-evaluation-order).
+
+A profile formula that calls a history, position, interaction, collection,
+agent reduction or random function requires its own evaluation context.
+Consumers read its stored result. The compiler rejects reads when a
+`tick` reset would erase the sample before use. A pure formula can combine
+an earlier sample with fresh state while preserving the sample's identity.
+For example, storing the product of stock and a draw samples **both**
+operands together. Storing just the draw lets a rule multiply it by
+current stock. Global profiles run first. [Agent reductions](../config-schemas/variables.md#agent-reductions)
+cannot read agent expression variables, even through `lag`. Reduce
+stored inputs directly when the expression context permits it.
+
+The compiler counts references to shared pure calculations within one
+consumer, including a rule and write condition evaluated together. It
+checks logical expansion depth before sharing nodes. At load it rebuilds
+the plan from checked declarations. Device binding visits each distinct
+literal once. The evaluator keeps the typed result and each row's
+invalidity until the last use, then releases both. A change of subject,
+snapshot or evaluation starts afresh. Each branch still selects its own
+invalid rows, and independent draws keep their order.
+
+The [expression reuse contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+also applies after cache reuse and reload. In the [measured doubling chain](../../openspec/recovery/first-three-repairs.md#vfs),
+eight named doublings in one rule took eight additions after repair,
+down from 255. This measures one evaluation. It leaves work in other
+consumers and training updates to be assessed separately.
 
 History operators (`lag`, `delta`, `ema`, ...) and random draws (`uniform`, `normal_dist`,
 counter-based and reproducible per world) are specified in
@@ -288,12 +354,17 @@ counter-based and reproducible per world) are specified in
 
 ### 3.6 Abstract variables and generalisation
 
-The engine never reads a variable's name for meaning. A need can be called `N_042` and the
-agent learns it only through the rules that write it and the rewards that read it. That makes a
-research design possible that the kit should eventually support: train on worlds with
-randomised variable and affordance names over one relationship structure, test on unseen names.
-No surface supports the train/test split today (a test-only checker was deleted, VFS WP6);
-it belongs with experiment comparison in [EXPERIMENTS](EXPERIMENTS.md).
+Calling a variable `health` or `N_042` gives it no built-in behaviour.
+The author defines what changes it and who can read it. A brain can
+still bind a [learned identity](BAC.md#23-network-inputs-and-parameter-identity)
+to the declaration key. Renaming an input can therefore change transfer
+even when the world rules stay the same.
+
+A proposed [experiment comparison](EXPERIMENTS.md#4-comparing-experiments)
+holds the relationships fixed, randomises variable and affordance names
+in training and tests on unseen names. Record which identity keys, traits
+and positional clues the policy can use. Hamlet has no dedicated support
+for this split today. VFS WP6 removed the earlier test-only checker.
 
 ---
 
@@ -306,17 +377,13 @@ Every registry variable and item-profile variable carries a static, frozen polic
 | Field | Admitted values |
 | --- | --- |
 | `readable_by` | `engine`, optionally `agent`; `engine` is required |
-| `writable_by` | `[engine]` or `[]` (a runtime-immutable literal) |
+| `writable_by` | `[engine]` or `[]` to forbid authored writes |
 | `exposed_to` | `[]` or `[agent]`; exposure requires `agent` in `readable_by` |
 
-The vocabulary is closed in one function, `validate_static_access`
-(`vfs/access_policy.py:6-31`), used by the declaration DTO, the token spec and the registry.
-The registry checks every `get`, `set`, `set_engine_value`, `read_item` and `write_item`
-against the frozen policy, and refuses any actor other than `engine` or `agent`
-(`vfs/registry.py:1078-1110`). At compile, every authored write (action writes, rules,
-affordance and item commands, effects) is refused if its target denies the engine write, or
-is an expression variable (`universe/validation/static_access.py:119-139, 248-277`). Policies
-are part of `variable_schema_hash`, so a changed policy refuses resume.
+[`validate_static_access`](../../src/townlet/vfs/access_policy.py)
+defines the closed vocabulary used by declarations, publishers and
+registry operations. Policies contribute to `variable_schema_hash`,
+so a changed policy prevents exact resume. See §4.3 for write checks.
 
 The validator checks the profile, shape and initialization fields against
 scope and type. `normalization` is required for an exposed variable. A
@@ -326,23 +393,29 @@ stored variable must declare `expression: null`. Descriptions are optional.
 
 - **"The agent" is the one agent of its world.** `agent` as a reader means "the policy of the
   world this row belongs to". There is no other agent to read anything.
-- **`readable_by: [agent]` without exposure grants nothing usable.** The only code that reads
-  as `agent` is the token publisher, and it binds only exposed variables
-  (`environment/token_publishers.py:861, 1029, 1197, 1226`). So "agent-readable, unexposed" and
-  "engine-only" behave the same.
-- **Exposure composes through expressions.** `readable_by` gates who reads a variable by name,
-  not where its information flows. An exposed expression over engine-only inputs publishes
-  their combination. A reward over hidden state also leaks it. This is static role access,
-  not an information-flow guarantee (variables.md says the same).
-- **Engine dynamics act as `engine`.** Effects, the VTC and the evaluator write as the one
-  `engine` actor; there is no `vtc` or `effects` role, and an agent never writes the store
-  directly (it chooses an action, whose declared writes the engine applies).
+- **Read permission and publication are separate.** With
+  `readable_by: [engine, agent]` and `exposed_to: []` a checked agent
+  read is permitted but the policy receives no direct token. The list
+  `readable_by: [agent]` alone is invalid.
+- **Follow every route.** An exposed expression over engine-only stock
+  can publish a Boolean availability flag. A custom action's `when`
+  can expose the same fact through the legal mask even with no token.
+  Changing a hidden input can therefore intentionally change the
+  permitted choices. Inspect derived readings, entity presence,
+  ordering, masks and retained memory as well as direct publication.
+- **Check each reader independently.** The acting policy gets its
+  observation and legal choices. A learner can use payments based on
+  hidden state. An operator can inspect additional information in the
+  [viewer](VISUALISATION.md). None of those routes confers acting
+  permission. The [hidden-subject test](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+  holds all other permitted facts fixed. Changing only the hidden
+  association must preserve every policy field, row order and legal mask.
 
-A useful pattern the closed vocabulary does support is ground truth beside a perception of it:
+For example, put these two entries under the agent group's `members`
+to keep ground truth beside a perception of it.
 
 ```yaml
 - id: "true_health"
-  scope: "agent"
   type: "scalar"
   lifetime: "episode"
   expression: null
@@ -353,7 +426,6 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   exposed_to: []
 
 - id: "perceived_health"
-  scope: "agent"
   type: "scalar"
   lifetime: "episode"
   semantic_type: "custom"
@@ -373,50 +445,49 @@ deception. Only the first two are expressible until several agents share a world
 
 ### 4.3 Engine dynamics that write around the check
 
-The access check binds authored writes and the VTC commit, but not every engine write:
+**The earlier cost bypasses were removed under q24.** Movement costs,
+prices, rates and cascades are ordinary rules or commands. They require
+engine write permission. A policy chooses an action and the engine
+applies its authorised writes.
 
-| Write | Path | Checked against `writable_by`? |
-| --- | --- | --- |
-| Action writes, transition rules | VTC → `_commit_vtc_transition_state` → `authorize_write` + `set_engine_value` (`environment/vectorized_env.py:1804-1814`) | Yes, at compile and at commit |
-| Passive depletion, cascades, bounds clamps | the same VTC commit, but only for targets in `written_targets` = rule and action targets plus bounded engine-writable variables (`vfs/transition_schedule.py:125, 293`) | For a meter with `writable_by: []`, the generated depletion and cascade results are never committed: silently dropped, not refused *(inferred, not run)* |
-| Movement costs | in-place on the `agent_state()` view (`environment/action_executor.py:90-92`) | No |
-| Affordance costs, instant and per tick | in-place on the `agent_state()` view (`environment/affordance_engine.py:159, 177, 245, 260`) | No |
-| Effect and interaction commands | `authorize_write_path` then `registry.set(..., writer="engine")` (`effects/executor.py:142`, `effects/context.py:203-247`) | Yes |
-| Effect admission rollback | restores a captured snapshot of `registry._storage` (`effects/admission.py:89-115`) | No (a restore, not a new write) |
+| Operation | Check |
+| --- | --- |
+| Authored action, rule, interaction, item or effect write | [Static validation](../../src/townlet/universe/validation/static_access.py) checks the target even behind a condition. |
+| Runtime reads and writes | [Registry](../../src/townlet/vfs/registry.py) checks the actor, including on `set_engine_value` and attempted writes of an unchanged value. |
+| Item state | Check the live row, owning group and member permission. |
+| Token publication | Require exposure and agent read permission before publishing a present row. |
+| Refused admission | [Rollback](../../src/townlet/effects/admission.py) restores protected state and draw positions. This restores a previous value without granting a new writer role. |
 
-`agent_state()` (`vfs/registry.py:394-400`) is a live view whose in-place writes land in the
-registry without an actor. Nothing refuses a meter declared `writable_by: []` at compile
-(`meter_problems` does not check it), so such a meter would be drained by movement and costs
-but not by its own depletion rate *(inferred)*. Either `writable_by` should bind every engine
-dynamic, or the engine's own physics should be declared exempt; see the open question in §12.
+<a id="44-exposure-by-level-target-not-built"></a>
 
-*Landed since (#121, 12 Dec; 00f971ec):* the movement-cost and affordance-cost rows are gone, and
-so are generated depletion and cascades. Costs are authored: a movement or interaction cost is a
-rule write (`move_cost`, `interact_cost` in `configs/default_curriculum/rules.yaml`, through the
-VTC commit) or a leading command in an affordance's list (through `authorize_write_path`), so
-every engine write of a registry variable now passes the `writable_by` check, which is q24's
-ruling. Command lists commit once per world per engine step (`commit_worlds`,
-`vfs/registry.py:414`). The effect admission rollback remains a restore
-(`effects/admission.py:101-109`).
+### 4.4 Experiment-wide exposure and per-observer masks
 
-### 4.4 Exposure by level *(target, not built)*
+**Exposure is fixed for the experiment (q29).** Both `variables` and
+`groups` are pack declarations. A level can affect presence through
+deployment and vision. Even [explicit level specialisation](COMPILER.md#constants-and-level-overrides)
+cannot grant access to an extra private variable.
 
-Observation exposure was meant to be a curriculum mechanism: the same world presented with
-health exact, noisy or hidden; time exact or only cyclical. Today `variables` is pack scope
-(`universe/families.py:360-367`), so a level cannot change what is exposed; it can only change
-partial vision ([STRATA](STRATA.md)). Since the curriculum is static ([BAC](BAC.md)), the
-practical use now is **comparison**: two experiments that differ only in exposure, compared in
-the [EXPERIMENTS](EXPERIMENTS.md) sense.
+To change exposure, give each experiment its own declarations.
+A [labelled information comparison](../config-schemas/comparison.md)
+can compare publication differences under matched physical and
+evaluation conditions. Each checkpoint must pass admission against
+its own experiment. A changed observation contract still gates exact
+resume.
 
-> **Open question for John:** should exposure be a level-scoped (or experiment-scoped) setting
-> separate from the pack-scope variable declaration, so that "same world, different epistemic
-> access" is a one-line change between two compared experiments?
+**Target.** An [observer-relative mask](../../openspec/recovery/design-review.md#masking-values-with-ordinary-vfs-expressions)
+can transform or withhold an authorised input at a particular instant.
+Darkness could hide a wall from one observer. An absent report differs
+from a reported zero. Withholding a reading does not by itself erase
+earlier memories. [Local wall reports](STRATA.md#74-walls-and-the-structure-token)
+illustrate why filtering can change the number of visible fragments.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q29):** Exposure is set per experiment, not per level, because it moves the token schema; levels vary presence, not exposure.
-
-*Built as ruled:* `variables`, and with it `exposed_to`, is pack scope, like the `experiment`
-declaration (`universe/families.py:395` at 00f971ec), so two experiments that differ in exposure
-are two packs. The heading's "target" is the per-level mechanism this ruling declined.
+A legal purchase can reveal that stock is positive even when the
+count is private. Trace the permission for that public fact through
+the predicate, mask, outcome, row order and joins. Vary the count
+from one to two while keeping all authorised facts fixed. The worker
+should see the same inputs. Changing it to zero may change the mask
+if the author intended the clue. Check [each reader](../../openspec/recovery/vfs-review.md#what-the-worker-can-know)
+independently, including an operator who can inspect the count.
 
 ---
 
@@ -424,16 +495,14 @@ are two packs. The heading's "target" is the per-level mechanism this ruling dec
 
 ### 5.1 Tokens
 
-The compiled observation is a `TokenSpec` per level (`universe/dto/token_spec.py`): a closed
-roster of seven token types, fixed payload schemas, per-level capacities and deterministic slot
-bindings. At 07b865072 the roster was `self`, `meter`, `affordance`, `agent`, `item`, `effect`,
-`variable_element` (`token_spec.py:136-140`). *Landed since (#121, 12 Dec):* at 00f971ec it is
-`self`, `affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`
-(`universe/dto/token_spec.py:122`): a meter is a `variable_element`, and `structure` is one
-blocked arena cell ([STRATA](STRATA.md) §7.4). At run time `TokenObservationEncoder`
-(`environment/observation_encoder.py:197`) dispatches one publisher per type; each publisher
-writes presence first, then payload. There is no observation-field mask and no separate
-observation-field path.
+Each compiled level has a [TokenSpec](../../src/townlet/universe/dto/token_spec.py)
+with seven types, payload schemas, capacities and deterministic slot
+bindings. The types are `self`, `affordance`, `agent`, `item`, `effect`,
+`variable_element` and `structure`. A meter publishes as a
+`variable_element`. A `structure` describes a [whole region or local fragment](STRATA.md#74-walls-and-the-structure-token).
+Publishers write presence and payload together. Read `total_dims` for
+compact serialisation and `fixed_total_dims` for capacity times fixed
+row widths summed across types.
 
 An exposed registry variable publishes as `variable_element` tokens: global and agent state
 through the registry arena, affordance state one row per affordance slot, item-profile state
@@ -489,14 +558,13 @@ per-brain rules. A44 extends them to observed item groups (§9.2).
 > Not yet measured: the evidence is supervised learning on one toy dynamic; real RL training with
 > sequence replay hasn't been tried.
 
-*Landed since (#121, 12 Dec; 00f971ec):* the per-level twin rule above is built
-(`binding_findings`, `universe/compilers/observation.py:240`), with the stamps
-(`DegradationKind = Literal["sums_only", "history_only"]`, `universe/dto/token_spec.py:2070` at
-`release-0.2.1` 4ce88bea) recorded in every run record a comparison reads (the run database,
-TensorBoard, checkpoints, evaluation reports and the regression benchmark) and recomputed on
-load. `slot_identity: learned` is keyed by the declaration it binds (`IdentityKey`,
-`token_spec.py:1934` at 4ce88bea), and effects get their own table. `check` reports what a
-level's brain cannot bind, and near-twins.
+The [current encoder contract](../config-schemas/brain.md#slot-identity)
+extends those historical results. With `item_join: members` a value
+can weight its member descriptor and owner coordinate before pooling.
+This can preserve distinctions lost with `coordinates` even under
+linear mean pooling. Positions and group roles still enter separately.
+The compiler derives binding findings per level, including `sums_only`
+and `history_only`, and rechecks them on load.
 
 **A44.** Report R9 (`aliased_item_types` in `universe/compilers/observation.py`)
 checks each pair of declared item behaviours, even if the level spawns neither.
@@ -515,7 +583,7 @@ nor tests whether a trained model can bind a visible value to its owner (§9.2).
 > vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
 > `profile:id` everywhere (in trait lists, identity keys and reports).
 
-**Schema 5.** `groups.traits` names observed item groups. `groups.member_traits`
+**Introduced in schema 5 and retained in 6.0.0.** `groups.traits` names observed item groups. `groups.member_traits`
 names variable members as `group:member`, including on the agent. World variables
 remain under `variables.traits`. Both sets of variable traits feed the same
 `variable_element` vocabulary. Effects and affordances keep their family mappings.
@@ -537,40 +605,41 @@ applies them. The declared kind and every parameter enter `variable_schema_hash`
 | `cyclical_sin_cos` | Compiles | bounded; fills both value lanes |
 | `binary` | Compiles | bounded |
 | `minmax` / `log_scaled` with `clip: false` | Refused at exposure | unbounded |
-| `none`, `zscore`, `masked_value` | Parses but inert | unbounded, refused at exposure; normalisation has no other use |
-| `one_hot` | Parses but inert | widens one value to C lanes, which the two-lane value block cannot hold |
-| `rank_scaled` | Parses but inert | ranks across the batch, which under S1 is across independent worlds |
+| `none`, `zscore`, `masked_value` | Parses, refused at exposure | unbounded |
+| `one_hot` | Parses, refused at exposure | widens one value to C lanes, which the two-lane value block cannot hold |
+| `rank_scaled` | Parses, refused at exposure | ranks across the batch, which under S1 is across independent worlds |
 
-A meter's `minmax` or `log_scaled` must span exactly its bounds (a `bars` meter rule at
-07b865072; *landed since* #121, a meter is an ordinary exposed variable under the exposure rules
-above). `rank_scaled` is the one
-kind whose meaning would change, not just become admissible, once several agents share a
-world: ranking across the agents *of one world* is a well-defined social feature.
+A range narrower than the declared bounds can saturate several
+readings at the same value. The compiler reports that as an advisory.
+A display scale alone cannot establish that a value is valid for a
+receiving declaration (§7).
+
+**Exact counters.** Health and energy already work as bounded scalar
+variables. XP can be stored and compared as an integer. Currently
+[integer bounds](../../src/townlet/config/variables_config.py) are refused
+and [direct integer exposure](../../src/townlet/vfs/schema.py) requires
+a cyclical encoding. Scores one period apart then look identical.
+The design requires checked integer bounds and explicit non-cyclic
+projections. Keep the exact counter for thresholds. Let the author
+choose a bounded reading, bands or another permitted projection and
+explain any lost distinctions. Preserve exact ticks and counts through
+command bindings too. A float observation need never replace the source.
 
 ### 5.3 Token schema changes
 
-The remediation STATUS (deleted by #125) listed one token-schema hash move as the last UAC step: the `meter` token folds into
-`variable_element`, its lethal lanes are deleted, a `structure` (wall) token is added, opening
-hours fold into `available_when`, and the affordance command summary is cut. None of this is in
-main at 07b865072: `TokenType` still lists `meter` and has no `structure`
-(`token_spec.py:136`), and the 24 `open_hour_*` lanes are live (`token_spec.py:393`). #120 moved
-no hash.
+The #121 change removed the meter token, lethal lanes, opening-hour
+lanes and affordance command summary. Capped regions (q30) and item
+joins (q53a) later changed the ordinary-width schema to
+`5381c6505095d490`. The conditional A44 item selector changes the
+compact layout when used.
 
-*Landed since (#121, 12 Dec; 00f971ec):* the hash move landed. The `meter` token is deleted (a
-meter publishes as `variable_element` rows), the `structure` token is added, opening hours are
-`available_when` conjuncts, and the affordance token carries interaction type, duration and
-position only, with no `open_hour_*` lanes and no command summary
-(`universe/dto/token_spec.py:122, 348-353`). `token_type_schema_hash` moved once
-(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). In 0.2.1 the transfer
-hash moves to `5381c6505095d490` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
-the item slot field (§9.2, q53a). The conditional item selector in A44
-changes the compact layout only when used. It leaves this payload schema intact.
+Token 2.2 changes the ordinary-width schema hash to `56125837a547f7aa`.
+The effect's subject coordinate identifies a visible entity in the same world.
+Wider coordinate blocks use rank-specific feature lists and hashes.
 
-> **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity
-> keyed by entity and designer-declared traits (one root mapping per family), and a twin rule per
-> brain: feedforward set brains refuse twins, recurrent ones compile with a `history_only` stamp,
-> and the linear, mean-pooled set brain refuses only twins whose presence varies and is stamped
-> `sums_only` wherever report R1 fires (§5.1).
+Read the [format comparison](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+as evidence for the levels it covers. A matching compact width cannot
+establish compatibility.
 
 ---
 
@@ -580,48 +649,29 @@ The name is VTC throughout; "BAC" is reserved for Brain as Code.
 
 ### 6.1 What compiles into the schedule
 
-The universe compiler lowers each level into one `VTCTransitionSchedule`
-(`vfs/transition_schedule.py:41-53`, built by `lower_transition_schedule`). Every program in
-it is typed, phase-ordered and hashed.
+Each [compiled transition schedule](../../src/townlet/vfs/transition_schedule.py)
+contains four typed programs and the phase graph.
 
-| Program | Source declaration | Compiler (`vfs/vtc.py`) |
-| --- | --- | --- |
-| Action writes and occupancy claims | `actions.custom_actions[].writes` | `compile_vtc_affordance_occupancy_with_phase_graph` (:2573) |
-| Opening-hours gates | `affordances[].opening_hours` | `compile_vtc_affordance_gates_with_phase_graph` (:3343) |
-| Multi-tick interaction progress | `affordances[]` interaction type | `compile_vtc_interaction_progress_with_phase_graph` (:3214) |
-| Passive depletion | `bars.meters[].depletion` | `compile_vtc_passive_depletions_with_phase_graph` (:3029) |
-| Affordance modulation | `affordances.modulations` | `compile_vtc_modulations_with_phase_graph` (:3111) |
-| Threshold cascades | `bars.cascades` | `compile_vtc_threshold_cascades_with_phase_graph` (:2886) |
-| Transition rules | `rules` (level, with a pack default) | `lower_vtc_transition_rules` (:2204) |
-| Bounds clamps | every bounded, engine-writable variable | `compile_vtc_bounds_clamps_with_phase_graph` (:2983) |
+| Program | Source |
+| --- | --- |
+| Action writes and occupancy claims | `actions.custom_actions[].writes` |
+| Interaction progress | Effective affordance types and durations |
+| Transition rules | Effective `rules` declaration |
+| Bounds clamps | Bounded, engine-writable variables |
 
-*Landed since (#121, 12 Dec; 00f971ec):* the opening-hours gates, passive depletion, modulation
-and threshold-cascade programs are gone with `bars` and the affordance `opening_hours` and
-`modulations` fields. The schedule holds four programs: action writes with occupancy claims
-(`lower_vtc_affordance_occupancy`, `vfs/vtc.py:2449`), interaction progress (`:2793`), transition
-rules (`lower_vtc_transition_rules`, `:2048`) and bounds clamps (`:2745`)
-(`vfs/transition_schedule.py:37-45, 234-286`). Hours are an affordance's `available_when`;
-depletion and cascades are rules (§6.5); a modulation is a `let` in a command list. Custom
-actions may also run command lists (`config/actions_config.py:47`), `let` binds a command-list
-local, every command list runs on the world clock, and each engine step and phase commits its
-writes once.
-
-The kernels for generated programs are eager PyTorch (`vfs/vtc_kernels.py`); nothing is
-TorchScript. Generated programs fix their own composition and condition, so the
-`NotImplementedError` branches that guard other forms (`vtc.py:1440, 1507, 1509, 1607, 1609`)
-are unreachable from any pack.
-
-Not everything that changes state is a VTC program. Movement, velocity and item actions, the
-resolution of interactions (INTERACT's base cost, availability, cost gate, `requires`,
-commands), and the scheduled-effects tick are engine steps at fixed points in the phase
-sequence. (*Landed since #121:* there is no built-in INTERACT cost or cost gate; a price is a
-`requires` conjunct and a leading command, and a movement or INTERACT cost is an authored rule.) They are described in [RUNTIME](RUNTIME.md). Rewards are not a transition: the
-level's compiled drive program evaluates them after terminals.
+[Runtime](RUNTIME.md) inserts movement, custom commands, object
+actions, interaction resolution and scheduled work between phases.
+A price uses a rule or a predicate and a command. The compiled
+[BAC drive](BAC.md) uses the committed transition and recorded
+facts for payment. It is separate from the four VTC programs.
 
 ### 6.2 The phase graph and the order of a step
 
-`DEFAULT_TRANSITION_PHASES` (`vfs/transition_graph.py:25-39`) is closed and is exactly what
-`step()` runs:
+The [environment](../../src/townlet/environment/vectorized_env.py)
+binds entry availability, attempted actions and object selections
+before resetting tick-scoped state. A potential term reads its entry
+value before that reset. The [phase graph](../../src/townlet/vfs/transition_graph.py)
+defines the following order.
 
 ```text
  0 before_movement
@@ -633,18 +683,46 @@ level's compiled drive program evaluates them after terminals.
  6 after_completions                       <- last phase that admits action writes
  7 tick
  8 after_tick
-   (scheduled effects tick)
+   (due delayed commands, effects, then zero-delay work and commit)
  9 after_effects
-10 clamp_and_validate                      <- every bounded variable re-clamped
-   then: the clock advances; global then agent expressions evaluate; terminals check;
-   the drive pays; the observation publishes
+10 clamp_and_validate
 ```
 
-Phases 2-6 are named sequencing slots after one interaction resolution, not separate engine
-events. Each phase is a fresh snapshot: a write at a later phase reads what an earlier phase
-committed; writes within one phase read that phase's entry snapshot. When one phase holds both
-action writes and rules, the action writes commit first. Every phase reads the `tick` the step
-began on. The graph (phases, order and `last_action_phase`) is part of `transition_graph_hash`.
+Phases 2–6 all follow one interaction resolution. The names provide
+sequencing points. Every phase reads the decision tick. All action
+writes and rules in one phase share **one entry snapshot**. The next
+phase reads their combined commit. A [sequential command list](../config-schemas/enabled_actions.md)
+instead sees earlier commands in the list. The graph, order and
+`last_action_phase` enter `transition_graph_hash`.
+
+**Which value does a reader see?** Follow [one step](../../src/townlet/environment/vectorized_env.py) (`_advance_physics`)
+from decision tick `k` to successor tick `k + 1`.
+
+| Reader | State available to it |
+| --- | --- |
+| Entry mask and selection | Entry geometry and `available_when`. Preserve availability across the tick reset. |
+| Custom and item commands | The phase 0 commit. Commands run in movement and commit before phase 1. |
+| Interaction | After phase 1, check reach and `requires` with the saved availability. Run the [applicable hooks](UAC.md#46-affordances) in order and commit once before phase 2. A phase 2 claim cannot undo them. |
+| Due commands, effects and zero-delay work | Phase 8 has committed. Earlier mutations are visible within the command work. [Commit](../../src/townlet/vfs/registry.py) bounds registry **and item** rows for the affected worlds before phase 9. A final item clamp follows phase 10. |
+| Profiles, history and events | Advance to `k + 1`. Expiry clears live memberships. Evaluate global then agent profiles and commit history. Match all events and select the stop before scheduled replacements. |
+| Replacement predicates, payment and closing samples | Process scheduled replacements in worlds live on entry, even on a stopping step. Payment follows. Events and sampled profiles remain fixed. The [legacy display hour](STRATA.md#9-time) still describes entry. Capture newly terminal samples before cancelling pending work. |
+| Next observation and legal mask | Read surviving and newly placed objects with the updated clock. Only permitted inputs reach the actor. |
+
+**Command work is bounded by the pack.** The author declares how much
+one world may run in a tick, how many delayed blocks may wait, how long a
+delay may be and how deep hooks may nest. The
+[execution limits](../config-schemas/effects.md#execution-limits) reach
+every action, affordance, item and effect program at that level. A missing
+declaration is a compile error, since the engine has no default. Going past
+a limit fails the whole step. The error names the world, tick, scheduling
+chain and declaring line. The values are part of `effects_hash`, so they
+gate resume.
+
+An expiry can leave an inbox empty at the event check even if a new
+object appears on the ground in the observation. Ground placement
+does not insert it into the inbox. A later reward or measure can use
+the recorded event without re-evaluating it. See [one event with several
+readers](../../openspec/recovery/vfs-review.md#one-event-with-several-readers).
 
 An action write is admitted only at phases 0-6; a later or unknown phase is refused at compile
 with the write's `file:line` (`VTCWriteRefusalError`). A rule may use any phase. A write to a
@@ -657,10 +735,25 @@ target by bare id, an `expression`, an optional `condition`, a `composition`, a 
 `priority`, an optional `clamp` and a label. A write fires only in rows that are live, selected
 it (for an action write) and pass its condition.
 
-The phase commit is mechanical: one snapshot feeds every expression and condition of the
-phase; candidates compose into an accumulator in priority order; the accumulator commits as a
-whole and becomes visible to the next phase only. Each written row of a bounded variable is
-then clamped to its bounds once.
+The [commit function](../../src/townlet/vfs/vtc.py) groups candidates
+by target. With only additive deltas, it folds active deltas for
+each element in ascending value order. [Order-dependent conflicts](../config-schemas/rules.md#writes-that-share-a-target)
+need explicit priorities. Candidates compose in ascending priority,
+with action writes before rules on ties, then in declaration order.
+Every expression and condition still reads the same snapshot. Variable
+bounds apply once to the resulting written cells. An additive write
+sharing its target and phase with another write must use `clamp: null`,
+even when priorities differ. Starting at 5 with bounds [0, 10], adding
+10 and −10 in one phase leaves 5. Clamping either delta locally is
+[refused](../../src/townlet/vfs/transition_schedule.py).
+For an order-dependent pair that can fire together, a numeric priority
+on the rule or its write suffices. Inheriting only the declaration
+index with both priorities null does not.
+
+In the [mixed example](../config-schemas/variables.md#transition-phases-and-evaluation-order)
+an action overwrites 0.8 with 0.5. A higher-priority rule overwrites
+the same target with half its entry value. The result is 0.4 in one
+phase and 0.25 when the rule moves to the next phase.
 
 | Composition | Behaviour | Note |
 | --- | --- | --- |
@@ -670,33 +763,59 @@ then clamped to its bounds once.
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
 | `claim_if_free` | writes the claimant only where the row is free | action writes with `source_affordance` only |
-| `capacity_claim` | takes the first free slot of N | action writes only; `clamp` high declares N |
+| `capacity_claim` | operation takes the first free slot of N | action writes only. `clamp` high declares N. See [declaration limits](#64-occupancy-claims). |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
-The write's `clamp` field limits its result. A variable's `bounds` constrain the
-committed value. Use `overwrite` to store the expression value.
+An ordinary write's `clamp` limits its result. A variable's `bounds`
+constrain the committed value. The slot operation in §6.4 uses
+`clamp` for a different purpose.
 
-Compile-time checks on every action write and rule (code `VTC-WRITE-TYPE`, with `file:line`):
-the expression and condition type-check against the target's declared type
-(`vfs/storage_dtype.py`); their row shape fits the target's scope (`vtc.py:564-594`); a
-vector or tensor target takes only a constant (`vtc.py:597-627`); `clamp` on a bool or
-reference is refused; a reference write must be provably world-local. A write whose target
-carries an expression is refused (`UAC-STATIC-WRITE`). The runtime keeps the same checks as
-engine-defect assertions.
+The compiler checks expression and condition types and their row axes
+against the target (`VTC-WRITE-TYPE`, with `file:line`). Ordinary
+[vector and tensor writes](../../src/townlet/vfs/vtc.py) (`_element_payload_refusal`)
+accept only constant payloads. A numeric clamp on a Boolean or reference
+is refused. A row reference must be provably world-local. A write to
+a formula is refused (`UAC-STATIC-WRITE`).
 
 ### 6.4 Occupancy claims
 
-An action that declares `source_affordance` may write an `affordance`-scope variable with
-`claim_if_free` or `capacity_claim` at `resolve_affordance_access_and_occupancy`; the write
-lands in the acting agent's world's row of that affordance. Under S1 a world has one agent, so
-claims never contend across worlds: occupancy is built and tested
-(`tests/test_townlet/unit/vfs/test_occupancy_wiring.py`) but only becomes meaningful when
-several agents share a world. A claim composition on any other target, or in a rule, is
-refused.
+The schedule recognises `claim_if_free` and `capacity_claim` on actions
+with `source_affordance` at `resolve_affordance_access_and_occupancy`.
+The write addresses the acting agent's world's row of that affordance.
+Under S1 a world has one agent, so
+claims never contend across worlds. A claim composition on any other
+scope, or in a rule, is refused.
 
-An illustrative custom action with three compositions at three phases (`ambulance_cost`, a
-global scalar, and `occupied_by`, an affordance-scope `agent_ref`, are names the pack would
-declare; `DOCTOR` is a `default_curriculum` affordance). Not compiled in this pass.
+**Numeric slots.** The [pack example](../../tests/test_townlet/unit/vfs/test_occupancy_wiring.py)
+covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py) (`_claim_payload_refusal`)
+expects a slot axis after world and affordance. It uses the upper
+`clamp` endpoint as a nonnegative integer count within that width.
+The lower endpoint does not set a minimum. The count and payload must
+fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py)
+has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py) (`REFERENCE_WRITE_COMPOSITIONS`)
+does not admit this composition. A numeric vector alone cannot guarantee
+world-local owners. Numeric values also retain their old numbers under
+a world permutation where typed references would be remapped.
+
+**Typed places.** Use [general typed storage and selection](../../openspec/recovery/vfs-review.md#east-and-west).
+An action's transition expressions and conditions can read its declared
+source's own row. An ordinary write can update that row in any action
+phase. The [worked example](../config-schemas/enabled_actions.md#selecting-a-place-once)
+selects once in phase 2 and writes the selected reference in phase 3.
+Separate physical width, the author's limit on this request and
+numeric value bounds. In a row with two places the author can select
+the first eligible empty place, bind the outcome once, update only
+that place and later release it independently. A repeat request can
+fail while the requester still holds a place. Expose the result to
+other VFS expressions so pay, effort and reporting can use that same
+decision. The author defines eligibility, tie-breaking, repeated
+admission, release and the consequences of refusal. The same operations
+must work for assigning processors and lending tools. Two places do
+not by themselves add another agent to a world.
+
+This illustrative custom action uses three phases. The pack would
+declare `ambulance_cost` as a global scalar and `occupied_by` as an
+affordance-scope `agent_ref`. `DOCTOR` is a `default_curriculum` offer.
 
 ```yaml
 custom_actions:
@@ -732,9 +851,21 @@ custom_actions:
         telemetry_label: "ambulance_heal"
 ```
 
-Position is not a write target: an agent's position is stratum state, moved by movement
-actions, not a registry variable ([STRATA](STRATA.md); README lists authored position writes
-as intended).
+**What this example does not guarantee.** The later charge and healing
+are unconditional. A failed claim does not suppress them. An existing
+holder can make another request without changing the stored owner.
+The occupancy field alone cannot prove success on this turn.
+
+The [two-worker design](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+needs the identity of each successful request in this world, on this
+target, at this decision. Apply any authored tie-break once (q38).
+A later phase can read a committed result. Effects that have already
+run cannot depend on it. Preserve attempts, successes and durable
+ownership separately. A raw count can lose the winner's identity.
+The representation and point of resolution remain open.
+
+Position stays under [Strata's movement authority](STRATA.md#8-position-is-substrate-state-not-an-agent-variable)
+(q31).
 
 ### 6.5 Transition rules
 
@@ -745,9 +876,13 @@ derived from the ASTs; there is no `kind` and no `reads`. Rules may also read `a
 with a pack default; a level's own `rules` replaces the pack's whole. The field reference and
 failure modes are in [rules.md](../config-schemas/rules.md).
 
-At 07b865072 `bars` generated two meter programs, which are expressible as rules. *Landed since
-(#121):* `bars` is deleted and rules are the only way to write them (the shipped survival worlds
-do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
+The [demonstration rules](../../configs/default_curriculum/rules.yaml)
+include passive depletion and conditional cascades. A rule can also
+consume `interrupted("NAME")` for an authored refund. For this step's
+interaction facts, schedule it at or after
+`resolve_affordance_access_and_occupancy`.
+
+**Passive depletion**
 
 ```yaml
 - id: "energy_base_depletion"
@@ -804,11 +939,15 @@ rules:
           clamp: null
 ```
 
-The social examples below read names no shipped pack declares. They show the shape a social
-mechanic takes; under S1 the "observer" can only be the agent itself, so `was_observed` is a
-variable some other mechanic must write.
+Each social example below stands alone. The pack supplies an observation
+fact and a recorded action code, with distinct codes for distinct acts.
+S1 has no second worker to witness them. To test this step's actual
+action instead, a pack declaring a `HELP` action can use
+`was_observed and acted("HELP")`. The last two examples express the
+same help condition by splitting it across a rule and its write or
+putting it all on the rule.
 
-*Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `STEAL` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `STEAL` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation`, `was_observed` and `chosen_action` on the agent group and `STEAL` as a global code.*
 
 ```yaml
 rules:
@@ -829,7 +968,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation` and `chosen_action` on the agent group and `CALL_AMBULANCE` as a global code.*
 
 ```yaml
 rules:
@@ -850,7 +989,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `HELP` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `HELP` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation`, `was_observed` and `chosen_action` on the agent group and `HELP` as a global code.*
 
 ```yaml
 rules:
@@ -871,7 +1010,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `was_observed` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles.*
+*Illustrative names: `public_reputation`, `was_observed`, `chosen_action` and `HELP` need declarations. Here `HELP` is a stored code.*
 
 ```yaml
 rules:
@@ -880,7 +1019,7 @@ rules:
     - id: "public_help_increases_reputation"
       priority: null
       phase: "after_effects"
-      condition: "was_observed"
+      condition: "was_observed and chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
           phase: null
@@ -892,11 +1031,11 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-These seven rule examples are compiled and stepped in a scratch copy of `default_curriculum`
-by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which reads this
-file's `yaml` blocks; keep them valid, and keep the `*Illustrative names:*` line directly above
-any rule block that reads `public_reputation` (`tests/.../test_verify_r12_repairs.py:642-651`).
-Write target-design syntax in `text` blocks so that test does not pick it up.
+The [example test](../../tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py)
+supplies illustrative declarations and exercises each rule separately.
+Combining these examples can give multiple additive writes to the
+same target in the same phase. Put the shared bounds on the variable
+and remove the local clamps in that case (§6.3).
 
 Declare priorities, write phases and telemetry labels even when they inherit.
 With `null`, a rule uses its declaration index, and a write uses the rule's
@@ -904,26 +1043,42 @@ phase and adds its own index to the rule's priority. Its diagnostic label is
 then `rule_id:variable_id` unless the write supplies text such as
 `reputation_delta`. Changing that label leaves behavior and resume identity intact.
 
-**Modulation is narrower than a rule.** The `modulations` list of the affordances declaration
-generates `multiplicative_modifier` writes with no condition; a conditioned or differently
-composed modulation cannot be authored.
+An affordance can bind an intermediate value with `let` in its
+command list and apply that result where the author chooses.
+The separate `modulations` list was removed.
 
 ---
 
 ## 7. Expressions
 
-One closed, typed expression language serves every consumer: variable expressions, action
-writes, rules, effect and interaction commands, item spawn predicates, terminals and drive
-terms. It is parsed, type-checked and shape-proved at compile, resolves every reference
-through one resolver (`vfs/namespace.py`: a variable is its bare id, the bound item's state is
-`item.<x>`, the clock is `tick`), and marks out-of-domain values per row so that `where` and
-`and`/`or` can select them away; a marked value used in a live world raises a located domain
-error (#91). The language reference, including the generated function inventory, is
-[expressions.md](../config-schemas/expressions.md).
+One closed, typed language serves variable expressions, action writes,
+rules, effect and interaction commands, item spawn predicates, terminals
+and drives. The [resolver](../../src/townlet/vfs/namespace.py) checks
+names in each context. Use the variable's bare id, `item.<x>` for bound
+item state and `tick` for decision time. Some consumers still check
+shapes at execution (§2). Domain errors are marked per row so `where`,
+`and` and `or` can exclude them. Using a marked value in a live world
+raises a located error. See the [expression reference](../config-schemas/expressions.md).
 
-There is no `eval`, no imports, no attribute access and no user-defined function. That is
-deliberate: a designer never writes Python, so anything a designer needs has to be a
-registered primitive.
+The expression language excludes `eval`, imports and arbitrary
+attribute access. A pack can declare its own [functions](../config-schemas/functions.md):
+[typed, parameterised VFS compositions](COMPILER.md#compiler-quality)
+over the same closed operations. Authors can name a predicate such as
+`in_window(phase, start, length, period)` and pass each subject’s data
+explicitly. A call cannot acquire extra permissions, draw randomness or
+perform a write by concealing it inside a pure predicate.
+
+**Functions that write (built).** [Move functions](OPEN_QUESTIONS.md#move-functions)
+need a second kind of function, because a helper can record the asked move
+in VFS. John ruled on 22 December 2026 that such a function lists every
+variable it writes, including through its helpers, and that the compiler
+checks the list. The [change](../../openspec/changes/attach-move-functions/design.md#a-function-names-what-it-writes)
+says where each kind can be called. A pure function works in any
+expression that could contain its body. A writing function works only as a
+whole statement in another writing function or as an attached hook, so the
+rule above on pure predicates still holds. The
+[`movement` declaration](../config-schemas/movement.md) is the one place
+that attaches hooks today.
 
 The kit relies on the following expression features.
 
@@ -935,44 +1090,68 @@ The kit relies on the following expression features.
   test a slot, capacity, membership or location, and iterate the members of
   an agent, affordance or bound item. A terminal can read a derived agent
   member. An expression may use only bindings supplied by its context.
-- **Clocks and noise.** In 0.2.1 `time_in_window(time, start, end)` reads the active level's
-  `day_length` ([STRATA](STRATA.md) §9). Gradient noise has one name, `perlin_noise`.
+- **Time of day and dates.** The engine supplies an exact signed 64-bit
+  `tick`. Authors compose calendars from [ordinary VFS primitives](PRIMITIVES.md#clocks-and-dates)
+  and decide how to expose them. A clock library expands to the same
+  calculations and should compile to the same efficient work. Current
+  `time_in_window` and display paths still depend on a
+  [level period](STRATA.md#9-time). This dependency is due for replacement.
+  The independent permission for delayed commands must survive.
+- **Draws.** [VFS expression draws](../config-schemas/variables.md#random-draws)
+  bind to world, episode, tick, site and element. [Command draws](../config-schemas/effects.md#command-draws)
+  additionally distinguish operands, bound subjects and invocations.
+  Reuse one stored sample to share a draw. A different operand has
+  its own identity. [Recovery](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md)
+  preserves draw position across refused effect admissions and supported
+  saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
+  currently share a stream within each world.
+
+**Design still to complete.** Check a [transformed result](../../openspec/recovery/design-review.md#a-valid-result-or-a-clear-failure)
+against the receiver's type, shape, bounds, vocabulary and absence
+rules. Reject a reachable invalid branch at compile time when known.
+For a failure that depends on live data, halt with the expression,
+origin, inputs, recipient, world, decision and stack. An intentional
+replacement is itself subject to these checks.
+
+An [editable sparse set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
+uses [`one_of`](../config-schemas/expressions.md#logic-and-masks). For codes 2, 5 and 1,000,003
+a dense integer lookup used 8,000,032 bytes per world, and explicit
+comparisons repeated work per code. `one_of` stores each member once,
+shared by every world, and finds a code with one search. Name the set in
+a [function](../config-schemas/functions.md) to share it between signal
+masking and transaction alerts. Mutable collections and relations require
+live reads.
 
 ---
 
 ## 8. Identity, provenance and resume
 
-Changing what exists, who can see it, how it is normalised, or how it changes, makes a
-different experimental object even with identical weights. VFS identity is hashed at compile
-(`universe/compiler.py:566-573`):
+The compiler derives identity from [VFS products](../../src/townlet/vfs/schema_hashes.py)
+and [token contracts](../../src/townlet/universe/token_hashes.py).
+Two experiments with identical weights can differ in exposure,
+normalisation, observation bindings or transition rules.
 
 | Hash | Covers | Computed by |
 | --- | --- | --- |
-| `variable_schema_hash` | every registry variable's full declaration (type, scope, shape, lifetime, semantic type, initialiser, bounds, policy, normalisation) and every item-profile variable, in separate namespaces | `compute_variable_schema_hash` (`vfs/schema_hashes.py:19-24`) |
-| `expression_schema_hash` | the global and agent expression dependency graphs, independent of evaluation order | `compute_expression_schema_hash` (:27-37) |
-| `action_schema_hash` | action ids, enabled masks, checked writes and custom legality, in action-id order | `compute_action_schema_hash` (:40-55) |
-| `transition_graph_hash` | the whole lowered transition schedule, phase graph included | `identity(transition_schedule)` (`compiler.py:566`) |
-| `observation_schema_hash` | the TokenSpec | `universe/token_hashes.py:115` |
-| `token_type_schema_hash` | token payload schemas and vocabularies (the token-network transfer contract) | `token_hashes.py:64` |
-| `layout_hash` | capacities, slot bindings and compact layout (the flat-network contract) | `token_hashes.py:95` |
-| `vfs_hash` | the five terms variable, observation, action, transition graph, expression | `compute_vfs_hash` (`schema_hashes.py:58-66`) |
+| `variable_schema_hash` | every registry variable's full declaration (type, scope, shape, lifetime, semantic type, initialiser, bounds, policy, normalisation) and every item-profile variable, in separate namespaces | `compute_variable_schema_hash` |
+| `expression_schema_hash` | expression semantics version and the global and agent dependency graphs, independent of evaluation order | `compute_expression_schema_hash` |
+| `action_schema_hash` | action ids, enabled masks, checked writes and custom legality, in action-id order | `compute_action_schema_hash` |
+| `transition_graph_hash` | the whole lowered transition schedule, phase graph included | [`identity(transition_schedule)`](../../src/townlet/universe/compiler.py) |
+| `observation_schema_hash` | Token schema, binding and observation content | `compute_observation_schema_hash` |
+| `token_type_schema_hash` | token payload schemas and vocabularies (the token-network transfer contract) | `compute_token_type_schema_hash` |
+| `layout_hash` | capacities, slot bindings and compact layout (the flat-network contract) | `compute_token_layout_hash` |
+| `vfs_hash` | the five terms variable, observation, action, transition graph, expression | `compute_vfs_hash` |
 
-Checkpoint resume and live serving both go through `assert_checkpoint_identity`
-(`training/checkpoint_utils.py:598-632`): format version, brain lineage, `vfs_hash`,
-dimensions, the per-family pack hashes and `primary_level` (*landed since* #124: the level is
-stamped as `level_name`, checkpoint format 35, and the gate is
-`assert_checkpoint_identity(checkpoint, universe, level_name)` at
-`training/checkpoint_utils.py:618` on 00f971ec). Every mismatch raises; there is no
-override. If any VFS component changes, the run is a fork, not a continuation. `persistent`
-variables are saved in the checkpoint and restored on resume; tick and episode state is not
-(a resume starts a fresh episode).
-
-**A44.** The groups declaration participates in resume identity. A schema 4
-pack needs [migration](../../scripts/migration_0_2_1/README.md) and recompilation.
-The change moves the compiled schema from 1.94 to 1.96 and the training checkpoint
-format from 36 to 37. The item selector changes compact layout where present. The
-token payload stays at `token-2.1`. The join setting enters `brain_hash`.
-[COMPILER §9](COMPILER.md#9-identity-and-hashes) separates these contracts.
+The [checkpoint gate](../../src/townlet/training/checkpoint_utils.py)
+checks the selected `level_name`, format, brain, VFS, interface and
+resume families. `groups` participates in resume. The join setting
+enters `brain_hash`. The expression semantics version
+`consumer-snapshot-v4` distinguishes current reads, parallel branch snapshots, exact
+[effect counters](../config-schemas/effects.md#effect-counters) and `agent_id` as a reference from older semantics even when the
+expression text is unchanged.
+[Compiler identity](COMPILER.md#9-identity-and-hashes) separates those
+contracts. On a supported episode-boundary resume, persistent variables
+are restored and episode and tick state are freshly initialised.
 
 ---
 
@@ -983,6 +1162,27 @@ and the maximum number of instances per world. The [group family](../config-sche
 binds that state to an agent, an item type or an affordance. Behaviour is still
 declared separately. An agent combines its state with the level's brain and
 action set. [AGENTS](AGENTS.md) covers the future binding choices.
+
+**Inventory is a library built from VFS primitives.** An object can exist
+without a collection and a reference can exist without ownership.
+Membership, attachment, possession and location have different meanings.
+A pack can define an inventory, a watchlist or neither. See the
+[stack example](PRIMITIVES.md#inventory-as-a-vfs-library).
+
+Three implementation limits matter when assessing that promise.
+
+- The [group validator](../../src/townlet/config/groups_config.py)
+  restricts collection members to item references and requires each item
+  group to have a matching entry in the item catalogue.
+- The [variable schema](../../src/townlet/config/variables_config.py)
+  allows stored expressions on global and agent declarations. An item
+  can supply state to a command but cannot declare its own computed
+  member in the same way.
+- The [manager](../../src/townlet/items/manager.py) maintains instance
+  lifetimes, per-world type cooldowns and pending spawns outside the
+  ordinary authored rule graph. General operations must preserve
+  identity, reference cleanup, eligibility and the order of draws.
+  Keep physical storage capacity separate from a carrying policy.
 
 ### 9.1 Capacity and storage
 
@@ -1006,24 +1206,46 @@ rows and a ground spawn limit of 10. An author can change the number of
 references without resizing the arena.
 
 A [collection](../config-schemas/groups.md#declare-a-collection) is an
-ordered set of up to 256 same-world item references on an agent, affordance
+ordered set of same-world item references on an agent, affordance
 or item. A declaration names the member, lists the groups it can hold and
 sets its capacity. For example, `{id: queue, type: collection, holds: [ticket], capacity: 3}`
 gives each instance of the group three independent slots. A fixed slot can be
 empty. Insertion into a vacant slot leaves all other indices stable.
 
 The [store](../../src/townlet/vfs/collections.py) holds instance ids.
+The compiler, cost estimate and runtime use the same owner layout. Each
+eligible group can claim at most its declared count of live owners.
+Wide, scarce owners can have their own blocks. Narrower groups can share
+blocks across the pooled rows. The owner index is rebuilt from saved live
+references. Releasing a block clears its contents before the next claim.
 Each world advances its own spawn counter. Interleaving the sequences
 gives every live object a distinct id in the batch. Spawning in one world
 leaves the other worlds' stored references bitwise unchanged.
-Removal clears references before the arena row is reused. Membership and
-placement are independent. An object can stay on the ground, follow another
+Despawn clears live collection entries before the arena row is reused.
+A stored [raw row number](#33-scopes-and-the-s1-world-axis) can outlive
+the object. Membership and placement are independent.
+An object can stay on the ground, follow another
 object or agent, or have no position. [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime)
 describes the lifetime rules.
 
+**Separate storage and observation costs.** In the [four-world example](../../openspec/recovery/repairs-4-to-6.md#collection-storage)
+one 256-place bag per world, a 512-row pool and three fixed reference
+slots needed 2,080 integer cells including owner indices, down from
+1,052,696. A queue of pending requests used the same layout. This gain
+concerns collection storage. Each exposed scalar item member still
+reserves one observation row per pool slot (§9.2). Adding a member
+to a rare group in that example would reserve 512 more rows per
+observation even if only one owner can be live.
+
+Inspect `token_spec.census`, compact width and repeated publication,
+encoding and replay work. A possible improvement is to bind member rows
+by eligible capacity while preserving the join to the live item. Check
+presence, hidden rows, slot reuse, transfer and per-step indexing costs
+before changing the representation.
+
 ### 9.2 Identity and state
 
-An [item token](../config-schemas/items.md) answers three separate questions.
+An [item token](../config-schemas/items.md) participates in four distinct lookups.
 
 1. **Which group?** If any item group is `observed`, each compact item row
    carries a `context_index`. Its catalog lists observed groups in declaration
@@ -1034,7 +1256,10 @@ An [item token](../config-schemas/items.md) answers three separate questions.
    `variable_element` rows. Only a visible instance of that member's group
    publishes a present row. For slot `s` its member's `owner_slot` and the item's
    `item_slot` carry the same float32 `s / N` (q53a). Match present rows in
-   the same world. A member's learned key is shared across all these slots.
+   the same world. A level [compiles at most 2^20 slots](../../src/townlet/universe/validation/limits.py),
+   so adjacent keys differ by at least 2^-20, well above float32 spacing near one. A capacity
+   change can still rescale the same slot. A member's learned key is
+   shared across all these slots.
 3. **Which collection slot, if any?** The item's own `owner_slot`
    and `owner_slot_applicable` describe membership in the one collection
    named by `items.projection`. A null projection omits this information.
@@ -1042,6 +1267,12 @@ An [item token](../config-schemas/items.md) answers three separate questions.
    through another object. Spatial placement determines visibility and
    relative coordinates. Adding a distant object to a watchlist gives
    the observer no additional sight.
+4. **Which effect acts on this item?** When the definition permits the
+   association and the item is visible, its effect has the same `s / N`
+   key in `owner_slot` with `owner_slot_applicable = 1`. A hidden join
+   clears both fields. The engine retains the live generation and
+   [operator records](../config-schemas/effects.md#subject_disclosure-required)
+   distinguish two occupants of a reused row.
 
 A `flat_mlp` expands the item selector to a presence-masked one-hot vector at
 the network input. A `token_set` uses it to gather identity and trait vectors.
@@ -1101,12 +1332,22 @@ in q7 still needs the agent axis.
 
 The 11 December sketch proposed an `owner: villager_ref` field. The owner chose
 an object array on the holder (q11). A44 implements named collection members (§9.1).
+The [21 December clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+resolves the earlier wording about templates. Inventory **is a VFS library**.
+Its contents are ordinary VFS declarations. Core provides general objects,
+references, collections and operations. Authors define every inventory rule.
 
 ### 9.3 Relations between instances
 
-The deleted `pair` scope tried to hold relations ("I trust Alice but fear Bob", "I owe rent to
-the landlord") before there was more than one agent. With groups, a relation is better modelled
-without a new scope:
+A [directed relationship](../../openspec/recovery/vfs-review.md#east-and-west)
+can carry state and its own permissions. A debt from East to West
+survives a controller change. Zero debt and an absent relation can
+be distinct. Test sparse storage and lookup on debts and depot routes.
+A sparse store that scans every pair per tick still defeats the purpose.
+Specify whether two obligations between the same endpoints share a
+record. Bind each endpoint to its intended life. Define what remains
+readable after expiry, departure or replacement and how to handle
+simultaneous edits or a full store. These details remain open.
 
 > **Proposal (not decided):** a relation is itself a group whose members include two typed
 > references (`from: villager_ref`, `to: villager_ref`) and its state (`trust`, `obligation`).
@@ -1130,15 +1371,18 @@ There are two quantities that both get called "group fitness". They must stay se
 | | In-world reduction | Experiment measure |
 | --- | --- | --- |
 | Reduces over | the instances of a group **in one world** | worlds, episodes or runs of an experiment |
-| Visible to agents | yes, if a variable exposes it; it can drive rules, rewards and terminals | never: it is read outside the simulation |
-| Lives in | VFS expressions (this section) | [EXPERIMENTS](EXPERIMENTS.md) measures |
+| Reader | A rule, reward or stop can use the result. An actor needs an exposed reading. | A report or an explicitly selected training control outside simulation |
+| Defined by | VFS expressions over world state (this section) | [Experiment measures](EXPERIMENTS.md) using VFS expressions over authorised evidence |
 | Leakage rule | must not cross worlds (variables.md's S1 non-goal stays) | may cross worlds by design |
 | Needs | A45 for several agents per world | Recorded variables |
 
-Under S1, "every living agent in the box" has one member per box, so an in-world mean is just
-that agent's health; the batch-wide mean is an experiment measure, and it must not leak into an
-agent's observation or reward. Selection for an evolutionary loop (a proposal in
-[EXPERIMENTS](EXPERIMENTS.md)) reads the measure, not an expression.
+Under S1 an in-world mean over living agents returns the sole living
+agent’s health or the declared empty result. A batch-wide mean is an
+experiment measure. Keep it out of the world's predicates and actor
+observations. [Shared learning](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure)
+can affect later choices and the learner's novelty contribution.
+Selection in a proposed [evolutionary loop](EXPERIMENTS.md) can use the
+measure in its own context outside the world.
 
 ### 10.2 Primitive and proposed group extension
 
@@ -1147,29 +1391,35 @@ a Boolean `where:` filter and a required, typed `empty:` fallback. Use them in g
 expression variables and in rules targeting globals or affordances. The examples below
 extend that surface to groups and include a proposed `count_over`.
 
-> **Proposal (not decided):** a family of reductions over a group's instances in the current
-> world, with a filter that is a bool expression in the instance's context and an explicit
-> value for the empty set (no hidden default).
+**Accepted capability, proposed syntax.** The group extension preserves
+a filter over present instances in the current world. The exact spelling,
+additional consumers and any specialised count form remain open.
 
 ```text
 mean_over(villager, health, where: alive, empty: 0.0)        # average health of every living villager
 count_over(villager, where: alive)                            # empty is 0 by definition
 sum_over(villager, money, where: alive and tiredness < 0.5, empty: 0.0)
-max_over(bread, freshness, where: owner == self, empty: 0.0)  # an inventory predicate is a reduction
-count_over(bread, where: owner == self) > 0                   # has_item, without a special function
+max_over(bread, freshness, where: owner == self, empty: 0.0)  # freshest owned loaf
+count_over(bag, where: edible) > 0                            # edible member of this collection
 ```
 
-Rules for it:
+The proposal would work as follows.
 
 - `where:` runs in each candidate instance's context; `self` names the instance doing the
   reading (when there is one), so "the others" is `where: villager != self`.
-- `empty:` is required for every reduction whose empty value is not defined by arithmetic
-  (`mean`, `min`, `max`), because a silent 0 is a hidden default.
+- Existing reductions keep their required typed `empty:` result.
+  The proposed count example uses zero for no matches.
 - Allowed in global expressions, group member expressions, rule writes and conditions,
   terminals and drive terms. A reduction never crosses worlds.
 - Its result is a scalar per world (from a global context) or per instance (from a member
   context); the shape checker proves which, as it does for every function today.
 - Absent instances (presence false) are never candidates; the filter decides the rest.
+
+The `bag` example proposes selecting a collection on a bound holder.
+An owned loaf on a shelf can satisfy the ownership predicate without
+being in the bag. A tool in both a bag and a repair list contributes
+once to a reduction over that bag. General reductions over members
+still need typed access to each selected instance and its fields.
 
 > **Open question for John:** should `#117`'s `sum_agents` land first as the narrow built-in
 > (sum over the agents of one world, no filter), or wait for the general `*_over` family with
@@ -1192,6 +1442,20 @@ random set of the agents, or to pairings the user nominates; see [AGENTS](AGENTS
 read whose variables" has to be stated per variable, and the answer has to be in the
 declaration, not in engine code.
 
+In the [first shared-world milestone](../../openspec/recovery/README.md#first-milestone-after-recovery)
+the group has room for two workers and one shared brain. Changing
+only the active count must give each actor a distinct view. Apply
+presence, spatial eligibility and the observer's permissions before
+joining any exposed state to another agent's token. Swapping the
+controller must leave those rights unchanged. An absent actor is
+excluded from reductions even if its old storage still exists.
+
+An [addressed signal](../../openspec/recovery/architecture-review.md#a-message-needs-a-recipient--ag3-ag4-br5)
+additionally needs a sender, eligible recipients, delivery time and
+a rule for absence or expiry. A visible cue, a stored belief and
+an operator report each have different readers. A plain variable
+alone leaves delivery unspecified.
+
 ### 11.1 What has to be distinguishable
 
 | Observer | Example question |
@@ -1209,8 +1473,8 @@ declaration, not in engine code.
 > and *exposure* vocabulary, relative to the observing instance:
 >
 > - `readable_by` / `exposed_to` take `engine`, `self`, `others` (other instances of the same
->   group) and `group:<name>` (instances of another group); `agent` becomes a spelling of
->   `self`.
+>   group) and `group:<name>` (instances of another group). `self` is
+>   meaningful for a participant's own state.
 > - Exposure to `others` publishes the value for the other instance, joined to its `agent`
 >   token row by the key that §9.2 calls for (the `agent` payload has no value lanes today), under
 >   the stratum's visibility rule, so "visible only within range" is the existing partial-vision
@@ -1221,6 +1485,13 @@ declaration, not in engine code.
 > - Writes to another instance's variables go only through declared mechanics that name the
 >   target (a rule or command whose write target is a typed reference such as
 >   `target: villager_ref`); a policy never writes, and there is no `writable_by: [agent]`.
+
+**Unresolved cases.** A global clock, shared offer or unplaced object
+has no unique observing self. Specify eligible readers directly for
+these facts. An object's owner, a list containing it and a controller
+are independent of that permission. When extending an S1 experiment,
+identify the intended readers of each existing grant. Diagnose an
+ambiguous grant before it can widen or remove access.
 
 > **Open question for John:** does a brain ever get privileged reads beyond its agents'
 > observations (centralised training, a shared team critic), or is "a brain sees only through
@@ -1243,76 +1514,30 @@ declaration, not in engine code.
 
 ## 12. Known gaps and open questions
 
-These gaps were recorded at 07b865072. The list below them gives the updates.
+[Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) distinguish
+the implemented changes from the remaining work.
 
-- S1: one agent per world; no instancing, no relations, no reductions over agents.
-- Access: two actors; agent-readable-unexposed has no reader; engine cost paths write around
-  `writable_by`.
-- Parse-but-inert surface: five normalisation kinds; `clamp` and `last_write_wins`
-  compositions; `telemetry_label` and the rule `effect` label; unreachable
-  `NotImplementedError` branches. (Outside VFS but the same kind of surface: effects'
-  `for_each … as:` and item `tags`; see [RUNTIME](RUNTIME.md).)
-- Meter-era assumptions: costs name only meters; thresholds capped at 1.0 but compared raw.
-- Exposure cannot vary by level.
-- Expressions: no reductions, no inventory predicates, 24-tick `time_in_window`,
-  `simplex_noise` aliasing `perlin_noise`.
-- The token hash move (§5.3) has not landed.
-- No shipped pack declares `rules`, effects or items in a default-pack level, so the
-  bitwise-equal traces that gate landings say little about this machinery.
-
-With #121–#125 and the 0.2.1 integration changes the list above reads as follows.
-
-- Each world has one named agent group with capacity 1. Filtered reductions
-  work within each world (§10).
-- Access: two actors; agent-readable-unexposed has no reader. The cost paths are gone with
-  costs, so every engine write of a registry variable is checked (§4.3, q24).
-- Version 0.2.1 removes item `tags`, the two redundant write compositions and
-  the separate `effect` label. A scope with declared effects needs a positive
-  budget. `for_each … as:` was removed and `for_each: active_effects` is refused.
-- Meter-era assumptions: gone with `bars` and `costs` (§3.2).
-- Exposure per experiment is built as ruled (q29, §4.4).
-- Windows use the level clock and gradient noise is `perlin_noise`. A44 adds
-  named collection reads (§7). Arbitrary filtered reductions over collections remain pending.
-- The token hash move landed (§5.3). In 0.2.1 capped regions (q30) and the item join
-  (q53a) share a new token schema.
-- `default_curriculum` declares `rules` (the survival dynamics), but its `effects` and `items`
-  are empty (`effect_definitions: []`, `item_types: []`), so the same-seed captures that gate
-  landings still say little about effects and items.
-
-Open questions for John that belong to VFS (others are inline in §4.4, §9, §10, §11):
-
-> **Open question for John:** should a variable's `writable_by` bind the engine's own
-> dynamics (movement costs, affordance costs, bars rates and cascades, effects)? Today authored
-> writes and the VTC commit are checked, the cost paths are not, and a meter declared
-> `writable_by: []` would drain from costs but silently not from its own depletion (§4.3).
-> Either enforce it everywhere, or refuse `writable_by: []` on anything a `bars` or `costs`
-> entry names.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q24):** `writable_by` binds the engine's own dynamics (costs, rates, cascades, effects) as well as agents.
-
-*Built at 00f971ec (#121):* with costs, rates and cascades authored as rules and commands, every
-such write goes through the `writable_by` check (§4.3); only `engine` can be a writer until q66.
-
-> **Open question for John:** build out or cut the surface that parses but can never run? The
-> candidates are the five normalisation kinds (`none`, `zscore`, `one_hot`, `rank_scaled`,
-> `masked_value`), the `clamp` and `last_write_wins` compositions, and the `telemetry_label` /
-> `effect` labels. `rank_scaled` is the one with a real future (ranking among the agents of
-> one world, after §9); the labels are worth keeping only if rule-firing telemetry is planned.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q25):** Surface that parses but never runs is refused at compile or cut.
-
-In 0.2.1, #125 and the changes in §6 cover the command binder and writes.
-See the normalization table in §1 for the remaining limits.
-
-> **Open question for John:** should cascade and modulation thresholds be fractions of the
-> source's bounds (as `fraction(x)` reads a bounded variable) or raw values? Today they are
-> capped at 1.0 and compared raw, which is right only for `[0, 1]` meters. Related: should
-> costs be able to name any bounded variable, not only meters?
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q26):** Thresholds are raw values, and costs may name any bounded variable.
-
-*Built at 00f971ec (#121):* a threshold is a raw comparison in a rule's condition, and a price is
-a `requires` conjunct plus a command on any bounded variable (§3.2).
+- **Shared worlds.** Preserve isolation between worlds while adding
+  per-instance presence, observer-specific publication, group
+  reductions and one reusable outcome per contested request (§§6, 10–11).
+- **Definitions and masks.** Preserve an input's meaning when it is
+  withheld or transformed. A fixed set of codes has exact membership
+  (§7). Current named expressions already share equivalent work.
+- **Relations and collections.** Check filtered questions such as
+  total carried mass before insertion with expiry and transfer in
+  play. General filtered collection reductions remain pending. Assess
+  the costs of sparse relations and dense member observations (§9)
+  separately from the repaired collection store.
+- **Generality.** An ordinary library must have no privileged operations.
+  Apply the [primitive test](PRIMITIVES.md#2-what-a-primitive-is) to
+  inefficient compositions and specialised clock dependencies.
+- **Existing rulings.** Engine write permissions (q24), refusal of inert
+  fields (q25), raw thresholds (q26) and exposure per experiment (q29)
+  are settled. The [default curriculum](../../configs/default_curriculum/)
+  declares rules but its empty effect and item catalogs cannot exercise
+  expiry, membership or subject disclosure. Use the relevant
+  [object scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+  when reviewing those changes.
 
 ---
 
@@ -1332,8 +1557,8 @@ a `requires` conjunct plus a command on any bounded variable (§3.2).
 | Identity | `vfs/schema_hashes.py`, `universe/compiler.py`, `training/checkpoint_utils.py` | |
 | Where the engine calls VFS | `environment/vectorized_env.py` (`_run_vtc_transition_phases`, `_commit_vtc_transition_state`, `_evaluate_vfs_profiles`) | [RUNTIME](RUNTIME.md) |
 
-Reference configs: `configs/default_curriculum/variables.yaml` (meters and the `day_phase`
-clock), `configs/static_epistemic_access/variables.yaml` (hidden state beside exposed state),
-`configs/test/token_set_smoke/variables.yaml` (a `tensor2d` exposed as `variable_element`
-tokens), `configs/test/items_smoke/groups.yaml` (item rosters),
-`configs/aspatial_test/` (a world with no space).
+Examples include [agent members](../../configs/default_curriculum/groups.yaml),
+[an exposed time reading](../../configs/default_curriculum/variables.yaml),
+[hidden and exposed state](../../configs/static_epistemic_access/groups.yaml),
+[item rosters](../../configs/test/items_smoke/groups.yaml) and
+[an aspatial world](../../configs/aspatial_test/).

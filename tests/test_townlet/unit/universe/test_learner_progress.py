@@ -32,6 +32,8 @@ def _compile(pack):
 def _scores(pack):
     scores = {
         name: {
+            "select": "true",
+            "perspective": "actor",
             "source": source,
             "aggregate": {"over": "worlds", "by": "mean"},
             "better": "higher",
@@ -133,7 +135,8 @@ def test_export_refuses_a_progress_measure_diverging_from_training_identity(pack
     _scores(pack)
     _change(pack, "level", {"progress_measure": "duration"})
     compiled = _compile(pack)
-    live = compiled.get_level(LEVEL)
+    # Simulate a corrupt internal product at the export boundary.
+    live = compiled._all_levels[LEVEL]
     live.settings.progress_measure = "goal"
     if both:
         live.family_values["level"].progress_measure = "goal"

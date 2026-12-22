@@ -1,6 +1,9 @@
 # Meters fixture: INTERACT costs energy (depletion.interact) on a level whose custom BUY and affordance MINE are gated by predicates; INVEST charges gold then multiplies it, so cost-then-effect order is observable.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: fraction(gold)}
-  - {id: energy_lethal_min_pay, kind: terminal, terminal: energy_lethal_min, when: "true", value: "0.0"}
+  - {id: alive, kind: step, eligibility: continuing, weight: "1.0", when: 'true', value: fraction(gold)}
+  - {id: energy_lethal_min_pay, kind: terminal, weight: "1.0", terminal: energy_lethal_min, when: "true", value: "0.0"}
   shaping: []

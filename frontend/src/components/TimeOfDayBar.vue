@@ -4,7 +4,7 @@
     <!-- Gradient bar showing day/night cycle -->
     <div class="time-bar-container">
       <!-- Small label above bar -->
-      <div class="time-label-header">TIME OF DAY</div>
+      <div class="time-label-header">CLOCK AT DECISION</div>
 
       <div class="time-bar-background">
         <!-- Tick marks for major hours -->
@@ -51,22 +51,26 @@ import { computed } from 'vue'
 const props = defineProps({
   timeOfDay: {
     type: Number,
-    default: 0,
-    validator: (value) => value >= 0 && value < 24
+    required: true,
+    validator: (value, props) => Number.isInteger(value) && value >= 0 && value < props.dayLength
   },
-  currentStep: {
+  dayLength: {
     type: Number,
-    default: 0
+    required: true,
+    validator: value => Number.isInteger(value) && value > 0
+  },
+  decisionTick: {
+    type: Number,
+    required: true
   }
 })
 
-// Progress as percentage (0-100%)
-const progressPercent = computed(() => {
-  return (props.timeOfDay / 24) * 100
-})
+const progressPercent = computed(() => (props.timeOfDay / props.dayLength) * 100)
+// Match the colours and icon to the fraction of a cycle on any clock.
+const displayHour = computed(() => (props.timeOfDay / props.dayLength) * 24)
 
-// Format time as 12-hour with AM/PM
 const formattedTime = computed(() => {
+  if (props.dayLength !== 24) return `Phase ${props.timeOfDay} / ${props.dayLength}`
   const hour = props.timeOfDay
   if (hour === 0) return '12 AM'
   if (hour === 12) return '12 PM'
@@ -74,16 +78,11 @@ const formattedTime = computed(() => {
   return `${hour - 12} PM`
 })
 
-// Calculate current day (step / 24, since one step = one hour)
-const currentDay = computed(() => {
-  return Math.floor(props.currentStep / 24) + 1  // +1 so days start at 1, not 0
-})
-
-// No longer using dynamic glow color - removed for cleaner appearance
+const currentDay = computed(() => Math.floor(props.decisionTick / props.dayLength) + 1)
 
 // Marker color matches time of day
 const markerColor = computed(() => {
-  const hour = props.timeOfDay
+  const hour = displayHour.value
   if (hour >= 4 && hour < 7) return '#ff8c3c'  // Dawn orange
   if (hour >= 7 && hour < 17) return '#ffeb3b' // Day yellow
   if (hour >= 17 && hour < 19) return '#ff6eb4' // Dusk pink
@@ -92,7 +91,7 @@ const markerColor = computed(() => {
 
 // Time icon based on period with sunrise/sunset
 const timeIcon = computed(() => {
-  const hour = props.timeOfDay
+  const hour = displayHour.value
 
   if (hour >= 5 && hour < 7) {
     return '🌅'  // Sunrise (5-7am)
@@ -112,6 +111,7 @@ const timeIcon = computed(() => {
   position: absolute;
   top: var(--spacing-md);
   left: var(--spacing-md);
+  max-width: calc(100% - 2 * var(--spacing-md));
   z-index: 100;
 }
 
@@ -124,7 +124,7 @@ const timeIcon = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
-  min-width: 270px;
+  min-width: min(270px, 100%);
 }
 
 /* Small header label */
@@ -304,6 +304,7 @@ const timeIcon = computed(() => {
 /* Time label with icon and day counter */
 .time-label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-sm);
@@ -370,7 +371,7 @@ const timeIcon = computed(() => {
 
   .time-bar-container {
     padding: var(--spacing-sm) var(--spacing-md);
-    min-width: 210px;
+    min-width: min(210px, 100%);
   }
 
   .time-bar-background {

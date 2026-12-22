@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 
@@ -89,6 +90,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
 
     # Add effects.yaml
     effects = {
+        "execution_limits": STARTING_LIMITS,
         "version": "1.0",
         "traits": {},
         "effect_definitions": [
@@ -98,6 +100,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
                 "duration": 1,
                 "reapply_policy": "stack",
                 "observable": True,
+                "subject_disclosure": None,
                 "on_spawn": [{"modify": "energy", "value": "energy + 0.2"}],
                 "on_tick": [],
                 "on_despawn": [],
@@ -109,6 +112,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
                 "duration": 5,
                 "reapply_policy": "replace",
                 "observable": True,
+                "subject_disclosure": None,
                 "on_spawn": [],
                 "on_tick": [],
                 "on_despawn": [],

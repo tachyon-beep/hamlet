@@ -1,9 +1,10 @@
 # Declared episode measures
 
-A measure scores a completed batch episode. For example, a pack can report how often
+A measure reports a reading across selected worlds at an episode boundary. For example, a pack can report how often
 agents reached a goal and how much fuel they had left. Agents never observe a measure.
 A level can select one measure to track training progress and adjust
-[learner curiosity](learner.md#annealing). Remaining measures are for reporting.
+[learner curiosity](learner.md#annealing). The same measure moves a [practice plan](practice.md).
+A [training candidate](candidate.md) can use any declared measure. Remaining measures are for reporting.
 
 The optional `measures:` declaration is a user setting. A pack declaration applies
 to each level without its own declaration. A level replaces the whole mapping.
@@ -29,84 +30,85 @@ measures:
     source: {terminal: goal, stat: rate}
     aggregate: {over: worlds, by: mean}
     empty: null
+    select: "true"
+    perspective: actor
     better: higher
   fuel_left:
     source: {variable: fuel, stat: final}
     aggregate: {over: worlds, by: mean}
     empty: null
+    select: "true"
+    perspective: actor
     better: higher
 ```
-
-`check` validates every level's effective declaration. For the selected level it
-also prints the last complete episode's values on one seeded trajectory. If the
-sample ends before an episode finishes, `check` reports that the declaration
-validated and leaves the episode unscored.
 
 ## Choose what to count
 
-Every entry needs a unique identifier matching `[A-Za-z_][A-Za-z0-9_]*` and all
-four fields shown above. Choose one source per entry.
+Give each measure a unique name. All six fields are required.
 
-| Source | One world's sample | Allowed `aggregate.by` |
+| Source | Sample from one selected world | Allowed `aggregate.by` |
 | --- | --- | --- |
-| `{terminal: goal, stat: rate}` | 1 if `goal` was the winning terminal, 0 otherwise | `mean` |
-| `{outcome: success, stat: rate}` | 1 if the winning terminal declared `success`, 0 otherwise. Choose `failure` to count losses. | `mean` |
-| `{episode: live_transitions, stat: final}` | Number of live steps, including the ending step | `mean`, `min`, `max` |
-| `{variable: fuel, stat: final}` | The raw scalar at that world's last live step, before observation normalization | `mean`, `min`, `max` |
+| `{terminal: goal, stat: rate}` | 1 when `goal` selected the stop, 0 otherwise | `mean` |
+| `{variable: fuel, stat: final}` | Final global or agent scalar | `mean`, `min`, `max` |
+| `{expression: "where(event.goal, 1.0, 0.0)", stat: final}` | Final numeric VFS expression | `mean`, `min`, `max` |
+| `{episode: live_transitions, stat: final}` | Number of actions including the final one | `mean`, `min`, `max` |
 
-A named terminal or outcome must occur in the level's [terminal declarations](terminals.md).
-Only the winner counts if several conditions fire on one step. A terminal that wins
-on the last allowed step still counts. A world reaching the time cap without a
-winner contributes zero to both success and failure rates and supplies its final
-variable reading.
+- `select` is a boolean [VFS expression](expressions.md). Write `"true"`
+  for every eligible world. A false filter excludes the reading entirely,
+  including its expression's domain checks for that world.
+- `perspective` names whose question this is, such as `worker` or `bank`.
+  It is a reporting label. The author supplies the calculation for each
+  perspective. It grants no access to another world.
+- `aggregate.over` is `worlds`. Each included world counts once, including
+  a world whose own last action came earlier than the rest.
+- `empty` supplies a finite number or `null` when there are no samples.
+  A discarded batch publishes no result.
+- `better` is `higher`, `lower` or `null`. Use `null` for an unranked reading.
+  The preferred direction does not change a sampled value.
 
-A variable must be a declared [global or agent scalar](variables.md). A stored
-scalar and one computed by an expression both work, even when hidden from the
-agent. To score a formula, declare it once as an expression variable and name that
-variable. Scoring reads the stored result, so an early finisher keeps its own
-last value while other worlds continue. Nothing evaluates the expression twice.
+Both expressions can refer to the committed state and [event facts](terminals.md).
+Read `event.goal` for a match, `rose.goal` for a rising edge and
+`selected.goal` for an actual stop. A terminal rate requires an ID in
+`terminals.stops`. A report-only match can contribute through an expression.
+A fresh random draw is unavailable here. To reuse a draw, capture it in a
+[declared variable](variables.md) and read that value.
 
-- Set `aggregate.over` to `worlds`. Each completed episode produces one result
-  across its eligible worlds. Each world has equal weight regardless of duration.
-- Set `empty` to a finite number or `null`. Budget and shutdown cuts
-  contribute `null` per world and leave the denominator unchanged. If all worlds
-  were cut in a committed batch, the result is `empty` with zero samples. An
-  uncommitted or discarded batch publishes no measure.
-- Set `better` to `higher` or `lower` to record which direction indicates improvement.
-  This describes the result and never changes its sign.
+A terminal reached on the last allowed action wins over the cap. Either
+ending supplies a potential sample. A budget or shutdown cut leaves that
+unfinished world out of the denominator. A fault cannot publish the failed
+work. The old `outcome` source and a missing filter or perspective are
+refused.
 
-Suppose one world reaches the goal with one unit of fuel and a second runs
-out. The example reports 0.5 for both measures, with two samples each. If a
-budget cut interrupts the second world before it finishes, both results are 1
-with one sample each.
+### A duration conditional on saving
+
+Add this reading to [Schoolyard](../../openspec/recovery/examples/schoolyard/world.yaml)
+under `measures`. Keep the existing `saved` rate and `ticks` mean.
+
+```yaml
+saver_duration:
+  source: {episode: live_transitions, stat: final}
+  select: "selected.saved_up"
+  perspective: worker
+  aggregate: {over: worlds, by: mean}
+  better: lower
+  empty: null
+```
+
+If one worker saves on turn 10, another reaches the cap at 50 and a
+third is cut short, `saved` reports 1/2 and `ticks` reports 30. Both have
+two samples and one exclusion. `saver_duration` is 10 with one sample and
+two exclusions. With no savers it is `null` with zero samples. Add a
+descriptive health reading with `source: {variable: health, stat: final}`,
+`select: "true"` and `better: null`.
 
 ## Measure progress
 
-Set `level.progress_measure` to a measure name or explicit `null`. A name
-selects the per-world values that drive the curriculum clock. Only
-`learner.intrinsic.strategy: adaptive_rnd` requires a name. With `null` the
-clock has no progress samples, though the run still records outcomes.
-
-To track success, include these fields in the corresponding declarations.
-
-```yaml
-# doc-guard: skip
-level:
-  progress_measure: goals
-measures:
-  goals:
-    source: {outcome: success, stat: rate}
-    aggregate: {over: worlds, by: mean}
-    better: higher
-    empty: null
-```
-
-A world that reaches the goal in three transitions scores 1. Failure in
-three transitions scores 0. A time cap with no winner also scores 0.
-A cut contributes no sample, even if the batch declares a numeric `empty`.
-For a task where lasting longer is the objective, choose
-`{episode: live_transitions, stat: final}` and `better: higher` instead.
-The same three-transition success and failure both score 3 under that rule.
+Set `level.progress_measure` to a directed measure name or explicit `null`.
+A neutral reading is valid for reporting and refused for this selection.
+The clock receives only real selected samples. A numeric `empty` never
+advances it. Choose `goal_rate` in the first example for 1 on `goal` and
+0 on a different stop or the cap. Choosing duration would count the same
+number of actions for two equally long episodes, regardless of stop.
 
 The clock records the world's latest value, total and sample count.
 `learning_progress` is the improvement from its previous eligible sample,
@@ -130,9 +132,9 @@ WHERE key = 'townlet.owned-batch:0';
 | Field | Meaning |
 | --- | --- |
 | `measures_hash` | Identity of the selected declaration |
-| `measure_declarations` | The effective named mapping, including direction and empty values |
+| `measure_declarations` | The effective named mapping, including filter, perspective, direction and empty value |
 | `lanes[].measures` | Samples keyed by measure name alongside each world's id, episode sequence and terminal |
-| `measures` | One `{value, samples}` result per measure |
+| `measures` | One `{value, samples, excluded}` result per measure |
 
 The live registry and TensorBoard's `Owned/Batch` text carry that same receipt.
 TensorBoard plots each numeric result under `Measures/<name>` and skips nulls.
@@ -144,3 +146,11 @@ spans a change.
 
 [Policy evaluation](evaluation.md#declared-measures) uses the same sources and
 aggregation for each episode. It adds no rolling window across episodes.
+
+[Recordings](../manual/REPLAY_USAGE.md) and the viewer carry the world’s
+sample and the aggregate alongside each declaration. The recorded
+`world_count` must equal `samples` plus `excluded` for each measure.
+The reader checks duration and terminal readings against the recorded
+ending and final variable readings against available state columns. An excluded lane
+has a `null` reading. A zero sample is a real numeric value. Compare
+qualified pairs using only worlds included on both sides.

@@ -35,8 +35,6 @@ import torch
 
 from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable
 
-MAX_WINDOW_SIZE = 256
-
 
 def history_key(node: ASTNode) -> str | None:
     """The history key a temporal operator's first argument names, or None if it names no value."""
@@ -60,8 +58,8 @@ class TemporalHistory:
 
     def __init__(self, history_spec: Mapping[str, int], device: torch.device) -> None:
         for key, depth in history_spec.items():
-            if not 1 <= depth <= MAX_WINDOW_SIZE:
-                raise ValueError(f"Engine defect: history depth for '{key}' is {depth}; the compiler admits 1..{MAX_WINDOW_SIZE}")
+            if type(depth) is not int or depth < 1:
+                raise ValueError(f"Engine defect: history depth for '{key}' is {depth}; expected a positive integer")
         self.history_spec = dict(history_spec)
         self.device = device
         self._buffers: dict[str, torch.Tensor] = {}
@@ -78,9 +76,11 @@ class TemporalHistory:
         if self._buffers:
             raise RuntimeError("Engine defect: history seeded twice in one episode; reset() starts an episode")
         for key, depth in self.history_spec.items():
-            value = history_value(key, values).to(self.device)
+            value = history_value(key, values)
             if value.dim() != 1:
                 raise RuntimeError(f"Engine defect: history key '{key}' has shape {tuple(value.shape)}; rows must be [N]")
+        for key, depth in self.history_spec.items():
+            value = history_value(key, values).to(self.device)
             self._buffers[key] = value.unsqueeze(1).expand(value.shape[0], depth).clone()
             self._cursor[key] = torch.zeros(value.shape[0], dtype=torch.long, device=self.device)
 
@@ -99,6 +99,31 @@ class TemporalHistory:
             raise RuntimeError(f"Engine defect: lag({key}, {n}) outside the compiled depth 1..{depth}")
         slot = (cursor - n) % depth
         return buffer.gather(1, slot.unsqueeze(1)).squeeze(1)
+
+    def moving_average(self, key: str, current: torch.Tensor, window: int) -> torch.Tensor:
+        """Read each live row's own ring, with one reduction across the selected history."""
+        if window == 1:
+            return current.float()
+        ring, cursor = self._ring(key)
+        depth = ring.shape[1]
+        if not 1 < window <= depth + 1:
+            raise RuntimeError(f"Engine defect: moving_average({key}, {window}) exceeds the compiled history depth {depth}")
+        # Preserve most-recent-first order even when a row paused at a different
+        # cursor. Do one gather rather than launching a separate kernel per lag.
+        offsets = torch.arange(1, window, device=self.device)
+        prior = ring.gather(1, (cursor.unsqueeze(1) - offsets) % depth)
+        if current.is_floating_point():
+            total = prior.sum(dim=1, dtype=torch.float64) + current.double()
+        else:
+            # The sum of int64 values may exceed int64. Sum the 32-bit halves
+            # apart and carry the low total into the high one. Convert only after
+            # adding the current sample, so opposite signs can cancel down to a
+            # single tick without losing it, however long the window.
+            mask = (1 << 32) - 1
+            high = (prior >> 32).sum(dim=1) + (current >> 32)
+            low = (prior & mask).sum(dim=1) + (current & mask)
+            total = (high + (low >> 32)).double() * (1 << 32) + (low & mask).double()
+        return (total / window).float()
 
     def ema(self, key: str, alpha: float, current: torch.Tensor) -> torch.Tensor:
         """``alpha * current + (1 - alpha) * previous``; the previous before the first instant is the seed."""

@@ -6,6 +6,7 @@ from typing import Literal
 
 import torch
 
+from townlet.config.arena_config import FixedPlacement, GridArena, RandomSpawn
 from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.universe.ast_codec import encode_ast
@@ -24,7 +25,7 @@ from townlet.world.expression.ast_nodes import Constant
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import CollectionRead, ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 
 
@@ -55,8 +56,8 @@ class Predicate:
             frame,
             reads,
             live.device,
-            positions.to(dtype=torch.float32),
-            AffordanceLayout(layout.positions.to(dtype=torch.float32), layout.slots),
+            positions,
+            layout,
             None,
             None,
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
@@ -66,7 +67,7 @@ class Predicate:
             interactions=None,
             collection_read=collection_read,
         )
-        return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
+        return FoldedEvaluator(frame, context, registry.program_literals).settled_live(expr.ast, site=self.site, live=live)
 
     def _read(self, read: Symbol, registry: VariableRegistry) -> torch.Tensor:
         """A registry variable, read by name (a meter is one)."""
@@ -165,6 +166,27 @@ def lower_legality(
                 if gate is not None:
                     gates[affordance.name] = gate
 
+    grid = None
+    if level.arena is not None and isinstance(level.arena.arena, GridArena):
+        grid = level.arena.arena
+
+    def can_interact_on_entry(name: str) -> bool:
+        if affordances.get(name) is False:
+            return False
+        if grid is None:
+            return True
+        if isinstance(grid.spawn, RandomSpawn):
+            return not grid.spawn.avoid_affordances
+        target = grid.placement.affordances[name]
+        if isinstance(target, FixedPlacement):
+            return grid.spawn.at == target.at
+        if target.zone is None:
+            return True
+        from townlet.universe.validation.grid_routes import isolated_placement
+
+        spawn = tuple(int(c) for c in grid.spawn.at)
+        return isolated_placement(((spawn, spawn),), grid, target) is not None
+
     def potentially_legal() -> bool:
         item_index = 0
         for action in runtime_actions.actions:
@@ -179,9 +201,18 @@ def lower_legality(
             if not action.enabled or actions.get(action.id) is False:
                 continue
             if action.name == "INTERACT":
-                if any(affordances.get(name) is not False for name in deployed):
+                if any(can_interact_on_entry(name) for name in deployed):
                     return True
-            elif action.delta is None or not isinstance(substrate, DiscreteGridSubstrate) or substrate.movement_is_possible(action.delta):
+            elif action.delta is None or not isinstance(substrate, DiscreteGridSubstrate):
+                return True
+            elif grid is not None and isinstance(grid.spawn, FixedPlacement):
+                legal = torch.ones((1, 1), dtype=torch.bool, device="cpu")
+                position = torch.tensor([grid.spawn.at], dtype=torch.long, device="cpu")
+                delta = torch.tensor([action.delta], dtype=torch.long, device="cpu")
+                substrate.mask_blocked_moves(legal, position, delta)
+                if legal.item():
+                    return True
+            elif substrate.movement_is_possible(action.delta):
                 return True
         return False
 
@@ -191,7 +222,7 @@ def lower_legality(
             [
                 CompilationMessage(
                     code=ErrorCode.NO_LEGAL_ACTION,
-                    message="No enabled action can be legal on this level. Enable a usable action or change its predicate.",
+                    message="No enabled action can be legal on this level at spawn. Enable a usable action or change its predicate.",
                     location=locate(source_map, f"levels/{level.name}/level:enabled_actions"),
                 )
             ],

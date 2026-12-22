@@ -41,6 +41,23 @@ learner:
 - `behaviour`: `epsilon_greedy` multiplies epsilon by `decay` at each completed
   batch episode and floors at `end`, which cannot exceed `start`.
 
+## When can the first update happen?
+
+`train_frequency` counts vector ticks across batch boundaries. One tick
+contributes one transition per live world. The learner needs a scheduled
+tick with enough eligible rows for `min_size` and enough sampleable units
+for the declared sampling method. The flat buffer admits the current tick
+before that check. Sequential replay admits completed lanes afterwards.
+Fixed-length windows must fit inside one recorded episode.
+
+For example, four live worlds with a minimum and batch size of eight and an
+update every four ticks collect eight rows by tick two. The first update can
+run at tick four. A budget of five live transitions retains one tick and
+four rows. It leaves one transition unused. Read the
+[launch receipt](run.md#what-a-save-represents) to distinguish warm-up, a
+missed update tick, a short episode and a discarded attempt. See also
+[impossible training objectives](../compiler-diagnostics.md#training-feasibility).
+
 ## Curiosity
 
 Set `learner.intrinsic` to `{strategy: none}` to disable curiosity. Otherwise
@@ -66,8 +83,11 @@ All three fixed weight fields (`base_weight`, `initial_weight` and any
 positive settings that would become zero are refused.
 
 The [reward program](drive.md#2-semantics) checks the weight expression
-against each level. It multiplies provider novelty by the three weights on
-step transitions. A winning terminal gets no curiosity bonus.
+against each level. Set `drive.novelty: live` to include novelty on every
+live transition or `drive.novelty: continuing` to exclude a selected stop.
+The provider output is multiplied by runtime scale, `base_weight` and
+`weight`. Final `drive.delivery` consumes that realised payment once. The
+[brain](brain.md#bind-a-reward) names the effective drive by ID.
 
 ### Annealing
 
@@ -76,7 +96,6 @@ on the level. For example, to reduce exploration after sustained success, use
 a success rate with `better: higher` and the following learner fields.
 
 ```yaml
-# doc-guard: skip
 intrinsic:
   strategy: adaptive_rnd
   scope: per_world
@@ -142,7 +161,10 @@ uv run pytest -n 0 --no-cov -s tests/test_townlet/regressions/bac/test_novelty_s
 `learner.reward_transform` is required. It changes the immediate reward
 used to build each DQN or Double DQN target, before the discounted successor
 value is added. Replay, per-term ledgers, training returns, live views and
-evaluation retain the delivered reward.
+evaluation retain the delivered reward. For example, clipping 3 to 2
+here still records 3. Setting `drive.delivery: "clamp(combined, -2.0, 2.0)"`
+on a combined amount of 3 records 2 and shows an adjustment of −1.
+See the [worked comparison](drive.md#67-cap-delivery-or-the-training-target).
 
 | Declaration | Target reward for delivered reward `r` |
 | --- | --- |
@@ -155,7 +177,9 @@ in float64 and the sample count. All targets in one optimizer update use
 one scale including that batch. Count each sampled reward, including repeated
 draws and real recurrent prefix rows. Exclude padding. Importance weights and
 loss masks do not alter the scale. A successful update commits the statistics.
-Exact resume restores them. Only `retain_compatible` keeps the receiver’s
+Exact resume restores them. A practice plan declares whether each stage change
+keeps the scale or restarts it. After a restart, the next update's own rewards
+begin the new scale. Only `retain_compatible` keeps the receiver’s
 scale across transfer. `fresh_target` and direct token-weight transfers
 start a new scale. The donor’s statistics stay with the donor.
 
@@ -171,6 +195,26 @@ incentives of a potential-shaped task. Use `none` to preserve the original
 target semantics.
 
 ## Replay
+
+Every retained transition keeps its original delivered reward. Sampling
+also returns the eligible value, realised weight, contribution and firing
+flag for each named term, plus potential entries and the novelty and
+delivery inputs. The learner still trains on the original delivery with
+its declared learner transform. To investigate a different weighting, use
+the saved eligible value. A term worth 5 at weight 0 keeps its value and
+can be assessed at weight 2. An ineligible term stays distinguishable.
+
+Each row also carries the delivered amount with the original components.
+On restore Hamlet compares it with the learning row, including for a cap.
+Two ordered float32 additions recover the subtotal. Subtract that from
+delivery at float64 precision to read the authored adjustment. No new
+world step, novelty update or evaluation of the delivery expression is needed.
+
+The extra payload is `4 × (4T + P + 9)` bytes per real transition for
+`T` terms including `P` potentials. For three ordinary terms, 10,000
+rows reserve 840,000 extra bytes. A recurrent sample pads these columns
+alongside the other inputs. Use the sequence lengths to identify real
+rows. The loss mask can select fewer rows than the sequence contains.
 
 | `type` | Additional fields |
 | --- | --- |
@@ -196,6 +240,53 @@ Python callers of `PrioritizedReplayBuffer` supply both `sampling_mode` and
 `rng` (a `numpy.random.Generator`). The buffer copies the generator state.
 Both `sample` and `sample_batch` advance that copy, which the checkpoint
 stores so the next draw is reproducible on resume.
+
+### Examples from earlier practice stages
+
+Every retained example records the practice stage it was collected in, and
+keeps it with its payment and evidence until capacity evicts it. Without a
+practice plan the stage is always 0 and replay draws from everything.
+
+With a plan, the author's eligibility rule decides which collection stages
+the active stage may learn from. A change of stage applies from the next batch.
+Excluded examples stay in replay and still count towards capacity. A later
+stage, including a retreat, can admit them again. `min_size` and batch
+readiness count eligible examples. A draw treats the eligible examples as
+the whole population, so its probabilities and weights ignore the rest.
+Recurrent windows stay inside one episode and take that episode's stage.
+
+If nothing retained is eligible, Hamlet makes no update and spends no random
+draw. The learning rate schedule and target synchronisation wait with it.
+Prioritized beta follows completed episodes and keeps annealing. The missed
+training ticks are not repeated. A run that ends without an update names the
+eligibility rule when that is the cause.
+
+For prioritized replay the author's priority rule runs once per stage change
+over every retained priority, eligible or not. It also maps the running
+maximum, as an example of the new stage. The new maximum is the larger of that
+result and the mapped priorities. A rule that gives a priority that is not
+finite and positive is refused, and replay stays as it was. Flat prioritized
+replay stores float32 priorities, so there the result must also be positive
+and finite in float32.
+
+Recurrent replay gives a window its own priority when its sequence length is
+first drawn, or when eviction shortens its context. Each retained episode
+therefore also keeps a starting priority, the running maximum when it was
+collected, and the rule maps that too. Once a rule has moved any priority, a
+window that enters late starts at its episode's value. A change made before
+the first draw then counts as much as one made after it. Until a rule moves
+something, a late window starts at the current maximum, as it does without a
+plan.
+
+Curiosity trains from its own recent observations. The replay rule does not
+restrict them.
+
+The stage costs 4 bytes per flat row, or one integer per recurrent episode.
+Flat uniform draws find the eligible rows from the retained runs of one stage
+without scanning the rows. Flat prioritized draws copy only the eligible
+priorities. Recurrent draws visit the retained episodes, as they do without a
+plan. A priority rule visits each retained priority once per stage change,
+and one starting priority per recurrent episode.
 
 Extra fields, including fields from other branches, are refused. Flat capacity
 must retain one vector tick's worlds. Compile checks the declared horizon,

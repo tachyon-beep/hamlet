@@ -11,12 +11,11 @@ from typing import Any
 
 import torch
 
-from townlet.config.measures_config import EpisodeLength, MeasureConfig, OutcomeRate, TerminalRate
+from townlet.config.measures_config import EpisodeLength, MeasureConfig, TerminalRate
 from townlet.curriculum.base import CurriculumManager, NativeLaneProgress, PreparedCurriculumOutcomes, PreparedNativeCurriculum
 from townlet.training.episode import (
     FrozenLaneOutcome,
     LaneOutcome,
-    completion_success,
     freeze_lane_outcome,
     lane_outcome_from_state,
     lane_outcome_state,
@@ -47,7 +46,6 @@ class CompletionCurriculum(CurriculumManager):
         self._state: dict[str, Any] = {}
         self._owner_token = object()
         self.num_agents = 0
-        self.transition_events: list[dict[str, Any]] = []
         self._native_states: weakref.WeakKeyDictionary[PreparedNativeCurriculum, dict[str, Any]] = weakref.WeakKeyDictionary()
         self._native_participant: Any = None
 
@@ -79,7 +77,6 @@ class CompletionCurriculum(CurriculumManager):
             },
         }
         self._owner_token = object()
-        self.transition_events = []
 
     def _body(self) -> dict[str, Any]:
         if not self.num_agents:
@@ -338,7 +335,7 @@ class CompletionCurriculum(CurriculumManager):
         """Own and validate the entire current snapshot before replacing live state."""
         owned = deepcopy(state)
         self.validate_checkpoint_state(owned)
-        self._state, self._owner_token, self.transition_events = owned, object(), []
+        self._state, self._owner_token = owned, object()
 
     def prepare_native_state(self, state: dict[str, Any], *, parent_plan: Any) -> PreparedNativeCurriculum:
         """Prepare data only; this never grants or performs live installation."""
@@ -412,7 +409,6 @@ class CompletionCurriculum(CurriculumManager):
                     "generation": generation,
                     "state": owned,
                     "new_token": object(),
-                    "events": [],
                     "consumed": False,
                 }
                 self._native_state_record(prepared, parent_plan)
@@ -479,7 +475,7 @@ class CompletionCurriculum(CurriculumManager):
                 total = lane["measure_total"]
                 older_count = count - len(latest)
                 older_total = total - sum(latest)
-                if isinstance(measure.source, (OutcomeRate, TerminalRate)):
+                if isinstance(measure.source, TerminalRate):
                     if not total.is_integer() or not 0 <= older_total <= older_count or any(value not in (0.0, 1.0) for value in latest):
                         raise ValueError("Curriculum rate total contradicts the retained samples")
                 elif isinstance(measure.source, EpisodeLength):
@@ -497,7 +493,7 @@ class CompletionCurriculum(CurriculumManager):
         record = self._native_state_record(prepared, parent_plan)
         validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
         record["consumed"] = True
-        self._state, self._owner_token, self.transition_events = record["state"], record["new_token"], record["events"]
+        self._state, self._owner_token = record["state"], record["new_token"]
 
     def _stage_info(self, agent_idx: int) -> dict[str, Any]:
         body = self._body()
@@ -514,10 +510,8 @@ class CompletionCurriculum(CurriculumManager):
             "measure_value": None,
             "learning_progress": 0.0,
             "completion_reason": None,
-            "survival_time": None,
+            "live_transitions": None,
             "terminal_id": None,
-            "terminal_outcome": None,
-            "success": None,
             "likely_transition_soon": False,
         }
         if metric is not None:
@@ -529,10 +523,8 @@ class CompletionCurriculum(CurriculumManager):
                 measure_better=event.progress_better,
                 measure_value=metric["measure_value"],
                 completion_reason=ending.reason,
-                survival_time=ending.survival_time,
+                live_transitions=ending.survival_time,
                 terminal_id=ending.terminal,
-                terminal_outcome=ending.terminal_outcome,
-                success=completion_success(ending.reason, ending.terminal, ending.terminal_outcome),
             )
             if metric["previous_value"] is not None:
                 delta = metric["measure_value"] - metric["previous_value"]
@@ -547,6 +539,7 @@ class CompletionCurriculum(CurriculumManager):
                         "reward_extrinsic",
                         "reward_intrinsic",
                         "reward_shaping",
+                        "reward_adjustment",
                         "reward_composition",
                         "policy_entropy",
                         "world_id",

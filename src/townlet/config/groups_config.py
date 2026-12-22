@@ -12,7 +12,7 @@ from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.items_config import AuthoredItemsConfig, CollectionSource, ItemsCatalogConfig, ItemTypeConfig
 from townlet.config.trait_roles import TraitRoles
 from townlet.config.variables_config import VariableBody, VariableDeclaration, VariablesConfig
-from townlet.vfs.collections import MAX_COLLECTION_SIZE, CollectionSpec
+from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.references import COLLECTION_OPERANDS, RESERVED_NAMES, is_identifier
 
@@ -39,7 +39,7 @@ class Collection(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str
     type: Literal["collection"]
-    capacity: StrictInt = Field(ge=1, le=MAX_COLLECTION_SIZE)
+    capacity: StrictInt = Field(ge=1)
     holds: tuple[str, ...] = Field(min_length=1)
 
     @field_validator("id")

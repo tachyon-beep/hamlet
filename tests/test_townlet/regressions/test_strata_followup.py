@@ -53,6 +53,8 @@ def test_approach_reward_uses_grid_metric_across_seams(tmp_path, rank, metric, b
     with edit(pack / f"levels/{LEVEL}/drive.yaml") as doc:
         doc["drive"]["shaping"] = [
             {
+                "weight": "1.0",
+                "eligibility": "continuing",
                 "id": "approach",
                 "kind": "step",
                 "when": "true",

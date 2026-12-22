@@ -171,13 +171,14 @@ class TestAttachStampsTokenHashes:
 
 class TestCompactReplayArtifactCut:
     def test_previous_version_names_incompatible_state_and_recovery(self) -> None:
-        with pytest.raises(ValueError, match=r"level_hash.*Q head.*token.*Please retrain from scratch"):
+        with pytest.raises(ValueError, match=r"command draws.*VFS expressions.*Please retrain from scratch"):
             validate_demo_checkpoint_payload({"version": CHECKPOINT_FORMAT_VERSION - 1, "population_state": object()})
 
     def test_current_boundary_checkpoint_format(self) -> None:
         assert {
             "run_id",
             "run_identity",
+            "command_draw_domain",
             "sink_envelope",
             "checkpoint_boundary",
             "load_guarantees",
@@ -557,7 +558,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         "stratum_hash",
         "variables_hash",
     }
-    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 10
+    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 12
     assert set(LEVEL_HASH_KEYS) == {
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
@@ -566,6 +567,8 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         ("drive_hash", "drive"),
         ("items_appearance_hash", "items_appearance"),
         ("learner_hash", "learner"),
+        ("movement_hash", "movement"),
+        ("practice_hash", "practice"),
         ("rules_hash", "rules"),
         ("run_hash", "run"),
         ("terminals_hash", "terminals"),
@@ -583,7 +586,10 @@ def test_only_optional_families_may_leave_a_gate_hash_empty() -> None:
     }
     assert {field.key for field in checkpoint_fields(True) if field.nullable} == {
         "arena_hash",
+        "candidate_hash",
         "items_appearance_hash",
+        "movement_hash",
+        "practice_hash",
         "rules_hash",
         "terminals_hash",
     }
@@ -606,12 +612,14 @@ def test_family_roles_are_pinned():
         "items_appearance",
         "learner",
         "level",
+        "movement",
+        "practice",
         "rules",
         "run",
         "stratum",
         "terminals",
         "variables",
     ]
-    assert by_role[Role.RECORDED] == ["evaluation", "evaluation_worlds", "experiment", "measures"]
+    assert by_role[Role.RECORDED] == ["candidate", "evaluation", "evaluation_worlds", "experiment", "measures"]
     assert by_role[Role.GATES_TRANSFER] == []
-    assert by_role[Role.NONE] == ["action_labels", "presentation"]
+    assert by_role[Role.NONE] == ["action_labels", "functions", "presentation"]

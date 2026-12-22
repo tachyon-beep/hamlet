@@ -9,20 +9,26 @@ budget is not admitted in that world, the refusal is telemetry, and no other wor
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
+import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.config.effects_config import EffectScope
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
+from townlet.effects.context import ExecutionContext
 from townlet.effects.manager import EffectManager, SpawnRefusal
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.streams import CommandStreams
+from townlet.vfs.profiles import CompiledItemProfile
 from townlet.vfs.random_draws import VFSWorldContext
+from townlet.vfs.registry import VariableRegistry
 
 MODEL_PACK = Path("configs/reference/model_pack")
 LEVEL = "L0_demo"
@@ -35,6 +41,7 @@ def _effect(effect_id: str, policy: str) -> CompiledEffect:
         duration=10,
         reapply_policy=policy,
         observable=True,
+        subject_disclosure=None,
         on_spawn=[],
         on_tick=[],
         on_despawn=[],
@@ -51,7 +58,7 @@ def _manager(**budget: int) -> EffectManager:
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
 
@@ -76,6 +83,48 @@ def test_renew_adds_no_instance_and_is_always_admitted() -> None:
     assert manager.spawn_effect("renewer", 0, 1.0, current_step=5) is first
     assert first.duration_remaining == 10
     assert manager.spawn_refusals == []
+
+
+def test_interruption_releases_only_the_matching_live_instance_and_permits_retry():
+    manager = _manager(agent=2)
+    first = manager.spawn_effect("renewer", 0, 1.0, current_step=0)
+    sibling = manager.spawn_effect("stacker", 0, 1.0, current_step=0)
+    peer = manager.spawn_effect("renewer", 1, 1.0, current_step=0)
+    assert first is not None and sibling is not None and peer is not None
+    assert manager.spawn_effect("stacker", 0, 1.0, current_step=1) is None
+    before = manager.streams.cursors[0].copy()
+    assert manager.spawn_effect("renewer", 0, 1.0, current_step=1) is first
+    context = ExecutionContext(effect_manager=manager, self_index=0, current_tick=1)
+    with pytest.raises(ValueError, match="independent"):
+        manager.interrupt_effect("renewer", 1, context=context, which="all", if_absent="error")
+    assert manager.effects_in_world(1) == [peer]
+    manager.interrupt_effect("renewer", 0, context=context, which="all", if_absent="error")
+    assert manager.effects_in_world(0) == [sibling]
+    assert manager.streams.cursors[0] == before
+    replacement = manager.spawn_effect("stacker", 0, 1.0, current_step=1)
+    assert replacement is not None and replacement.instance_id == ("first", 2)
+    assert manager.effects_in_world(0) == [sibling, replacement]
+    assert len(manager.spawn_refusals) == 1
+
+
+@pytest.mark.parametrize("scope", list(EffectScope))
+@pytest.mark.parametrize("row", [-1, 2])
+def test_admission_and_interruption_reject_out_of_range_subjects_without_mutation(scope, row):
+    manager = _manager(**{scope.value: 1})
+    disclosure = "visible" if scope in {EffectScope.AFFORDANCE, EffectScope.ITEM} else None
+    manager.catalog.effects["stacker"] = replace(manager.catalog.effects["stacker"], scope=scope.value, subject_disclosure=disclosure)
+    profiles = {"tool": CompiledItemProfile(profile_name="tool", variables=[])}
+    registry = VariableRegistry([], num_agents=2, device=torch.device("cpu"), items_per_world=1, num_affordances=2, item_profiles=profiles)
+    # Global effects have no target row. Their owner is the spawning world itself.
+    target, world = (0, row) if scope is EffectScope.GLOBAL else (row, 0)
+    context = ExecutionContext(effect_manager=manager, self_index=world, vfs_registry=registry)
+    before = {world: cursor.copy() for world, cursor in manager.streams.cursors.items()}
+    with pytest.raises((ValueError, IndexError), match="outside|world"):
+        manager.spawn_effect("stacker", target, 1.0, current_step=0, world=world, vfs_registry=registry)
+    with pytest.raises((ValueError, IndexError), match="outside|world"):
+        manager.interrupt_effect("stacker", target, context=context, which="all", if_absent="ignore")
+    assert manager.get_all_active_effects() == [] and not manager.spawn_refusals
+    assert manager.streams.cursors == before
 
 
 def test_the_budget_counts_every_effect_on_the_entity() -> None:

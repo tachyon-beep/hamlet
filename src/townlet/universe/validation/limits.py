@@ -1,4 +1,9 @@
-"""Compiler safety limits for config-pack validation."""
+"""Refuse a pack too large to write down, before the compiler builds any of it.
+
+Everything here is a property of the compiled form, so a pack gets the same answer on every
+machine. How much memory a level needs, and whether a device has it, belongs to
+``townlet.universe.storage``.
+"""
 
 from __future__ import annotations
 
@@ -6,140 +11,99 @@ import math
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from townlet.config.arena_config import grid_axis_sizes
-from townlet.config.groups_config import Collection
+from townlet.config.arena_config import GridArena
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
-from townlet.vfs.collections import CollectionLayout
+from townlet.vfs.schema import variable_element_shape
 
 if TYPE_CHECKING:
     from townlet.universe.parsed_pack import ParsedPack
 
-MAX_AFFORDANCES = 100
-MAX_ACTIONS = 300
-MAX_VARIABLES = 200
-MAX_GRID_CELLS = 10_000
-MAX_CACHE_FILE_SIZE = 10 * 1024 * 1024
-MAX_ITEM_TYPES = 200
-MAX_VFS_PROFILES = 200
-# Concurrent effects one scope entity may carry. The `effect` token capacity is each scope's
-# budget times its entity count, so the budget sizes the observation directly.
-MAX_ACTIVE_EFFECTS_PER_SCOPE = 64
+MAX_GRID_AXIS = 2**63 - 1
+
+MAX_COMPILED_ROWS = 2**20
+"""Observation slots and actions one level may compile. Each becomes a record of its own in the
+artifact, built and loaded one at a time at roughly 1 to 4 KB, so a mistyped count would otherwise
+fill the compiling machine's memory. Rows an author writes out by hand never come near it."""
+
+
+def _pack_rows(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> list[tuple[int, str, str]]:
+    """What every level compiles: ``(rows, what they are, where the count is declared)``."""
+    substrate = raw.stratum.stratum.substrate
+    moves = 2 * substrate.rank
+    if substrate.grid is not None and substrate.grid.diagonals:
+        moves += 4
+    if substrate.continuous is not None and (polar := substrate.continuous.action_discretization) is not None:
+        moves = polar.num_directions * (polar.num_magnitudes - 1)
+    rows = [
+        (moves, f"{moves} movement actions", locate(source_map, "stratum", str(experiment_dir / "stratum.yaml"))),
+        (
+            len(raw.actions.actions.custom_actions),
+            f"{len(raw.actions.actions.custom_actions)} custom actions",
+            locate(source_map, "actions", str(experiment_dir / "actions.yaml")),
+        ),
+    ]
+    arena = 0
+    if raw.items is not None:
+        arena = raw.items.arena_capacity
+        rows.append(
+            (arena, f"{arena} item rows", locate(source_map, "items:arena_capacity", str(experiment_dir / "items.yaml"))),
+        )
+        actions = len(raw.items.actions)
+        rows.append((actions, f"{actions} item actions", locate(source_map, "items:actions", str(experiment_dir / "items.yaml"))))
+    offers = len(raw.groups.affordances)
+    rows.append((offers, f"{offers} affordances", locate(source_map, "groups", str(experiment_dir / "groups.yaml"))))
+    owners = {"global": 1, "agent": raw.groups.agent.capacity, "item": arena, "affordance": offers}
+    if raw.effects is not None and raw.effects.max_active_effects is not None:
+        for scope, slots in raw.effects.max_active_effects.items():
+            rows.append(
+                (
+                    owners[scope] * slots,
+                    f"{owners[scope]} × {slots} {scope} effect slots",
+                    locate(source_map, f"effects:max_active_effects.{scope}", str(experiment_dir / "effects.yaml")),
+                )
+            )
+    for variable in raw.variables.declarations:
+        if variable.exposed_to:
+            shape = (owners[variable.scope], *variable_element_shape(variable))
+            rows.append(
+                (
+                    math.prod(shape),
+                    f"{' × '.join(map(str, shape))} exposed values of {variable.id!r}",
+                    locate(source_map, variable_location_key(variable.item_profile, variable.id), str(experiment_dir / "groups")),
+                )
+            )
+    return rows
 
 
 def validate_pack_limits(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> None:
-    """Validate hard config-pack size and resource limits over loaded DTOs."""
+    """Count what each level compiles, from the loaded declarations alone."""
     errors = CompilationErrorCollector(stage=CompilationStage.LIMITS.label)
     experiment_dir = Path(experiment_dir)
-
-    env_affordance_names = {aff.name for aff in raw.groups.affordances}
-    env_variables = raw.variables.declarations
-    if len(env_affordance_names) > MAX_AFFORDANCES:
-        errors.add(
-            f"Too many affordances: found {len(env_affordance_names)} (max {MAX_AFFORDANCES}). "
-            "This may indicate config injection, duplication, or an unsafe configuration size.",
-            code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-            location=locate(source_map, "groups", str(experiment_dir / "groups")),
-        )
-
-    custom_count = len(raw.actions.actions.custom_actions)
-    action_count = custom_count
-    if raw.items is not None:
-        action_count += len(raw.items.actions)
-    if action_count > MAX_ACTIONS:
-        if custom_count > MAX_ACTIONS:
-            location = locate(source_map, "actions", str(experiment_dir / "actions"))
-        else:
-            key = f"items:actions[{MAX_ACTIONS - custom_count}].name"
-            location = locate(source_map, key, str(experiment_dir / "items"))
-        errors.add(
-            f"Too many actions: found {action_count} (max {MAX_ACTIONS}). "
-            f"This includes {custom_count} custom actions and {action_count - custom_count} object actions.",
-            code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-            location=location,
-        )
-
-    collection_sites = [
-        f"groups:groups[{index}].members[{position}].id"
-        for index, group in enumerate(raw.groups.groups)
-        for position, member in enumerate(group.members)
-        if isinstance(member, Collection)
-    ]
-    declarations = len(env_variables) + len(collection_sites)
-    if declarations > MAX_VARIABLES:
-        if len(env_variables) > MAX_VARIABLES:
-            variable = env_variables[MAX_VARIABLES]
-            family = "groups"
-            if variable.scope == "global":
-                family = "variables"
-            location = locate(source_map, family, str(experiment_dir / family))
-            if (
-                source_map is not None
-                and (found := source_map.exact(variable_location_key(variable.item_profile, variable.id))) is not None
-            ):
-                location = found
-        else:
-            key = collection_sites[MAX_VARIABLES - len(env_variables)]
-            location = locate(source_map, key, str(experiment_dir / "groups"))
-        errors.add(
-            f"Too many declarations: found {declarations} (max {MAX_VARIABLES}). "
-            f"This includes {len(env_variables)} variables and {len(collection_sites)} collection members.",
-            code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-            location=location,
-        )
-
-    if raw.items is not None:
-        item_count = len(raw.items.item_types)
-        if item_count > MAX_ITEM_TYPES:
-            errors.add(
-                f"Item catalog item_types exceeds safety limit: found {item_count} (max {MAX_ITEM_TYPES}).",
-                code=ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED,
-                location=locate(source_map, "items", str(experiment_dir / "items")),
-            )
-        if raw.items.collections:
-            layout = CollectionLayout(raw.items.collections)
-            for name, level in raw.levels.items():
-                try:
-                    layout.shape(worlds=level.run.identity.worlds, arena_capacity=raw.items.arena_capacity)
-                except ValueError as exc:
+    shared = _pack_rows(raw, experiment_dir, source_map)
+    for name, level in raw.levels.items():
+        rows = shared
+        if level.arena is not None and isinstance(grid := level.arena.arena, GridArena):
+            location = locate(source_map, f"levels/{name}/arena", str(experiment_dir / "levels" / name / "arena.yaml"))
+            for i, size in enumerate(grid.sizes):
+                if size > MAX_GRID_AXIS:
                     errors.add(
-                        f"Level {name!r}: {exc}",
-                        code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-                        location=locate(
-                            source_map, f"levels/{name}/run:identity.worlds", str(experiment_dir / "levels" / name / "run.yaml")
-                        ),
+                        f"Grid axis {i} has {size} cells. Positions are int64, which can represent sizes up to {MAX_GRID_AXIS}.",
+                        code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
+                        location=location,
                     )
-
-    profile_count = len(raw.variables.item_profiles) + sum(
-        any(variable.scope == scope for variable in raw.variables.declarations) for scope in ("global", "agent")
-    )
-    if profile_count > MAX_VFS_PROFILES:
-        errors.add(
-            f"Variable storage profile count exceeds safety limit: {profile_count} (max {MAX_VFS_PROFILES}).",
-            code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-            location=locate(source_map, "groups", f"{experiment_dir}:1"),
-        )
-
-    if raw.effects is not None and raw.effects.max_active_effects is not None:
-        for scope, count in sorted(raw.effects.max_active_effects.items()):
-            if count > MAX_ACTIVE_EFFECTS_PER_SCOPE:
-                errors.add(
-                    (
-                        f"Effects max_active_effects exceeds safety limit: {scope}: {count} (max {MAX_ACTIVE_EFFECTS_PER_SCOPE}). "
-                        "Each scope entity reserves that many effect tokens in every observation."
-                    ),
-                    code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-                    location=locate(source_map, "effects", str(experiment_dir / "effects.yaml")),
-                )
-
-    for level_name, level in raw.levels.items():
-        axes = grid_axis_sizes(level.arena)
-        if axes is not None and (grid_capacity := math.prod(axes)) > MAX_GRID_CELLS:
+            if grid.structure_disclosure == "local":
+                regions = grid.max_structure_regions
+                rows = [*shared, (regions, f"{regions} structure regions", location)]
+        total = sum(count for count, _, _ in rows)
+        if total > MAX_COMPILED_ROWS:
+            _, largest, location = max(rows, key=lambda row: row[0])
             errors.add(
-                f"Substrate grid size exceeds safety limit: {grid_capacity} cells (max {MAX_GRID_CELLS}).",
-                code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
-                location=locate(source_map, f"levels/{level_name}/arena", str(experiment_dir / "levels" / level_name / "arena.yaml")),
+                f"Level {name!r} compiles {total} observation slots and actions, including {largest}. "
+                f"The compiled pack holds a separate record for each, and stops at {MAX_COMPILED_ROWS}. Reduce this count.",
+                code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
+                location=location,
             )
     errors.check_and_raise()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from townlet.config.effects_config import EffectScope
 from townlet.effects.schema import CommandNode
@@ -17,6 +18,7 @@ class DurationProgram:
 
     ast: ASTNode
     site: str
+    draw_site: str | None
 
 
 @dataclass
@@ -28,6 +30,7 @@ class CompiledEffect:
     duration: int | str
     reapply_policy: str
     observable: bool
+    subject_disclosure: Literal["hidden", "visible"] | None
 
     # Compiled command pipelines
     on_spawn: list[CommandNode]

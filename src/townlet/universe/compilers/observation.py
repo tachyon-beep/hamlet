@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from townlet.config.affordances_config import AffordancesConfig
+from townlet.config.arena_config import ArenaConfig, GridArena, GridRegion
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.groups_config import GroupsConfig
@@ -25,7 +26,6 @@ from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.dto.group_table import GroupTable
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_SIGNATURE_WIDTH,
-    PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_FILLER_KIND,
     TRAIT_FAMILIES,
@@ -760,7 +760,10 @@ def _near_twins(
 ) -> tuple[NearTwinReport, ...]:
     reports: list[NearTwinReport] = []
     for type_name, rows in _compared_rows(spec, encoder, deployed=deployed, observable_effects=observable_effects).items():
-        features = PAYLOAD_SCHEMAS[type_name]
+        schema = spec.get_type(type_name)
+        if schema is None:
+            continue
+        features = schema.payload_features
         grouped: set[frozenset[tuple[str, str, str]]] = set()
         # Three or more declarations with equal traits that differ in one lane only, at any spacing.
         for lane, feature in enumerate(features):
@@ -837,23 +840,34 @@ def aliased_item_types(
     encoder = brain.encoder
     by_signature = isinstance(encoder, TokenSetConfig) and encoder.slot_identity == "none"
 
+    interchangeable = {group.name for group in groups.of_kind("item") if group.identity == "interchangeable"}
+
     def selector(name: str) -> tuple[object, ...]:
         if not entries:
             return ()
         entry = name
-        if groups.group("item", name).identity == "interchangeable":
+        if name in interchangeable:
             entry = "*"
         if by_signature:
             return entries[entry]
         return (entry,)
 
+    # Index the observable selector once. A pairwise group lookup scans the
+    # entire catalog for every pair, even when every item has its own identity.
+    selectors = [selector(item.id) for item in item_types]
+    buckets: dict[tuple[object, ...], list[int]] = {key: [] for key in selectors}
+    offsets = []
+    for index, key in enumerate(selectors):
+        candidates = buckets[key]
+        offsets.append(len(candidates))
+        candidates.append(index)
     behaviors = [item_behavior(item_type) for item_type in item_types]
     reports: list[AliasedItemTypesReport] = []
     for index, first in enumerate(item_types):
-        for other in range(index + 1, len(item_types)):
+        candidates = buckets[selectors[index]]
+        for position in range(offsets[index] + 1, len(candidates)):
+            other = candidates[position]
             second = item_types[other]
-            if selector(first.id) != selector(second.id):
-                continue
             differs = tuple(field for field, value in behaviors[index].items() if value != behaviors[other][field])
             if not differs:
                 continue
@@ -865,7 +879,7 @@ def aliased_item_types(
             else:
                 continue
             pair = (first.id, second.id)
-            shared = all(groups.group("item", name).identity == "interchangeable" for name in pair)
+            shared = all(name in interchangeable for name in pair)
             reports.append(AliasedItemTypesReport(pair, differs, cause, isinstance(encoder, TokenSetConfig), shared))
     return tuple(reports)
 
@@ -929,6 +943,7 @@ class ObservationCompiler:
         vfs_variables: tuple[VariableDef, ...],
         brain: BrainConfig,
         *,
+        arena: ArenaConfig | None,
         traits: DeclaredTraits,
         enabled_affordances: Collection[str],
         partial_vision: bool,
@@ -968,6 +983,7 @@ class ObservationCompiler:
                 compiled_effect_catalog,
                 vfs_variables,
                 brain,
+                arena=arena,
                 traits=traits,
                 enabled_affordances=enabled_affordances,
                 partial_vision=partial_vision,
@@ -985,6 +1001,7 @@ class ObservationCompiler:
         vfs_variables: tuple[VariableDef, ...],
         brain: BrainConfig,
         *,
+        arena: ArenaConfig | None,
         traits: DeclaredTraits,
         enabled_affordances: Collection[str],
         partial_vision: bool,
@@ -993,7 +1010,13 @@ class ObservationCompiler:
         advisories: list[str] = []
 
         position_rank = require_position_rank(substrate.position_dim, substrate_type=type(substrate).__name__)
-        structure_regions = substrate.blocked_regions()
+        # A local slot represents the i-th visible fragment. Neither capacity nor
+        # static identity can depend on how those cells connect out of sight.
+        structure_regions: tuple[GridRegion | None, ...]
+        if arena is not None and isinstance(grid := arena.arena, GridArena) and grid.structure_disclosure == "local":
+            structure_regions = (None,) * grid.max_structure_regions
+        else:
+            structure_regions = substrate.blocked_regions()
         # The one source of instance counts, rosters and the arena's size for everything below.
 
         bindings = canonical_token_bindings(
@@ -1020,6 +1043,7 @@ class ObservationCompiler:
                     type_bindings,
                     slot_context_payloads=contexts[type_name][0],
                     catalog_contexts=contexts[type_name][1],
+                    position_rank=position_rank,
                 )
                 for type_name, type_bindings in bindings
             ),

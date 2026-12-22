@@ -1,6 +1,6 @@
 """Finite, owned simulator evidence for the current single-agent-world profile."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from types import MappingProxyType
@@ -93,10 +93,12 @@ def _freeze(value: Any) -> Any:
         return MappingProxyType({_freeze(key): _freeze(item) for key, item in value.items()})
     if isinstance(value, (tuple, list)):
         return tuple(map(_freeze, value))
-    if isinstance(value, (set, frozenset)):
+    if isinstance(value, Set):
         return frozenset(map(_freeze, value))
     if is_dataclass(value) and not isinstance(value, type):
-        return _freeze({field.name: getattr(value, field.name) for field in fields(value)})
+        # Delayed commands retain source paths for diagnostics. The cursor,
+        # expression and bound draw sites determine the world's future draws.
+        return _freeze({field.name: getattr(value, field.name) for field in fields(value) if not field.metadata.get("runtime")})
     raise ValueError(f"snapshot has no owned reading for {type(value).__module__}.{type(value).__qualname__}")
 
 
@@ -284,6 +286,7 @@ def _effects(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
         "scheduled": queue,
         "scheduler_status": "absent" if scheduler is None else "present",
         "rng": manager.streams.world_rngs.get(row),
+        "command_cursors": manager.streams.cursors.get(row),
         "rng_origin": {"run_seed": manager.streams.run_seed, "episode": manager.streams.episode_seqs[row]},
         "spawn_refusals": [entry for entry in manager.spawn_refusals if entry.world == row],
     }

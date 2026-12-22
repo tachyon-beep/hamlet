@@ -38,7 +38,7 @@ Edit = Callable[[dict[str, Any]], None]
 
 
 def _term(term_id: str, value: str, when: str = "true") -> dict[str, str]:
-    return {"id": term_id, "kind": "step", "when": when, "value": value}
+    return {"id": term_id, "kind": "step", "eligibility": "continuing", "weight": "1.0", "when": when, "value": value}
 
 
 def _constant_drive(drive: dict[str, Any], base_reward: float = 1.0) -> None:
@@ -378,27 +378,43 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
         reconcile(row["total_reward"], *(row[part] for part in parts))
 
 
+@pytest.mark.parametrize("paired", [False, True], ids=["novelty", "work-rest"])
 @pytest.mark.parametrize(
     ("recurrent", "prioritized", "previous_version"),
-    [(False, False, 6), (False, True, 7), (True, False, 9), (True, True, 11)],
+    [(False, False, 8), (False, True, 15), (True, False, 15), (True, True, 16)],
     ids=["flat", "flat-per", "recurrent", "recurrent-per"],
 )
-def test_replay_checkpoint_stores_only_the_delivered_reward(
-    tmp_path: Path, recurrent: bool, prioritized: bool, previous_version: int
+def test_replay_checkpoint_retains_delivered_reward_and_its_realised_evidence(
+    tmp_path: Path, recurrent: bool, prioritized: bool, previous_version: int, paired: bool
 ) -> None:
     from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
     from townlet.demo.runner import DemoRunner
+    from townlet.training.checkpoint_utils import load_checkpoint_for_mode
+    from townlet.training.load_modes import select_latest_checkpoint
     from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy, SequentialReplayRequest, UniformReplayPolicy
 
     def drive(d: dict[str, Any]) -> None:
+        if paired:
+            d["delivery"] = "min(combined, 0.75)"
+            d["extrinsic"] = [
+                _term("work", "1.0", "tick == 1"),
+                _term("rest", "1.0", "tick == 2"),
+                {**_term("unpaid", "5.0"), "weight": "0.0"},
+                _term("excluded", "5.0", "tick == 3"),
+            ]
+            d["shaping"] = []
+            return
         # A first-visit count bonus of 1.0 on top of the 2.0 extrinsic: the delivered 3.0 is neither component.
         _constant_drive(d, base_reward=2.0)
 
-    pack = _pack(tmp_path, drive=drive, intrinsic=_count_curiosity())
+    pack = _pack(tmp_path, drive=drive, intrinsic=None if paired else _count_curiosity())
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
-    config["level"]["episode"]["time_limit"] = 1
+    length = 2 if paired else 1
+    config["level"]["episode"]["time_limit"] = length
+    # Fill and evict one entire episode. The second episode must stand on its own.
+    config["learner"]["replay"].update(capacity=length, min_size=length, batch_size=1)
     write_level_documents(level_dir, config)
     brain_path = pack / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
@@ -412,7 +428,7 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
             "item_join": "coordinates",
             "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
         }
-        author_recurrent_pack(pack, length=1, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
+        author_recurrent_pack(pack, length=length, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
     if prioritized:
         prioritize_level(level_dir / "learner.yaml", alpha=0.6, beta=0.4, annealing=False, sampling_mode="successive_without_replacement")
     brain_path.write_text(yaml.safe_dump({"brain": brain}))
@@ -421,31 +437,164 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         level_name=LEVEL,
-        max_episodes=1,
+        max_episodes=2 if paired else 1,
     ) as runner:
         runner.run()
         replay = runner.population.replay_buffer
-        payload = replay.serialize()
+        run_id = runner.training_run.run_id
+        checkpoint = select_latest_checkpoint(runner.checkpoint_dir, run_id=run_id)
+        assert checkpoint is not None and checkpoint.next_episode == (2 if paired else 1)
+        wire = load_checkpoint_for_mode(checkpoint.path, source_run_id=run_id, requested_mode="learned_fresh_episode")
+        payload = wire["population_state"]["replay_buffer"]
         if recurrent:
             options = replay.replay_options
-            request = SequentialReplayRequest(1, 1, 1, options)
+            request = SequentialReplayRequest(1, length, length, options)
         else:
             policy = (
                 PrioritizedReplayPolicy(type="prioritized", sampling_mode="successive_without_replacement")
                 if prioritized
                 else UniformReplayPolicy(type="uniform")
             )
-            request = FlatReplayRequest(1, 1, policy)
-        sampled = replay.sample_batch(request, lineage=None)
+            request = FlatReplayRequest(length, length, policy)
         rows = payload["episodes"][0] if recurrent else payload
-        assert rows["rewards"][0].item() == sampled.rewards.item() == 3.0
-        assert not any(key.startswith("rewards_") for key in rows)
-        assert not hasattr(sampled, "rewards_extrinsic")
+        assert len(rows["rewards"]) == length
+        for restored in (False, True):
+            if restored:
+                replay.load_from_serialized(payload, lineage=None)
+            sampled = replay.sample_batch(request, lineage=None)
+            layout = sampled.reward_layout
+            assert payload["reward_layout"] == layout.describe()
+            if recurrent:
+                assert sampled.loss_mask.all()
+                assert torch.equal(rows["reward_evidence"], sampled.reward_evidence[0].cpu())
+            else:
+                indices = torch.as_tensor(sampled.sampling.indices.copy())
+                assert torch.equal(rows["reward_evidence"][indices], sampled.reward_evidence.cpu())
+            if paired:
+                work = layout.term(sampled.reward_evidence, "work")
+                rest = layout.term(sampled.reward_evidence, "rest")
+                unpaid = layout.term(sampled.reward_evidence, "unpaid")
+                excluded = layout.term(sampled.reward_evidence, "excluded")
+                assert (work["fired"] ^ rest["fired"]).all() and work["fired"].sum() == 1
+                assert unpaid["fired"].all() and not excluded["fired"].any()
+                assert (unpaid["weights"] == 0).all() and (unpaid["terms"] == 0).all() and (excluded["terms"] == 0).all()
+                assert (unpaid["values"] * 2 == 10).all() and (excluded["values"] == 0).all()
+                revalued = work["values"] * 2 + rest["terms"]
+                assert revalued[work["fired"]].item() == 2 and revalued[rest["fired"]].item() == 1
+                assert (sampled.rewards == 0.75).all()
+                assert (layout.components(sampled.reward_evidence, sampled.rewards)["adjustment"] == -0.25).all()
+            else:
+                assert rows["rewards"][0].item() == sampled.rewards.item() == 3
+                alive = layout.term(sampled.reward_evidence, "alive")
+                assert alive["fired"].item() and alive["values"].item() == alive["terms"].item() == 2
+                ledger = layout.components(sampled.reward_evidence, sampled.rewards)
+                assert ledger["intrinsic_fired"].item()
+                assert ledger["provider_intrinsic_raw"].item() == ledger["intrinsic"].item() == 1
+                assert ledger["adjustment"].item() == ledger["composition"].item() == 0
+
+        expected = payload["reward_layout"]
+        for change in (
+            {"base_weight": True},
+            {"program_id": "changed"},
+            {"term_ids": expected["term_ids"][::-1]},
+            {"term_ids": ["different"]},
+        ):
+            with pytest.raises(ValueError, match="reward layout"):
+                replay.load_from_serialized({**payload, "reward_layout": {**expected, **change}}, lineage=None)
+        for damage in ("missing", "short", "invalid", "novelty", "delivered", "receipt"):
+            bad = replay.serialize()
+            record = bad["episodes"][0] if recurrent else bad
+            if damage == "missing":
+                del record["reward_evidence"]
+            elif damage == "short":
+                record["reward_evidence"] = record["reward_evidence"][:, :-1]
+            elif damage == "delivered":
+                record["rewards"][0] = 999.0
+            elif damage == "receipt":
+                record["reward_evidence"][0, -1] = 999.0
+            elif damage == "novelty":
+                record["reward_evidence"][0, -7] += 1
+            else:
+                record["reward_evidence"][0, 0] = 2
+            with pytest.raises(ValueError, match="key set|reward"):
+                replay.load_from_serialized(bad, lineage=None)
+            latest = replay.serialize()
+            intact = latest["episodes"][0] if recurrent else latest
+            assert torch.equal(intact["reward_evidence"].cpu(), rows["reward_evidence"])
+            assert torch.equal(intact["rewards"].cpu(), rows["rewards"])
         with pytest.raises(ValueError, match="format_version"):
             replay.load_from_serialized({**payload, "format_version": previous_version}, lineage=None)
 
 
-def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path: Path, monkeypatch) -> None:
+def test_recurrent_padding_cannot_turn_into_a_lesson():
+    from tests.test_townlet.helpers.reward_ledger import synthetic_evidence
+    from townlet.training.replay_contract import SequentialReplayRequest, SequentialUniformReplayPolicy
+    from townlet.training.reward_evidence import RewardLayout
+    from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+
+    layout = RewardLayout("short", ("feedback",), ("extrinsic",), (), None, True)
+    policy = SequentialUniformReplayPolicy(
+        type="sequential_uniform", sequence_mode="adaptive_prefix", retention_mode="whole_episode", sequence_objective="window_mean"
+    )
+    replay = SequentialReplayBuffer.for_replay(
+        4, torch.device("cpu"), options=policy, action_dim=1, legality_mode="captured", reward_layout=layout
+    )
+    reward = torch.tensor([3.0])
+    evidence = synthetic_evidence(layout, reward)
+    replay.store_captured_episode(
+        {
+            "observations": torch.zeros(1, 1),
+            "actions": torch.tensor([0]),
+            "rewards": reward,
+            "next_observations": torch.ones(1, 1),
+            "dones": torch.tensor([False]),
+            "reward_evidence": evidence,
+        },
+        next_action_masks=torch.tensor([[True]]),
+        legality_recorded=torch.tensor([True]),
+        collected_stage=0,
+    )
+    replay.load_from_serialized(replay.serialize(), lineage=None)
+    batch = replay.sample_batch(SequentialReplayRequest(1, 1, 4, policy), lineage=None)
+    assert batch.loss_mask.tolist() == [[True, False, False, False]]
+    assert torch.equal(batch.reward_evidence[batch.loss_mask], evidence)
+    assert not batch.reward_evidence[~batch.loss_mask].any()
+
+
+def test_replay_recovers_a_small_component_lost_between_large_opposite_payments():
+    from townlet.training.reward_evidence import RewardLayout
+
+    layout = RewardLayout("cancellation", ("work", "cost"), ("extrinsic", "shaping"), (), 1.0, True)
+    terms = torch.tensor([[1e20], [-1e20]])
+    one = torch.ones(1)
+    rewards = torch.zeros(1)
+    rows = layout.pack(
+        {
+            "reward_terms": {
+                "fired": torch.ones_like(terms).bool(),
+                "values": terms,
+                "weights": torch.ones_like(terms),
+                "terms": terms,
+                "potentials": terms[:0],
+            },
+            "intrinsic_weight": one,
+            "reward_components": {
+                "provider_intrinsic_raw": one,
+                "runtime_intrinsic_scale": one,
+                "intrinsic_raw": one,
+                "intrinsic_fired": one.bool(),
+                "intrinsic": one,
+                "extrinsic": terms[0],
+                "shaping": terms[1],
+            },
+        },
+        rewards,
+    )
+    assert layout.valid_payments(rows, rewards)
+    assert layout.components(rows, rewards)["composition"].item() == -1.0
+
+
+def test_interrupted_run_retains_the_diagnostic_prefix_outside_training_history(tmp_path: Path, monkeypatch) -> None:
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.population.vectorized import VectorizedPopulation
@@ -488,13 +637,13 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
     assert caught.value is interruption
     assert caught.value.__cause__ is None
     with DemoDatabase(db) as reopened:
-        (episode,) = latest_episodes(reopened, limit=100)
-    assert episode["completion_reason"] == "shutdown"
-    assert episode["survival_time"] == 100
-    assert episode["total_reward"] == 100 * torch.tensor(0.1).item()
-    assert episode["total_reward"] == pytest.approx(
-        sum(episode[f"{name}_reward"] for name in ("extrinsic", "intrinsic", "shaping", "composition")), abs=1e-12
-    )
+        assert latest_episodes(reopened, limit=100) == []
+    (ending,) = runner.episode_termination
+    assert ending.reason == "shutdown" and ending.survival_time == 100
+    total, extrinsic, intrinsic, shaping, adjustment = runner.population.episode_reward_prefix(lane=0, steps=100)
+    assert total == extrinsic == 100 * torch.tensor(0.1).item()
+    assert intrinsic == shaping == adjustment == 0
+    assert runner._last_native_checkpoint["population_state"]["replay_buffer"]["size"] == 0
 
 
 def test_a_large_constant_term_is_paid_exactly(tmp_path: Path) -> None:
@@ -545,7 +694,7 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
         delivered, components = result.delivered, result.components
         residual = components["composition"]
         assert residual.device == delivered.device and residual.dtype == torch.float64
-        assert residual.tolist() == [0.0]  # The small intrinsic term is lost in the float64 device sum too.
+        assert residual.tolist() == [-1.0]  # Even the device ledger accounts for the lost unit.
         return result
 
     monkeypatch.setattr(RewardRuntime, "apply", assert_device_composition)
@@ -663,7 +812,7 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
 
     from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for
     from townlet.demo.database import DemoDatabase
-    from townlet.recording.replay import inclusive_recording_reward_prefix
+    from townlet.environment.reward_ledger import RunningTotal
 
     values = [float(2**60), 1.0, float(-(2**60))]
     with recorded_vfs_runner(values, amplify=False) as runner:
@@ -675,7 +824,11 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
     decoded = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)
     steps = decoded["steps"]
     assert [step["reward"] for step in steps] == values
-    assert [inclusive_recording_reward_prefix(steps, index) for index in range(3)] == [values[0], values[0], 1.0]
+    total, prefixes = RunningTotal(()), []
+    for step in steps:
+        total = total.plus(step["reward"])
+        prefixes.append(total.value)
+    assert prefixes == [values[0], values[0], 1.0]
     assert episode["total_reward"] == recording["total_reward"] == decoded["metadata"]["total_reward"] == 1.0
     assert episode["extrinsic_reward"] == recording["extrinsic_reward"] == decoded["metadata"]["extrinsic_reward"] == 1.0
     (lane,) = runner.population.completed_outcomes
@@ -768,7 +921,8 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
     assert runner.recorder is not None
     assert not list(runner.recorder.output_dir.rglob("*.lz4"))
     assert runner.population.runtime_registry.get_owned_batch(0) is None
-    assert runner.episode_termination == ()
+    (ending,) = runner.episode_termination
+    assert ending.reason == "failure" and ending.terminal is None
     assert select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id) is None
     tags = events_for(runner).Tags()
     assert not tags["scalars"]
@@ -798,7 +952,7 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
     try:
         await server.startup()
         if consumer == "viewer":
-            server._begin_served_episode()
+            server._begin_served_episode([0])
             (first,) = server._advance_served_episode()
             (second,) = server._advance_served_episode()
             update, end = server._advance_served_episode()
@@ -806,8 +960,8 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
             assert [step["cumulative_total_reward"] for step in (first, second, update)] == [values[0], values[0], 1.0]
             assert end["total_reward"] == end["extrinsic_reward"] == end["reward_metric_total"] == 1.0
         else:
-            (record,), measurements = _run_episode(server, None, observer=None)
-            assert measurements.aggregates() == {"episode_length": {"value": 3.0, "samples": 1}}
+            (record,), measurements = _run_episode(server, None, observer=None, inputs=[])
+            assert measurements.aggregates() == {"episode_length": {"value": 3.0, "samples": 1, "excluded": 0}}
             assert record["total_reward"] == record["reward_components"]["extrinsic"] == record["metric_reward"] == 1.0
     finally:
         await server.shutdown()

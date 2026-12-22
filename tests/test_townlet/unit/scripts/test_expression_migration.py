@@ -180,7 +180,12 @@ def test_clock_resolution_sees_the_migrated_temporal_expressions(tmp_path: Path,
     data = yaml.safe_load(path.read_bytes())
     declarations = data["variables"]["declarations"]
     phase = next(var for var in declarations if var["id"] == "day_phase")
-    declarations.append(dict(phase, id="signal", expression=legacy, normalization={"kind": "cyclical_sin_cos", "period": 8}))
+    # The ambient tick is an integer. Both migrated expressions produce floating-point signals.
+    declarations.append(
+        dict(
+            phase, id="signal", type="scalar", initial_value=0.0, expression=legacy, normalization={"kind": "cyclical_sin_cos", "period": 8}
+        )
+    )
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     gates = src / "levels/L0/affordances.yaml"
     gates.write_text(gates.read_text().replace("day_phase, 9, 17)", "day_phase, 9, 17, 24)"))

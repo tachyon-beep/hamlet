@@ -214,7 +214,8 @@ def test_embedded_level_name_matches_lookup_key_on_import(pack, tmp_path, name, 
 @pytest.mark.parametrize("operation", ["clone", "to_dict", "save_to_cache"])
 def test_embedded_level_name_matches_lookup_key_before_copy_or_export(pack, tmp_path, name, other, operation):
     compiled = compile_pack(pack)
-    compiled.all_levels[name] = replace(compiled.get_level(name), level_name=other)
+    # Deliberately corrupt internal state to test the last export guard.
+    compiled._all_levels[name] = replace(compiled.get_level(name), level_name=other)
     args = (tmp_path / "wrong-level.msgpack",) if operation == "save_to_cache" else ()
     with pytest.raises(ValueError, match="level_name disagrees with all_levels key"):
         getattr(compiled, operation)(*args)

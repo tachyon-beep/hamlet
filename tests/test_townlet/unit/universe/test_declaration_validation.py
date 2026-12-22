@@ -32,7 +32,9 @@ def test_malformed_fragmented_item_group_reports_its_own_origin(tmp_path, filena
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack)
     malformed = pack / filename
-    malformed.write_text("groups:\n  groups:\n    - bad: value\n  traits: {}\n  member_traits: {}\n")
+    groups = pack / "groups.yaml"
+    groups.write_text(groups.read_text() + "\n  fragment_order: {groups: 1}\n")
+    malformed.write_text("groups:\n  groups:\n    - bad: value\n  traits: {}\n  member_traits: {}\n  fragment_order: {groups: 2}\n")
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.LOAD_ERROR and ".bad" in issue.message)
@@ -110,26 +112,12 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
 @pytest.mark.parametrize(
     ("limit_name", "family", "code"),
     [
-        ("MAX_AFFORDANCES", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_VARIABLES", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
-        ("MAX_ITEM_TYPES", "items", ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED),
+        ("MAX_COMPILED_ROWS", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
+        ("MAX_GRID_AXIS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
     ],
 )
 def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypatch, limit_name: str, family: str, code: ErrorCode) -> None:
     raw = ParsedPack.from_experiment_dir(PACK)
-    if limit_name == "MAX_ITEM_TYPES":
-        groups = raw.groups.model_dump(exclude_unset=True)
-        groups["groups"].append(group("tool", "item", []))
-        raw = replace(
-            raw,
-            family_values={
-                **raw.family_values,
-                "groups": GroupsConfig.model_validate(groups),
-                "items": AuthoredItemsConfig.model_validate(object_catalog([simple_behavior("tool")], ground=1, arena=1, projection=None)),
-            },
-        )
     monkeypatch.setattr(limits, limit_name, 0)
     origin = tmp_path / "transport" / "declarations.yml"
     source_map = SourceMap()
@@ -154,7 +142,7 @@ def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
     source_map = SourceMap()
     source_map.record(f"levels/{LEVEL}/drive:extrinsic[0].value", origin, 29)
     # The pack's terminals: it ends a world at its energy and health low bounds.
-    terminals = CompiledTerminals((lethal_terminal("energy"), lethal_terminal("health")))
+    terminals = CompiledTerminals((lethal_terminal("energy"), lethal_terminal("health")), (0, 1))
 
     with pytest.raises(CompilationError) as caught:
         lower_rewards(raw, LEVEL, terminals, source_map=source_map)
@@ -246,7 +234,7 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     if failure == "limit":
         family = "groups"
         code = ErrorCode.CONFIG_LIMIT_EXCEEDED
-        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
+        monkeypatch.setattr(limits, "MAX_COMPILED_ROWS", 0)
     elif failure == "affordance_meter":
         family = "affordances"
         code = ErrorCode.EFFECT_COMPILE
@@ -340,28 +328,3 @@ def test_affordance_column_mismatch_cites_the_offending_group(tmp_path, problem)
     (issue,) = caught.value.issues
     assert expected in issue.message
     assert issue.location == f"{path}:{line}"
-
-
-def test_variable_limit_can_be_crossed_in_a_world_fragment(tmp_path, monkeypatch):
-    pack = shutil.copytree(PACK, tmp_path / "pack")
-    raw = ParsedPack.from_experiment_dir(pack)
-    count = len(raw.variables.declarations)
-    monkeypatch.setattr(limits, "MAX_VARIABLES", count)
-    path = pack / "world.yml"
-    row = {
-        "id": "extra",
-        "type": "scalar",
-        "initial_value": 0.0,
-        "expression": None,
-        "lifetime": "episode",
-        "bounds": None,
-        "exposed_to": [],
-        "readable_by": ["engine"],
-        "writable_by": ["engine"],
-    }
-    path.write_text(yaml.safe_dump({"variables": {"traits": {}, "declarations": [row]}}, sort_keys=False))
-    with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, use_cache=False)
-    (issue,) = caught.value.issues
-    assert issue.code == ErrorCode.CONFIG_LIMIT_EXCEEDED
-    assert issue.location.startswith(f"{path}:")

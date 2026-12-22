@@ -94,12 +94,12 @@ def _strip_fields(family: str, fields: Row) -> None:
     """Strip only the fields whose values are now represented in the group roster."""
     if family == "variables":
         fields.pop("item_profiles", None)
-        for row in explicit_fields._rows(fields, "declarations"):
+        for row in explicit_fields.rows(fields, "declarations"):
             row.pop("scope")
             row.pop("item_profile", None)
     elif family == "items":
         fields.pop("max_items_per_agent", None)
-        for row in explicit_fields._rows(fields, "item_types"):
+        for row in explicit_fields.rows(fields, "item_types"):
             row.pop("item_profile")
     elif family == "brain" and isinstance(encoder := fields.get("encoder"), dict) and encoder.get("type") == "token_set":
         if "item_join" in fields["encoder"]:

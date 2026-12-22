@@ -265,6 +265,7 @@ def test_non_cyclic_nested_spawn_effect_compiles(tmp_path: Path) -> None:
             "duration": 2,
             "reapply_policy": "renew",
             "observable": True,
+            "subject_disclosure": None,
             "on_spawn": [],
             "on_tick": [{"modify": "energy", "value": "energy + 0.1"}],
             "on_despawn": [],

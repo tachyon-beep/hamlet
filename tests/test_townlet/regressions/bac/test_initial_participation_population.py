@@ -39,7 +39,7 @@ def reserve(rig: ParentFixture, batch: int = 0) -> Any:
         rig.bind()
         rig.release = rig.boundary.bootstrap()
         rig.env.install_boundary_release(rig.release)
-    reservation = rig.env.prepare_episode(batch_episode=batch, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=batch, release=rig.release, practice_stage=0)
     rig.env.validate_episode_reservation(reservation)
     rig.population.bind_episode_worlds(world_ids=IDS, world_episode_seqs=reservation.world_episode_seqs)
     rig.population.begin_batch_episode(batch, planned_horizon=20)
@@ -65,7 +65,7 @@ def unowned(compiled: Any, level_name: str = "L0_test") -> ParentFixture:
     rig.bind()
     rig.release = rig.boundary.bootstrap()
     rig.env.install_boundary_release(rig.release)
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     rig.record = rig.env.reset(reservation=reservation)
     rig.population.current_obs = rig.record.observation
     return rig
@@ -539,9 +539,7 @@ def test_postpublication_activation_failure_quarantines_without_reusable_reset(c
 
 @pytest.mark.parametrize("kind", ("greedy", "0.5"))
 @pytest.mark.parametrize("raises", (False, True))
-def test_mutating_foreign_mask_callback_stops_selection_after_its_real_q_effects(
-    compiled: Any, monkeypatch: Any, kind: str, raises: bool
-) -> None:
+def test_mutating_foreign_mask_callback_stops_selection_before_q_effects(compiled: Any, monkeypatch: Any, kind: str, raises: bool) -> None:
     rig, foreign = make_parent(compiled), unowned(compiled)
     begin(rig)
     mask_read, q_calls = foreign.env.get_action_masks, []
@@ -566,7 +564,7 @@ def test_mutating_foreign_mask_callback_stops_selection_after_its_real_q_effects
         select(rig.population, foreign.env, kind)
     if raises:
         assert error.value is fault
-    assert q_calls == [None]
+    assert q_calls == []
     equal(torch.get_rng_state(), rng)
     assert rig.population.total_steps == 0
     assert rig.env.world_phase == "quarantined"

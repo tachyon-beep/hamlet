@@ -50,7 +50,12 @@ def grid(boundary="clamp", width=5):
             "diagonals": False,
             "distance_metric": "manhattan",
         },
-        "arena": {"max_structure_regions": 0, "blocked": [], "axes": [{"size": size, "boundary": boundary} for size in (width, 5)]},
+        "arena": {
+            "structure_disclosure": "whole_region",
+            "max_structure_regions": 0,
+            "blocked": [],
+            "axes": [{"size": size, "boundary": boundary} for size in (width, 5)],
+        },
     }
 
 
@@ -68,7 +73,7 @@ def pack_at(tmp_path, spec, dim=2, preset="gaming"):
         doc["stratum"]["substrate"] = {k: v for k, v in spec.items() if k != "arena"}
     with edit(pack / f"levels/{LEVEL}/arena.yaml") as doc:
         arena = doc["arena"]
-        del arena["axes"], arena["blocked"], arena["max_structure_regions"]
+        del arena["axes"], arena["blocked"], arena["max_structure_regions"], arena["structure_disclosure"]
         arena.update(spec["arena"])
         arena["placement"]["affordances"]["energy_station"]["at"] = [0] * dim
     with edit(pack / "actions.yaml") as doc:
@@ -166,7 +171,7 @@ def test_admitted_one_cell_world_can_act(tmp_path, wait):
     with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "UP", "DOWN"] + (["WAIT"] if wait else [])}
     if not wait:
-        with pytest.raises(CompilationError, match="no legal action"):
+        with pytest.raises(CompilationError, match="NO_LEGAL_ACTION"):
             session(pack)
         return
 
@@ -248,6 +253,8 @@ def test_affordance_reach_and_approach_reward_at_continuous_edge(tmp_path, mode)
     with edit(pack / f"levels/{LEVEL}/drive.yaml") as doc:
         doc["drive"]["shaping"] = [
             {
+                "weight": "1.0",
+                "eligibility": "continuing",
                 "id": "approach",
                 "kind": "step",
                 "when": "true",
@@ -289,7 +296,12 @@ def grid_nd(sizes, mode="clamp"):
     return {
         "type": "gridnd",
         "gridnd": {"rank": len(sizes), "distance_metric": "manhattan", "topology": "hypercube"},
-        "arena": {"max_structure_regions": 0, "blocked": [], "axes": [{"size": size, "boundary": mode} for size in sizes]},
+        "arena": {
+            "structure_disclosure": "whole_region",
+            "max_structure_regions": 0,
+            "blocked": [],
+            "axes": [{"size": size, "boundary": mode} for size in sizes],
+        },
     }
 
 
@@ -345,7 +357,7 @@ def test_gridnd_rejects_level_with_only_singleton_axis_moves(tmp_path, mode):
     pack = pack_at(tmp_path, grid_nd([2, 3, 4, 1], mode), 4)
     with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["DIM3_NEG", "DIM3_POS"]}
-    with pytest.raises(CompilationError, match="Spawn zone: null is not connected"):
+    with pytest.raises(CompilationError, match="NO_LEGAL_ACTION"):
         UniverseCompiler().compile(pack, use_cache=False)
 
 
@@ -429,7 +441,7 @@ def test_singleton_axis_diagonals_follow_boundary_contract(tmp_path, mode):
     with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["UP_LEFT", "DOWN_LEFT"]}
     if mode == "clamp":
-        with pytest.raises(CompilationError, match="Spawn zone: null is not connected"):
+        with pytest.raises(CompilationError, match="NO_LEGAL_ACTION"):
             session(pack)
         return
     env, step = session(pack)

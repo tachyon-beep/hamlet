@@ -15,7 +15,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
-from townlet.items.manager import SpawnPredicateReads
+from townlet.items.manager import SpawnChecks, SpawnPredicateReads
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.declarations import DeclarationStore
@@ -172,11 +172,12 @@ def test_agent_scope_read_decides_per_world(tmp_path):
     universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
-    live = torch.ones(2, dtype=torch.bool)
     env.vfs_registry.set("energy", torch.tensor([0.9, 0.1]), writer="engine")
-    assert env.item_manager._should_spawn_rule(rule, live=live) == [True, False]
+    checks = SpawnChecks(env.item_manager, 0)
+    assert [checks.admits(rule, world) for world in range(2)] == [True, False]
     env.vfs_registry.set("energy", torch.tensor([0.9, 0.6]), writer="engine")
-    assert env.item_manager._should_spawn_rule(rule, live=live) == [True, True]
+    checks = SpawnChecks(env.item_manager, 0)
+    assert [checks.admits(rule, world) for world in range(2)] == [True, True]
 
 
 def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_path):

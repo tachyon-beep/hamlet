@@ -136,6 +136,17 @@ def function_facts():
 POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
+def sized_checker(widths):
+    """A bare check knows no read's width, and two differently named vectors agree only by width."""
+    checker = TypeChecker(SCHEMA)
+    checker._read_widths = widths
+    return checker
+
+
+def vector_widths(width):
+    return {name: 2 if kind == "vec2f" else width for name, kind in SCHEMA.items() if kind in VectorTypes}
+
+
 def cases(checker, carries, width):
     facts, symbols = function_facts()
     for spec in FUNCTION_SPECS.values():
@@ -156,6 +167,8 @@ def cases(checker, carries, width):
             continue
         produced = 0
         sizes = (2, 8, 40) if spec.max_args is None else range(spec.min_args, spec.max_args + 1)
+        if spec.name == "vector":
+            sizes = (2, width)  # the arity is the result's width
         for arity in sizes:
             kinds = product(KINDS, repeat=arity) if arity <= 4 else ((kind,) * arity for kind in KINDS)
             for arg_types in kinds:
@@ -220,6 +233,21 @@ def cases(checker, carries, width):
                     yield op.name, node, checker.check(node)
                 except TypeCheckError:
                     continue
+    for kind in ("vec2f", "vecNf", "vecNi"):
+        for prefix in ("live", "fixed", "world"):
+            vector = Variable(f"{prefix}_{kind}")
+            nodes = [
+                UnaryOp(OperatorType.SUB, vector),
+                BinaryOp(vector, OperatorType.DIV, Variable("positive_int")),
+                BinaryOp(vector, OperatorType.DIV, Constant(0.5)),
+            ]
+            for number in (Variable("live_int"), Variable("live_float"), Variable("g"), Constant(2), Constant(1.0)):
+                nodes += [BinaryOp(vector, OperatorType.MUL, number), BinaryOp(number, OperatorType.MUL, vector)]
+            if kind == "vec2f":  # the other widths are unknown to a schema of types alone
+                for op in (OperatorType.ADD, OperatorType.SUB):
+                    nodes += [BinaryOp(vector, op, Variable("live_vec2f")), BinaryOp(Variable("fixed_vec2f"), op, vector)]
+            for node in nodes:
+                yield node.op.name, node, checker.check(node)
     for kind in ("int", "float", "bool", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d"):
         node = IfThenElse(Variable("live_bool"), Variable(f"live_{kind}"), Variable(f"fixed_{kind}"))
         yield "if", node, checker.check(node)
@@ -236,12 +264,15 @@ def singleton_reference(node, context):
     if isinstance(node, Variable):
         symbol, value = context.reads[node.name]
         return Typed(value, symbol.type, symbol.element_rank, None)
-    checker = TypeChecker(SCHEMA)
-    kind = checker.check(node)
+    reads = context.reads
+    kind = sized_checker({name: reads[name][1].shape[-1] for name in SCHEMA if name in reads and SCHEMA[name] in VectorTypes}).check(node)
     poison = None
     if isinstance(node, FunctionCall):
         args = [singleton_reference(arg, context) for arg in node.arguments]
-        value = FUNCTION_SPECS[node.function_name].eval_fn(args, context, node.arguments)
+        spec = FUNCTION_SPECS[node.function_name]
+        if spec.fixed_set:
+            args = [args[0], Typed(torch.tensor([arg.value for arg in node.arguments[1:]]), "int", 1, None)]
+        value = spec.eval_fn(args, context, node.arguments)
         if isinstance(value, KernelResult):
             value, poison = value.value, value.poison
     elif isinstance(node, IfThenElse):
@@ -293,7 +324,7 @@ def test_generated_in_domain_parity(n, rows, width):
         {REQUIRES_RANDOM, REQUIRES_DAY_LENGTH} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY, REQUIRES_DAY_LENGTH}
     )
     seen = set()
-    for name, node, kind in cases(TypeChecker(SCHEMA), carries, width):
+    for name, node, kind in cases(sized_checker(vector_widths(width)), carries, width):
         if kind == "tensor2d":
             trailing = (3, width)
         elif kind == "vec2f" or (kind in VectorTypes and name in FUNCTION_SPECS and FUNCTION_SPECS[name].shape == SHAPE_AGENT_ROWS):
@@ -523,9 +554,11 @@ class PipelineDraws:
 def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     from types import SimpleNamespace
 
+    from tests.test_townlet.helpers.execution_limits import declared_limits
     from tests.test_townlet.helpers.item_catalog import collection_manager
     from townlet.effects.context import ExecutionContext as PipelineContext
     from townlet.effects.executor import CommandExecutor
+    from townlet.effects.scheduler import Scheduler
     from townlet.effects.schema import CommandNode, CommandType
     from townlet.vfs.collection_reads import batch_collection_read
     from townlet.vfs.collections import CollectionSpec
@@ -595,6 +628,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     calls = []
     manager = SimpleNamespace(
         catalog={"probe": SimpleNamespace(scope="global")},
+        scheduler=Scheduler(time_enabled=False, limits=declared_limits()),
         current_step=0,
         spawn_effect=lambda **kwargs: calls.append((kwargs["world"], kwargs["target_entity_id"])),
     )
@@ -621,7 +655,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
 
     yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
-    for name, node, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
+    for name, node, kind in cases(sized_checker(vector_widths(width)), INTERACTION_PIPELINE.carries, width):
         key = (name, type(node), kind)
         if key in seen:
             continue

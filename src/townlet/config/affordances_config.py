@@ -21,7 +21,7 @@ it, hours an ``available_when`` conjunct (``docs/config-schemas/affordances.md``
 from collections.abc import Mapping
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from townlet.config.effects_config import CommandConfig
@@ -81,7 +81,7 @@ class AffordanceParamConfig(BaseModel):
             "required because it determines runtime behaviour."
         ),
     )
-    duration_ticks: int | None = Field(
+    duration_ticks: StrictInt | None = Field(
         default=None,
         gt=0,
         description="Number of ticks required to complete a multi_tick interaction.",
@@ -138,13 +138,26 @@ class AffordanceParamConfig(BaseModel):
         """Refuse declarations that no selected runtime path can execute."""
         reachable_stages = {
             "instant": {"on_start"},
-            "multi_tick": {"per_tick", "on_completion"},
+            "multi_tick": {"on_start", "per_tick", "on_completion"},
         }[self.interaction_type]
         unreachable_stages = sorted(stage for stage, commands in self.interactions.items() if commands and stage not in reachable_stages)
         if unreachable_stages:
-            raise ValueError(
-                f"Affordance '{self.name}': interaction_type='{self.interaction_type}' does not execute non-empty stages "
-                f"{unreachable_stages}; reachable stages are {sorted(reachable_stages)}."
+            raise ValidationError.from_exception_data(
+                type(self).__name__,
+                [
+                    {
+                        "type": "value_error",
+                        "loc": ("interactions", stage),
+                        "input": self.interactions[stage],
+                        "ctx": {
+                            "error": ValueError(
+                                f"Affordance '{self.name}': interaction_type='{self.interaction_type}' does not execute "
+                                f"'{stage}'. Move its commands to a supported stage {sorted(reachable_stages)}."
+                            )
+                        },
+                    }
+                    for stage in unreachable_stages
+                ],
             )
 
         return self

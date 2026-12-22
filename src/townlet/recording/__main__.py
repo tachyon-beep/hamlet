@@ -6,6 +6,8 @@ Usage:
         --recordings CHECKPOINT_RUN_NAMESPACE --output output.mp4
     python -m townlet.recording batch --run-id RUN_ID --lane 0 --database demo.db \
         --recordings CHECKPOINT_RUN_NAMESPACE --output-dir videos/
+
+Pass ``--config PACK`` to draw with that pack's declared labels and colours.
 """
 
 import argparse
@@ -14,7 +16,9 @@ import math
 import sys
 from pathlib import Path
 
+from townlet.config.presentation_config import PresentationConfig
 from townlet.recording.video_export import batch_export_videos, export_episode_video
+from townlet.universe.errors import CompilationError
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +45,27 @@ def configure_logging(*, verbose: bool) -> None:
     """
     logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     logging.getLogger().setLevel(logging.INFO if verbose else logging.WARNING)
+
+
+def _add_config(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--config",
+        type=Path,
+        help="Pack whose declared presentation supplies labels and colours. Without it, colours are neutral.",
+    )
+
+
+def _presentation(pack: Path | None) -> PresentationConfig | None:
+    """The pack's declared presentation. Says why whenever the video will be neutral."""
+    if pack is None:
+        print("Colours are neutral: no presentation was given. Pass --config PACK to use a pack's declared presentation.")
+        return None
+    from townlet.universe.compiler import UniverseCompiler
+
+    presentation = UniverseCompiler().compile(pack, write_cache=False).presentation
+    if presentation is None:
+        print(f"Colours are neutral: {pack} declares no presentation.")
+    return presentation
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -81,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         default="dark",
         help="Visual style (default: dark)",
     )
+    _add_config(export_parser)
     export_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     # Batch export
@@ -119,10 +145,21 @@ def main(argv: list[str] | None = None) -> int:
         default="dark",
         help="Visual style (default: dark)",
     )
+    _add_config(batch_parser)
     batch_parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
 
     args = parser.parse_args(argv)
     configure_logging(verbose=getattr(args, "verbose", False))
+
+    if args.command is None:
+        parser.print_help()
+        return 1
+
+    try:
+        presentation = _presentation(args.config)
+    except (CompilationError, OSError, ValueError) as exc:
+        logger.error("Could not read the presentation of %s: %s", args.config, exc)
+        return 1
 
     if args.command == "export":
         # Single episode export
@@ -137,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
             speed=args.speed,
             dpi=args.dpi,
             style=args.style,
+            presentation=presentation,
         )
 
         if success:
@@ -146,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             logger.error(f"✗ Failed to export episode {args.episode_id}")
             return 1
 
-    elif args.command == "batch":
+    else:
         # Batch export
         count = batch_export_videos(
             database_path=args.database,
@@ -163,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
             speed=args.speed,
             dpi=args.dpi,
             style=args.style,
+            presentation=presentation,
         )
 
         if not count:
@@ -170,10 +209,6 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"✓ Exported {count} videos to {args.output_dir}")
         return 0
-
-    else:
-        parser.print_help()
-        return 1
 
 
 if __name__ == "__main__":

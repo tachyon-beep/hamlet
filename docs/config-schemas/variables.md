@@ -1,6 +1,6 @@
 # Variables and group members
 
-In schema 5 every pack supplies `variables` for world state and
+Every pack supplies `variables` for world state and
 [`groups`](groups.md) for the state of agents, items and affordances.
 Both families use declaration version `"1.0"`. The compiler derives a
 variable's scope from its container. Omit the old `scope` and
@@ -16,10 +16,10 @@ variables:
   traits: {}
   declarations:
     - id: day_phase
-      type: scalar
+      type: int
       lifetime: episode
       semantic_type: temporal
-      initial_value: 0.0
+      initial_value: 0
       bounds: null
       expression: tick
       readable_by: [engine, agent]
@@ -78,7 +78,7 @@ to live items and use the fields `id`, `type`, `capacity` and `holds`.
 With `exposed_to: [agent]`, supply a `normalization` and a `semantic_type`. Use
 `temporal` for time-derived state and `custom` for other variables. The type selects
 a feature in the observation token and contributes to checkpoint identity. An
-exposed global scalar with `expression: tick`, `semantic_type: temporal` and
+exposed global integer with `expression: tick`, `semantic_type: temporal` and
 `cyclical_sin_cos` normalization can supply a level's `day_length.period_of`.
 
 With `exposed_to: []`, omit `semantic_type` entirely. Even an explicit `null` is an
@@ -207,10 +207,9 @@ too (their own spawns, state and arena rows; see [items](items.md)), so an item 
 is evaluated per world: each world spawns when it holds for that world's values.
 
 `affordance` state is per world too: one row per affordance in each world (storage
-`[worlds, affordances, ...]`, the world axis engine-internal as for `global`). An occupancy
-claim writes its own world's row of the action's source affordance, so a world's claim never
-contends with another world's (a world has one agent, so there is no "lower index wins"); a
-transition rule on affordance state advances a world's rows while that world's agent is
+`[worlds, affordances, ...]`, the world axis engine-internal as for `global`). An action
+with a declared `source_affordance` can read and write that row of its world's affordance
+state in `writes`. A transition rule on affordance state advances a world's rows while that world's agent is
 active, and may read a global, which is its own world's value spread along that world's
 affordance rows. An affordance rule still may not read agent state. An effect cannot read
 an affordance variable. It can address a declared collection such as
@@ -267,8 +266,9 @@ For a nonscalar member the initial values must agree across all groups.
 commands, its `available_when` and its `requires`, a bare affordance-scope id reads the row of the
 affordance being evaluated: one value per world, combinable with any other scalar
 (`energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
-them. That pipeline cannot write the row; affordance-scope state is written by a transition
-rule or an occupancy claim. Item programs, effects, drive terms, terminals and global or
+them. That pipeline cannot write the row. Use a transition rule or an
+[action write bound to that row](enabled_actions.md#selecting-a-place-once).
+Item programs, effects, drive terms, terminals and global or
 agent expressions refuse a scalar read of it, and the refusal says where it can be read.
 
 **Exposure.** An affordance-scope `scalar` may declare `exposed_to: [agent]`. It publishes
@@ -280,6 +280,8 @@ affordance is. A row's static descriptor is the variable's, with that row's own 
 initial value; the owner lanes carry no slot index. Vectors and tensors in affordance scope
 cannot be exposed.
 
+<a id="references"></a>
+
 **References stay in their world.** An `agent_ref` in world w holds world w's agent or null
 (-1), and an `item_ref` an item row of world w or null: every write is checked, in every
 scope, in the item arena and on restore, and a violation is an engine defect. A constant
@@ -287,11 +289,17 @@ reference is every world's value, so it is refused at compile: a reference `init
 other than null/-1 (at the declaration's `file:line`) and a constant write expression other
 than -1 (`VTC-WRITE-TYPE`). A transition write into a reference must be provably world-local,
 by a syntactic rule: -1, `agent_id` (into an `agent_ref` only), a read of a reference of the
-target's type, or `where(...)` / if-then-else choosing between those. Anything else, such as
-`agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+target's type, or `where(...)` / if-then-else choosing between those. Any other integer can
+name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+The agent source of a [`for_each` loop](effects.md#for_each-command) follows the same rule.
 Use [`is_null(owner)`](expressions.md#logic-and-masks) to test for a cleared reference and
 `not is_null(owner)` for an assigned one. This works for all four reference types, including
 `affordance_ref` and `effect_ref`. Comparing a reference directly to an integer is a type error.
+
+`agent_id` is an `agent_ref`: the acting agent. It is not a number, because the row it holds
+depends on the order of the worlds in the batch. Arithmetic on it, a comparison with a number
+and a write into a numeric member are refused. To make worlds differ, use a
+[random draw](#random-draws), which follows the world and not its place.
 
 Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
@@ -367,9 +375,13 @@ out-of-range index raises an [expression domain error](expressions.md#world-axis
   Prefer integer literals. Validation checks the numbers decoded from YAML.
   A decimal literal may have rounded during decoding before validation runs.
   Use `clamp: null` for the full signed 64-bit range.
-- Set `exposed_to: []` on the integer itself. Direct observations use float32.
-  The separate `visible_cursor` expression above publishes 0, 0.5 or 1.
-  Use `cursor` for indexing. The observed projection may round large integers.
+- To expose an integer directly, use `cyclical_sin_cos` and a positive
+  signed 64-bit integer period. The publisher takes the remainder in
+  integer storage before converting the phase to float32 features.
+  To show a bounded scalar instead, hide the integer with
+  `exposed_to: []`. The separate `visible_cursor` expression above publishes
+  0, 0.5 or 1. Use `cursor` for indexing. A scalar projection may round
+  large integers.
 
 ## Item state and supported consumers
 
@@ -384,7 +396,9 @@ evaluation, vectors, tensors or alternate lifetimes.
 Global/agent registry observation supports float32-backed scalar, floating vector and tensor
 state. Registry booleans, integer scalars, integer vectors and references cannot be
 exposed by the current publisher and fail compilation. Item booleans/references use its
-float-backed arena and remain supported. Ordinary named reward inputs require scalar or
+float-backed arena and remain supported. An observed reference is its number within its own
+world, or -1 for none: 0 for the world's agent, the arena slot for an item. It reads the same
+wherever the world sits in the batch. Ordinary named reward inputs require scalar or
 boolean global/agent state; other scopes/shapes need a separately implemented reduction.
 
 Expressions are evaluated mark-and-sweep: each tick the compiler-derived marks and their
@@ -419,6 +433,7 @@ The following consumers accept different inputs.
 | --- | --- |
 | Registry observation | Global/agent float32-backed state with bounded normalization |
 | Item observation | Item group member with scalar, boolean or reference state |
+| Action write values and conditions | Agent and global variables, `agent_id` and members of the declared `source_affordance` by bare id. |
 | Commands in effects, actions and interactions | Global and agent variables by bare id, the bound item's state as `item.<x>` and an affordance's own row in its interaction. |
 | Item spawn predicates and terminal predicates | Global/agent variables (meters included) by bare id |
 | Drive terms and the intrinsic weight | Global/agent variables (meters included) by bare id, `fraction(x)` of a bounded one; see [drive](drive.md) |
@@ -432,23 +447,24 @@ Action writes (`actions.custom_actions[].writes`) and transition rules
 (`rules[]`) name a `phase`. The phase graph is closed and is
 exactly the schedule `step()` executes, in this order:
 
-1. The action phases, with the tick's actions, and the engine's own steps at their phases:
-   - `before_movement`: the step's actions, on the state the previous step committed;
-   - `after_movement`: the engine first moves agents (movement and its costs, velocity,
-     item actions), then the phase's rules and action writes run;
-   - `resolve_affordance_access_and_occupancy`, `after_access`, `advance_interaction_progress`,
-     `after_interactions`, `after_completions`, in this order. The engine resolves this step's
-     interactions once, before the first of them: INTERACT's base cost, then each co-located
-     affordance in declaration order (its availability, cost gate and `requires`, then its
-     effects), then multi-tick progress and completion. All five run after that, so none sees
-     an interaction half-done. Their names are historical labels for five sequencing slots,
-     not separate engine events: each phase is a fresh snapshot point, so a rule at a later
-     one reads what a rule at an earlier one wrote, while rules within one phase read the
-     same phase-entry snapshot.
+1. In the action phases, the engine performs the following operations.
+   - `before_movement` reads the previous commit.
+   - Movement follows. Each action's [`move` function](movement.md#order-in-a-tick) decides a vector, the space
+     resolves it, and the `after_move` function reacts. Each function commits before the next step.
+   - `after_movement` runs after movement, velocity updates, item
+     actions and custom action commands.
+   - Before `resolve_affordance_access_and_occupancy` the engine resolves
+     the attempt once. In declaration order it chooses the first reachable,
+     available offer that meets `requires`. An author can charge for an
+     attempt or for a successful interaction. See [interaction selection](affordances.md#interaction-selection).
+   - `resolve_affordance_access_and_occupancy`, `after_access`,
+     `advance_interaction_progress`, `after_interactions` and
+     `after_completions` are successive snapshots after resolution.
+     Each sees the previous phase’s commit.
 
    A rule at `after_movement` therefore runs after movement and before interactions
    resolve. A rule at `before_movement` runs before movement.
-   `interacted()`, `completed()` and `interaction_progress()` require the interaction
+   `interacted()`, `completed()`, `interrupted()` and `interaction_progress()` require the interaction
    result, so a rule that calls them at
    `before_movement` or `after_movement` refuses at compile.
 2. `tick`, then `after_tick`; then scheduled effects tick.
@@ -468,21 +484,26 @@ A write scheduled at any later phase is refused at compile with its `actions.yam
 `file:line`; an unknown phase name is refused the same way for action writes and
 transition rules.
 
-An action write applies to the acting agent's row, so its target's declared scope must
-have one row per agent: a variable of scope `agent` (a meter is one). The one exception is
-an affordance occupancy claim: an action that declares
-`source_affordance` may write an `affordance`-scoped variable with composition
-`claim_if_free` or `capacity_claim` at `resolve_affordance_access_and_occupancy`, which
-writes that affordance's row in the acting agent's world. A claim composition is an
-occupancy claim only: on any other target it is refused. Any other target (`global`, `item`, or an
-`affordance` variable outside that form) is refused at compile with the variable, its
-declared scope and the write's `actions.yaml` `file:line`. Whether a pack compiles never
-depends on `num_agents`. A transition rule applies at any phase of the graph. Rewards are not a
-transition phase: they are computed by the drive (DAC) after the transition.
+An action can write its acting agent's variables. With `source_affordance`
+it can also write members of the named affordance in that world, using ordinary
+compositions at any action phase. Each condition and value reads the bound
+row at phase entry. Select an outcome in one phase and use it in the next
+to [update typed holders](enabled_actions.md#selecting-a-place-once).
+The binding applies only to `writes`. A custom action's `when` and `commands`
+retain their own read contexts. Targets of scope `global`, `item` or an
+unbound `affordance` fail at the write's `actions.yaml` location.
+
+The special compositions `claim_if_free` and `capacity_claim` require that
+bound affordance and the phase `resolve_affordance_access_and_occupancy`.
+Whether a pack compiles never
+depends on `num_agents`. A transition rule applies at any phase of the graph. After the
+transition the brain’s [bound drive](drive.md) determines payment,
+including the declared treatment of novelty from the learner.
 
 A write's expression and condition are shape-proved as well as type-checked. A read has
 its scope's shape: `agent` variables, meters and `agent_id` are one per agent,
-`affordance` is one per affordance (in the reading world), `global` is scalar. Values of two different shapes do
+`affordance` is one per affordance in a rule and one per world in a source-bound
+action write. A `global` is scalar. Values of two different shapes do
 not combine. The result must fit the target: an action write and its condition take
 scalar or agent-shaped values; a transition-rule write to a `global` target takes scalars
 only, to `agent` scalar or agent-shaped values, and to `affordance` scalar or
@@ -494,9 +515,10 @@ Two further write rules hold for action writes and transition rules alike, refus
 - **A vector or tensor target takes a constant.** A write expression is one number per row;
   on a `vec*`/`tensor*` target it fills every element. A constant (a literal, or an expression
   variable that is itself constant) fills them identically everywhere. A value that reads
-  state — a variable, a meter, a global, `agent_id` — would be spread over the elements
+  state — a variable, a meter, a global — would be spread over the elements
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
-  occupancy claim's payload lands in a slot, not across elements, and is exempt.)
+  occupancy claim can use a varying value for a single element. Filling a
+  multi-element row or slot still requires a constant.)
 - **`clamp` bounds a number.** Supply two finite numbers in ascending order. Equal
   endpoints are allowed. Action and rule writes store clamp endpoints as binary64
   numbers. The compiler rejects an integer endpoint if conversion would round it
@@ -508,7 +530,10 @@ Two further write rules hold for action writes and transition rules alike, refus
   require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
   would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
-  declares its slot count and is exempt.
+  declares its slot count. The compiler requires a target with a slot axis and
+  an integral high endpoint from zero through the width of that axis. A zero
+  count selects nothing. A numeric vector stores numbers without the
+  locality checks and remapping of an `agent_ref`.
 
 A transition rule may target a bounded variable, such as a meter (`variable_id: satiation`).
 It commits as an action write does — masked by its world's activity, composed, clamped by the
@@ -540,31 +565,61 @@ spawn and the first observation, so no expression ever shows its declared litera
 previous episode's value. An expression derived from `tick` is therefore `episode`
 lifetime, like `tick` itself.
 
-**Writes within one phase read the phase-entry snapshot.** All the transition rules (and,
-separately, all the action writes) scheduled at one phase evaluate their expressions and
-conditions against the state as it was when the phase began, then commit in priority order.
-When one phase holds both, **the action writes commit first and the rules second**: the rules'
-snapshot is taken after the action writes committed, so a rule sees the action's result. With
-an action write `satiation = 0.5` and a rule `satiation = satiation * 0.5` at one
-phase, the meter ends at `0.25`; with a rule overwrite of `0.2` against an action overwrite of
-`0.5`, the rule's `0.2` stands.
-So a priority-0 write is not visible to a priority-1 write in the same phase, whether that
-write reads the target directly or through an inlined expression variable; two
-`additive_delta` writes to one target both apply (each composes onto the running value); a
-rule that reads its own target sees the entry value; and on `overwrite`/`priority_write` the
-later-priority write wins. To make one write see another, schedule it at a later phase.
+**Action writes and transition rules share one phase-entry snapshot.** They
+evaluate their conditions and expressions before any of those writes commit.
+[Composition](rules.md#writes-that-share-a-target) determines the result.
 
-A write or transition rule can read a pure expression variable against the
-state visible to that write. The compiler substitutes the formula and its
-pure dependencies into the write's expression and condition. A write gated on `rich: money > 0.1` sees
-`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime.
+Suppose `satiation` starts at 0.8. In one phase an action at priority 0
+overwrites it with 0.5 and a rule at priority 1 overwrites it with
+`satiation * 0.5`. The rule reads 0.8, so its overwrite wins with **0.4**.
+Reversing the priorities gives **0.5**. Moving the rule to a later phase
+lets it read the action's committed 0.5 and gives **0.25**. The same
+answers hold when the rule uses a named pure expression for the calculation.
 
-History operators, collection reads, position functions, interaction reads and random draws
+A write, rule, command or spawn predicate reads a pure expression variable
+against the state visible at that point. This holds for both `episode` and
+`tick` lifetimes. The compiler resolves static information such as bounds
+and day length. The formula still reads changing state when used.
+
+For example, let `stock` start at 2 with bounds `[0, 10]`. Define
+`portion` as `fraction(stock)` and `enough` as `portion >= 0.5`.
+An `after_effects` rule that tests `enough` behaves exactly like one
+that tests `fraction(stock) >= 0.5` directly.
+
+| When another rule sets stock to 8 | Reading in the test | Does it fire? |
+| --- | ---: | --- |
+| Earlier in `after_interactions` | 0.8 | Yes |
+| In the same `after_effects` phase | 0.2 | No |
+| On the previous turn, with stock still at 8 | 0.8 | Yes |
+
+A command pipeline is sequential. Reading `portion` before and after
+setting stock to 8 gives 0.2 then 0.8. To keep an earlier answer,
+write `enough` to a Boolean state variable before changing the stock.
+That assignment keeps the answer until the variable changes or resets.
+
+Within one expression or combined guard, repeated reads of the same
+pure formula share its calculation. For example, `portion + portion`
+computes the fraction once for the current rows. A new write, command
+or item binding evaluates it again. Give a reusable calculation a name
+to share it. Two separate calls to `uniform` still make two draws,
+including a call in a discarded branch.
+
+Each use checks its own selected rows. Guarding one read of a quotient
+leaves any other read responsible for handling a zero divisor. The
+profile also evaluates its formula independently on live rows. Put
+the guard in the definition to protect every use.
+
+History operators, agent reductions, collection reads, position functions, interaction reads and random draws
 depend on the evaluation context. The compiler keeps these expressions in
 the profile. A write reads their stored result from the previous step or
 `reset()`. For example, a rule that reads the episode variable `sleep_progress`
 sees the last observation. Calling `interaction_progress("SLEEP")` directly
 in the rule reads the current step once interactions resolve.
+
+If `rate` is an episode variable defined as `uniform(0.0, 1.0)`, two
+readers of `portion * rate` use the current portion and the same saved
+rate. If the formula itself contains `portion * uniform(0.0, 1.0)`,
+the profile stores the whole product, including the portion at sampling time.
 
 A `tick`-lifetime expression of this kind has no stored value
 while the transition phases run, so a write or rule reading it refuses at compile
@@ -589,7 +644,8 @@ For a three-tick sleep the first two successful steps read `1/3` and
 `2/3`. The third completes the interaction and clears the counter.
 On that step `completed("SLEEP")` is true and progress is zero. Waiting,
 moving away or failing a requirement interrupts the interaction. Progress
-returns to zero with no completion. The next success starts at `1/3`.
+returns to zero with no completion. On that step `interrupted("SLEEP")`
+is true, even if another offer succeeds. The next success starts at `1/3`.
 A reset clears both the counter and completion.
 
 Add this entry to the agent group's `members` to give the agent a normalized
@@ -637,15 +693,27 @@ action's name and write index — plus the call's position among the owner's dra
 - world w's draws are the same whatever the batch size and whatever any other world does;
 - moving a declaration to another file, reordering declarations, or adding an unrelated
   random mechanic re-rolls nothing else (renaming the owner does re-roll its own draws);
-- a transition rule's own `condition` is one site for the whole rule, so all its writes
-  fire together; each write's own `condition` and `expression` are sites of that write;
-- the run seed is captured when the environment is built (`torch.initial_seed()`, which
-  `seed_all` sets), so another environment seeding the process later shifts nothing.
+- each write sees the same rule-level condition draws for the same tick,
+  world and element. Each write's own `condition` and `expression` have
+  independent sites and can give the writes different outcomes.
+- the environment binds its simulation seed when it starts. Training uses
+  the effective run seed and held-out evaluation uses its evaluation seed.
+  Seeding the process later leaves both unchanged.
 
-The draw state is that seed and the episode counter, and nothing else. Both travel in the
-checkpoint (`vfs_random_state`), so a resumed run draws exactly what the original run drew
-at the same episode and tick. These draws are separate from the effects engine's
-generators (an effect's `sample` never shifts an expression draw).
+Use `inspect --level` to see which values readers share. The JSON field
+`sampled_variables` names each sampling variable, its site and its scope.
+For instance, two references to `rate` read one result from `var:rate`.
+In `rule_writes`, `rule_condition_draws` identifies the common site, number
+of sampling calls and target scope. It is null when the rule condition
+draws nothing. A repeated expression in a write's own condition has its
+own draw even if the text matches the rule condition. Inspection consumes
+no draws.
+
+The checkpoint's `vfs_random_state` records the draw scheme, seed and ordered
+world IDs with their accepted episode sequences. These reconstruct each
+world's VFS draws on resume. [Command draws](effects.md#command-draws) have
+their own scheme and count repeat executions per site and subject within a
+tick. An effect's `sample` never shifts a VFS expression draw.
 
 A random expression variable is stored, never inlined into a write: a rule reading
 `coin: uniform(0.0, 1.0)` sees the draw the observation showed, and `lag(coin, 1)` reads
@@ -654,7 +722,6 @@ no stored value while the transition phases run, so a write reading it refuses a
 with `lifetime: episode` named. To redraw weather every four ticks, add this entry to `variables.declarations`.
 
 ```yaml
-# doc-guard: skip
 - id: weather
   type: scalar
   lifetime: episode
@@ -680,11 +747,16 @@ the function registry (every function whose `requires` names temporal history).
 - **What they read.** The first argument names a value: a variable (`lag(public_state, 1)`),
   the clock `tick`, or a meter (`delta(energy)`). A computed argument
   (`rising_edge(tick > 1.0)`) has no history and refuses at compile; declare the predicate
-  as its own (bool) variable and apply the operator to it. Depths and windows are integer
-  literals in 1..256 and `ema`'s alpha a literal in `(0, 1]`; anything else refuses at
+  as its own (bool) variable and apply the operator to it. Depths and windows are positive integer
+  literals. Supply `ema`'s alpha as a literal in `(0, 1]`. Invalid arguments fail at
   compile (`VFS-PROFILE-COMPILE`). The result has the argument's shape and type rules, so a
   global expression still cannot read an agent variable through `lag` outside an
   [agent reduction](#agent-reductions) (`sum_over(lag(energy, 1), where: true, empty: 0.0)` is admitted).
+- **Storage and work.** All reads of a key share its deepest required
+  history. A 300-tick lag across two worlds reserves 600 samples and two
+  cursors. A moving average of 300 reads the current value and 299 past
+  samples. The [resource estimate](declarations.md#resource-estimates) counts
+  the rings, and a launch checks them against the memory its device has free.
 - **One sample per instant.** After every expression of an instant has evaluated (reset's
   instant 0, then once per step), the engine records the committed value of each value
   some operator reads. `lag(x, n)` at instant t is x at instant t − n. Every other operator
@@ -711,7 +783,6 @@ the function registry (every function whose `requires` names temporal history).
   the SLEEP affordance.
 
   ```yaml
-  # doc-guard: skip
   - id: time_since_last_sleep
     type: scalar
     lifetime: episode
@@ -783,7 +854,6 @@ Write the calculation directly in the reduction. For example, the following
 entry in `variables.declarations` uses each agent's stored energy.
 
 ```yaml
-# doc-guard: skip
 - id: lowest_energy
   type: scalar
   lifetime: episode
@@ -905,7 +975,7 @@ the new instance. An item-scoped effect outside those lists must support
 every group it could target. See [bindings](items.md#declaring-item-members).
 
 Bare variable ids cannot take the engine and pipeline names `tick`,
-`agent_id`, `self`, `target`, `intensity`, `elapsed_ticks` or
+`agent_id`, `stride`, `self`, `target`, `intensity`, `elapsed_ticks` or
 `duration_remaining`, or the functions `count`, `capacity`, `contains`,
 `occupied`, `placed` and `located`. A bare variable cannot share an
 agent collection's name. The engine's `tick` and `agent_id` are

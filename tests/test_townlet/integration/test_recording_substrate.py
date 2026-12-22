@@ -6,6 +6,7 @@ from pathlib import Path
 
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.recording.recorder import EpisodeRecorder
 
@@ -38,14 +39,14 @@ def test_recording_handles_2d_positions():
             locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
-        recorder.begin_episode(0)
 
-        # Record step with 2D position
         positions = torch.tensor([3, 4], dtype=torch.long)  # [2] for single agent
+        recorder.begin_episode(0, start=positions, position_dtype=torch.long)
         meters = torch.rand(8)
         action = 2  # LEFT
 
         ticket = recorder.record_bound_step(
+            **step_facts(0, False, 1.0, width=6),
             step=0,
             positions=positions,
             position_dtype=torch.long,
@@ -59,7 +60,7 @@ def test_recording_handles_2d_positions():
             shaping_reward=0.0,
             composition_reward=0.0,
             epsilon=None,
-            action_masks=None,
+            action_masks=(True,) * 6,
             time_of_day=None,
             interaction_progress=None,
         )
@@ -122,14 +123,14 @@ def test_recording_handles_aspatial_positions():
             locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
-        recorder.begin_episode(0)
 
-        # Record step with aspatial position (empty tuple)
         positions = torch.tensor([], dtype=torch.long)  # Empty position
+        recorder.begin_episode(0, start=positions, position_dtype=torch.long)
         meters = torch.rand(8)
         action = 4  # INTERACT
 
         ticket = recorder.record_bound_step(
+            **step_facts(0, False, 1.0, width=6),
             step=0,
             positions=positions,
             position_dtype=torch.long,
@@ -143,7 +144,7 @@ def test_recording_handles_aspatial_positions():
             shaping_reward=0.0,
             composition_reward=0.0,
             epsilon=None,
-            action_masks=None,
+            action_masks=(True,) * 6,
             time_of_day=None,
             interaction_progress=None,
         )

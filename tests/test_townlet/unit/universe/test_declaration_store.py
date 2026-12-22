@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -29,6 +31,58 @@ def semantic_hashes(universe) -> dict[str, str | None]:
     for level, metadata in payload["all_levels"].items():
         result.update({f"{level}.{key}": value for key, value in metadata.items() if key.endswith("_hash")})
     return result
+
+
+@pytest.mark.parametrize("spatial", [True, False])
+def test_fragment_rename_preserves_placement_and_first_choice(tmp_path: Path, spatial: bool) -> None:
+    root = offer_pack(tmp_path, spatial=spatial)
+    location = root / "levels" / OFFER_LEVEL
+    source = location / "affordances.yaml"
+    catalog = yaml.safe_load(source.read_text())["affordances"]
+    job_path = location / "b-Job.yaml"
+    bed_path = location / "c-Bed.yaml"
+
+    def execute():
+        universe = UniverseCompiler().compile(root, use_cache=False, write_cache=False)
+        env, step = start_named_action_episode(universe, level=OFFER_LEVEL, worlds=("w0",))
+        readings = env._get_observations().tolist()
+        if spatial:
+            outcome = {name: env.affordance_layout[name][0].tolist() for name in ("Job", "Bed")}
+        else:
+            step("INTERACT")
+            outcome = env.vfs_registry.get("money", reader="engine").item()
+        return (
+            outcome,
+            semantic_hashes(universe),
+            universe.resume_hash_for_level(OFFER_LEVEL),
+            readings,
+            env.affordance_slots,
+            env.action_ids,
+        )
+
+    original = execute()
+    assert original[0] == ({"Job": [4, 1], "Bed": [4, 3]} if spatial else 10.0)
+    source.unlink()
+    job, bed = catalog["affordances"]
+
+    def write_fragment(path, entry, order):
+        fragment = {**catalog, "affordances": [entry], "fragment_order": {"affordances": order}}
+        path.write_text(yaml.safe_dump({"affordances": fragment}, sort_keys=False))
+
+    write_fragment(job_path, job, 10)
+    write_fragment(bed_path, bed, 20)
+    assert execute() == original
+    job_path = job_path.rename(location / "z-Job.yaml")
+    assert execute() == original
+    write_fragment(job_path, job, -10)
+    assert execute() == original
+    write_fragment(job_path, job, 30)
+    reversed_order = execute()
+    assert reversed_order[0] == ({"Job": [4, 3], "Bed": [4, 1]} if spatial else 0.0)
+    assert reversed_order[2] != original[2]
+    job_path.write_text(yaml.safe_dump({"affordances": catalog}, sort_keys=False))
+    bed_path.unlink()
+    assert execute() == original
 
 
 def test_drive_can_move_to_nested_arbitrary_filename(pack: Path) -> None:

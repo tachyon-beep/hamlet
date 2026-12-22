@@ -28,12 +28,15 @@ def _viewer(universe: CompiledUniverse) -> ViewerWorld:
     return env
 
 
-def test_branch_rebuilds_its_own_pending_capacity(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 1)
+def test_branch_rebuilds_its_own_pending_capacity(tmp_path: Path) -> None:
     pack = copy_config_pack(Path("configs/test/items_smoke"), tmp_path)
     path = pack / "stratum.yaml"
     document = yaml.safe_load(path.read_text())
     document["stratum"]["temporal_support"] = "enabled"
+    path.write_text(yaml.safe_dump(document))
+    path = pack / "effects.yaml"
+    document = yaml.safe_load(path.read_text())
+    document["effects"]["execution_limits"]["max_pending_per_world"] = 1
     path.write_text(yaml.safe_dump(document))
     universe = UniverseCompiler().compile(pack, use_cache=False)
     source, branch = _viewer(universe), _viewer(universe)
@@ -41,7 +44,7 @@ def test_branch_rebuilds_its_own_pending_capacity(tmp_path: Path, monkeypatch) -
     replica = branch.delayed_commands.scheduler
     origin.schedule([], 2, scope="agent", entity_id=0, world=0)
     _restore_branch(source, branch)
-    with pytest.raises(RuntimeError, match="exceed cap"):
+    with pytest.raises(RuntimeError, match="max_pending_per_world"):
         replica.schedule([], 2, world=0)
     replica.cancel("agent", 0)
     replica.schedule([], 3, world=0)

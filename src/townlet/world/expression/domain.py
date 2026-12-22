@@ -1,18 +1,144 @@
 """Lane-local expression domain violations and eager-selection semantics."""
 
+from __future__ import annotations
+
 from collections.abc import Iterable
 from typing import NamedTuple
 
 import torch
 
+from townlet.world.expression.ast_nodes import ASTNode, BinaryOp, FunctionCall, OperatorType, PathAccess, UnaryOp, Variable, children
+
 
 class ExpressionDomainError(ValueError):
     """A run-time domain violation in a site's live worlds."""
 
-    def __init__(self, site: str, worlds: tuple[int, ...]) -> None:
+    def __init__(self, site: str, worlds: tuple[int, ...], *details: str) -> None:
         self.site = site
         self.worlds = worlds
-        super().__init__(f"Expression at {site} is outside its domain in worlds {worlds}")
+        self.details = details
+        super().__init__("\n".join((f"Expression at {site} is outside its domain in worlds {worlds}", *details)))
+
+
+type IndexedRead = tuple[torch.Tensor, int, torch.Tensor | None]
+
+
+class IndexTrace(NamedTuple):
+    """A checked calculation or its use. Keep existing masks, never sample or synchronise to explain a successful read."""
+
+    operation: str | FunctionCall | BinaryOp | UnaryOp
+    children: tuple[IndexTrace, ...]
+    mask: torch.Tensor | None = None
+    selected: bool = True
+    indexed_read: IndexedRead | None = None
+    operands: tuple[Typed, ...] = ()
+
+
+def _origin(node: ASTNode) -> str:
+    origin = node.origin
+    if origin is None:
+        return ""
+    column = ""
+    if origin.column is not None:
+        column = f":{origin.column}"
+    return f" at {origin.location}{column} ({origin.pointer})"
+
+
+def expression_source(node: ASTNode) -> str:
+    """Describe the original expression, including when a caller combines its result."""
+    location = _origin(node)
+    if node.source_text is None:
+        return location
+    return f"{location} in {node.source_text!r}"
+
+
+def _operands(trace: IndexTrace, row: tuple[int, ...], shape: tuple[int, ...]) -> str:
+    """Inspect the exact tensors supplied to this operation, including samples. Never evaluate an AST twice."""
+    values: list[str] = []
+    pending = [trace]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        node = current.operation
+        if isinstance(node, str):
+            continue
+        args = children(node)
+        for index, operand in enumerate(current.operands):
+            value = operand.value
+            reading: object = value
+            if isinstance(value, torch.Tensor):
+                reading = value.expand(*shape, *value.shape[len(shape) :])[row].tolist()
+            if current is trace:
+                label = f"arg{index}"
+                if isinstance(node, BinaryOp) and node.op == OperatorType.DIV:
+                    label = ("numerator", "denominator")[index]
+                values.append(f"{label}={reading}")
+            name = args[index]
+            if isinstance(name, Variable):
+                values.append(f"{name.name}={reading}")
+            elif isinstance(name, PathAccess):
+                values.append(f"{'.'.join(name.segments)}={reading}")
+            elif isinstance(name, FunctionCall):
+                values.append(f"{name.function_name}={reading}")
+            elif isinstance(name, (BinaryOp, UnaryOp)) and operand.trace is not None:
+                pending.append(operand.trace)
+    return ", ".join(values)
+
+
+def index_details(trace: IndexTrace | None, *, site: str, row: tuple[int, ...], shape: tuple[int, ...], world: int) -> tuple[str, ...]:
+    """Trace selected uses in one failed row. A candidate row or command may be remapped to its owning world."""
+    if trace is None:
+        return ()
+    lane = f"world {world}"
+    if len(row) > 1:
+        lane += f" row {row[1:]}"
+    details: list[str] = []
+    visited: set[int] = set()
+    pending = [(trace, site)]
+    while pending:
+        current, parent = pending.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        if current.mask is not None and bool(current.mask.expand(shape)[row]) != current.selected:
+            continue
+        operation = current.operation
+        if isinstance(operation, FunctionCall):
+            label = operation.function_name
+        elif isinstance(operation, (BinaryOp, UnaryOp)):
+            label = operation.op.value
+        else:
+            label = operation
+        stack = f"{parent} -> {label}"
+        pending.extend((child, stack) for child in reversed(current.children))
+        if current.indexed_read is None:
+            # If a child failed, report its actual operands instead of the placeholder
+            # it supplied to this operation. Selected traces skip unused branches.
+            if (
+                current.mask is not None
+                and current.operands
+                and not isinstance(operation, str)
+                and not any(arg.poison is not None and bool(arg.poison.expand(shape)[row]) for arg in current.operands)
+            ):
+                details.append(
+                    f"{lane} operation {label}{expression_source(operation)}. "
+                    f"{_operands(current, row, shape)}. Expression stack {stack}"
+                )
+            continue
+        indices, width, index_poison = current.indexed_read
+        # A failed operand can supply a clamped placeholder. Keep tracing its
+        # cause, but only report indices the author actually computed.
+        if index_poison is not None and bool(index_poison.expand(shape)[row]):
+            continue
+        index = int(indices.expand(shape)[row])
+        if 0 <= index < width:
+            continue
+        assert isinstance(operation, FunctionCall)
+        details.append(f"{lane} index {index} into width {width}{_origin(operation)}. Expression stack {stack}")
+    return tuple(details)
 
 
 class Typed(NamedTuple):
@@ -20,6 +146,7 @@ class Typed(NamedTuple):
     kind: str
     rank: int
     poison: torch.Tensor | None
+    trace: IndexTrace | None = None
 
 
 class KernelResult(NamedTuple):
@@ -27,6 +154,23 @@ class KernelResult(NamedTuple):
 
     value: torch.Tensor
     poison: torch.Tensor | None
+    traces: tuple[IndexTrace, ...] = ()
+    indexed_read: IndexedRead | None = None
+
+
+def operand_traces(operands: Iterable[Typed]) -> tuple[IndexTrace, ...]:
+    return tuple(arg.trace for arg in operands if arg.trace is not None)
+
+
+def selected_traces(condition: Typed, yes: Typed, no: Typed | None) -> tuple[IndexTrace, ...]:
+    """Describe the same choice as select_poison without reading a device value on the host."""
+    traces = operand_traces((condition,))
+    assert isinstance(condition.value, torch.Tensor)
+    if yes.trace is not None:
+        traces += (IndexTrace("then", (yes.trace,), condition.value),)
+    if no is not None and no.trace is not None:
+        traces += (IndexTrace("else", (no.trace,), condition.value, False),)
+    return traces
 
 
 def union_poison(masks: Iterable[torch.Tensor | None]) -> torch.Tensor | None:

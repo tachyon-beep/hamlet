@@ -11,6 +11,7 @@ from townlet.universe.error_codes import DiagnosticSeverity, ErrorCode
 if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
     from townlet.universe.source_map import SourceMap
+    from townlet.vfs.vtc import VTCWriteRefusalError
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,8 @@ class CompilationMessage:
     message: str
     location: str | None = None
     suggested_edit: str | None = None
+    field_path: str | None = None
+    column: int | None = None
     severity: DiagnosticSeverity = field(init=False)
     help_ref: str | None = field(init=False)
 
@@ -80,31 +83,37 @@ def _coerce_issue(issue: CompilationMessage | str, code: ErrorCode | None) -> Co
     return CompilationMessage(code=code, message=str(issue), location=None)
 
 
+def refused_writes(exc: VTCWriteRefusalError, source_map: SourceMap | None) -> CompilationError:
+    """The located refusal of each authored transition write, the same on compilation and on load."""
+    from townlet.universe.source_map import locate
+    from townlet.universe.stages import CompilationStage
+
+    codes = {
+        "type": ErrorCode.VTC_WRITE_TYPE,
+        "depth": ErrorCode.EXPRESSION_DEPTH,
+        "phase": ErrorCode.UAC_STATIC_WRITE,
+        "scope": ErrorCode.UAC_STATIC_WRITE,
+    }
+    return CompilationError(
+        CompilationStage.LEVELS.label,
+        [
+            CompilationMessage(
+                code=codes[refusal.kind],
+                message=refusal.message,
+                location=refusal.origin.location if refusal.origin is not None else locate(source_map, refusal.origin_key),
+            )
+            for refusal in exc.refusals
+        ],
+    )
+
+
 def compilation_advisories(compiled: CompiledUniverse, source_map: SourceMap | None) -> tuple[CompilationMessage, ...]:
     """Locate the artifact's level advisories against this compile's source snapshot, even on cache hits."""
-    messages: list[CompilationMessage] = []
-    for name, level in compiled.all_levels.items():
-        encoder = f"levels/{name}/brain:encoder"
-        for note in level.token_advisories:
-            messages.append(
-                CompilationMessage(
-                    ErrorCode.TOKEN_CENSUS,
-                    f"[{name}] {note}",
-                    source_map.lookup(f"{encoder}.aggregator.type") if source_map is not None else None,
-                )
-            )
-        for degradation in level.binding_degradations:
-            field_name = "slot_identity"
-            if degradation.kind == "sums_only":
-                field_name = "row_encoder.mode"
-            messages.append(
-                CompilationMessage(
-                    ErrorCode.TOKEN_BINDING_DEGRADED,
-                    f"[{name}] {degradation.line}",
-                    source_map.lookup(f"{encoder}.{field_name}") if source_map is not None else None,
-                )
-            )
-    return tuple(messages)
+    from townlet.universe.advisories import level_advisories
+
+    if source_map is None:
+        source_map = compiled.source_map
+    return tuple(issue for level in compiled.all_levels.values() for issue in level_advisories(compiled, level, source_map))
 
 
 @dataclass

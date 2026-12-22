@@ -1,21 +1,38 @@
 # Brain configuration
 
 `brain.yaml` declares the Q-network. [Learner configuration](learner.md) controls
-how it trains. A brain has a description and three required slots. Each slot has
+how it trains. A brain declares its reward and three required network slots. Each slot has
 a `type` and accepts only the fields for that type. There are no defaults.
 
 ```yaml
 brain:
+  reward: reward
   description: Flat Q-network
   encoder: {type: flat_mlp, hidden: [256, 128], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
   head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
 ```
 
+## Bind a reward
+
+`reward` names the [drive](drive.md) used by this brain. The example binds
+`drive.id: reward`. Set both names explicitly, including when the reward is
+always zero. A level can replace a pack declaration, so compilation checks
+the resulting pair for every level. Loading a compiled pack checks that
+the binding and payment program still match their declarations.
+
+The brain identity covers the selected name. Editing a payment formula
+changes `drive_hash` even if the name and network stay the same. Changing
+the name on both declarations also changes `brain_hash`. A learner can
+then [transform](learner.md) the delivered amount for its training target.
+Changing a reward leaves event predicates, stopping rules and reported
+[measures](measures.md) under their own declarations.
+
 ## Encoder
 
 `flat_mlp` reads the compact observation in compiled slot order. `hidden` is a
-nonempty list of positive widths. Each hidden layer uses the declared
+list of positive widths. With `[]` the memory or head reads the observation
+itself. Each hidden layer uses the declared
 `activation` (`relu`, `gelu`, `swish`, `tanh` or `elu`), `dropout` in
 `[0, 1)` and boolean `layer_norm`. Normalization precedes activation and
 dropout follows it.
@@ -72,6 +89,16 @@ the same computation under either setting. The choice still affects the
 brain hash. To expose **which kind of item** the agent sees, choose the
 [group's identity](groups.md#choose-what-the-brain-can-distinguish) separately.
 
+[Observable effects](effects.md#subject_disclosure-required) carry an
+authorised subject coordinate independently of `item_join`. An item effect
+can match the item's `item_slot`. An affordance effect identifies the
+compiled affordance row. A `flat_mlp` retains those fixed row positions.
+An unordered set with `slot_identity: none` can lose the mapping between
+an affordance's position in the layout and its identity. Use a positional
+encoder when that mapping is essential, or give targets distinguishable
+roles or learned identities and test the resulting behaviour. Mean pooling
+of linear rows can erase which timer belonged to which subject.
+
 For example, a battery and a capacitor can each expose `charge` with the
 same scale, initial value and member traits. Give their observed groups
 different roles in `groups.traits`. With `slot_identity: none` and
@@ -102,7 +129,10 @@ placements open.
   `self`, `affordance`, `variable_element` and `structure` slots are bound at compile time, and
   each reads the row of the declaration it stands for: a variable (or one element of a tensor
   variable), an affordance, an affordance-scope variable's row for one affordance, a blocked
-  region. A particular item member shares its embedding across arena rows.
+  region or a fragment's position in the visible order. With
+  [local disclosure](../architecture/STRATA.md#74-walls-and-the-structure-token)
+  the same embedding can refer to a different wall on the next step.
+  A particular item member shares its embedding across arena rows.
   A live `effect` or catalog-selected `item` uses its `context_index` to read the embedding
   for the corresponding catalog entry wherever it sits. A learned identity
   lets the compiler distinguish otherwise equal declarations in that table.
@@ -146,8 +176,8 @@ dropped row or trait. The report also lists changes to the published carriers of
 A membership change alone permits a strict transfer. A raw state load, which has no compiled identities, never carries a slot
 table, and carries trait vectors by name. After a transfer the report's line reads, for example,
 `Carried by id: energy, health. Cold: extra. Dropped: threat_level. Traits carried:
-burned_by_moving. Cold: none. Dropped: lost_to_hazards. Carried identities assume the same
-declared parameters in both packs.`
+burned_by_moving. Cold: none. Dropped: lost_to_hazards. This matches ids and names
+only, not what each pack declares under them.`
 
 An id is a promise between packs. Two packs that both say `energy` and mean different things
 transfer silently, and a carried row helps only as far as the token's other declared
@@ -224,8 +254,8 @@ memory: {type: lstm, hidden_size: 64, num_layers: 2, dropout: 0.1}
 ```
 
 `lstm` requires sequential replay and a positive
-`learner.update.sequence_length`. `hidden_size` is positive. `num_layers`
-is 1–4. Dropout is in `[0, 1)` and must be zero for a single layer. The
+`learner.update.sequence_length`. `hidden_size` and `num_layers` are
+positive. Dropout is in `[0, 1)` and must be zero for a single layer. The
 memory reads the sequence of encoded frames and resets at episode boundaries.
 
 ## Head
@@ -261,11 +291,107 @@ head:
 ```
 
 `dueling_q` combines a scalar value and per-action advantages as
-`Q = V + (A - mean(A))`. Each stream declares a nonempty list of positive
-`hidden` widths and its own activation. The head's `layer_norm` applies to
+`Q = V + (A - mean(A))`. Each stream declares a list of positive
+`hidden` widths and its own activation. With `[]` the stream is linear. The head's `layer_norm` applies to
 both streams' hidden layers independently of the encoder.
 
 All eight encoder, memory and head combinations are supported. A level's
 `brain.yaml` replaces the entire pack brain. `brain_hash` tracks the selected
 declaration without its description, and `pack_brain_hash` retains the pack
-brain's identity.
+brain's identity. Use `inspect <pack> --level <level>` after compilation to see
+the two hashes, encoder widths and source files together. For a `q` head
+with `hidden: []`, inspection labels the three unused hidden-layer settings
+as identity only.
+
+## Transfer a trainable policy inside Hamlet
+
+A transfer uses a published donor to start a new learner in another
+metrics database. Keep the trusted local checkpoint, SHA-256 sidecar, donor
+experiment, metrics database and its run declaration together. If you
+already have a recipient, use its own [resume path](run.md#checkpoints-and-recordings).
+
+For example, run this Bash sequence at the repository root to train the
+[token example](../../configs/test/token_transfer_a/) for 16 decisions on
+CPU, inspect a fresh recipient at zero updates, then train it for one
+episode.
+
+```bash
+export CUDA_VISIBLE_DEVICES=''
+study=$(mktemp -d)
+pack=configs/test/token_transfer_a
+demo=(uv run python scripts/run_demo.py --config "$pack" --level L0_transfer --inference-port 0)
+"${demo[@]}" --checkpoint-dir "$study/donor/models" \
+  --metrics-db "$study/donor/metrics.db" --max-world-steps 16
+donor=$(find "$study/donor/models" -name '*.pt')
+recipient=(--checkpoint-dir "$study/new/models" --metrics-db "$study/new/metrics.db")
+"${demo[@]}" "${recipient[@]}" --episodes 0 \
+  --transfer-checkpoint "$donor" --source-db "$study/donor/metrics.db" \
+  --source-config "$pack" --source-level L0_transfer \
+  --state-policy fresh_target --parameter-policy strict_complete
+"${demo[@]}" "${recipient[@]}" --episodes 1
+```
+
+The donor in this CPU example made two updates. All 30 online parameter
+tensors initialised both recipient networks. The first episode ran for 61
+decisions, made 13 updates and changed all 30 online tensors. The
+[transfer test](../../tests/test_townlet/regressions/bac/test_transfer_cli.py)
+checks exact continuation and unchanged donor state. These counts describe
+this experiment and seed. Other declarations can change them.
+
+### Read the plan before installation
+
+Hamlet checks the source publication against its compiled donor, validates
+the recipient and stages the copy. The log prints `Transfer plan before
+installation` with a short list of the changed meanings: each field with its
+value before and after, at most 20 of them and a count of the rest. It says so
+when nothing changed. A refusal prints the same list. A successful
+installation records the whole plan under `report` in
+`metrics.db.transfer.json` with schema `policy-transfer-v2`, and the log line
+`Transfer report` gives the path of that file and repeats the list.
+Keep that file for training resume. A recipient checkpoint records its
+digest, so a changed or missing report stops recovery before the sinks
+change. Standalone [evaluation](evaluation.md) can still identify the
+transfer by digest without the donor or the report.
+
+- `meaning_changes` names each changed field with its before and after
+  values. Check the inputs, rights, visibility, bindings, actions, clocks,
+  memory and learner before interpreting the reused weights. Two matching
+  heads may request the same named item program while its commands or
+  cooldown differ. Check `items.item_types`, `items_appearance`, effect
+  visibility and the selected progress measure in the same report.
+  An expression that calls one of the pack's [functions](functions.md) is
+  shown as the calculation it stands for, so a changed function appears at
+  every rule, condition, command, reward and variable that calls it, and
+  renaming a function changes nothing. `movement` lists the steps that each
+  action's `move` and `after_move` functions run. `$0` is the first argument.
+- `meaning_changes` leaves out what no world depends on: the experiment's
+  name, wording and presentation, `run`, the evaluation declarations, measures
+  other than the progress measure and the `candidate` rule.
+- `heads` compares the meaning of each action and its reward. The
+  [movement functions](movement.md) attached to an action are part of its
+  meaning, with every function they call. Doubling a move, freezing it or
+  charging energy for it makes a different action. A fifth
+  grid axis can replace `INTERACT` at index 8 with `DIM4_NEG`. Both
+  parameter policies refuse this mismatch. Both also require compatible
+  token schemas, brain declarations and head reward semantics.
+- `strict_complete` requires all parameters to transfer. `partial` allows
+  compatible overlap. In `parameters`, `loaded_parameters` lists exact
+  copies, `dropped_parameters` lists exclusions from the donor and
+  `cold_started_parameters` lists recipient tensors retaining initial
+  values. For `keyed_parameters`, inspect `carried_keys`, `cold_keys` and
+  `dropped_keys` for individual rows. Trait vectors follow trait names.
+- `state` describes the recipient's own learning state. `fresh_target`
+  resets replay, optimiser and predictor learning. `retain_compatible`
+  keeps compatible local state at a settled boundary. Neither option
+  imports the donor's learning history. A new run starts with its own
+  seed, counters and training streams.
+
+For a scale check, double the `energy` normalisation maximum from 1 to 2
+in a separate recipient copy's `groups.yaml`. Keep `--source-config`
+pointing at the original pack. The report shows
+`observations.agent.energy.normalization.max` changing from 1 to 2.
+Raw energy 1 now maps to 0.5. In a different copy, change only
+`learner.algorithm.gamma` from 0.99 to 0. This eliminates future credit
+from the target. This pack has no potential shaping, so both changes
+permit deliberate complete transfer. Neither establishes that the same
+weights will behave or learn the same way.

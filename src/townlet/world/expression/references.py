@@ -30,6 +30,7 @@ __all__ = [
     "ITEM_PREDICATES",
     "EFFECT_LOCALS",
     "ENGINE_AGENT_ID",
+    "ENGINE_STRIDE",
     "ENGINE_TICK",
     "ENTITY_NAMES",
     "ENTITY_SELF",
@@ -89,8 +90,12 @@ ENGINE_TICK = "tick"
 ENGINE_AGENT_ID = "agent_id"
 """The acting agent's row, served to transition writes and rules."""
 
-EFFECT_LOCALS: dict[str, str] = {"intensity": "float", "elapsed_ticks": "float", "duration_remaining": "float"}
-"""The names an active effect binds while its pipeline runs, with their expression types."""
+ENGINE_STRIDE = "stride"
+"""The length of one standard move in world units, served to move functions."""
+
+EFFECT_LOCALS: dict[str, str] = {"intensity": "float", "elapsed_ticks": "int", "duration_remaining": "int"}
+"""The names an active effect binds while its pipeline runs, with their expression types. The checker
+proves a hook against these and the executor stores each reading in the same type's dtype."""
 
 ENTITY_SELF = "self"
 ENTITY_TARGET = "target"
@@ -122,7 +127,9 @@ def split_collection_path(path: str) -> tuple[str | None, str]:
     return None, path
 
 
-RESERVED_NAMES: frozenset[str] = frozenset({ENGINE_TICK, ENGINE_AGENT_ID, *EFFECT_LOCALS, *ENTITY_NAMES, *COLLECTION_OPERANDS})
+RESERVED_NAMES: frozenset[str] = frozenset(
+    {ENGINE_TICK, ENGINE_AGENT_ID, ENGINE_STRIDE, *EFFECT_LOCALS, *ENTITY_NAMES, *COLLECTION_OPERANDS}
+)
 """Bare names for the engine, pipeline locals, entities and collection reads. A registry variable may
 not take one: its bare spelling would name two things (``VariableDeclaration`` refuses it at the
 declaration line)."""

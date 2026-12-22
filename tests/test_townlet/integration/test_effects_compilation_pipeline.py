@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from townlet.effects.schema import CommandType
 from townlet.universe.compiler import UniverseCompiler
 
@@ -23,6 +24,7 @@ class TestEffectsCompilationPipeline:
             "version": "1.0",
             "max_active_effects": {"global": 8, "agent": 8, "item": 8, "affordance": 8},
             "traits": {},
+            "execution_limits": STARTING_LIMITS,
             "effect_definitions": [
                 {
                     "id": "regen",
@@ -30,6 +32,7 @@ class TestEffectsCompilationPipeline:
                     "duration": 1,
                     "reapply_policy": "stack",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [
                         {
                             "modify": "health",
@@ -85,6 +88,7 @@ class TestEffectsCompilationPipeline:
             "version": "1.0",
             "max_active_effects": {"global": 8, "agent": 8, "item": 8, "affordance": 8},
             "traits": {},
+            "execution_limits": STARTING_LIMITS,
             "effect_definitions": [
                 {
                     "id": "broken_effect",
@@ -92,6 +96,7 @@ class TestEffectsCompilationPipeline:
                     "duration": 1,
                     "reapply_policy": "stack",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [
                         {
                             "modify": "health",

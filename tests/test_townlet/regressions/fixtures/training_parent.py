@@ -57,7 +57,7 @@ class ParentFixture:
             self.bind()
             self.release = self.boundary.bootstrap()
             self.env.install_boundary_release(self.release)
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.reservation = reservation
         self.env.validate_episode_reservation(reservation)
         pop.bind_episode_worlds(world_ids=self.env.world_ids, world_episode_seqs=reservation.world_episode_seqs)

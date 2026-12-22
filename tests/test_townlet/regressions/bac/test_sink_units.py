@@ -23,6 +23,22 @@ SHARED_CURIOSITY = dict(
 )
 
 
+def _events(world, episode, length, reason):
+    if reason != "authored_terminal":
+        return ()
+    return (
+        dict(
+            world_id=world,
+            world_episode_seq=episode,
+            actor=0,
+            decision_tick=length - 1,
+            tick=length,
+            matched=["test_terminal"],
+            terminal_id="test_terminal",
+        ),
+    )
+
+
 def _owned_batch(batch_episode, endings, clocks):
     lanes = tuple(
         runtime_registry.OwnedSinkLane(
@@ -30,15 +46,16 @@ def _owned_batch(batch_episode, endings, clocks):
             agent_id=f"agent_{index}",
             world_id=world,
             world_episode_seq=batch_episode,
-            survival_time=survival,
+            events=_events(world, batch_episode, survival, reason),
+            live_transitions=survival,
             native_completion=completed,
             terminal_id="test_terminal" if reason == "authored_terminal" else None,
-            terminal_outcome="failure" if reason == "authored_terminal" else None,
             completion_reason=reason,
             total_reward=survival * 1.75,
             extrinsic_reward=survival * 2.0,
             intrinsic_reward=survival * 0.25,
             shaping_reward=survival * -0.5,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             runtime_intrinsic_scale=0.25,
         )
@@ -56,6 +73,8 @@ def _owned_batch(batch_episode, endings, clocks):
         loaded_model_age_optimizer_updates=1,
         mean_absolute_td_error=5e38 if clocks.optimizer_updates else None,
         td_optimizer_update=clocks.optimizer_updates if clocks.optimizer_updates else None,
+        practice=None,
+        candidate=None,
     )
 
 
@@ -86,15 +105,14 @@ def test_success_curve_counts_caps_and_omits_external_cuts(tmp_path):
         ],
         ClockLedger(vector_ticks=3, eligible_transitions=12, optimizer_updates=0, completed_batch_episodes=1),
     )
-    batch = replace(batch, lanes=(replace(batch.lanes[0], terminal_outcome="success"), *batch.lanes[1:]))
     displays = tuple(
         OwnedEpisodeDisplay(agent_id=lane.agent_id, curriculum_stage=0, epsilon=0.125, intrinsic_weight=0.25) for lane in batch.lanes
     )
     with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         logger.log_owned_batch(batch, episode_metrics=displays)
     events = EventAccumulator(str(tmp_path)).Reload()
-    assert [events.Scalars(f"agent_{index}/Episode/Success")[0].value for index in range(3)] == [1.0, 0.0, 0.0]
-    assert "agent_3/Episode/Success" not in events.Tags()["scalars"]
+    assert all(f"agent_{index}/Episode/Success" not in events.Tags()["scalars"] for index in range(4))
+    assert all(f"agent_{index}/Episode/Terminal/text_summary" in events.Tags()["tensors"] for index in range(2))
     assert "agent_2/Episode/Terminal/text_summary" not in events.Tags()["tensors"]
 
 
@@ -128,15 +146,16 @@ def test_owned_sink_reconciliation(tmp_path):
                 agent_id=f"agent_{index}",
                 world_id=world,
                 world_episode_seq=0,
-                survival_time=survival,
+                events=list(_events(world, 0, survival, reason)),
+                live_transitions=survival,
                 native_completion=True,
                 completion_reason=reason,
                 terminal_id="test_terminal" if reason == "authored_terminal" else None,
-                terminal_outcome="failure" if reason == "authored_terminal" else None,
                 total_reward=survival * 1.75,
                 extrinsic_reward=survival * 2,
                 intrinsic_reward=survival * 0.25,
                 shaping_reward=survival * -0.5,
+                adjustment_reward=0.0,
                 composition_reward=0.0,
                 runtime_intrinsic_scale=0.25,
             )
@@ -164,7 +183,7 @@ def test_owned_sink_reconciliation(tmp_path):
         assert _scalar_value(events, "Batch/Live_Agent_Transitions") == 7
         for index, lane in enumerate(expected_lanes):
             prefix = f"agent_{index}"
-            assert _scalar_value(events, f"{prefix}/Episode/Survival_Time") == lane["survival_time"]
+            assert _scalar_value(events, f"{prefix}/Episode/Live_Transitions") == lane["live_transitions"]
             for component in ("Total", "Extrinsic", "Intrinsic", "Shaping"):
                 assert _scalar_value(events, f"{prefix}/Episode/{component}_Reward") == lane[f"{component.lower()}_reward"]
             (ending,) = events.Tensors(f"{prefix}/Episode/Completion_Reason/text_summary")
@@ -173,7 +192,7 @@ def test_owned_sink_reconciliation(tmp_path):
             assert _scalar_value(events, f"{prefix}/Exploration/Epsilon") == 0.125
             assert _scalar_value(events, f"{prefix}/Exploration/Intrinsic_Weight") == 0.25
 
-        tb["lanes"][0]["survival_time"] = 3
+        tb["lanes"][0]["live_transitions"] = 3
         with pytest.raises(ValueError, match="TensorBoard"):
             runtime_registry.verify_owned_sink_reconciliation(batch, sql=sql, tensorboard=tb, registry=reg)
         for field, value in [("native_completions", 3), ("batch_episode", False)]:
@@ -315,7 +334,7 @@ def test_owned_public_projection_persists_exact_counts_and_wide_rewards(tmp_path
     expected = {
         "Batch/Vector_Ticks": count,
         "Batch/Live_Agent_Transitions": count,
-        "agent_0/Episode/Survival_Time": count,
+        "agent_0/Episode/Live_Transitions": count,
         "agent_0/Curriculum/Stage": 3,
         "agent_0/Episode/Total_Reward": 5e38,
         "agent_0/Episode/Extrinsic_Reward": 5e38,
@@ -345,7 +364,7 @@ def test_owned_sink_lane_scales_and_summary():
         with pytest.raises(ValueError, match="runtime intrinsic scale"):
             replace(batch.lanes[0], runtime_intrinsic_scale=scale)
     with pytest.raises(ValueError, match="runtime intrinsic scale"):
-        replace(batch.lanes[0], survival_time=0, native_completion=False, completion_reason="shutdown")
+        replace(batch.lanes[0], live_transitions=0, native_completion=False, completion_reason="shutdown")
 
 
 def test_owned_lane_refuses_a_wrong_residual_at_cancellation_scale():

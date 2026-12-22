@@ -5,10 +5,11 @@ from pathlib import Path
 import pytest
 import torch
 import yaml
-from test_successor_producer import _write, _write_pack
+from test_successor_producer import _declare_fate, _write, _write_pack
 
 from tests.test_townlet.helpers.config_builder import append_rules, read_level_documents, set_meter_action_costs, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.movement import add_standard_movement
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
@@ -76,10 +77,12 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             },
         }
         _write(pack / "stratum.yaml", stratum)
+        add_standard_movement(pack)
         _write(
             level / "arena.yaml",
             {
                 "arena": {
+                    "structure_disclosure": "whole_region",
                     "max_structure_regions": 0,
                     "blocked": [],
                     "axes": [{"size": 8, "boundary": "clamp"}] * 2,
@@ -94,6 +97,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
         )
         set_meter_action_costs(level, "health", move=0.1, interact=0.0)
     if terminal:
+        _declare_fate(pack)
         append_rules(
             pack,
             [
@@ -101,7 +105,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                     "id": "authored_early_death",
                     "priority": None,
                     "phase": "after_effects",
-                    "condition": "(agent_id < 2) and (tick >= 1)",
+                    "condition": "(fate < 0.5) and (tick >= 1)",
                     "writes": [
                         {
                             "variable_id": "energy",
@@ -118,7 +122,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             ],
         )
     universe = UniverseCompiler().compile(pack, use_cache=False)
-    return start_vector_action_episode(universe, level="L0", worlds=("first", "second", "third", "fourth"))
+    return start_vector_action_episode(universe, level="L0", worlds=("left", "third", "right", "fourth"))
 
 
 def _snapshot(env: VectorizedHamletEnv, rows: slice) -> tuple:

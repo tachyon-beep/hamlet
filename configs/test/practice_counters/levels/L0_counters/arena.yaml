@@ -1,0 +1,12 @@
+arena:
+  structure_disclosure: whole_region
+  max_structure_regions: 0
+  blocked: []
+  axes: [{size: 6, boundary: clamp}, {size: 1, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: never
+    affordances:
+      NEAR_COUNTER: {type: fixed, at: [1, 0]}
+      FAR_COUNTER: {type: fixed, at: [5, 0]}
+  spawn: {type: fixed, at: [0, 0]}

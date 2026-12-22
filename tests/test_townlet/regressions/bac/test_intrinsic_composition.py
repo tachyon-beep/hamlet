@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 import torch
+import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet.helpers.drive import authored_drive, install_drive, pay_every_terminal, step_term
+from tests.test_townlet.helpers.drive import authored_drive, pay_every_terminal, step_term
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     FAMILIES,
     IDS,
@@ -23,20 +25,6 @@ from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
 from townlet.config.exploration_policy import resolve_exploration_policy
 from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 from townlet.universe.compiler import UniverseCompiler
-
-
-def controlled_policy(compiled: Any, scope: str, scale: float) -> Any:
-    selected = compiled.get_level("L0_test")
-    drive = declare_intrinsic("icm", scope=scope, base_weight=0.25, initial_weight=scale)
-    resolved = resolve_exploration_policy(
-        drive,
-        behaviour=selected.learner.behaviour,
-        worlds=selected.run.identity.worlds,
-        progress_measure="episode_length",
-        progress_better="higher",
-    )
-    assert resolved.initial_intrinsic_weight == scale
-    return resolved
 
 
 def install_raw_two(runtime: Any, scope: str) -> None:
@@ -58,16 +46,34 @@ def install_raw_two(runtime: Any, scope: str) -> None:
     runtime.install_restore(prepared=prepared)
 
 
-def real_composer(env: Any, base: float) -> None:
-    target = next(iter(env.affordance_slots))
+def controlled_parent(compiled: Any, tmp_path: Path, scope: str, scale: float, base: float) -> Any:
+    """Compile the same declared terms and curiosity for the world, learner and replay."""
+    pack = shutil.copytree(compiled.experiment_dir, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    selected = compiled.get_level("L0_test")
+    target = selected.settings.enabled_affordances[0]
     config = authored_drive(
-        intrinsic=declare_intrinsic("icm", scope="shared", base_weight=base, weight="2.0"),
+        intrinsic=declare_intrinsic("icm", scope=scope, base_weight=base, weight="2.0", initial_weight=scale),
         extrinsic=[step_term("alive", "1.0")],
         # A reach of 2**24 makes the approach bonus 0.1 to within 1e-7 anywhere on the grid.
         shaping=[step_term("approach", f'clamp(0.1 * (1.0 - distance_to_affordance("{target}") / 16777216.0), 0.0, 0.1)')],
     )
     # Every authored terminal needs a terminal term: the level's lethal bounds pay 0.0, as its pack does.
-    install_drive(env, pay_every_terminal(config, env.level.terminal_program))
+    config = pay_every_terminal(config, selected.terminal_program)
+    level = pack / "levels" / "L0_test"
+    (level / "drive.yaml").write_text(yaml.safe_dump({"drive": config.drive.model_dump(mode="json")}))
+    learner = selected.learner.model_copy(update={"intrinsic": config.intrinsic})
+    (level / "learner.yaml").write_text(yaml.safe_dump({"learner": learner.model_dump(mode="json")}))
+    universe = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    selected = universe.get_level("L0_test")
+    resolved = resolve_exploration_policy(
+        selected.learner.intrinsic,
+        behaviour=selected.learner.behaviour,
+        worlds=selected.run.identity.worlds,
+        progress_measure=selected.settings.progress_measure,
+        progress_better=selected.progress_declaration.better,
+    )
+    assert resolved.initial_intrinsic_weight == scale
+    return make_parent(universe, "icm", scope, selected_policy=resolved)
 
 
 def wait_control(monkeypatch: Any, rig: Any) -> None:
@@ -88,14 +94,13 @@ def wait_control(monkeypatch: Any, rig: Any) -> None:
     "scale,base,intrinsic,total", ((0.5, 0.25, 0.5, 1.6), (0.0, 0.25, 0.0, 1.1), (1.0, 0.25, 1.0, 2.1), (0.5, 0.5, 1.0, 2.1))
 )
 def test_real_composer_applies_runtime_scale_once(
-    compiled: Any, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
+    compiled: Any, tmp_path: Path, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
 ) -> None:
-    rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
+    rig = controlled_parent(compiled, tmp_path, scope, scale, base)
     install_raw_two(rig.runtime, scope)
     # Component initial-data control, consumed by genuine reset before either owner seals.
     rig.env.vfs_registry.variables["energy"] = rig.env.vfs_registry.variables["energy"].model_copy(update={"default": 0.8})
     rig.enter()
-    real_composer(rig.env, base)
     wait_control(monkeypatch, rig)
     calls = observe_runtime(monkeypatch, rig)
     state = rig.population.step_population(rig.env)
@@ -122,6 +127,21 @@ def test_real_composer_applies_runtime_scale_once(
     request = FlatReplayRequest(len(IDS), 2, UniformReplayPolicy(type="uniform"))
     batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
+    assert batch.reward_layout.base_weight == base
+    replayed = batch.reward_layout.components(batch.reward_evidence, batch.rewards)
+    for key in (
+        "provider_intrinsic_raw",
+        "runtime_intrinsic_scale",
+        "intrinsic_raw",
+        "intrinsic_fired",
+        "subtotal",
+        "composition",
+        "adjustment",
+    ):
+        equal(replayed[key], components[key][batch.unit_ids])
+    # The publication ledger widens the realised float32 components before accumulation.
+    for key in ("extrinsic", "intrinsic", "shaping"):
+        equal(replayed[key].double(), components[key][batch.unit_ids])
     equal(batch.next_observations, state.observations[batch.unit_ids])
     equal(batch.next_action_masks, state.info["successor_action_masks"][batch.unit_ids])
 
@@ -264,12 +284,11 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
         assert all(float(component[0]) == 0.0 for component in later.info["reward_components"].values())
 
 
-def test_live_composition_carries_no_engine_bonus(compiled: Any, monkeypatch: Any) -> None:
-    rig = make_parent(compiled, "icm", selected_policy=controlled_policy(compiled, "shared", 0.5))
+def test_live_composition_carries_no_engine_bonus(compiled: Any, tmp_path: Path, monkeypatch: Any) -> None:
+    rig = controlled_parent(compiled, tmp_path, "shared", 0.5, 0.25)
     install_raw_two(rig.runtime, "shared")
     rig.env.vfs_registry.variables["energy"] = rig.env.vfs_registry.variables["energy"].model_copy(update={"default": 0.8})
     rig.enter()
-    real_composer(rig.env, 0.25)
     wait_control(monkeypatch, rig)
     state = rig.population.step_population(rig.env)
     assert not bool(state.info["newly_terminal"].any()) and not bool(state.dones.any())

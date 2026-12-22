@@ -13,7 +13,8 @@ from townlet.universe.authoring import compile_result, expression_symbols, famil
 pack = Path("configs/test/items_smoke")
 items = family_schema("items")
 assert items["wrapper"] == "items"
-assert items["catalog"]["lists"] == ["item_types"]
+assert items["catalog"]["lists"] == ["actions", "item_types"]
+assert items["catalog"]["ordered"] == ["actions", "item_types"]
 groups = family_schema("groups")
 assert groups["catalog"]["lists"] == ["groups"]
 assert groups["catalog"]["mappings"] == ["member_traits", "traits"]
@@ -35,8 +36,13 @@ if result.universe is not None:
 
 `compile_result` returns a `CompileResult` with the compiled universe on success
 or `None` on a source refusal. Its ordered `diagnostics` tuple can contain
-warnings on success. Each diagnostic has a stage, severity, message and,
-where available, code, location, suggested edit and help reference.
+warnings and resource hints on success. Each diagnostic has a stage, severity,
+message and, where available, code, location, column, field path, suggested edit
+and help reference. For example, `levels/L0_smoke/run:identity.seed` and
+`levels/L0_smoke/run:identity.worlds` identify separate fields even on one line.
+Use the reported file and column to find the original source after a merge.
+Success diagnostics include observation clipping and item ambiguity on both
+fresh and cached builds.
 See [compiler diagnostics](../compiler-diagnostics.md) for interpretation.
 Unexpected errors in the compiler and invalid API arguments still raise.
 Use the separate `check` command to sample behaviour.
@@ -58,8 +64,10 @@ or `"items"` to `family_schema`. It returns a fresh JSON-compatible mapping.
 that key, with local references resolved relative to `payload`. Wrap the
 value once. `scope` gives placement and `required` records the family
 registration. For catalogs, `catalog` lists the headers, lists and mappings
-involved in merging. For a singleton it is `None`. Run a full compile to
-check cross-field conditions, references and level-specific constraints.
+involved in merging. `catalog["ordered"]` identifies the lists that need
+[`fragment_order`](declarations.md#identity-fragments-and-order) when split
+across contributors. For a singleton, `catalog` is `None`. Run a full compile
+to check positions across documents, references and level-specific constraints.
 
 For the actual instance limits, inspect the compiled level's
 [groups](groups.md). The item selector catalog is empty when every item group
@@ -84,11 +92,17 @@ contexts and write permissions.
 | `affordance_predicate` (available_when or requires), `affordance_command` | `None` |
 | `spawn_predicate`, `terminal` | `None` |
 | `reward_term`, `reward_potential` | `None` |
+| `practice_transition`, `replay_eligible`, `replay_priority`, `replay_keep_reward_scale` | `None` |
+| `candidate_replace` | `None` |
 | `item_hook` | Declared item type ID |
 | `effect_hook`, `effect_duration` | Declared effect ID |
 
 Choose `effect_duration` for the incoming `intensity` at spawn or renewal.
 Only a running hook can read `elapsed_ticks` and `duration_remaining`.
+The [practice](practice.md) and [candidate](candidate.md) contexts list only the facts of
+a training record.
+
+Any of these contexts can call a pack's own pure [functions](functions.md).
 
 Pass `owner=None` for sites without a bound owner. Use `EXPRESSION_CONTEXTS` to enumerate the context names. Unknown families,
 levels, contexts and missing or extraneous owners raise `ValueError`.

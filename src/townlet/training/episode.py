@@ -10,7 +10,7 @@ from typing import Any, Literal, get_args
 
 import torch
 
-from townlet.config.terminals_config import TERMINAL_ID_PATTERN, TerminalOutcome
+from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 from townlet.environment.reward_ledger import require_composition
 
 NativeCompletionReason = Literal["authored_terminal", "cap", "budget", "shutdown"]
@@ -21,27 +21,21 @@ RunnerCompletionReason = Literal["cap", "budget"]
 EXTERNAL_TRUNCATION_REASONS: frozenset[str] = frozenset({"budget", "shutdown"})
 
 
-def require_terminal_ending(reason: object, terminal_id: object, terminal_outcome: object) -> None:
-    """A terminal ending owns both its identifier and outcome. A truncation owns neither."""
+def require_terminal_ending(reason: object, terminal_id: object) -> None:
+    """Only an authored stop carries a terminal identity."""
+    if reason not in get_args(CompletionReason):
+        raise ValueError(f"Unknown completion reason {reason!r}")
     if reason == "authored_terminal":
         if not isinstance(terminal_id, str) or re.fullmatch(TERMINAL_ID_PATTERN, terminal_id) is None:
             raise ValueError("Terminal completion requires a valid terminal id")
-        if terminal_outcome not in get_args(TerminalOutcome):
-            raise ValueError("Terminal completion requires a success or failure outcome")
-    elif terminal_id is not None or terminal_outcome is not None:
-        raise ValueError("Nonterminal completion cannot carry a terminal id or outcome")
+    elif terminal_id is not None:
+        raise ValueError("Nonterminal completion cannot carry a terminal id")
 
 
-def completion_success(reason: CompletionReason, terminal_id: str | None, terminal_outcome: TerminalOutcome | None) -> float | None:
-    """Score an authored ending or a time cap. External cuts and aborted runs have no score."""
-    require_terminal_ending(reason, terminal_id, terminal_outcome)
-    if reason == "authored_terminal":
-        return float(terminal_outcome == "success")
-    if reason == "cap":
-        return 0.0
-    if reason in EXTERNAL_TRUNCATION_REASONS or reason == "failure":
-        return None
-    raise ValueError(f"Unknown completion reason {reason!r}")
+def eligible_outcome(reason: CompletionReason, terminal_id: str | None) -> bool:
+    """A natural ending or time cap can be measured. Cuts and faults cannot."""
+    require_terminal_ending(reason, terminal_id)
+    return reason in ("authored_terminal", "cap")
 
 
 @dataclass(frozen=True)
@@ -54,12 +48,11 @@ class EpisodeCompletion:
     final_observation: torch.Tensor
     final_state: torch.Tensor
     terminal: str | None
-    terminal_outcome: TerminalOutcome | None
 
     def __post_init__(self) -> None:
         if self.reason not in get_args(NativeCompletionReason):
             raise ValueError("Unknown completion reason")
-        require_terminal_ending(self.reason, self.terminal, self.terminal_outcome)
+        require_terminal_ending(self.reason, self.terminal)
 
 
 @dataclass(frozen=True)
@@ -75,12 +68,11 @@ class LaneEnding:
     final_observation: torch.Tensor
     final_state: torch.Tensor
     terminal: str | None
-    terminal_outcome: TerminalOutcome | None
 
     def __post_init__(self) -> None:
         if self.reason not in get_args(CompletionReason):
             raise ValueError("Unknown lane ending reason")
-        require_terminal_ending(self.reason, self.terminal, self.terminal_outcome)
+        require_terminal_ending(self.reason, self.terminal)
 
 
 @dataclass(frozen=True)
@@ -98,6 +90,7 @@ class LaneOutcome:
     reward_extrinsic: float
     reward_intrinsic: float
     reward_shaping: float
+    reward_adjustment: float
     reward_composition: float
     policy_entropy: float
     progress_measure: str | None
@@ -120,7 +113,7 @@ class LaneOutcome:
             if self.outcome.reason in EXTERNAL_TRUNCATION_REASONS:
                 if self.progress_value is not None:
                     raise ValueError("A cut cannot supply a progress value")
-            elif type(self.progress_value) is not float or not math.isfinite(self.progress_value):
+            elif self.progress_value is not None and (type(self.progress_value) is not float or not math.isfinite(self.progress_value)):
                 raise ValueError("A selected measure requires a finite progress value on completion")
         for name, minimum in (("batch_episode", 0), ("planned_horizon", 1), ("world_episode_seq", 0)):
             value = getattr(self, name)
@@ -128,12 +121,27 @@ class LaneOutcome:
                 raise ValueError(f"{name} must be an integer >= {minimum}")
         if not isinstance(self.world_id, str) or not self.world_id:
             raise ValueError("world_id must be a concrete nonempty string")
-        for name in ("reward_total", "reward_extrinsic", "reward_intrinsic", "reward_shaping", "reward_composition", "policy_entropy"):
+        for name in (
+            "reward_total",
+            "reward_extrinsic",
+            "reward_intrinsic",
+            "reward_shaping",
+            "reward_adjustment",
+            "reward_composition",
+            "policy_entropy",
+        ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(float(value)):
                 raise ValueError(f"{name} must be a finite real value")
             object.__setattr__(self, name, float(value))
-        require_composition(self.reward_total, self.reward_extrinsic, self.reward_intrinsic, self.reward_shaping, self.reward_composition)
+        require_composition(
+            self.reward_total,
+            self.reward_extrinsic,
+            self.reward_intrinsic,
+            self.reward_shaping,
+            self.reward_adjustment,
+            self.reward_composition,
+        )
         object.__setattr__(
             self,
             "outcome",

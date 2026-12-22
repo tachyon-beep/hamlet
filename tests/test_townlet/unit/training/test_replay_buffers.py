@@ -17,7 +17,7 @@ import re
 import pytest
 import torch
 
-from townlet.training.replay_buffer import ReplayBuffer
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, ReplayBuffer
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
 CPU = torch.device("cpu")
@@ -557,6 +557,7 @@ class TestReplayBufferStatsAPI:
             + 10 * 5 * 4  # next_observations (float32)
             + 10 * 1  # dones (bool)
             + 10 * 1  # legality_recorded (bool)
+            + 10 * 4  # collected_stage (int32)
         )
 
         assert stats["memory_bytes"] == expected_bytes
@@ -645,7 +646,7 @@ class TestReplayBufferSerialization:
         assert state["size"] == 5
         assert state["position"] == 5
         assert state["capacity"] == 10
-        assert state["format_version"] == 8
+        assert state["format_version"] == REPLAY_BUFFER_FORMAT_VERSION
         assert state["observations"].shape == (5, 1)
         assert state["action_dim"] is None
         assert state["legality_mode"] == "unconstrained"
@@ -685,7 +686,9 @@ class TestReplayBufferSerialization:
 
         def push(buffer, i):
             obs = torch.tensor([[float(i), float(i * 2)]])
-            buffer.push_recorded(obs, torch.tensor([i % 2]), obs[:, 0], obs + 1, torch.tensor([False]), torch.tensor([[True, i % 2 == 0]]))
+            buffer.push_recorded(
+                obs, torch.tensor([i % 2]), obs[:, 0], obs + 1, torch.tensor([False]), torch.tensor([[True, i % 2 == 0]]), collected_stage=0
+            )
 
         for i in range(pushes):
             push(live, i)
@@ -715,7 +718,7 @@ class TestReplayBufferSerialization:
 
         assert state["size"] == 0
         assert state["position"] == 0
-        assert state["format_version"] == 8
+        assert state["format_version"] == REPLAY_BUFFER_FORMAT_VERSION
         assert state["observations"] is None
         assert state["action_dim"] is None
         assert state["legality_mode"] == "unconstrained"
@@ -786,7 +789,7 @@ class TestCompactReplayCheckpointABI:
     def test_serialized_state_has_exact_current_version_kind_and_keys(self):
         state = ReplayBuffer(capacity=10, device=CPU).serialize()
 
-        assert state["format_version"] == 8
+        assert state["format_version"] == REPLAY_BUFFER_FORMAT_VERSION
         assert state["replay_kind"] == "standard"
         assert set(state) == {
             "replay_kind",
@@ -801,8 +804,11 @@ class TestCompactReplayCheckpointABI:
             "dones",
             "action_dim",
             "legality_mode",
+            "reward_layout",
+            "reward_evidence",
             "next_action_masks",
             "legality_recorded",
+            "collected_stage",
         }
 
     @pytest.mark.parametrize("invalid_version", (8.0, True))
@@ -1596,3 +1602,58 @@ class TestMaskIntegrationWithLoss:
 
         # Denominator should equal number of valid timesteps
         assert mask.sum() > 0, "Should have at least some valid timesteps"
+
+
+def test_incremental_capture_preserves_ring_order_across_eviction_restore_and_mutation() -> None:
+    from tests.test_townlet.helpers.reward_ledger import synthetic_evidence
+    from townlet.training.reward_evidence import RewardLayout
+
+    layout = RewardLayout("test", ("work",), ("extrinsic",), (), None, True)
+    replay = ReplayBuffer(7, CPU, reward_layout=layout)
+    snapshots = []
+    total = 0
+
+    def push(count):
+        nonlocal total
+        payment = torch.arange(total, total + count, dtype=torch.float32)
+        obs = payment[:, None]
+        replay.push_recorded(
+            obs,
+            torch.zeros(count, dtype=torch.long),
+            payment,
+            obs + 1,
+            torch.zeros(count, dtype=torch.bool),
+            torch.ones((count, 1), dtype=torch.bool),
+            synthetic_evidence(layout, payment),
+            collected_stage=0,
+        )
+        total += count
+
+    for count in (3, 2, 4, 1, 2, 7, 3, 4, 1):
+        push(count)
+        captured = replay.capture_rows(expected_obs_dim=1)
+        assert captured.copied_rows == count
+        assert captured.copied_bytes == count * (2 * 4 + 8 + 4 + 3 + 4 + layout.width * 4)
+        assert replay.capture_rows(expected_obs_dim=1).copied_rows == 0
+        snapshots.append((captured, replay.serialize()))
+    push(4)
+    push(5)
+    assert replay.capture_rows(expected_obs_dim=1).copied_rows == replay.capacity
+    for captured, original in snapshots:
+        state = captured.materialize()
+        for key, value in original.items():
+            if isinstance(value, torch.Tensor):
+                assert torch.equal(state[key], value)
+                state[key].zero_()
+            else:
+                assert state[key] == value
+        assert torch.equal(captured.materialize()["reward_evidence"], original["reward_evidence"])
+    original = snapshots[1][1]
+    replay.load_from_serialized(original, lineage=None)
+    assert replay.capture_rows(expected_obs_dim=1).copied_rows == original["size"]
+    replay.reward_evidence[0, 0] = 2
+    with pytest.raises(ValueError, match="reward evidence"):
+        replay.capture_rows(expected_obs_dim=1)
+    replay.clear()
+    assert replay.capture_rows(expected_obs_dim=1).materialize() == replay.serialize()
+    assert torch.equal(snapshots[1][0].materialize()["rewards"], original["rewards"])

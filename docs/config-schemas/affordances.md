@@ -1,7 +1,7 @@
 # Affordances Configuration
 
-An affordance is a place where the agent can use `INTERACT`. A schema 5
-pack declares the affordance's name and state in [groups](groups.md),
+An affordance is a place where the agent can use `INTERACT`. A pack
+declares the affordance's name and state in [groups](groups.md),
 its interaction in `affordances`, and its deployment in the level.
 
 For a place called WORK, add this entry to `groups.groups`. Each affordance
@@ -65,7 +65,10 @@ can read agent and world variables, including meters, and the affordance's
 own row. Unknown names, nonboolean conditions and extra fields are refused.
 
 An instant interaction runs `on_start`. A multi-tick interaction runs
-`per_tick` on each tick of progress and `on_completion` when it completes.
+`on_start` once on the first successful tick of each attempt, `per_tick`
+on every successful tick including the first and last, then `on_completion`
+on the last tick. Elapsed work needs no calendar. A condition using
+`time_in_window` still needs an active day length.
 Omit unused stages or give them empty lists. An unknown stage or a nonempty
 list that the interaction can never run is an error.
 
@@ -109,7 +112,7 @@ is cancelled if that apple despawns.
 
 ## Interaction selection
 
-Each world uses one affordance per INTERACT. Among the affordances at the agent's position
+Each world uses at most one affordance per INTERACT. Among the deployed affordances in reach
 whose `available_when` held before the action, the first in the level's declaration order
 whose `requires` holds receives it. `requires` is read when the interaction resolves: after
 the step's movement and every rule scheduled before `resolve_affordance_access_and_occupancy`
@@ -118,7 +121,48 @@ Where it is false the interaction does not happen at that affordance: the world'
 slot stays unset and the next co-located affordance resolves. The commands, progress and the
 reported interaction all belong to the affordance that resolved.
 
+An aspatial world considers every deployed offer in the same order.
+Changing that order may change the selected offer. Renaming a source
+file preserves the order prescribed by the list and its fragments.
+Check `Interaction order` in `python -m townlet.universe inspect`.
+The report gives the declared conditions and duration alongside each
+offer. The authorised step record identifies the attempted action, the
+resolved name (or null), elapsed ticks, completion and any interrupted
+offer at the decision tick.
+
 ## Recipes
+
+### Restarting a three-tick interaction
+
+Suppose an agent has an integer member `balance` starting at 20. Use
+these fields on an affordance called BED.
+
+```yaml
+interaction_type: multi_tick
+duration_ticks: 3
+available_when: "true"
+requires: "true"
+interactions:
+  on_start: [{modify: balance, value: "balance - 2"}]
+  per_tick: [{modify: balance, value: "balance - 1"}]
+  on_completion: [{modify: balance, value: "balance + 10"}]
+```
+
+To recover the deposit on interruption, add this entry to `rules.rules`.
+
+```yaml
+- id: refund
+  phase: after_interactions
+  condition: 'interrupted("BED")'
+  priority: null
+  writes:
+  - {variable_id: balance, expression: "balance + 2", composition: overwrite, condition: null, priority: null, clamp: null, phase: null, telemetry_label: null}
+```
+
+Interact twice, move away, return, interact three times and leave again.
+The successive balances are 17, 16, 18, 18, 15, 14, 23 and 23.
+Removing the rule leaves the first deposit spent. Progress clears on
+interruption in either case. The next interaction starts afresh.
 
 ### A price
 
@@ -136,8 +180,8 @@ interactions:
 ```
 
 INTERACT stays legal where the agent cannot pay: the attempt resolves to no interaction at that
-affordance. A `multi_tick` affordance charges in `per_tick`, and its `requires` is read on each
-tick of progress.
+affordance. A `multi_tick` affordance can charge once in `on_start` or
+repeatedly in `per_tick`. The engine checks `requires` on each attempt.
 
 ### A shared price
 

@@ -3,6 +3,7 @@
   <div class="minimal-controls" role="region" aria-label="Simulation controls">
     <!-- Refresh checkpoint button -->
     <button
+      v-if="policyPlay"
       @click="refreshCheckpoint"
       class="control-button refresh-button"
       aria-label="Manually refresh to latest checkpoint"
@@ -13,6 +14,7 @@
 
     <!-- Auto checkpoint toggle -->
     <button
+      v-if="policyPlay"
       @click="toggleAutoCheckpoint"
       :class="['control-button', 'auto-button', autoMode ? 'active' : 'inactive']"
       :aria-label="autoMode ? 'Auto checkpoint mode ON' : 'Auto checkpoint mode OFF'"
@@ -22,17 +24,17 @@
     </button>
 
     <!-- Speed control -->
-    <div class="speed-control">
+    <div v-if="speed !== null" class="speed-control">
       <label for="speed" class="sr-only">Playback speed</label>
-      <span class="speed-label">{{ speedValue }}x</span>
+      <span class="speed-label">{{ speed }}x</span>
       <input
         id="speed"
         type="range"
         min="0.2"
         max="10"
         step="0.1"
-        v-model.number="speedValue"
-        @input="onSpeedChange"
+        :value="speed"
+        @change="onSpeedChange"
         class="speed-slider"
         aria-label="Adjust playback speed"
       />
@@ -51,12 +53,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
-  isConnected: {
-    type: Boolean,
-    default: false
+  // The speed the server reports for this connection. Null before the first source.
+  speed: {
+    type: [Number, null],
+    required: true
+  },
+  // What this page follows. Loading a save applies to policy play, including before the first save.
+  sourceKind: {
+    type: [String, null],
+    required: true
   },
   autoMode: {
     type: Boolean,
@@ -64,12 +72,14 @@ const props = defineProps({
   }
 })
 
+const policyPlay = computed(() => ['checkpoint', 'fresh_policy'].includes(props.sourceKind))
+
 const emit = defineEmits(['disconnect', 'set-speed', 'refresh-checkpoint', 'toggle-auto-checkpoint'])
 
-const speedValue = ref(0.2)
-
-function onSpeedChange() {
-  emit('set-speed', speedValue.value)
+// The slider keeps the reported speed until the server confirms another.
+function onSpeedChange(event) {
+  emit('set-speed', Number(event.target.value))
+  event.target.value = props.speed
 }
 
 function disconnect() {
@@ -88,18 +98,14 @@ function toggleAutoCheckpoint() {
 <style scoped>
 /* Ultra-minimal design for top-right corner */
 .minimal-controls {
-  position: absolute;
-  top: var(--spacing-md);
-  right: var(--spacing-md);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-md);
   background: var(--color-bg-secondary);
   padding: var(--spacing-sm) var(--spacing-md);
   border-radius: var(--border-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  z-index: 100;
-  backdrop-filter: blur(8px);
 }
 
 @media (min-width: 768px) {

@@ -335,6 +335,7 @@ def _rows(owner: Any) -> None:
         observations + 1,
         torch.tensor([False, True]),
         torch.tensor([[True, False], [False, False]]),
+        collected_stage=0,
     )
 
 
@@ -551,7 +552,9 @@ def test_recurrent_ingestion_refuses_callbacks_before_ownership(family: str) -> 
         if family in ("direct", "unconstrained"):
             owner.store_episode(rows)
         else:
-            owner.store_captured_episode(rows, next_action_masks=masks, legality_recorded=torch.ones(3, dtype=torch.bool))
+            owner.store_captured_episode(
+                rows, next_action_masks=masks, legality_recorded=torch.ones(3, dtype=torch.bool), collected_stage=0
+            )
 
     masks = torch.ones(3, 2, dtype=torch.bool)
     before = owner.serialize()
@@ -728,7 +731,7 @@ def test_recurrent_store_completes_exact_devices_and_owns_rows(family: str, sour
             if family in ("direct", "unconstrained"):
                 owner.store_episode(rows)
             else:
-                owner.store_captured_episode(rows, next_action_masks=masks, legality_recorded=recorded)
+                owner.store_captured_episode(rows, next_action_masks=masks, legality_recorded=recorded, collected_stage=0)
         assert [call.args[0] for call in completed.call_args_list] == ([1] if source_index is None else [0, 1])
         assert all(torch.equal(a, b) for a, b in zip(old_rng, (torch.get_rng_state(), *torch.cuda.get_rng_state_all()), strict=True))
         retained = owner.episodes[0]["observations"]
@@ -747,13 +750,18 @@ def test_recurrent_store_signature_and_metadata_failures_make_no_cuda_calls(monk
     rows = _episode()
     with pytest.raises(TypeError, match="unexpected keyword"):
         owner.store_captured_episode(
-            rows, next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool), unknown=True
+            rows,
+            next_action_masks=torch.ones(3, 2, dtype=torch.bool),
+            legality_recorded=torch.ones(3, dtype=torch.bool),
+            unknown=True,
+            collected_stage=0,
         )
     with pytest.raises(ValueError, match="observation"):
         owner.store_captured_episode(
             {**rows, "observations": torch.ones(3)},
             next_action_masks=torch.ones(3, 2, dtype=torch.bool),
             legality_recorded=torch.ones(3, dtype=torch.bool),
+            collected_stage=0,
         )
     assert owner.num_transitions == 0
 
@@ -799,7 +807,7 @@ def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> No
         if family in ("direct", "unconstrained"):
             owner.store_episode(episode)
         else:
-            owner.store_captured_episode(episode, next_action_masks=masks, legality_recorded=flags)
+            owner.store_captured_episode(episode, next_action_masks=masks, legality_recorded=flags, collected_stage=0)
 
     class ForeignMapping(dict):
         def __iter__(self) -> Iterator[Any]:

@@ -33,6 +33,7 @@ def _effect(effect_id: str, scope: str, **hooks: list[dict[str, Any]]) -> dict[s
         "duration": 5,
         "reapply_policy": "renew",
         "observable": True,
+        "subject_disclosure": "hidden" if scope in ("item", "affordance") else None,
         "on_spawn": hooks.get("on_spawn", []),
         "on_tick": hooks.get("on_tick", []),
         "on_despawn": [],
@@ -85,6 +86,21 @@ def _spawn(effect_id: str, target: str) -> dict[str, Any]:
 # The first three names have existing commands in the smoke pack. The
 # remaining two exercise author-chosen ground and collection action names.
 ITEM_PIPELINES = {"take": 2, "use": 1, "release": 2, "inspect": 0, "unwrap": 0}
+
+
+@pytest.mark.parametrize(
+    "identifier,target,marker",
+    [
+        ("missing", "target", "interrupt_effect references unknown id"),
+        ("food_poisoning", "self", "interrupt_effect 'food_poisoning' is agent-scoped"),
+        ("food_poisoning", "0", "constant row index"),
+    ],
+)
+def test_interruption_checks_the_same_declared_target_before_play(tmp_path, identifier, target, marker):
+    pack = _pack(tmp_path)
+    _add_to_program(pack, "inspect", {"interrupt_effect": identifier, "target": target, "which": "newest", "if_absent": "ignore"})
+    message = _refusal(pack)
+    assert marker in message and "items.yaml:" in message
 
 
 def _add_to_program(pack: Path, hook: str, command: dict[str, Any]) -> Path:
@@ -292,6 +308,39 @@ def test_spawn_item_position_from_an_unbound_self_refuses(tmp_path: Path, positi
 
     assert "[COMMAND-ENTITY]" in message, message
     assert f"spawn_item position '{position}' is placed from 'self', which names no entity in a global-scoped effect" in message
+
+
+@pytest.mark.parametrize("target", ["self", "target", "agent_ref", "item_ref"])
+@pytest.mark.parametrize("operation", ["spawn_effect", "interrupt_effect"])
+def test_affordance_effect_never_reinterprets_agent_or_item_rows(tmp_path, target, operation):
+    pack = _pack(tmp_path, effects=[_effect("signal", "affordance")])
+    _edit_yaml(pack / "effects.yaml", lambda doc: doc["effects"]["max_active_effects"].update(affordance=1))
+    if target.endswith("_ref"):
+        path = pack / "groups.yaml"
+        roster = yaml.safe_load(path.read_text())
+        agent_members(roster).append(
+            dict(
+                id="recipient",
+                type=target,
+                lifetime="episode",
+                expression=None,
+                bounds=None,
+                initial_value=None,
+                readable_by=["engine"],
+                writable_by=["engine"],
+                exposed_to=[],
+            )
+        )
+        path.write_text(yaml.safe_dump(roster, sort_keys=False))
+        target = "recipient"
+    command = _spawn("signal", target)
+    if operation == "interrupt_effect":
+        command = dict(interrupt_effect="signal", target=target, which="all", if_absent="ignore")
+    _add_to_program(pack, "use", command)
+    message = _refusal(pack)
+    assert "[EFFECT-SPAWN-TARGET]" in message and "items.yaml:" in message
+    assert f"{operation} 'signal' is affordance-scoped" in message
+    assert "declaration order" in message
 
 
 def test_typed_reference_target_is_held_to_the_effect_scope(tmp_path: Path) -> None:

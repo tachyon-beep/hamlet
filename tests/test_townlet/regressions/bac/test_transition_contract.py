@@ -37,6 +37,8 @@ def batch(recurrent: bool):
     shape = (1, 3) if recurrent else (1,)
     observations = torch.zeros((*shape, 2))
     return rc.ReplayBatch(
+        reward_layout=None,
+        reward_evidence=None,
         legality_recorded=torch.ones(shape, dtype=torch.bool),
         observations=observations,
         actions=torch.zeros(shape, dtype=torch.int64),
@@ -233,7 +235,7 @@ def test_request_readiness_diagnostics_are_typed():
         ),
     )
     assert request.sequence_length == 8
-    ready = rc.ReplayReadiness(False, 1, 0, "window_unavailable")
+    ready = rc.ReplayReadiness(False, 1, 1, 0, "window_unavailable")
     assert ready.retained_transitions == 1 and ready.sampleable_units == 0
     with pytest.raises(ValueError, match="batch_size"):
         replace(request, batch_size=True)

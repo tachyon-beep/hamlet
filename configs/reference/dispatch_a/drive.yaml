@@ -1,6 +1,9 @@
 # Pay for every parcel dispatched.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: on_time, kind: terminal, terminal: shipped, when: "true", value: "dispatched"}
-  - {id: late, kind: terminal, terminal: missed_pickup, when: "true", value: "dispatched"}
+  - {id: on_time, kind: terminal, weight: "1.0", terminal: shipped, when: "true", value: "dispatched"}
+  - {id: late, kind: terminal, weight: "1.0", terminal: missed_pickup, when: "true", value: "dispatched"}
   shaping: []

@@ -18,6 +18,7 @@ from tests.test_townlet.helpers.config_builder import (
     set_meter_action_costs,
     set_meter_tick_rates,
 )
+from tests.test_townlet.helpers.movement import drop_movement
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -300,6 +301,7 @@ def aspatial_env(
     aspatial: {}
   temporal_support: disabled
 """)
+    drop_movement(aspatial_config_path)
 
     import yaml
 

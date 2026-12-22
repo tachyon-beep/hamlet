@@ -90,7 +90,7 @@ def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
     assert initial["kind"] == "INITIAL"
     assert initial["accepted_bindings"] == []
     assert initial["accepted_episode_seqs"] == dict.fromkeys(IDS, 0)
-    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
     run.env.validate_episode_reservation(reservation)
     receipt = run.env.reset(reservation=reservation)
     first = receipt.accepted
@@ -216,7 +216,7 @@ def test_public_authentication_requires_explicit_keyword_argument(compiled):
 
 def test_identity_authentication_does_not_activate_or_release_phase_permissions(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
     receipt = run.env.reset(reservation=reservation)
     accepted = receipt.accepted
     _pure_validation(run.env, accepted)
@@ -238,7 +238,7 @@ def test_identity_authentication_does_not_activate_or_release_phase_permissions(
     with pytest.raises(ValueError):
         run.env.step(torch.zeros(2, dtype=torch.long), vector_step=_unissued_step())
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=1, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release, practice_stage=0)
     with pytest.raises(ValueError):
         run.completed((0,))
     _same(before, _snapshot(run.env))

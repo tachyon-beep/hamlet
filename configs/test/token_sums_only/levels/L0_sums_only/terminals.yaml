@@ -1,4 +1,5 @@
 terminals:
+  stops: [energy_lethal_min, health_lethal_min]
   conditions:
-  - {id: energy_lethal_min, when: energy <= 0.0, outcome: failure}
-  - {id: health_lethal_min, when: health <= 0.0, outcome: failure}
+  - {id: energy_lethal_min, when: energy <= 0.0}
+  - {id: health_lethal_min, when: health <= 0.0}

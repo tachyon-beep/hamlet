@@ -93,6 +93,7 @@ class TestExportEpisodeVideo:
             dpi=100,
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Verify success
@@ -103,7 +104,7 @@ class TestExportEpisodeVideo:
         mock_replay.load_episode.assert_called_once_with(100)
 
         # Verify renderer initialized with correct grid size
-        mock_renderer_class.assert_called_once_with(width=8, height=8, dpi=100, style="dark")
+        mock_renderer_class.assert_called_once_with(width=8, height=8, presentation=None, dpi=100, style="dark")
 
         # Verify all frames rendered
         assert mock_renderer.render_frame.call_count == 5
@@ -129,6 +130,7 @@ class TestExportEpisodeVideo:
             output_path=temp_test_dir / "output.mp4",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         assert result is False
@@ -150,6 +152,7 @@ class TestExportEpisodeVideo:
             output_path=temp_test_dir / "output.mp4",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         assert result is False
@@ -179,6 +182,7 @@ class TestExportEpisodeVideo:
                 output_path=output_path,
                 run_id="replay-test",
                 lane=0,
+                presentation=None,
             )
 
         mock_renderer_class.assert_called_once()
@@ -204,6 +208,7 @@ class TestExportEpisodeVideo:
             output_path=temp_test_dir / "output.mp4",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
         assert result is False
         mock_renderer_class.assert_not_called()
@@ -231,6 +236,7 @@ class TestExportEpisodeVideo:
             output_path=temp_test_dir / "output.mp4",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         assert result is False
@@ -271,6 +277,7 @@ class TestExportEpisodeVideo:
             output_path=temp_test_dir / "output.mp4",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         assert result is False
@@ -304,10 +311,11 @@ class TestExportEpisodeVideo:
             dpi=150,  # Custom DPI
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Verify renderer called with custom parameters
-        mock_renderer_class.assert_called_once_with(width=8, height=8, dpi=150, style="light")
+        mock_renderer_class.assert_called_once_with(width=8, height=8, presentation=None, dpi=150, style="light")
 
 
 # =============================================================================
@@ -405,13 +413,13 @@ class TestExportPreconditions:
         monkeypatch.setattr(video_export, "EpisodeVideoRenderer", renderer)
         if batch:
             result = video_export.batch_export_videos(
-                temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "videos", run_id="replay-test", lane=0
+                temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "videos", run_id="replay-test", lane=0, presentation=None
             )
             assert result == 0
             assert not (temp_test_dir / "videos").exists()
         else:
             result = video_export.export_episode_video(
-                1, temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "video.mp4", run_id="replay-test", lane=0
+                1, temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "video.mp4", run_id="replay-test", lane=0, presentation=None
             )
             assert result is False
         reader.assert_not_called()
@@ -427,7 +435,12 @@ class TestExportPreconditions:
         monkeypatch.setattr(video_export, "ffmpeg_available", available, raising=False)
         monkeypatch.setattr(video_export, "ReplayManager", reader)
         monkeypatch.setattr(video_export, "_export_replay", Mock(return_value=True))
-        assert video_export.batch_export_videos(temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "v", run_id="r", lane=0) == 2
+        assert (
+            video_export.batch_export_videos(
+                temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "v", run_id="r", lane=0, presentation=None
+            )
+            == 2
+        )
         available.assert_called_once_with()
 
     @pytest.mark.parametrize(
@@ -443,11 +456,26 @@ class TestExportPreconditions:
         with pytest.raises(ValueError, match="fps|speed"):
             if batch:
                 video_export.batch_export_videos(
-                    temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "v", fps=fps, speed=speed, run_id="r", lane=0
+                    temp_test_dir / "demo.db",
+                    temp_test_dir,
+                    temp_test_dir / "v",
+                    fps=fps,
+                    speed=speed,
+                    run_id="r",
+                    lane=0,
+                    presentation=None,
                 )
             else:
                 video_export.export_episode_video(
-                    1, temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "o.mp4", fps=fps, speed=speed, run_id="r", lane=0
+                    1,
+                    temp_test_dir / "demo.db",
+                    temp_test_dir,
+                    temp_test_dir / "o.mp4",
+                    fps=fps,
+                    speed=speed,
+                    run_id="r",
+                    lane=0,
+                    presentation=None,
                 )
         available.assert_not_called()
         reader.assert_not_called()
@@ -508,6 +536,53 @@ class TestCommandLine:
         export.assert_not_called()
         batch.assert_not_called()
 
+    @staticmethod
+    def _exporter(cli, monkeypatch, command):
+        """Stand in for the export the command runs, reporting success."""
+        exporter = Mock(return_value=1)
+        monkeypatch.setattr(cli, {"export": "export_episode_video", "batch": "batch_export_videos"}[command], exporter)
+        return exporter
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
+    def test_the_named_pack_supplies_the_presentation(self, monkeypatch, tmp_path, capsys, command):
+        from townlet.recording import __main__ as cli
+
+        exporter = self._exporter(cli, monkeypatch, command)
+        assert cli.main(self._argv(command, tmp_path, "--config", "configs/default_curriculum")) == 0
+        assert exporter.call_args.kwargs["presentation"].meters["energy"].label == "Energy"
+        assert "neutral" not in capsys.readouterr().out
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
+    @pytest.mark.parametrize(
+        ("extra", "reason"),
+        [((), "no presentation was given"), (("--config", "configs/reference/dispatch_a"), "dispatch_a declares no presentation")],
+    )
+    def test_the_output_says_why_colours_are_neutral(self, monkeypatch, tmp_path, capsys, command, extra, reason):
+        from townlet.recording import __main__ as cli
+
+        exporter = self._exporter(cli, monkeypatch, command)
+        assert cli.main(self._argv(command, tmp_path, *extra)) == 0
+        assert exporter.call_args.kwargs["presentation"] is None
+        output = capsys.readouterr().out
+        assert "Colours are neutral" in output and reason in output
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
+    def test_an_unusable_pack_exports_nothing(self, monkeypatch, tmp_path, caplog, command):
+        from townlet.recording import __main__ as cli
+
+        exporter = self._exporter(cli, monkeypatch, command)
+        assert cli.main(self._argv(command, tmp_path, "--config", str(tmp_path / "missing"))) == 1
+        exporter.assert_not_called()
+        assert "Could not read the presentation" in caplog.text
+
+    @pytest.mark.parametrize("name", ["export_episode_video", "batch_export_videos"])
+    def test_the_export_functions_require_a_presentation_or_none(self, name):
+        import inspect
+
+        from townlet.recording import video_export
+
+        assert inspect.signature(getattr(video_export, name)).parameters["presentation"].default is inspect.Parameter.empty
+
 
 # =============================================================================
 # BATCH_EXPORT_VIDEOS TESTS
@@ -538,6 +613,7 @@ class TestBatchExportVideos:
             output_dir=temp_test_dir / "videos",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Should export 3 videos
@@ -568,6 +644,7 @@ class TestBatchExportVideos:
             output_dir=temp_test_dir / "videos",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Should return 2 (only successful exports)
@@ -592,6 +669,7 @@ class TestBatchExportVideos:
             limit=10,
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         mock_reader_class.assert_called_once_with(temp_test_dir / "test.db", temp_test_dir / "recordings", run_id="replay-test", lane=0)
@@ -623,6 +701,7 @@ class TestBatchExportVideos:
             style="light",  # Custom style
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Verify custom parameters passed to export
@@ -650,6 +729,7 @@ class TestBatchExportVideos:
             output_dir=temp_test_dir / "videos",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         # Verify output paths have correct format
@@ -670,6 +750,7 @@ class TestBatchExportVideos:
             output_dir=temp_test_dir / "videos",
             run_id="replay-test",
             lane=0,
+            presentation=None,
         )
 
         assert result == 0
@@ -694,7 +775,12 @@ def test_batch_reuses_one_replay_reader_for_query_and_children(tmp_path, monkeyp
     open_reader = Mock(return_value=reader)
     monkeypatch.setattr(video_export, "ReplayManager", open_reader)
     monkeypatch.setattr(video_export, "_export_replay", child_export)
-    assert video_export.batch_export_videos(tmp_path / "demo.db", tmp_path, tmp_path / "videos", run_id="replay-test", lane=0) == 2
+    assert (
+        video_export.batch_export_videos(
+            tmp_path / "demo.db", tmp_path, tmp_path / "videos", run_id="replay-test", lane=0, presentation=None
+        )
+        == 2
+    )
     open_reader.assert_called_once_with(tmp_path / "demo.db", tmp_path, run_id="replay-test", lane=0)
     assert events == ["list", 2, 1]
 
@@ -742,7 +828,7 @@ def test_real_video_ingress_is_read_only_and_closes_query_before_rendering(tmp_p
     monkeypatch.setattr(video_export, "EpisodeVideoRenderer", Mock(return_value=renderer))
     monkeypatch.setattr(video_export, "_encode_video_ffmpeg", encode)
     output = tmp_path / "video.mp4"
-    assert video_export.export_episode_video(1, metrics, tmp_path, output, run_id="replay-test", lane=0) is not corrupt
+    assert video_export.export_episode_video(1, metrics, tmp_path, output, run_id="replay-test", lane=0, presentation=None) is not corrupt
     assert output.exists() is not corrupt
     check_closed()
     assert [demo_family_snapshot(path) for path in paths] == before
@@ -784,7 +870,9 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
         )
         conn.commit()
 
-    message = "Unsupported recording format version 4; expected 7"
+    from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
+
+    message = f"Unsupported recording format version 4; expected {RECORDING_FORMAT_VERSION}"
     replay = ReplayManager(metrics, tmp_path, run_id=run_id, lane=0)
     output = tmp_path / "video.mp4"
     if reader == "list":
@@ -793,9 +881,9 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
     elif reader == "replay":
         assert not replay.load_episode(episode)
     elif reader == "video":
-        assert not export_episode_video(episode, metrics, tmp_path, output, run_id=run_id, lane=0)
+        assert not export_episode_video(episode, metrics, tmp_path, output, run_id=run_id, lane=0, presentation=None)
     elif reader == "batch":
-        assert batch_export_videos(metrics, tmp_path, tmp_path / "videos", run_id=run_id, lane=0) == 0
+        assert batch_export_videos(metrics, tmp_path, tmp_path / "videos", run_id=run_id, lane=0, presentation=None) == 0
         assert not (tmp_path / "videos").exists()
     else:
         import sys

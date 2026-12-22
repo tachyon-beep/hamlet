@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from unittest.mock import Mock, patch
 
 import pytest
-from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE
 from tensorboard.util.tensor_util import make_ndarray
 
 
@@ -75,11 +75,12 @@ def test_log_episode_intrinsic_ratio(temp_test_dir, total_reward, intrinsic_rewa
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
         logger.log_episode(
             episode=1,
-            survival_time=10,
+            live_transitions=10,
             total_reward=total_reward,
             intrinsic_reward=intrinsic_reward,
             extrinsic_reward=total_reward - intrinsic_reward,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -96,11 +97,12 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
     with logger_with_writer(temp_test_dir, auto_close=False, flush_every=2) as (logger, writer, _):
         logger.log_episode(
             episode=1,
-            survival_time=5,
+            live_transitions=5,
             total_reward=1.0,
             extrinsic_reward=1.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -110,11 +112,12 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
         assert writer.flush.call_count == 0
         logger.log_episode(
             episode=2,
-            survival_time=5,
+            live_transitions=5,
             total_reward=1.0,
             extrinsic_reward=1.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -125,47 +128,6 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
         logger.close()
 
 
-@pytest.mark.parametrize("has_add_text", [True, False], ids=["with_text", "without_text"])
-def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text):
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        if has_add_text:
-            writer.add_text = Mock()
-        elif hasattr(writer, "add_text"):
-            del writer.add_text
-
-        logger.log_curriculum_transitions(
-            episode=42,
-            events=[
-                {
-                    "agent_idx": 0,
-                    "world_id": "town-world-0",
-                    "world_episode_seq": 3,
-                    "batch_episode": 42,
-                    "from_stage": 1,
-                    "to_stage": 2,
-                    "measure_name": "effort",
-                    "measure_better": "lower",
-                    "measure_value": 0.8,
-                    "learning_progress": 0.9,
-                    "entropy": 0.5,
-                    "reason": "advance",
-                    "steps_at_stage": 100,
-                }
-            ],
-        )
-
-    assert _chart_writes(writer) == [
-        ("town-world-0/Curriculum/Stage", 42, DT_INT64, 2),
-        ("town-world-0/Curriculum/Measures/effort", 42, DT_DOUBLE, 0.8),
-        ("town-world-0/Curriculum/Learning_Progress", 42, DT_DOUBLE, 0.9),
-        ("town-world-0/Curriculum/Entropy", 42, DT_DOUBLE, 0.5),
-    ]
-    if has_add_text:
-        writer.add_text.assert_called_once()
-    else:
-        assert not any("Transition" in call[0][0] for call in writer.add_scalar.call_args_list if len(call[0]) > 0)
-
-
 def test_log_multi_agent_episode_counts_agents(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, _, _):
         logger.log_multi_agent_episode(
@@ -173,12 +135,13 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
             agents=[
                 {
                     "agent_id": "agent_0",
-                    "survival_time": 10,
+                    "live_transitions": 10,
                     "completion_reason": "cap",
                     "total_reward": 5.0,
                     "extrinsic_reward": 3.0,
                     "intrinsic_reward": 1.0,
                     "shaping_reward": 1.0,
+                    "adjustment_reward": 0.0,
                     "composition_reward": 0.0,
                     "curriculum_stage": 0,
                     "epsilon": 0.0,
@@ -186,12 +149,13 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
                 },
                 {
                     "agent_id": "agent_1",
-                    "survival_time": 20,
+                    "live_transitions": 20,
                     "completion_reason": "budget",
                     "total_reward": 8.0,
                     "extrinsic_reward": 6.0,
                     "intrinsic_reward": 2.0,
                     "shaping_reward": 0.0,
+                    "adjustment_reward": 0.0,
                     "composition_reward": 0.0,
                     "curriculum_stage": 0,
                     "epsilon": 0.0,
@@ -205,12 +169,13 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
 def _canonical_agent() -> dict:
     return {
         "agent_id": "lane-0",
-        "survival_time": 2,
+        "live_transitions": 2,
         "completion_reason": "authored_terminal",
         "total_reward": 5.0,
         "extrinsic_reward": 2.0,
         "intrinsic_reward": 1.0,
         "shaping_reward": 2.0,
+        "adjustment_reward": 0.0,
         "composition_reward": 0.0,
         "curriculum_stage": 2,
         "epsilon": 0.4,
@@ -219,7 +184,7 @@ def _canonical_agent() -> dict:
 
 
 @pytest.mark.parametrize(
-    "field", ["agent_id", "survival_time", "completion_reason", "total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"]
+    "field", ["agent_id", "live_transitions", "completion_reason", "total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"]
 )
 def test_canonical_episode_requires_fields_before_any_agent_publication(temp_test_dir, field):
     good = _canonical_agent()
@@ -237,11 +202,11 @@ def test_canonical_episode_requires_fields_before_any_agent_publication(temp_tes
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("survival_time", True),
-        ("survival_time", 2.0),
-        ("survival_time", "2"),
-        ("survival_time", 0),
-        ("survival_time", -2),
+        ("live_transitions", True),
+        ("live_transitions", 2.0),
+        ("live_transitions", "2"),
+        ("live_transitions", 0),
+        ("live_transitions", -2),
         ("total_reward", float("nan")),
         ("extrinsic_reward", float("inf")),
         ("intrinsic_reward", -float("inf")),
@@ -300,6 +265,7 @@ def test_canonical_episode_includes_the_delivery_residual_and_emits_zero_shaping
         "extrinsic_reward": 0.1,
         "intrinsic_reward": 0.2,
         "shaping_reward": 0.0,
+        "adjustment_reward": 0.0,
         "composition_reward": 2**-55,
     }
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
@@ -349,13 +315,20 @@ def test_context_manager_closes_logger(temp_test_dir):
 
 def test_log_episode_requires_and_reconciles_composition_before_writing(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        rewards = {"total_reward": 2.0, "extrinsic_reward": 5.0, "intrinsic_reward": 0.0, "shaping_reward": 0.0, **_DISPLAY}
+        rewards = {
+            "total_reward": 2.0,
+            "extrinsic_reward": 5.0,
+            "intrinsic_reward": 0.0,
+            "shaping_reward": 0.0,
+            "adjustment_reward": 0.0,
+            **_DISPLAY,
+        }
         with pytest.raises(ValueError, match="composition"):
-            logger.log_episode(episode=1, survival_time=1, composition_reward=0.0, **rewards)
+            logger.log_episode(episode=1, live_transitions=1, composition_reward=0.0, **rewards)
         with pytest.raises(TypeError, match="composition_reward"):
-            logger.log_episode(episode=1, survival_time=1, **rewards)
+            logger.log_episode(episode=1, live_transitions=1, **rewards)
         assert not _chart_writes(writer)
-        logger.log_episode(episode=1, survival_time=1, composition_reward=-3.0, **rewards)
+        logger.log_episode(episode=1, live_transitions=1, composition_reward=-3.0, **rewards)
         assert ("agent_0/Episode/Composition_Reward", 1, DT_DOUBLE, -3.0) in _chart_writes(writer)
 
 
@@ -389,6 +362,7 @@ def test_episode_charts_reject_a_wrong_residual_at_cancellation_scale(temp_test_
         "extrinsic_reward": float(2**60),
         "intrinsic_reward": 1.0,
         "shaping_reward": float(-(2**60)),
+        "adjustment_reward": 0.0,
     }
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
         with pytest.raises(ValueError, match="composition"):

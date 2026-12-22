@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Any
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 from townlet.config.effects_config import EffectScope
 
@@ -22,6 +22,7 @@ class CommandType(enum.Enum):
     MODIFY = "modify"
     LET = "let"
     SPAWN_EFFECT = "spawn_effect"
+    INTERRUPT_EFFECT = "interrupt_effect"
     SPAWN_ITEM = "spawn_item"
     REMOVE_ITEM = "remove_item"
     INSERT = "insert"
@@ -56,13 +57,15 @@ class CommandNode:
     value_expr: str | None = None  # Expression string (for debugging/serialization)
     value_ast: Any | None = None  # ✅ Pre-compiled AST (from Phase 1 expression language)
 
-    # spawn_effect command fields
-    effect_id: str | None = None  # Effect ID to spawn
+    # Effect lifecycle commands select an effect and a subject.
+    effect_id: str | None = None
     # "self" / "target"; an int is an engine-built row (authored integer literals are refused at compile, S1)
     target: str | int | None = None
     target_expr: str | None = None  # Expression string (for complex expressions)
     target_ast: Any | None = None  # ✅ Pre-compiled AST
     intensity: float | None = None  # Intensity multiplier
+    which: Literal["all", "oldest", "newest"] | None = None
+    if_absent: Literal["ignore", "error"] | None = None
 
     # spawn_item command fields
     item_type: str | None = None  # Item type ID (canonical)
@@ -108,9 +111,17 @@ class CommandNode:
     delay_ticks_ast: Any | None = None
     delay_commands: Sequence[CommandNode] = ()
 
+    # Runtime-only operand addresses. Rebuilt from the checked programs on cache load.
+    draw_sites: Mapping[str, str] = field(default_factory=dict, metadata={"identity": False})
+    # Where a delay was authored, so a failed chain can name it. Also rebuilt on cache load.
+    delay_site: str | None = field(default=None, metadata={"identity": False, "runtime": True})
+    # For each parallel branch, the VFS paths it reads that a sibling can write.
+    # Reconstructed with the linked hook graph, never trusted from a saved artifact.
+    parallel_reads: tuple[tuple[str, ...], ...] = field(default=(), metadata={"identity": False})
+
     def __post_init__(self) -> None:
-        for field in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):
-            object.__setattr__(self, field, tuple(getattr(self, field)))
+        for name in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):
+            object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, "cases", tuple((when, tuple(body)) for when, body in self.cases))
         if self.case_asts is not None:
             object.__setattr__(self, "case_asts", tuple((when, tuple(body)) for when, body in self.case_asts))

@@ -1,10 +1,12 @@
-"""Required encoder, memory and Q-head declarations for a brain."""
+"""Required reward binding, encoder, memory and Q-head declarations for a brain."""
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
 
-Width = Annotated[int, Field(gt=0)]
+from townlet.config.drive_config import TERM_ID_PATTERN
+
+Width = Annotated[StrictInt, Field(gt=0)]
 Activation = Literal["relu", "gelu", "swish", "tanh", "elu"]
 
 
@@ -14,9 +16,9 @@ class _BrainDeclaration(BaseModel):
 
 class FlatMLPConfig(_BrainDeclaration):
     type: Literal["flat_mlp"]
-    hidden: list[Width] = Field(min_length=1)
+    hidden: list[Width]
     activation: Activation
-    dropout: float = Field(ge=0.0, lt=1.0)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
 
 
@@ -88,8 +90,8 @@ class NoMemoryConfig(_BrainDeclaration):
 class LSTMConfig(_BrainDeclaration):
     type: Literal["lstm"]
     hidden_size: Width
-    num_layers: int = Field(ge=1, le=4)
-    dropout: float = Field(ge=0.0, lt=1.0)
+    num_layers: StrictInt = Field(ge=1)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
 
     @model_validator(mode="after")
     def reject_inert_single_layer_dropout(self) -> LSTMConfig:
@@ -102,12 +104,12 @@ class QHeadConfig(_BrainDeclaration):
     type: Literal["q"]
     hidden: list[Width]
     activation: Activation
-    dropout: float = Field(ge=0.0, lt=1.0)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
 
 
 class DuelingStreamConfig(_BrainDeclaration):
-    hidden: list[Width] = Field(min_length=1)
+    hidden: list[Width]
     activation: Activation
 
 
@@ -121,6 +123,7 @@ class DuelingQHeadConfig(_BrainDeclaration):
 class BrainConfig(_BrainDeclaration):
     """The composed network. Training parameters belong to the learner."""
 
+    reward: str = Field(pattern=TERM_ID_PATTERN)
     description: str = Field(json_schema_extra={"identity": False})
     encoder: Annotated[FlatMLPConfig | TokenSetConfig, Field(discriminator="type")]
     memory: Annotated[NoMemoryConfig | LSTMConfig, Field(discriminator="type")]

@@ -198,7 +198,6 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
             outcome=EpisodeCompletion(
                 agent_idx=accepted.world_ids.index(world_id),
                 terminal=None,
-                terminal_outcome=None,
                 reason="cap",
                 survival_time=steps,
                 final_observation=torch.ones(3),
@@ -213,6 +212,7 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
             reward_extrinsic=0.5,
             reward_intrinsic=0.5,
             reward_shaping=0.0,
+            reward_adjustment=0.0,
             reward_composition=0.0,
             policy_entropy=0.2,
             world_id=world_id,
@@ -681,7 +681,7 @@ class _Harness:
             self.begin(0)
 
     def begin(self, batch: int) -> None:
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.env.validate_episode_reservation(reservation)
         record = self.env.reset(reservation=reservation)
         self.accepted = record.accepted
@@ -795,7 +795,7 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     authority = _bind(env, curiosity, population, boundary)
     manual = env.bind_manual_execution(population_owner=population)
     release = env.install_boundary_release(authority.bootstrap())
-    reservation = env.prepare_episode(batch_episode=0, release=release)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
     env.validate_episode_reservation(reservation)
     reset = env.reset(reservation=reservation)
     accepted = reset.accepted

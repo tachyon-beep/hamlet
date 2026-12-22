@@ -11,13 +11,13 @@ from typing import Any, Literal, get_args
 
 import torch
 
-from townlet.config.terminals_config import TerminalOutcome
 from townlet.environment.reward_ledger import require_composition
 from townlet.measures import EpisodeMeasures
 from townlet.training.clock_ledger import ClockLedger
 from townlet.training.episode import CompletionReason, require_terminal_ending
+from townlet.universe.compilers.terminals import EventRecord, validate_event_record
 
-TrainingStatus = Literal["completed", "interrupted", "failed"]
+TrainingStatus = Literal["completed", "interrupted", "failed", "no_work"]
 
 
 def _count(value: int) -> bool:
@@ -39,34 +39,55 @@ class OwnedSinkLane:
     agent_id: str
     world_id: str
     world_episode_seq: int
-    survival_time: int
+    live_transitions: int
     native_completion: bool
     completion_reason: CompletionReason
     terminal_id: str | None
-    terminal_outcome: TerminalOutcome | None
+    events: tuple[EventRecord, ...]
     total_reward: float
     extrinsic_reward: float
     intrinsic_reward: float
     shaping_reward: float
+    adjustment_reward: float
     composition_reward: float
     runtime_intrinsic_scale: float | None
 
     def __post_init__(self) -> None:
-        if not all(_count(value) for value in (self.lane_index, self.world_episode_seq, self.survival_time)):
-            raise ValueError("Owned lane positions, sequences and survival must be nonnegative integers")
+        if not all(_count(value) for value in (self.lane_index, self.world_episode_seq, self.live_transitions)):
+            raise ValueError("Owned lane positions, sequences and live transitions must be nonnegative integers")
         _validate_identifier(self.agent_id, "Owned lane agent ID")
         _validate_identifier(self.world_id, "Owned lane world ID")
-        if type(self.native_completion) is not bool or (self.native_completion and not self.survival_time):
+        if type(self.native_completion) is not bool or (self.native_completion and not self.live_transitions):
             raise ValueError("Native completion requires an independently confirmed lane with eligible transitions")
         if type(self.completion_reason) is not str or self.completion_reason not in get_args(CompletionReason):
             raise ValueError("Unknown owned lane completion reason")
-        require_terminal_ending(self.completion_reason, self.terminal_id, self.terminal_outcome)
+        require_terminal_ending(self.completion_reason, self.terminal_id)
+        previous = 0
+        for event in self.events:
+            validate_event_record(event)
+            if (
+                not event["matched"]
+                or (event["world_id"], event["world_episode_seq"]) != (self.world_id, self.world_episode_seq)
+                or not previous < event["tick"] <= self.live_transitions
+                or event["terminal_id"] != (self.terminal_id if event["tick"] == self.live_transitions else None)
+            ):
+                raise ValueError("Lane event identity, order or selected stop disagrees with its completion")
+            previous = event["tick"]
+        if self.terminal_id is not None and previous != self.live_transitions:
+            raise ValueError("An authored terminal requires its selected event")
         if not self.native_completion and self.completion_reason not in ("shutdown", "failure"):
             raise ValueError("Synthetic lane endings require shutdown or failure")
-        require_composition(self.total_reward, self.extrinsic_reward, self.intrinsic_reward, self.shaping_reward, self.composition_reward)
+        require_composition(
+            self.total_reward,
+            self.extrinsic_reward,
+            self.intrinsic_reward,
+            self.shaping_reward,
+            self.adjustment_reward,
+            self.composition_reward,
+        )
         # A world's own runtime scale exists exactly when it took an eligible transition.
         scale = self.runtime_intrinsic_scale
-        if (scale is None) != (self.survival_time == 0) or (
+        if (scale is None) != (self.live_transitions == 0) or (
             scale is not None and (type(scale) is not float or not math.isfinite(scale) or scale < 0)
         ):
             raise ValueError("Owned lane runtime intrinsic scale must be its own finite nonnegative reading")
@@ -87,6 +108,9 @@ class OwnedSinkBatch:
     loaded_model_age_optimizer_updates: int | None
     mean_absolute_td_error: float | None
     td_optimizer_update: int | None
+    #: What the batch decided about the next practice stage and the kept model, None without such a declaration.
+    practice: dict[str, Any] | None
+    candidate: dict[str, Any] | None
 
     def __post_init__(self) -> None:
         loaded = (self.loaded_model_run_id, self.loaded_checkpoint_sequence, self.loaded_model_age_optimizer_updates)
@@ -123,9 +147,9 @@ class OwnedSinkBatch:
             for identities in ([lane.agent_id for lane in self.lanes], [lane.world_id for lane in self.lanes])
         ):
             raise ValueError("Owned batch lanes must be ordered by unique index and have distinct agent and world IDs")
-        if any(lane.survival_time > self.clocks.vector_ticks for lane in self.lanes):
+        if any(lane.live_transitions > self.clocks.vector_ticks for lane in self.lanes):
             raise ValueError("Owned lane survival exceeds batch vector ticks")
-        if sum(lane.survival_time for lane in self.lanes) != self.clocks.eligible_transitions:
+        if sum(lane.live_transitions for lane in self.lanes) != self.clocks.eligible_transitions:
             raise ValueError("Owned lane survival disagrees with batch eligible transitions")
         if self.clocks.completed_batch_episodes > 1 or (
             self.clocks.completed_batch_episodes and (not self.lanes or any(not lane.native_completion for lane in self.lanes))
@@ -141,6 +165,8 @@ class OwnedSinkBatch:
         payload["clocks"] = asdict(self.clocks)
         payload["curiosity"] = dict(self.curiosity)
         payload["lanes"] = [asdict(lane) for lane in self.lanes]
+        for row in payload["lanes"]:
+            row["events"] = list(row["events"])
         if self.measurements is not None:
             payload.update(self.measurements.metadata())
             payload["measures"] = self.measurements.aggregates()
@@ -186,7 +212,7 @@ class AgentTelemetrySnapshot:
     def to_dict(self) -> dict[str, Any]:
         return {
             "agent_id": self.agent_id,
-            "survival_time": int(self.survival_time),
+            "live_transitions": int(self.survival_time),
             "curriculum_stage": int(self.curriculum_stage),
             "epsilon": float(self.epsilon),
             "intrinsic_weight": float(self.intrinsic_weight),
@@ -215,7 +241,7 @@ class AgentRuntimeRegistry:
             if lane.lane_index >= len(self._agent_ids) or lane.agent_id != self._agent_ids[lane.lane_index]:
                 raise ValueError("Registry agent identity disagrees with owned lane")
             survival = survival_by_agent.get(lane.agent_id)
-            if type(survival) is not int or survival != lane.survival_time:
+            if type(survival) is not int or survival != lane.live_transitions:
                 raise ValueError("Registry survival disagrees with owned lane")
         self._owned_batch = batch
 

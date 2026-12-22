@@ -113,9 +113,9 @@ def _drive_term(pack: Path, number: str) -> None:
 def _terminal(pack: Path, number: str) -> None:
     predicate = PREDICATE.replace(NUMBER, number)
     (pack / "levels" / LEVEL / "terminals.yaml").write_text(
-        yaml.safe_dump({"terminals": {"conditions": [{"id": "fortune", "when": predicate, "outcome": "success"}]}}, sort_keys=False)
+        yaml.safe_dump({"terminals": {"stops": ["fortune"], "conditions": [{"id": "fortune", "when": predicate}]}}, sort_keys=False)
     )
-    term = {"id": "fortune_reward", "kind": "terminal", "terminal": "fortune", "when": "true", "value": "1.0"}
+    term = {"weight": "1.0", "id": "fortune_reward", "kind": "terminal", "terminal": "fortune", "when": "true", "value": "1.0"}
     _edit(pack / "levels" / LEVEL / "drive.yaml", lambda p: p["drive"]["extrinsic"].append(term))
 
 

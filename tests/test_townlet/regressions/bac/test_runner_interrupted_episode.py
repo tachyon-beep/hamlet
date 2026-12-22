@@ -1,4 +1,4 @@
-"""Public demo runs must resolve participated lanes after a failed vector step."""
+"""A failed batch keeps private diagnostics. Only complete boundaries can reach training sinks."""
 
 import hashlib
 import json
@@ -12,7 +12,6 @@ import msgpack
 import pytest
 import torch
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-from tensorboard.compat.proto.types_pb2 import DT_INT64
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
@@ -23,7 +22,6 @@ from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.runtime_registry import AgentRuntimeRegistry
 from townlet.population.vectorized import VectorizedPopulation
-from townlet.recording.receipts import RecordingDrainError
 from townlet.recording.recorder import EpisodeRecorder
 from townlet.training.load_modes import select_latest_checkpoint
 from townlet.training.tensorboard_logger import TensorBoardLogger
@@ -78,6 +76,20 @@ def _event_value(event):
     return make_ndarray(event.tensor_proto).item()
 
 
+def _assert_quarantined(runner, status="failed", *, lane=0):
+    assert _read_outputs(runner, recorded_lane=lane) == (status, [], [])
+    assert _owned_payload(runner, batch_episode=0) is None
+    assert runner.population.runtime_registry.get_owned_batch(0) is None
+    assert runner.population.runtime_registry.owned_terminal_status == status
+    assert "Owned/Batch/text_summary" not in _owned_events(runner).Tags()["tensors"]
+    assert runner.result.checkpoint is None and runner.result.replay_rows == 0
+    assert runner.result.retained.eligible_transitions == runner.completed_live_agent_steps == 0
+    assert runner.result.retained.optimizer_updates == 0
+    assert not runner.recorder.writer_thread.is_alive()
+    assert not runner.recorder.writer.episode_buffer
+    assert all(receipt.status == "discarded" for receipt in runner.recorder.writer.receipts)
+
+
 def _assert_owned_across_sinks(runner, *, status, batch_episode=0):
     payload = _owned_payload(runner, batch_episode=batch_episode)
     assert payload is not None
@@ -100,7 +112,7 @@ def _assert_recorded(runner, rows, *, reason, steps):
     artifact = msgpack.unpackb(raw, raw=False)
     assert artifact["metadata"] == json.loads(row["metadata_json"])
     assert artifact["metadata"]["completion_reason"] == reason
-    assert artifact["metadata"]["survival_steps"] == row["frame_count"] == steps
+    assert artifact["metadata"]["live_transitions"] == row["frame_count"] == steps
     assert [frame["step"] for frame in artifact["steps"]] == list(range(steps))
     assert artifact["steps"][-1]["done"] == (reason == "authored_terminal")
 
@@ -174,7 +186,7 @@ def test_run_finishes_only_the_confirmed_prefix(tmp_path, config_pack_factory, m
     assert caught.value.__cause__ is None
     (ticket,) = captured
     assert (ticket.sequence, ticket.episode, ticket.lane) == (0, 0, 0)
-    assert runner.completed_live_agent_steps == 2
+    assert runner.result.attempted.eligible_transitions == (4 if mutate else 2)
     assert runner.current_episode == 0
     assert runner.population.clock_ledger.completed_batch_episodes == 0
     assert not curriculum_effects
@@ -188,28 +200,11 @@ def test_run_finishes_only_the_confirmed_prefix(tmp_path, config_pack_factory, m
         assert outcome.world_id == f"w{lane}"
         torch.testing.assert_close(outcome.final_state, meters[0][lane])
 
-    observed_status, metrics, rows = _read_outputs(runner)
-    assert observed_status == status
-    (metric,) = metrics
-    assert (metric["completion_reason"], metric["survival_time"], metric["batch_episode_steps"], metric["live_agent_transitions"]) == (
-        reason,
-        1,
-        1,
-        2,
-    )
-    _assert_recorded(runner, rows, reason=reason, steps=1)
-    payload = _assert_owned_across_sinks(runner, status=status)
-    assert payload["clocks"]["vector_ticks"] == 1
-    assert payload["clocks"]["eligible_transitions"] == 2
-    assert payload["clocks"]["completed_batch_episodes"] == 0
-    assert payload["clocks"]["optimizer_updates"] == 0
-    assert [(lane["survival_time"], lane["completion_reason"], lane["native_completion"]) for lane in payload["lanes"]] == [
-        (1, reason, False),
-        (1, reason, False),
-    ]
+    _assert_quarantined(runner, status)
+    assert [receipt.ticket for receipt in runner.recorder.writer.receipts] == captured
 
 
-def test_run_reports_bound_receipts_when_interrupted_publication_collides(tmp_path, config_pack_factory, monkeypatch):
+def test_interrupted_attempt_never_touches_an_existing_recording(tmp_path, config_pack_factory, monkeypatch):
     runner = _make_runner(tmp_path, config_pack_factory, lanes=1)
     real_step = VectorizedPopulation.step_population
     original = KeyboardInterrupt("fault after an accepted frame")
@@ -228,26 +223,14 @@ def test_run_reports_bound_receipts_when_interrupted_publication_collides(tmp_pa
         runner.run()
 
     assert caught.value is original
-    drain = caught.value.__cause__
-    assert isinstance(drain, RecordingDrainError)
-    assert drain.run_id == runner.training_run.run_id
-    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in runner.recorder.writer.receipts] == [
-        (0, 0, 0, "failed"),
-        (1, 0, 0, "failed"),
-    ]
-    (error,) = drain.errors
-    assert error.phase == "artifact"
-    assert isinstance(error.cause, FileExistsError)
+    assert caught.value.__cause__ is None
     (collision,) = collisions
     assert collision.read_bytes() == b"existing immutable path"
-    assert not runner.recorder.writer_thread.is_alive()
-    with pytest.raises(RecordingDrainError) as repeated:
-        runner._cleanup()
-    assert repeated.value is drain
-    status, metrics, rows = _read_outputs(runner)
-    assert status == "failed"
-    assert not rows
-    assert metrics[0]["completion_reason"] == "shutdown"
+    _assert_quarantined(runner, "interrupted")
+    runner._cleanup()
+    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in runner.recorder.writer.receipts] == [
+        (0, 0, 0, "discarded")
+    ]
 
 
 def test_run_refuses_incomplete_recording_after_capture_admission_fails(tmp_path, config_pack_factory, monkeypatch):
@@ -264,21 +247,11 @@ def test_run_refuses_incomplete_recording_after_capture_admission_fails(tmp_path
     with pytest.raises(Full) as caught:
         runner.run()
     assert caught.value is original
-    drain = caught.value.__cause__
-    assert isinstance(drain, RecordingDrainError)
-    assert drain.run_id == runner.training_run.run_id
+    assert caught.value.__cause__ is None
+    _assert_quarantined(runner)
     assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in runner.recorder.writer.receipts] == [
-        (0, 0, 0, "failed"),
-        (1, 0, 0, "failed"),
+        (0, 0, 0, "discarded")
     ]
-    (error,) = drain.errors
-    assert error.phase == "admission"
-    assert "Recording frame count must equal eligible survival" in str(error.cause)
-    assert not runner.recorder.writer_thread.is_alive()
-    status, metrics, rows = _read_outputs(runner)
-    assert status == "failed"
-    assert (metrics[0]["completion_reason"], metrics[0]["survival_time"]) == ("failure", 2)
-    assert not rows
     assert not tuple(runner.recorder.output_dir.glob("episode_*.msgpack"))
 
 
@@ -339,32 +312,15 @@ def test_run_keeps_a_previously_terminal_lane_when_a_peer_fails(tmp_path, config
     assert runner.episode_termination[1 - terminal_lane].reason == "failure"
     torch.testing.assert_close(runner.episode_termination[terminal_lane].final_state, completion.final_state)
     assert runner.population.clock_ledger.completed_batch_episodes == 0
-    status, metrics, rows = _read_outputs(runner)
-    expected_recording_reason = completion.reason if terminal_lane == 0 else "failure"
-    assert status == "failed"
-    assert metrics[0]["completion_reason"] == expected_recording_reason
-    _assert_recorded(runner, rows, reason=expected_recording_reason, steps=9)
-    payload = _assert_owned_across_sinks(runner, status=status)
-    _assert_native_rewards(payload["lanes"][terminal_lane], event)
-    if terminal_lane == 0:
-        _assert_native_rewards(metrics[0], event)
-        _assert_native_rewards(json.loads(rows[0]["metadata_json"]), event)
-    observed = _owned_events(runner)
-    for tag in ("Batch/Vector_Ticks", "agent_0/Episode/Survival_Time"):
-        assert tag not in observed.Tags()["scalars"]
-        assert observed.SummaryMetadata(tag).plugin_data.plugin_name == "scalars"
-        (event,) = observed.Tensors(tag)
-        assert event.tensor_proto.dtype == DT_INT64
-        assert make_ndarray(event.tensor_proto).ndim == 0
-        assert (event.step, _event_value(event)) == (0, 9)
-    for lane, row in enumerate(payload["lanes"]):
-        assert row["native_completion"] is (lane == terminal_lane)
-        assert row["completion_reason"] == (completion.reason if lane == terminal_lane else "failure")
+    _assert_quarantined(runner)
+    assert runner.episode_termination[terminal_lane].terminal == event.outcome.terminal
+    assert runner.result.attempted.vector_ticks == 9
+    assert runner.result.attempted.completed_batch_episodes == 0
 
 
 @pytest.mark.parametrize("terminal_lane", [0, 1])
-def test_failed_episode_records_the_declared_lane(tmp_path, config_pack_factory, monkeypatch, terminal_lane):
-    """On the failure path the recording is the declared lane's ending, the metrics row lane 0's (#107)."""
+def test_failed_episode_discards_the_declared_lane(tmp_path, config_pack_factory, monkeypatch, terminal_lane):
+    """When only the declared lane records, a failed peer still invalidates that recording."""
     runner = _make_runner(tmp_path, config_pack_factory, lanes=2, horizon=30, recorded_lane=1)
     real_step = VectorizedPopulation.step_population
     original = RuntimeError("surviving peer failed on the next tick")
@@ -383,12 +339,10 @@ def test_failed_episode_records_the_declared_lane(tmp_path, config_pack_factory,
     with pytest.raises(RuntimeError) as caught:
         runner.run()
     assert caught.value is original
-    status, metrics, rows = _read_outputs(runner, recorded_lane=1)
-    _, _, lane_zero_rows = _read_outputs(runner, recorded_lane=0)
-    assert status == "failed" and lane_zero_rows == []
-    assert metrics[0]["completion_reason"] == ("authored_terminal" if terminal_lane == 0 else "failure")
-    _assert_recorded(runner, rows, reason="authored_terminal" if terminal_lane == 1 else "failure", steps=9)
-    assert Path(rows[0]["file_path"]).parent.name == "lane-1"
+    _assert_quarantined(runner, lane=1)
+    assert not _read_outputs(runner, recorded_lane=0)[2]
+    assert len(runner.recorder.writer.receipts) == 9
+    assert all(receipt.ticket.lane == 1 for receipt in runner.recorder.writer.receipts)
 
 
 def test_run_finishes_and_records_an_ordinary_episode(tmp_path, config_pack_factory):
@@ -477,6 +431,9 @@ def test_healthy_budget_endings_survive_later_run_failure(tmp_path, config_pack_
 
     status, metrics, rows = _read_outputs(runner)
     assert status == ("interrupted" if error_type is KeyboardInterrupt else "failed")
+    if fault in ("before_population_commit", "after_population_commit"):
+        _assert_quarantined(runner, status)
+        return
     assert metrics[0]["completion_reason"] == "budget"
     _assert_recorded(runner, rows, reason="budget", steps=steps[0])
     runner._cleanup()
@@ -510,15 +467,7 @@ def test_run_preserves_only_the_acknowledged_healthy_flushes(tmp_path, config_pa
         (1, "failure", 1),
     ]
     assert runner.population.episode_completions[1].reason == "budget"
-    status, metrics, rows = _read_outputs(runner)
-    assert status == "failed"
-    assert metrics[0]["completion_reason"] == "budget"
-    _assert_recorded(runner, rows, reason="budget", steps=1)
-    payload = _assert_owned_across_sinks(runner, status=status)
-    assert [(lane["completion_reason"], lane["native_completion"]) for lane in payload["lanes"]] == [
-        ("budget", True),
-        ("failure", False),
-    ]
+    _assert_quarantined(runner)
 
 
 def test_run_publishes_owned_multi_lane_batch(tmp_path, config_pack_factory, monkeypatch):
@@ -549,20 +498,22 @@ def test_run_publishes_owned_multi_lane_batch(tmp_path, config_pack_factory, mon
             "agent_id": f"agent_{lane}",
             "world_id": event.world_id,
             "world_episode_seq": event.world_episode_seq,
-            "survival_time": event.outcome.survival_time,
-            "measures": {"episode_length": event.progress_value},
+            "live_transitions": event.outcome.survival_time,
             "native_completion": True,
             "completion_reason": event.outcome.reason,
             "terminal_id": event.outcome.terminal,
-            "terminal_outcome": event.outcome.terminal_outcome,
+            "events": json.loads(json.dumps(runner.env.events_for_lane(lane, steps=event.outcome.survival_time))),
+            "measures": {"episode_length": event.progress_value},
             "total_reward": event.reward_total,
             "extrinsic_reward": event.reward_extrinsic,
             "intrinsic_reward": event.reward_intrinsic,
             "shaping_reward": event.reward_shaping,
+            "adjustment_reward": event.reward_adjustment,
             "composition_reward": event.reward_composition,
             "runtime_intrinsic_scale": runner.compiled.exploration_policy_for_level(runner.level_name).initial_intrinsic_weight,
         }
         assert row["world_id"] == f"w{lane}"
+        _assert_native_rewards(row, event)
     assert payload["loaded_model_run_id"] is None
     assert payload["loaded_checkpoint_sequence"] is None
     assert payload["loaded_model_age_optimizer_updates"] is None
@@ -714,9 +665,8 @@ def test_run_preserves_native_rewards_when_batch_commit_refuses(tmp_path, config
         runner.run()
     assert caught.value is original
     assert caught.value.__cause__ is None
-    payload = _assert_owned_across_sinks(runner, status="failed")
-    assert payload["clocks"]["completed_batch_episodes"] == 0
+    _assert_quarantined(runner)
     for event in runner.boundary_work["events"]:
-        row = payload["lanes"][event.outcome.agent_idx]
-        assert row["native_completion"] is True
-        _assert_native_rewards(row, event)
+        ending = runner.episode_termination[event.outcome.agent_idx]
+        assert ending.reason == event.outcome.reason
+        assert event.reward_total == runner.population.episode_reward_prefix(lane=ending.agent_idx, steps=ending.survival_time)[0]

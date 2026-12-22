@@ -5,15 +5,12 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import sys
 from pathlib import Path
 
 import msgpack  # type: ignore[import]
 import numpy
-import pydantic
 import pydantic_core
 import pyparsing
-import torch
 import yaml
 
 from townlet.config.arena_config import BoxZone, GridArena
@@ -65,27 +62,27 @@ from .compilers.actions import ActionCompiler
 from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
+from .compilers.functions import pack_programs
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
+from .compilers.movement import compile_movement, refuse_aspatial_movement, validate_movement
 from .compilers.observation import ObservationCompiler, declared_traits
+from .compilers.practice import lower_candidate, lower_practice
 from .compilers.rewards import lower_rewards
 from .compilers.terminals import lower_terminals
 from .compilers.vfs import VFSCompiler, compile_item_spawn_conditions
-from .errors import CompilationError, CompilationErrorCollector, CompilationMessage
+from .errors import CompilationError, CompilationErrorCollector, CompilationMessage, refused_writes
 from .loaders.preflight import validate_config_dir
 from .pipeline import CompiledLevelBundle, SharedCompilerArtifacts
 from .source_map import SourceMap, locate, variable_location_key
 from .stages import CompilationStage
-from .validation.limits import (
-    MAX_CACHE_FILE_SIZE,
-    validate_pack_limits,
-)
+from .validation.limits import validate_pack_limits
 from .validation.references import build_symbol_table, resolve_references
 from .validation.semantics import grid_zone_error, validate_level_actions, validate_pack_semantics
 
 logger = logging.getLogger(__name__)
 
-COMPILER_VERSION = "0.1.0"
+COMPILER_VERSION = "0.3.1"
 
 
 def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
@@ -152,6 +149,10 @@ class UniverseCompiler:
 
     def compile(self, experiment_dir: Path, *, use_cache: bool = True, write_cache: bool = True) -> CompiledUniverse:
         """Compile every level of a pack, optionally reading but never writing when write_cache is false."""
+        return self._compile_declarations(self._preflight(experiment_dir), use_cache=use_cache, write_cache=write_cache)
+
+    def _preflight(self, experiment_dir: Path) -> DeclarationStore:
+        """Capture the declarations used for level selection, provenance and lowering."""
         self.source_map = None
         self._log_stage(CompilationStage.PREFLIGHT)
         experiment_dir = Path(experiment_dir).resolve()
@@ -163,6 +164,10 @@ class UniverseCompiler:
         # and the declaration comparison both use this same snapshot.
         declarations = DeclarationStore.discover(experiment_dir)
         self.source_map = declarations.source_map
+        return declarations
+
+    def _compile_declarations(self, declarations: DeclarationStore, *, use_cache: bool, write_cache: bool) -> CompiledUniverse:
+        experiment_dir = declarations.experiment_dir
 
         # Optional cache fast-path. The artifact is content-addressed: its file name is
         # derived from the provenance of everything it depends on, one file per pack.
@@ -194,6 +199,7 @@ class UniverseCompiler:
         for name, level in raw.levels.items():
             location = locate(source_map, f"levels/{name}/arena", f"{experiment_dir}/levels/{name}/arena.yaml:1")
             validate_level_actions(level, substrates[name], raw, location, arena_errors)
+        refuse_aspatial_movement(raw, arena_errors)
         arena_errors.check_and_raise()
 
         self._log_stage(CompilationStage.SYMBOLS)
@@ -204,11 +210,12 @@ class UniverseCompiler:
         checked = resolve_expressions(raw, source_map)
         self._resolve_presentation(raw, source_map)
 
-        from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
         from townlet.universe.validation.static_access import validate_static_write_targets
 
         validate_static_write_targets(raw, source_map, checked.target_types())
-        validate_spawn_cycles(raw.effects, source_map)
+        movement_errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
+        validate_movement(raw, substrates, movement_errors)
+        movement_errors.check_and_raise()
 
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
 
@@ -235,29 +242,9 @@ class UniverseCompiler:
                 exc,
             ) from exc
 
-        self._log_stage(CompilationStage.LEVELS)
-        try:
-            level_bundle = self._stage_7_compile_levels(
-                raw,
-                experiment_dir,
-                substrates=substrates,
-                compiled_vfs_profiles=shared_artifacts.compiled_vfs_profiles,
-                effect_metadata=shared_artifacts.effect_metadata,
-                config_hash=config_hash,
-                config_mtime=declarations.config_mtime,
-                provenance_id=provenance_id,
-                temporal_supported=temporal_supported,
-                checked=checked,
-            )
-        except (CircularDependencyError, TypeCheckError) as exc:
-            raise self._vfs_domain_compilation_error(
-                CompilationStage.LEVELS.label,
-                ErrorCode.VFS_LEVEL_COMPILE,
-                experiment_dir / "levels",
-                exc,
-            ) from exc
-
         shared_profiles = shared_artifacts.compiled_vfs_profiles
+        shared_sources = expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile))
+        pack_programs(raw.function_library, shared_sources)
         effect_expressions = {key: expr for key, expr in checked.sites.items() if key.startswith("effects:")}
         effect_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith("effects:")}
         try:
@@ -267,7 +254,7 @@ class UniverseCompiler:
                     collections=raw.groups.collections,
                     variables=pack_registry_variables(raw),
                     compiled_vfs_profiles=shared_profiles,
-                    expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
+                    expressions=shared_sources,
                     time_enabled=temporal_supported,
                 ),
                 effect_expressions,
@@ -284,10 +271,36 @@ class UniverseCompiler:
                     )
                 ],
             ) from exc.__cause__
+        self._log_stage(CompilationStage.LEVELS)
+        try:
+            level_bundle = self._stage_7_compile_levels(
+                raw,
+                experiment_dir,
+                substrates=substrates,
+                compiled_vfs_profiles=shared_profiles,
+                effect_metadata=compiled_effect_catalog,
+                config_hash=config_hash,
+                config_mtime=declarations.config_mtime,
+                provenance_id=provenance_id,
+                temporal_supported=temporal_supported,
+                checked=checked,
+            )
+        except (CircularDependencyError, TypeCheckError) as exc:
+            raise self._vfs_domain_compilation_error(
+                CompilationStage.LEVELS.label,
+                ErrorCode.VFS_LEVEL_COMPILE,
+                experiment_dir / "levels",
+                exc,
+            ) from exc
+
         self._log_stage(CompilationStage.EMIT)
         if use_cache:
             current = DeclarationStore.discover(experiment_dir)
-            if current.document_text != declarations.document_text or current.config_mtime != declarations.config_mtime:
+            if (
+                current.document_text != declarations.document_text
+                or current.level_names != declarations.level_names
+                or current.config_mtime != declarations.config_mtime
+            ):
                 raise CompilationError(
                     CompilationStage.EMIT.label,
                     [
@@ -311,7 +324,7 @@ class UniverseCompiler:
             effect_commands,
             level_bundle.vfs_evaluation_marks,
             shared_artifacts.vfs_history_spec,
-            pack_hashes(raw.family_values, HashContext(checked.sites, checked.pack_operands, None, None)),
+            pack_hashes(raw.family_values, HashContext(checked.sites, checked.pack_operands, None, None, {})),
         )
         return compiled
 
@@ -539,6 +552,7 @@ class UniverseCompiler:
             vfs_variables,
             # The level's effective brain determines whether the token identity check applies.
             brain,
+            arena=level.arena,
             traits=declared_traits(raw.variables, raw.effects, level.affordances, raw.groups),
             enabled_affordances=level.settings.enabled_affordances,
             partial_vision=level.settings.active_vision == "partial",
@@ -553,6 +567,8 @@ class UniverseCompiler:
         observation_schema_hash = compute_observation_schema_hash(token_spec)
         assert compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None
         variable_schema_hash = compute_variable_schema_hash(vfs_variables, compiled_vfs_profiles.item_profiles)
+        sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
+        movement = compile_movement(raw, level, tuple(action.name for action in runtime_action_space.actions), sources)
         try:
             transition_schedule = lower_transition_schedule(
                 runtime_action_space=runtime_action_space,
@@ -561,25 +577,10 @@ class UniverseCompiler:
                 vfs_variables=vfs_variables,
                 expression_profiles=(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile),
                 checked=checked.levels[level_name],
+                movement=movement,
             )
         except VTCWriteRefusalError as exc:
-            codes = {
-                "type": ErrorCode.VTC_WRITE_TYPE,
-                "depth": ErrorCode.EXPRESSION_DEPTH,
-                "phase": ErrorCode.UAC_STATIC_WRITE,
-                "scope": ErrorCode.UAC_STATIC_WRITE,
-            }
-            raise CompilationError(
-                CompilationStage.LEVELS.label,
-                [
-                    CompilationMessage(
-                        code=codes[refusal.kind],
-                        message=refusal.message,
-                        location=refusal.origin.location if refusal.origin is not None else locate(raw.source_map, refusal.origin_key),
-                    )
-                    for refusal in exc.refusals
-                ],
-            ) from exc
+            raise refused_writes(exc, raw.source_map) from exc
         order_refusals = write_order_refusals(transition_schedule, rule_sources=effective_rule_sources(level.rules))
         if order_refusals:
             raise CompilationError(
@@ -602,13 +603,20 @@ class UniverseCompiler:
             variable_schema_hash, observation_schema_hash, action_schema_hash, transition_graph_hash, expression_schema_hash
         )
 
+        level_expressions = dict(checked.levels[level_name])
+        terminal_program = lower_terminals(level, level_expressions)
+        reward_program = lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map)
         hashes = level_hashes(
             level_values,
-            HashContext(checked.sites, checked.levels[level_name], level_name, transition_schedule.transition_rule_program),
+            HashContext(
+                checked.sites,
+                checked.levels[level_name],
+                level_name,
+                transition_schedule,
+                reward_program.written_as,
+            ),
         )
-        level_expressions = dict(checked.levels[level_name])
         level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(level_name))}
-        sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
         interactions = self._effects_compiler.lower_interactions(
             level_name,
             level.affordances.affordances,
@@ -624,8 +632,8 @@ class UniverseCompiler:
             source_map=raw.source_map,
             checked=level_expressions,
             commands=level_commands,
+            catalog=effect_metadata,
         )
-        terminal_program = lower_terminals(level, level_expressions)
         spawn_program = (
             None
             if level.items_appearance is None
@@ -644,10 +652,13 @@ class UniverseCompiler:
             level_expressions=level_expressions,
             level_commands=level_commands,
             interactions=interactions,
+            execution_limits=checked.execution_limits,
             spawn_program=spawn_program,
             terminal_program=terminal_program,
             legality_program=legality,
-            reward_program=lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map),
+            reward_program=reward_program,
+            practice_program=lower_practice(level, level_expressions, raw.variables),
+            candidate_program=lower_candidate(level, level_expressions),
             family_hashes=hashes,
             replacements=replacements,
             level_name=level_name,
@@ -689,16 +700,17 @@ class UniverseCompiler:
         """Stage 8 – emit the compiled artifact and persist cache."""
         compiled = CompiledUniverse(
             metadata=universe_metadata,
-            family_values=raw.family_values,
-            family_hashes=hashes,
-            compiled_vfs_profiles=compiled_vfs_profiles,
-            compiled_effect_catalog=compiled_effect_catalog,
-            effect_expressions=effect_expressions,
-            effect_commands=effect_commands,
-            vfs_history_spec=vfs_history_spec or None,
-            vfs_evaluation_marks=vfs_evaluation_marks,
+            source_map=raw.source_map,
+            _family_values=raw.family_values,
+            _family_hashes=hashes,
+            _compiled_vfs_profiles=compiled_vfs_profiles,
+            _compiled_effect_catalog=compiled_effect_catalog,
+            _effect_expressions=effect_expressions,
+            _effect_commands=effect_commands,
+            _vfs_history_spec=vfs_history_spec or None,
+            _vfs_evaluation_marks=vfs_evaluation_marks,
             experiment_dir=experiment_dir,
-            all_levels=all_levels,
+            _all_levels=all_levels,
         )
         if write_cache:
             # A failed cache write fails the compile. The user asked for an artifact;
@@ -739,15 +751,16 @@ class UniverseCompiler:
         that touches no source does not), and the interpreter/dependency versions.
         """
         config_hash = declarations.config_hash()
+        versions = self._metadata_compiler.provenance_versions()
         provenance = identity(
             {
                 "config_hash": config_hash,
                 "experiment_dir": str(declarations.experiment_dir.resolve()),
-                "compiler_version": COMPILER_VERSION,
+                "compiler_version": versions["compiler_version"],
                 "source_digest": self._compute_package_source_digest(),
-                "python": sys.version.split()[0],
-                "torch": torch.__version__,
-                "pydantic": pydantic.__version__,
+                "python": versions["python_version"],
+                "torch": versions["torch_version"],
+                "pydantic": versions["pydantic_version"],
                 "pydantic_core": pydantic_core.__version__,
                 "pyyaml": yaml.__version__,
                 "pyparsing": pyparsing.__version__,
@@ -787,6 +800,9 @@ class UniverseCompiler:
         elif meta.provenance_id != provenance_id:
             # provenance_id folds in config_hash, so it is only informative when the content matches.
             reasons.append("compiler provenance changed (pack path, townlet source, compiler, Python or dependency version)")
+        for field, expected in self._metadata_compiler.provenance_versions().items():
+            if getattr(meta, field) != expected:
+                reasons.append(f"metadata.{field} differs from current compiler provenance ({expected})")
         if meta.config_mtime < declarations.config_mtime:
             reasons.append("a pack file was modified after compile")
         if not reasons:
@@ -801,7 +817,7 @@ class UniverseCompiler:
         """Compare the declarations themselves, including fields outside the runtime hashes."""
 
         def check_origins(expressions: dict[str, Expr]) -> None:
-            # A standalone artifact can verify the expression proof, but only the pack has the source marks.
+            # Only a matching current pack can verify recorded locations.
             for site, expr in expressions.items():
                 stored = expr.origin
                 expected = expression_origin(declarations.source_map, declarations.experiment_dir, site)
@@ -838,6 +854,11 @@ class UniverseCompiler:
                 field_name=f"all_levels.{name}",
             )
             check_origins(cached.level_expressions)
+        if (
+            compiled.source_map.origins != declarations.source_map.origins
+            or compiled.source_map.fragment_order != declarations.source_map.fragment_order
+        ):
+            raise ValueError("Compiled source_map disagrees with the pack's declaration or ordering origins")
 
     def _cache_directory_for(self, config_dir: Path) -> Path:
         """Return the cache directory path for a config pack."""
@@ -852,14 +873,6 @@ class UniverseCompiler:
         """
 
         try:
-            cache_size = cache_path.stat().st_size
-            if cache_size > MAX_CACHE_FILE_SIZE:
-                logger.warning(
-                    "Cache file exceeds size limit (%d bytes > %d bytes)",
-                    cache_size,
-                    MAX_CACHE_FILE_SIZE,
-                )
-                return None
             return CompiledUniverse.load_from_cache(cache_path)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("Failed to load cached universe from %s: %s", cache_path, exc)

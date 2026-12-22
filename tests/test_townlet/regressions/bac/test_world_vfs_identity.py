@@ -221,7 +221,7 @@ class LocalProducerOwners:
         self.activation, self.participation = None, None
         self.rewards = {
             name: torch.zeros(self.env.num_agents, device=self.env.device, dtype=torch.float64)
-            for name in ("total", "extrinsic", "intrinsic", "shaping")
+            for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment")
         }
         self.intent = self.parent.issue(
             kind="initial_participation_intent",
@@ -346,6 +346,7 @@ class LocalProducerOwners:
                     observation[active],
                     dones[active],
                     info["successor_action_masks"][active],
+                    collected_stage=0,
                 )
             handoff = info["intrinsic_transition"]
             receipts = self.runtime.admit_and_service(context=handoff.context, stamp=handoff.stamp, accepted=handoff.accepted)
@@ -358,7 +359,7 @@ class LocalProducerOwners:
             self.current_masks, self.completed = info["successor_action_masks"].detach().clone(), dones.detach().clone()
             self.counts = counts
             self.rewards["total"] += reward
-            for name in ("extrinsic", "intrinsic", "shaping"):
+            for name in ("extrinsic", "intrinsic", "shaping", "adjustment"):
                 self.rewards[name] += components[name]
             self.registry[id(handle)]["stage"], self.pending = "completed", None
             info["component_selection_epsilons"] = self.current_epsilons
@@ -395,7 +396,7 @@ def bootstrap(owners):
 
 def accept(owners, release, *, retired_world_ids):
     env = owners.env
-    reservation = env.prepare_episode(batch_episode=release.next_batch_episode, release=release)
+    reservation = env.prepare_episode(batch_episode=release.next_batch_episode, release=release, practice_stage=0)
     result = env.reset(reservation=reservation)
     try:
         owners.adopt(reservation, result, retired_world_ids=retired_world_ids)
@@ -637,8 +638,8 @@ def test_reset_projects_reservation_before_evaluation_and_retry_never_resamples(
     env = owners.env
     release = bootstrap(owners)
     before, rng = env.vfs_random_state(), torch.get_rng_state().clone()
-    reservation = env.prepare_episode(batch_episode=0, release=release)
-    assert env.prepare_episode(batch_episode=0, release=release).world_episode_seqs == (1, 1)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
+    assert env.prepare_episode(batch_episode=0, release=release, practice_stage=0).world_episode_seqs == (1, 1)
     assert env.vfs_random_state() == before
     assert torch.equal(torch.get_rng_state(), rng)
     observed = []
@@ -676,7 +677,7 @@ def test_late_reset_failure_quarantines_candidate_without_accepting(compiled, mo
     owners = bound(compiled, ("a", "b"), ("a", "b"))
     env = owners.env
     release = bootstrap(owners)
-    reservation = env.prepare_episode(batch_episode=0, release=release)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
     real_evaluate = env._evaluate_vfs_profiles
     observed = []
 
@@ -794,7 +795,6 @@ def completed_snapshot(owners, accepted):
             outcome=EpisodeCompletion(
                 agent_idx=row,
                 terminal=None,
-                terminal_outcome=None,
                 reason="cap",
                 survival_time=int(owners.counts[row]),
                 final_observation=owners.current_obs[row].detach().cpu().clone(),
@@ -806,8 +806,9 @@ def completed_snapshot(owners, accepted):
             reward_extrinsic=float(owners.rewards["extrinsic"][row]),
             reward_intrinsic=float(owners.rewards["intrinsic"][row]),
             reward_shaping=float(owners.rewards["shaping"][row]),
+            reward_adjustment=float(owners.rewards["adjustment"][row]),
             reward_composition=derive_composition(
-                *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
+                *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment"))
             ),
             policy_entropy=0.0,
             progress_measure="episode_length",
@@ -1072,7 +1073,8 @@ def test_component_vfs_mixed_then_all_active_two_real_boundaries(compiled):
         assert state["vfs_random_context"]["world_episode_seqs"] == [batch + 1, batch + 1]
         assert len(state["accepted_bindings"]) == 1
         release = owners.release
-    assert owners.env.prepare_episode(batch_episode=release.next_batch_episode, release=release).world_episode_seqs == (3, 3)
+    upcoming = owners.env.prepare_episode(batch_episode=release.next_batch_episode, release=release, practice_stage=0)
+    assert upcoming.world_episode_seqs == (3, 3)
 
 
 @pytest.mark.parametrize(

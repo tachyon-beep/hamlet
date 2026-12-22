@@ -3,20 +3,15 @@
   <section class="replay-panel" aria-labelledby="replay-heading">
     <h3 id="replay-heading">{{ replay ? 'Replay' : 'Recordings' }}</h3>
 
-    <p v-if="error" class="replay-error" role="alert">
-      <span>{{ error.message }}</span>
-      <button class="link-button" @click="emit('dismiss-error')" aria-label="Dismiss error">dismiss</button>
-    </p>
-
     <!-- Replaying -->
     <template v-if="replay">
       <p class="replay-identity" data-replay-identity>
-        <span v-if="replay.lane !== null">lane {{ replay.lane }} · </span>episode {{ replay.episodeId ?? '…' }}
+        <span v-if="replay.lane !== null">lane {{ replay.lane }} · </span>batch {{ replay.episodeId ?? '…' }}
         <span v-if="replay.runId" class="run-id" :title="replay.runId">{{ replay.runId }}</span>
       </p>
       <p class="replay-progress" data-replay-progress>
-        step {{ replay.currentStep ?? '…' }} / {{ lastStep }}
-        <span v-if="replay.finished"> · finished</span>
+        Decision tick {{ replay.tick ?? '…' }} · frame {{ frame }} / {{ replay.totalSteps ?? '…' }}
+        <span v-if="replay.finished">· finished</span>
       </p>
       <div class="replay-buttons" role="group" aria-label="Replay controls">
         <button v-if="!playing" data-action="play" :disabled="replay.finished" @click="emit('play')">Play</button>
@@ -30,19 +25,21 @@
     <!-- Live: the recordings list -->
     <template v-else>
       <button data-action="list" @click="emit('list')">{{ listed ? 'Refresh list' : 'List recordings' }}</button>
-      <p v-if="listed && recordings.length === 0" class="empty">This run has no recordings.</p>
+      <p v-if="listed && recordings.length === 0" class="empty">The server lists no recordings for this view.</p>
       <div v-if="recordings.length > 0" class="recordings-scroll">
       <table class="recordings">
         <thead>
-          <tr><th>Lane</th><th>Episode</th><th>Steps</th><th>Reward</th><th>Reason</th><th></th></tr>
+          <tr><th>World</th><th>Lane</th><th>Batch</th><th>Steps</th><th>Reward</th><th>Ending</th><th>Recorded for</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="row in recordings" :key="`${row.run_id}/${row.lane}/${row.episode_id}`" data-recording>
+            <td>{{ row.world_id }}</td>
             <td>{{ row.lane }}</td>
             <td>{{ row.episode_id }}</td>
-            <td>{{ row.survival_steps }}</td>
+            <td>{{ row.live_transitions }}</td>
             <td>{{ row.total_reward.toFixed(2) }}</td>
-            <td>{{ row.recording_reason }}</td>
+            <td>{{ row.terminal_id ?? row.completion_reason }}</td>
+            <td>{{ row.recording_reason ?? '—' }}</td>
             <td><button data-action="load" @click="emit('load', row)">Load</button></td>
           </tr>
         </tbody>
@@ -61,13 +58,12 @@ const props = defineProps({
   listed: { type: Boolean, required: true },
   replay: { type: Object, default: null },
   playing: { type: Boolean, required: true },
-  error: { type: Object, default: null },
 })
 
-const emit = defineEmits(['list', 'load', 'play', 'pause', 'step', 'restart', 'leave', 'dismiss-error'])
+const emit = defineEmits(['list', 'load', 'play', 'pause', 'step', 'restart', 'leave'])
 
-// Steps are shown zero-based, as the server counts them.
-const lastStep = computed(() => (props.replay?.totalSteps == null ? '…' : props.replay.totalSteps - 1))
+// Ticks start at zero. The frame count includes the selected frame.
+const frame = computed(() => (props.replay?.currentStep == null ? '…' : props.replay.currentStep + 1))
 </script>
 
 <style scoped>
@@ -118,20 +114,6 @@ const lastStep = computed(() => (props.replay?.totalSteps == null ? '…' : prop
 
 .leave-button {
   margin-left: auto;
-}
-
-.replay-error {
-  color: var(--color-error);
-  display: flex;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-}
-
-.link-button {
-  background: none !important;
-  border: none !important;
-  color: var(--color-text-secondary) !important;
-  text-decoration: underline;
 }
 
 .run-id {

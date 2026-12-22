@@ -107,7 +107,7 @@ def _populate_prioritized(buffer, *, obs_dim: int, action_dim: int, marker: int,
     masks = torch.zeros((3, action_dim), dtype=torch.bool)
     masks[0, 1], masks[1, 0] = True, True
     buffer.store_captured_episode(
-        _transport_rows(obs_dim, marker), next_action_masks=masks, legality_recorded=torch.ones(3, dtype=torch.bool)
+        _transport_rows(obs_dim, marker), next_action_masks=masks, legality_recorded=torch.ones(3, dtype=torch.bool), collected_stage=0
     )
     batch = buffer.sample_batch(_request(), lineage=None)
     errors = torch.arange(1, 10, dtype=torch.float64).reshape(3, 3)

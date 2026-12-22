@@ -58,6 +58,10 @@ class AspatialSubstrate(SpatialSubstrate):
         """No movement possible in aspatial universe (return unchanged)."""
         return positions
 
+    def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """No axis to move along (return both unchanged)."""
+        return positions, moves
+
     def compute_distance(
         self,
         pos1: torch.Tensor,

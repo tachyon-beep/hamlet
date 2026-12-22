@@ -13,14 +13,15 @@ from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
+from townlet.universe.validation.practice import practice_setting_sites
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.references import ENTITY_SELF, ENTITY_TARGET, ReferenceKind, parse_reference, split_collection_path
 
 EntityKind = Literal["agent", "item"]
 
 _SCOPE_KIND: dict[EffectScope, EntityKind] = {EffectScope.AGENT: "agent", EffectScope.ITEM: "item"}
-"""The entity an effect of this scope attaches to. A global or affordance effect lives in the
-spawning world, whichever bound entity its target names."""
+"""Scopes supplying an entity binding inside an effect's hooks. Neither global nor
+affordance hooks bind self or target to an agent or item."""
 
 _REFERENCE_KIND: dict[str, EntityKind] = {"agent_ref": "agent", "item_ref": "item"}
 
@@ -128,9 +129,22 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
                 location=locate(source_map, origin),
             )
 
+    pack_settings = practice_setting_sites(raw, None)
+    level_settings = {name: practice_setting_sites(raw, name) for name in raw.levels}
+
     def check_authored(variable: VariableDeclaration | None, origin: str) -> None:
-        """An authored write (action, transition rule, command pipeline): authorized, and not expression-owned."""
+        """An authored write (action, transition rule, command pipeline): authorized, and owned by no expression or practice plan."""
         check(variable, origin)
+        settings = pack_settings
+        if origin.startswith("levels/"):
+            settings = level_settings[origin.split("/", 2)[1]]
+        if variable is not None and variable.item_profile is None and variable.id in settings:
+            errors.add(
+                f"{origin} writes '{variable.id}', which the practice plan sets at {locate(source_map, settings[variable.id])}. "
+                "A stage holds its settings for the whole episode, so nothing in the world may write one. Write another variable.",
+                code=ErrorCode.PRACTICE_SETTING_WRITE,
+                location=locate(source_map, origin),
+            )
         if variable is not None and variable.expression is not None:
             declared_at = locate(source_map, variable_location_key(variable.item_profile, variable.id))
             errors.add(
@@ -155,11 +169,22 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
     def refuse(origin: str, field: str, code: ErrorCode, message: str) -> None:
         errors.add(f"{origin}: {message}", code=code, location=locate(source_map, f"{origin}.{field}"))
 
-    def check_spawn_target(node: CommandConfig, origin: str, bindings: EntityBindings) -> None:
-        effect_id, target = node.spawn_effect, node.target
-        if effect_id is None or target is None or effect_id not in effect_scopes:
+    def check_effect_target(node: CommandConfig, origin: str, bindings: EntityBindings, operation: str, effect_id: str) -> None:
+        target = node.target
+        if target is None or effect_id not in effect_scopes:
             return
         scope = effect_scopes[effect_id]
+        if scope is EffectScope.AFFORDANCE:
+            # A lane or pooled item row is never a world-local offer index.
+            if target in (ENTITY_SELF, ENTITY_TARGET) or target_types.get(f"{origin}.target") in _REFERENCE_KIND:
+                refuse(
+                    origin,
+                    "target",
+                    ErrorCode.EFFECT_SPAWN_TARGET,
+                    f"{operation} {effect_id!r} is affordance-scoped. Target {target!r} cannot identify an affordance. "
+                    "Use an int expression selecting a zero-based row in this level's affordance declaration order.",
+                )
+            return
         wanted = _SCOPE_KIND.get(scope)
         if target in (ENTITY_SELF, ENTITY_TARGET):
             bound = bindings.kind(target)
@@ -178,7 +203,11 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
             attaches, spelling, needed = "lives in the spawning world", bindings.bound_name(), "an entity"
         else:
             attaches, spelling, needed = f"attaches to an {wanted}", bindings.spelling_for(wanted), f"an {wanted}"
-        if spelling is None:
+        if operation == "interrupt_effect":
+            remedy = f"Select {needed} for this interruption."
+            if spelling is not None:
+                remedy = f'Write target: "{spelling}" to interrupt it on {bindings.describe(spelling)}.'
+        elif spelling is None:
             remedy = f"Nothing in {bindings.pipeline} names {needed} to spawn it on."
         else:
             remedy = f'Write target: "{spelling}" to spawn it on {bindings.describe(spelling)}.'
@@ -186,7 +215,7 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
             origin,
             "target",
             ErrorCode.EFFECT_SPAWN_TARGET,
-            f"spawn_effect {effect_id!r} is {scope.value}-scoped and {attaches}, but {described}. {remedy}",
+            f"{operation} {effect_id!r} is {scope.value}-scoped and {attaches}, but {described}. {remedy}",
         )
 
     def check_spawn_position(node: CommandConfig, origin: str, bindings: EntityBindings) -> None:
@@ -211,22 +240,26 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
     def commands(nodes: Iterable[CommandConfig], origin: str, item_profile: str | None, bindings: EntityBindings) -> None:
         for index, node in enumerate(nodes):
             command_origin = f"{origin}[{index}]"
-            if node.spawn_effect is not None:
-                if node.spawn_effect not in effect_scopes:
+            if node.spawn_effect is not None or node.interrupt_effect is not None:
+                operation, effect_id = "spawn_effect", node.spawn_effect
+                if node.interrupt_effect is not None:
+                    operation, effect_id = "interrupt_effect", node.interrupt_effect
+                assert effect_id is not None
+                if effect_id not in effect_scopes:
                     errors.add(
-                        f"{command_origin}: spawn_effect references unknown id {node.spawn_effect!r}. "
+                        f"{command_origin}: {operation} references unknown id {effect_id!r}. "
                         f"Declared effect ids: {sorted(effect_scopes)}.",
                         code=ErrorCode.EFFECT_SPAWN_UNKNOWN,
-                        location=locate(source_map, f"{command_origin}.spawn_effect"),
+                        location=locate(source_map, f"{command_origin}.{operation}"),
                     )
-                elif (scope := effect_scopes[node.spawn_effect].value) in zero_capacity:
+                elif node.spawn_effect is not None and (scope := effect_scopes[node.spawn_effect].value) in zero_capacity:
                     errors.add(
                         f"max_active_effects.{scope} is zero, so spawn_effect {node.spawn_effect!r} at "
                         f"{locate(source_map, f'{command_origin}.spawn_effect')} can never succeed.",
                         code=ErrorCode.EFFECT_SPAWN_CAPACITY,
                         location=locate(source_map, f"effects:max_active_effects.{scope}"),
                     )
-                check_spawn_target(node, command_origin, bindings)
+                check_effect_target(node, command_origin, bindings, operation, effect_id)
             if node.attach is not None and node.to is not None:
                 anchor = bindings.kind(node.to)
                 if anchor is None:

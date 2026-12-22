@@ -1,5 +1,10 @@
 effects:
   version: "1.0"
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   traits: {}
   max_active_effects: {global: 0, agent: 2, item: 0, affordance: 0}
   effect_definitions:
@@ -8,6 +13,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: energy
@@ -19,6 +25,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: energy

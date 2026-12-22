@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from hashlib import sha256
@@ -10,6 +10,9 @@ from json import dumps
 from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel
+
+from townlet.world.expression.ast_nodes import ASTNode
+from townlet.world.expression.sharing import shared_form
 
 if TYPE_CHECKING:
     from townlet.world.expression.checked import Expr
@@ -33,7 +36,7 @@ def identity(value: object) -> str:
     return sha256(_json(_freeze(value, "", {}, set())).encode("ascii")).hexdigest()
 
 
-def resolve_value(value: object, *, site: str, operands: Mapping[str, Expr]) -> ResolvedValue:
+def resolve_value(value: object, *, site: str, operands: Mapping[str, Expr | str]) -> ResolvedValue:
     """Replace authored operands at their resolver sites before taking the snapshot.
 
     Site names locate operands during lowering and do not enter the resulting value.
@@ -42,7 +45,7 @@ def resolve_value(value: object, *, site: str, operands: Mapping[str, Expr]) -> 
     return resolve_values({site: value}, operands=operands)[site]
 
 
-def resolve_values(values: Mapping[str, object], *, operands: Mapping[str, Expr]) -> dict[str, ResolvedValue]:
+def resolve_values(values: Mapping[str, object], *, operands: Mapping[str, Expr | str]) -> dict[str, ResolvedValue]:
     """Resolve declarations by site, keeping each snapshot separate.
 
     The field walk assigns each operand to its declaration. Both member names
@@ -62,7 +65,7 @@ def _member_site(site: str, member: object) -> str:
 
 
 def _freeze_field(
-    value: object, site: str, operands: Mapping[str, Expr], consumed: set[str], metadata: Mapping[str, object]
+    value: object, site: str, operands: Mapping[str, Expr | str], consumed: set[str], metadata: Mapping[str, object]
 ) -> FrozenValue:
     named_members = cast(str | None, metadata.get("identity_named_members"))
     unordered = metadata.get("identity_unordered") is True
@@ -72,7 +75,7 @@ def _freeze_field(
     return _freeze(value, site, operands, consumed)
 
 
-def _freeze(value: object, site: str, operands: Mapping[str, Expr], consumed: set[str]) -> FrozenValue:
+def _freeze(value: object, site: str, operands: Mapping[str, Expr | str], consumed: set[str]) -> FrozenValue:
     if site in operands:
         consumed.add(site)
         return _freeze(operands[site], "", {}, set())
@@ -105,6 +108,8 @@ def _freeze(value: object, site: str, operands: Mapping[str, Expr], consumed: se
         else:
             tag = type(value).__qualname__
         return ("model", tag, tuple(members))
+    if isinstance(value, ASTNode):
+        return _freeze_expression(value)
     if is_dataclass(value) and not isinstance(value, type):
         return (
             "record",
@@ -130,10 +135,41 @@ def _freeze(value: object, site: str, operands: Mapping[str, Expr], consumed: se
     raise TypeError(f"{type(value).__qualname__} is not a structural identity value at {site!r}")
 
 
+def _freeze_expression(root: ASTNode) -> FrozenValue:
+    """The tree as written out in full, or each calculation once where the tree cannot say it."""
+    form = shared_form(root)
+    if form is None:
+        written: dict[int, FrozenValue] = {}
+
+        def tree(node: ASTNode) -> FrozenValue:
+            if id(node) not in written:
+                written[id(node)] = _freeze_node(node, tree)
+            return written[id(node)]
+
+        return tree(root)
+    position = form.position
+    return ("shared", tuple(_freeze_node(node, lambda operand: ("entry", position[id(operand)])) for node in form.entries))
+
+
+def _freeze_node(node: ASTNode, operand: Callable[[ASTNode], FrozenValue]) -> FrozenValue:
+    def part(value: object) -> FrozenValue:
+        if isinstance(value, ASTNode):
+            return operand(value)
+        if isinstance(value, tuple):
+            return ("sequence", tuple(map(part, value)))
+        return _freeze(value, "", {}, set())
+
+    return (
+        "record",
+        type(node).__qualname__,
+        tuple((field.name, part(getattr(node, field.name))) for field in fields(node) if field.metadata.get("identity") is not False),
+    )
+
+
 def _freeze_sequence(
     value: Iterable[object],
     site: str,
-    operands: Mapping[str, Expr],
+    operands: Mapping[str, Expr | str],
     consumed: set[str],
     *,
     named_members: str | None,

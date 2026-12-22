@@ -35,17 +35,10 @@ def test_feedforward_config_valid():
     assert config.layer_norm is True
 
 
-def test_feedforward_config_rejects_empty_layers():
-    """FlatMLPConfig requires at least one hidden layer."""
-    with pytest.raises(ValidationError) as exc_info:
-        FlatMLPConfig(
-            type="flat_mlp",
-            hidden=[],
-            activation="relu",
-            dropout=0.0,
-            layer_norm=False,
-        )
-    assert "hidden" in str(exc_info.value)
+def test_feedforward_config_accepts_empty_layers():
+    """With no hidden layer the head reads the observation itself."""
+    config = FlatMLPConfig(type="flat_mlp", hidden=[], activation="relu", dropout=0.0, layer_norm=False)
+    assert config.hidden == []
 
 
 def test_feedforward_config_rejects_invalid_activation():
@@ -165,7 +158,7 @@ def test_loss_config_rejects_negative_huber_delta():
     assert "huber_delta" in str(exc_info.value)
 
 
-@pytest.mark.parametrize("slot", ["encoder", "memory", "head"])
+@pytest.mark.parametrize("slot", ["reward", "encoder", "memory", "head"])
 def test_brain_requires_each_slot(slot):
     declaration = flat_brain(hidden=[8], activation="relu", dropout=0.0, layer_norm=False).model_dump()
     del declaration[slot]
@@ -190,6 +183,7 @@ def test_load_brain_config_valid(tmp_path):
     brain_yaml = tmp_path / "brain.yaml"
     brain_yaml.write_text("""
 brain:
+  reward: reward
   description: "Test feedforward network"
 
   encoder:
@@ -231,6 +225,7 @@ def test_brain_refuses_parameters_declared_in_learner(tmp_path):
     import yaml
 
     base = {
+        "reward": "reward",
         "description": "one declared home",
         "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
         "memory": {"type": "none"},

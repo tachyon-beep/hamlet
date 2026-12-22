@@ -16,7 +16,7 @@ import yaml
 from scripts.evaluate_policy import _write_report
 from scripts.evaluate_policy import main as evaluate_main
 from tests.test_townlet.helpers.group_declarations import agent_members
-from townlet.demo.policy_evaluation import evaluate_policy
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, evaluate_policy
 from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
 
@@ -125,17 +125,21 @@ def test_reference_checkpoint_cli_baseline_produces_its_own_measures_and_action_
     go = json.loads(cli.stdout)
     stay = evaluate_policy(**run, overrides={}, baseline="wait")
     for report, action, ticks, score in [(go, "ADVANCE", 3, 1.0), (stay, "WAIT", 4, 0.0)]:
-        assert report["schema"] == "policy-evaluation-v9"
+        assert report["schema"] == EVALUATION_SCHEMA
+        assert report["randomness"]["selection_domain"] is None
+        assert report["randomness"]["dropout_domain"] is None
         assert report["policy"]["mode"] == "constant"
         assert report["policy"]["baseline"]["action"] == action
         assert report["policy"]["checkpoint"]["sha256"] == before
         assert report["epsilon"] is None
         assert report["summary"]["samples"] == 6
-        assert report["summary"]["success_rate"] == score
+        assert report["summary"]["mean_live_transitions"] == ticks
         for row in report["worlds"]:
             assert row["action_counts"] == {action: ticks}
-            assert row["survival_steps"] == ticks and row["measures"]["goal_rate"] == score
-        assert [entry["measures"]["goal_rate"] for entry in report["episode_measures"]] == [{"samples": 3, "value": score}] * 2
+            assert row["live_transitions"] == ticks and row["measures"]["goal_rate"] == score
+        assert [entry["measures"]["goal_rate"] for entry in report["episode_measures"]] == [
+            {"samples": 3, "excluded": 0, "value": score}
+        ] * 2
     assert go["policy"]["identity"] != stay["policy"]["identity"]
     assert go["evaluation_identity"] != stay["evaluation_identity"]
     assert before == hashlib.sha256(run["checkpoint"].read_bytes()).hexdigest()
@@ -150,7 +154,7 @@ def test_dynamic_masks_random_reproducibility_no_policy_or_rng_leakage(tmp_path)
     assert random_report["policy"]["mode"] == "uniform_legal"
     assert random_report == evaluate_policy(**run, overrides={}, baseline="random")
     rows = random_report["worlds"]
-    assert all(sum(row["action_counts"].values()) == row["survival_steps"] == 4 for row in rows)
+    assert all(sum(row["action_counts"].values()) == row["live_transitions"] == 4 for row in rows)
     assert all(row["action_counts"].get("ADVANCE", 0) <= 1 for row in rows)
     assert any("ADVANCE" in row["action_counts"] for row in rows)
     assert random.getstate() == before[0] and torch.equal(torch.get_rng_state(), before[1])

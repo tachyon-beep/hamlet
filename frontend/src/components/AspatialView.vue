@@ -1,8 +1,10 @@
 <template>
+  <!-- A world without positions has no map. Its offers and decisions are listed in their own panels. -->
   <div class="aspatial-container">
     <!-- Large meters display -->
     <div class="large-meters-panel">
       <h2>Agent Status</h2>
+      <p v-if="meters.agent_0 && !meterRows.length" data-unsupplied>No meter is supplied.</p>
       <div
         v-for="row in meterRows"
         :key="row.name"
@@ -26,55 +28,17 @@
         </div>
       </div>
     </div>
-
-    <!-- Available affordances -->
-    <div class="affordance-list-panel">
-      <h2>Available Interactions</h2>
-      <div class="affordance-grid">
-        <div
-          v-for="affordance in affordances"
-          :key="affordance.type"
-          class="affordance-card"
-        >
-          <div class="affordance-icon">{{ getAffordanceGlyph(affordance.type, affordance.icon) }}</div>
-          <div class="affordance-name">{{ affordance.type }}</div>
-          <div class="affordance-status">Ready</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Recent actions log -->
-    <div class="action-history-panel">
-      <h2>Recent Actions</h2>
-      <div class="action-list">
-        <div
-          v-for="action in recentActions"
-          :key="action.id"
-          class="action-item"
-        >
-          <span class="action-step">Step {{ action.step }}</span>
-          <span class="action-type">{{ action.actionName }}</span>
-          <span v-if="action.affordance" class="action-affordance">
-            {{ getAffordanceGlyph(action.affordance) }} {{ action.affordance }}
-          </span>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { affordanceGlyph, formatMeterValue, getMeterPercentage, isMeterCritical, meterLabel } from '../utils/formatting'
+import { computed } from 'vue'
+import { formatMeterValue, getMeterPercentage, isMeterCritical, meterLabel } from '../utils/formatting'
 
 const props = defineProps({
   meters: {
     type: Object,
     default: () => ({})
-  },
-  affordances: {
-    type: Array,
-    default: () => []
   },
   // Declared per-meter facts in compiled index order (from `connected.meters`).
   meterMetadata: {
@@ -85,60 +49,8 @@ const props = defineProps({
   presentation: {
     type: Object,
     default: null
-  },
-  currentStep: {
-    type: Number,
-    default: 0
-  },
-  lastAction: {
-    type: Number,
-    default: null
-  },
-  lastAffordance: {
-    type: String,
-    default: null
-  },
-  actionLabels: {
-    // Index -> label, sent by the server at connection; the action space is per pack.
-    type: Object,
-    required: true
-  },
-  actionNames: {
-    // Index -> canonical name, sent by the server at connection. A pack may relabel INTERACT;
-    // the canonical name does not change.
-    type: Object,
-    required: true
   }
 })
-
-// Track recent actions (last 10)
-const recentActions = ref([])
-let actionIdCounter = 0
-
-// Watch for new actions
-watch(() => props.lastAction, (newAction) => {
-  if (newAction !== null) {
-    const action = {
-      id: actionIdCounter++,
-      step: props.currentStep,
-      actionName: props.actionLabels[newAction] ?? 'Unknown',
-      affordance: props.actionNames[newAction] === 'INTERACT' ? props.lastAffordance : null
-    }
-
-    recentActions.value.unshift(action)  // Add to front
-
-    // Keep only last 10
-    if (recentActions.value.length > 10) {
-      recentActions.value.pop()
-    }
-  }
-})
-
-// Declared icon (payload, else presentation.yaml) or the name-derived abbreviation —
-// never a lookup table.
-function getAffordanceGlyph(type, iconFromPayload = null) {
-  return affordanceGlyph(type, props.presentation, iconFromPayload)
-}
 
 function presentationEntry(name) {
   const declared = props.presentation && props.presentation.meters
@@ -241,121 +153,4 @@ const meterRows = computed(() => {
   background: var(--color-error);
 }
 
-/* Affordance list panel */
-.affordance-list-panel {
-  background: var(--color-bg-secondary);
-  border-radius: var(--border-radius-md);
-  padding: var(--spacing-lg);
-}
-
-.affordance-list-panel h2 {
-  margin: 0 0 var(--spacing-md) 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-.affordance-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: var(--spacing-md);
-}
-
-.affordance-card {
-  background: var(--color-bg-tertiary);
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-md);
-  text-align: center;
-  transition: all var(--transition-base);
-}
-
-.affordance-card:hover {
-  background: var(--color-interactive-disabled);
-  transform: translateY(-2px);
-}
-
-.affordance-icon {
-  font-size: 32px;
-  margin-bottom: var(--spacing-sm);
-}
-
-.affordance-name {
-  font-weight: var(--font-weight-medium);
-  font-size: var(--font-size-sm);
-  margin-bottom: var(--spacing-xs);
-}
-
-.affordance-status {
-  font-size: var(--font-size-xs);
-  color: var(--color-success);
-  font-weight: var(--font-weight-medium);
-}
-
-/* Action history panel */
-.action-history-panel {
-  background: var(--color-bg-secondary);
-  border-radius: var(--border-radius-md);
-  padding: var(--spacing-lg);
-}
-
-.action-history-panel h2 {
-  margin: 0 0 var(--spacing-md) 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-.action-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.action-item {
-  display: flex;
-  gap: var(--spacing-md);
-  padding: var(--spacing-sm);
-  background: var(--color-bg-tertiary);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-}
-
-.action-step {
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-medium);
-  min-width: 60px;
-}
-
-.action-type {
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-semibold);
-  min-width: 80px;
-}
-
-.action-affordance {
-  color: var(--color-text-secondary);
-}
-
-/* Tablet+ layout */
-@media (min-width: 768px) {
-  .aspatial-container {
-    grid-template-columns: 2fr 1fr;
-    grid-template-rows: auto auto;
-  }
-
-  .large-meters-panel {
-    grid-column: 1 / 2;
-    grid-row: 1 / 3;
-  }
-
-  .affordance-list-panel {
-    grid-column: 2 / 3;
-    grid-row: 1 / 2;
-  }
-
-  .action-history-panel {
-    grid-column: 2 / 3;
-    grid-row: 2 / 3;
-  }
-}
 </style>

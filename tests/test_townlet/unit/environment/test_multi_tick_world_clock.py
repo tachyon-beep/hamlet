@@ -39,14 +39,14 @@ def _dump(path: Path, payload: Any) -> None:
 def _variable(variable_id: str) -> dict:
     return {
         "id": variable_id,
-        "type": "scalar",
+        "type": "int",
         "lifetime": "episode",
         "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
         "bounds": None,
-        "initial_value": 0.0,
+        "initial_value": 0,
     }
 
 
@@ -68,13 +68,13 @@ def _pack(root: Path, *, stage: str, commands: list[dict], medkit: dict | None =
             "id": "day_phase",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
-            "type": "scalar",
+            "type": "int",
             "lifetime": "episode",
             "semantic_type": "temporal",
             "exposed_to": ["agent"],
             "expression": "tick",
             "normalization": {"kind": "cyclical_sin_cos", "period": 24},
-            "initial_value": 0.0,
+            "initial_value": 0,
             "bounds": None,
         }
     )

@@ -142,7 +142,7 @@ class TestSnapshotAndMetrics:
         snapshot = parent.population.build_telemetry_snapshot(episode_index=5)
         assert snapshot["schema_version"] == TELEMETRY_SCHEMA_VERSION and snapshot["episode_index"] == 5
         assert len(snapshot["agents"]) == 2
-        assert all("agent_id" in agent and "survival_time" in agent for agent in snapshot["agents"])
+        assert all("agent_id" in agent and "live_transitions" in agent for agent in snapshot["agents"])
 
     def test_curriculum_records_each_completed_lanes_survival(self, tmp_path):
         parent = _parent(tmp_path)

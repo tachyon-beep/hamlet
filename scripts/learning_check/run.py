@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.learning_check import evidence
 
 HERE = Path(__file__).resolve().parent
-LEARNING_CHECK_SCHEMA = "learning-check-v3"
+LEARNING_CHECK_SCHEMA = "learning-check-v4"
 
 # Arm name -> (physical level, optional source of the three Delirium reward settings).
 ARMS = {
@@ -59,6 +59,8 @@ DECLARATION = {
     "source": {"episode": "live_transitions", "stat": "final"},
     "aggregate": {"over": "worlds", "by": "mean"},
     "better": "higher",
+    "select": "true",
+    "perspective": "actor",
     "empty": None,
 }
 
@@ -257,7 +259,8 @@ def seed_metrics(report: dict) -> dict:
         if (
             record["episode"] != ep
             or reading["samples"] != len(ids)
-            or samples != [row["survival_steps"] for row in batch]
+            or reading.get("excluded") != 0
+            or samples != [row["live_transitions"] for row in batch]
             or reading["value"] != statistics.fmean(samples)
         ):
             raise ValueError(f"Inconsistent {MEASURE} samples in evaluation episode {ep}")
@@ -272,9 +275,8 @@ def seed_metrics(report: dict) -> dict:
     return {
         "return": report["summary"]["mean_metric_reward"],
         MEASURE: statistics.fmean(readings),
-        "success_rate": report["summary"]["success_rate"],
-        "failure_rate": report["summary"]["failure_rate"],
-        "cap_rate": sum(w["end_reason"] == "max_steps" for w in worlds) / len(worlds),
+        "authored_stop_rate": sum(w["completion_reason"] == "authored_terminal" for w in worlds) / len(worlds),
+        "cap_rate": sum(w["completion_reason"] == "cap" for w in worlds) / len(worlds),
         "wait_rate": sum(w["action_counts"].get("WAIT", 0) for w in worlds) / steps,
         "low_exposure": b["low_exposure"],
         "low_use_rate": b["low_use_rate"],
@@ -355,7 +357,8 @@ def fmt(stat: dict | None, digits: int = 1) -> str:
 
 def verify_training(summary: dict, level: str, seed: int, episodes: int, budget: int | None, full: bool) -> None:
     if (
-        summary["status"] != "completed"
+        summary.get("schema") != evidence.TRAINING_SUMMARY
+        or summary["status"] != "completed"
         or summary["level"] != level
         or summary["seed"] != seed
         or summary["episodes_requested"] != episodes
@@ -370,7 +373,8 @@ def verify_training(summary: dict, level: str, seed: int, episodes: int, budget:
     ):
         raise ValueError(f"Incomplete or different training run for {level} seed {seed}")
     train = Path(summary["pack"]).parent / "train"
-    view = evidence.training_view(train / "metrics.db", len(summary["training_world_ids"]))
+    view = evidence.training_view(train / "metrics.db", len(summary["training_world_ids"]), summary.get("checkpoint_training"))
+    evidence.check_receipt(summary, view)
     if (
         view != summary["training_view"]
         or view["status"] != "completed"
@@ -397,7 +401,8 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
     checkpoint = report["policy"]["checkpoint"]
     baseline = BASELINES[policy]
     if (
-        checkpoint["sha256"] != summary["checkpoint_sha256"]
+        report.get("training") != summary["checkpoint_training"]
+        or checkpoint["sha256"] != summary["checkpoint_sha256"]
         or checkpoint["path"] != summary["final_checkpoint"]
         or checkpoint["training_epsilon"] != summary["training_epsilon"]
         or checkpoint["sequence"] != summary["checkpoint_sequence"]
@@ -406,12 +411,13 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
     ):
         raise ValueError(f"Wrong source checkpoint for {arm} seed {seed} {policy}")
     if (
-        report["schema"] != "policy-evaluation-v9"
+        report["schema"] != "policy-evaluation-v15"
         or run["level"] != level
         or report["episodes"] != results["eval_episodes"]
         or report["seeds"] != {"training": seed, "evaluation": 1042}
         or report["overrides"]
         or report["policy"]["baseline"] != baseline
+        or report["policy"]["candidate"] is not None
         or report["policy"]["mode"] != ("greedy_eval" if baseline is None else baseline["kind"])
         or report["epsilon"] != (0.01 if baseline is None else None)
         or run["training_world_ids"] != summary["training_world_ids"]
@@ -427,7 +433,7 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
     if baseline is not None:
         # Physical inputs and legal-policy draws do not depend on the training
         # seed or reward treatment. Compare actions and durations, never payouts.
-        trajectory = [(w["episode"], w["world_id"], w["survival_steps"], w["action_counts"]) for w in report["worlds"]]
+        trajectory = [(w["episode"], w["world_id"], w["live_transitions"], w["action_counts"]) for w in report["worlds"]]
         digest = hashlib.sha256(json.dumps(trajectory, sort_keys=True).encode()).hexdigest()
         if results.setdefault("baseline_hashes", {}).setdefault(f"{level}/{policy}", digest) != digest:
             raise ValueError(f"Fixed baseline actions or lengths changed for {level} {policy}")
@@ -438,7 +444,7 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
         "episode_cap": report["episode_cap"],
         "measure": MEASURE,
         "measure_declarations": report["measure_declarations"],
-        **{key: report[key] for key in ("evaluation_hash", "evaluation_worlds_hash", "measures_hash")},
+        **{key: report[key] for key in ("view_identity", "evaluation_hash", "evaluation_worlds_hash", "measures_hash")},
     }
     if results.setdefault("held_out", cohort) != cohort:
         raise ValueError("Held-out worlds, measures or evaluation declarations differ across policies")
@@ -670,7 +676,9 @@ def execute(args: argparse.Namespace) -> int:
                     "checkpoint_sha256": summary["checkpoint_sha256"],
                     "checkpoint_sequence": summary["checkpoint_sequence"],
                     "world_steps_per_second": summary.get("world_steps_per_second"),
-                    "training_view": summary.get("training_view"),
+                    "training_view": summary["training_view"],
+                    "receipt": summary["receipt"],
+                    "checkpoint_training": summary["checkpoint_training"],
                     "execution": summary["execution"],
                 }
             )
@@ -701,7 +709,7 @@ def execute(args: argparse.Namespace) -> int:
         control, treatment = (results["arms"][arm] for arm in AB)
         results["ab"] = {
             m: ab_contrast(control, treatment, m)
-            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", MEASURE, "success_rate", "failure_rate", "cap_rate")
+            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", MEASURE, "authored_stop_rate", "cap_rate")
         }
     for name, contents in (("results.json", json.dumps(results, indent=2, allow_nan=False) + "\n"), ("results.md", render(results))):
         staged = args.out / (name + ".tmp")
@@ -733,14 +741,14 @@ def render(r: dict) -> str:
         "The primary score is the declared mean episode length in live transitions. "
         "Extrinsic return is a separate historical comparison. Each cell shows mean ± sample SD across training seeds.",
         "",
-        "| Arm | Policy | Episode length | Extrinsic return | Success | Failure | Cap | WAIT share |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Arm | Policy | Episode length | Extrinsic return | Authored stop | Cap | WAIT share |",
+        "|---|---|---|---|---|---|---|",
     ]
     for arm, pols in r["arms"].items():
         for pol, m in pols.items():
             lines.append(
                 f"| {arm} | {pol} | {fmt(m[MEASURE], 2)} | {fmt(m['return'], 2)} | "
-                f"{fmt(m['success_rate'], 2)} | {fmt(m['failure_rate'], 2)} | "
+                f"{fmt(m['authored_stop_rate'], 2)} | "
                 f"{fmt(m['cap_rate'], 2)} | {fmt(m['wait_rate'], 3)} |"
             )
     lines += [
@@ -806,7 +814,7 @@ def render(r: dict) -> str:
             continue
         tv = t["training_view"]
         eps = r["training_epsilon"][f"{t['arm']}/{t['seed']}"]
-        first, last = tv["mean_world_survival_first_10pct"], tv["mean_world_survival_last_10pct"]
+        first, last = tv["mean_world_live_transitions_first_10pct"], tv["mean_world_live_transitions_last_10pct"]
         lines.append(
             f"| {t['arm']} | {t['seed']} | {t['episodes']} | {t['world_steps']} | "
             f"{t['optimizer_updates']} | {eps:.3f} | {first:.0f} → {last:.0f} |"

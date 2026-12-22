@@ -7,6 +7,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.manager import ActiveEffect, EffectManager
@@ -46,6 +47,7 @@ def _catalog() -> EffectCatalog:
                 duration=10,
                 reapply_policy="merge",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -62,6 +64,7 @@ def test_active_effect_refuses_invalid_runtime_intensity() -> None:
             effect_id="poison",
             instance_id=("probe", 0),
             target_entity_id=0,
+            item_instance_id=None,
             scope="agent",
             world=0,
             intensity=1.0e39,
@@ -78,7 +81,7 @@ def test_effect_manager_stores_canonical_float32_intensity() -> None:
         catalog=_catalog(),
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect("poison", 0, intensity=0.1, current_step=0)
@@ -91,7 +94,7 @@ def test_effect_manager_refuses_float32_merge_overflow_transactionally() -> None
         catalog=_catalog(),
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     existing = manager.spawn_effect("poison", 0, intensity=2.0e38, current_step=0)
     before = existing.intensity

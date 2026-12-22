@@ -18,6 +18,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -53,6 +54,7 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effects: 
             pack / "effects.yaml",
             {
                 "effects": {
+                    "execution_limits": STARTING_LIMITS,
                     "version": "1.0",
                     "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
                     "traits": {},
@@ -70,6 +72,7 @@ def _effect(scope: str, on_tick: list[dict]) -> dict:
         "duration": 3,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": on_tick,
         "on_despawn": [],

@@ -374,16 +374,20 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
         if not observed:
             original_push = buf.push_recorded
 
-            def first_push(*, observations, actions, rewards, next_observations, dones, next_action_masks):
+            def first_push(
+                *, observations, actions, rewards, reward_evidence, next_observations, dones, next_action_masks, collected_stage
+            ):
                 def push(sl):
                     r = rewards[sl]
                     original_push(
                         observations=observations[sl],
                         actions=actions[sl],
                         rewards=r,
+                        reward_evidence=reward_evidence[sl],
                         next_observations=next_observations[sl],
                         dones=dones[sl],
                         next_action_masks=next_action_masks[sl],
+                        collected_stage=collected_stage,
                     )
 
                 push(slice(0, 2))

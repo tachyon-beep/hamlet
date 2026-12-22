@@ -37,13 +37,16 @@ actions:
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: four_parcels}
 
 terminals:
+  stops: [shipped, missed_pickup]
   conditions:
-  - {id: shipped, when: "dispatched >= 1.0", outcome: success}
-  - {id: missed_pickup, when: "handled >= 4.0", outcome: failure}
+  - {id: shipped, when: "dispatched >= 1.0"}
+  - {id: missed_pickup, when: "handled >= 4.0"}
 
 measures:
   dispatch_rate:
     source: {terminal: shipped, stat: rate}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

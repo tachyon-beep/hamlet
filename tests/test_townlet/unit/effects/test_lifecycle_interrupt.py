@@ -1,6 +1,7 @@
 import pytest
 import torch
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
@@ -26,6 +27,7 @@ def test_on_interrupt_executes_when_replaced():
                 duration=10,
                 reapply_policy="replace",  # Reapplying replaces old effect
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -45,7 +47,7 @@ def test_on_interrupt_executes_when_replaced():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
@@ -89,6 +91,7 @@ def test_on_interrupt_executes_on_merge():
                 duration=10,
                 reapply_policy="merge",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -108,7 +111,7 @@ def test_on_interrupt_executes_on_merge():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
@@ -148,6 +151,7 @@ def test_on_interrupt_not_called_for_renew():
                 duration=10,
                 reapply_policy="renew",  # Renew doesn't interrupt
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -167,7 +171,7 @@ def test_on_interrupt_not_called_for_renew():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
@@ -208,6 +212,7 @@ def test_on_interrupt_skips_on_despawn():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[
@@ -233,7 +238,7 @@ def test_on_interrupt_skips_on_despawn():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 
@@ -286,6 +291,7 @@ def test_interrupt_reason_set_in_context():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -305,7 +311,7 @@ def test_interrupt_reason_set_in_context():
         device="cpu",
         command_executor=capturing_executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
@@ -345,6 +351,7 @@ def test_on_interrupt_with_multiple_commands():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -369,7 +376,7 @@ def test_on_interrupt_with_multiple_commands():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 

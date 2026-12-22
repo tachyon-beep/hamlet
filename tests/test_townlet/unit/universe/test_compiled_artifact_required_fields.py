@@ -366,7 +366,7 @@ def test_artifact_refuses_to_encode_nonportable_checked_origin(compile_universe,
         if root is not None and not Path(path).is_absolute():
             exprs[key] = replace(expr, origin=replace(expr.origin, path=root / path))
         with pytest.raises(ValueError, match="origin"):
-            replace(compiled, experiment_dir=root, effect_expressions=exprs).to_dict()
+            replace(compiled, experiment_dir=root, _effect_expressions=exprs).to_dict()
 
 
 @pytest.mark.parametrize("ast", (["Unknown"], ["Constant", 0.0]))

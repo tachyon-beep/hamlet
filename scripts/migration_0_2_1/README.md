@@ -5,6 +5,10 @@ directory containing packs. Choose a new destination outside that tree.
 The migration edits a private copy and publishes it only after all stages
 succeed. The source stays intact and compiled caches are excluded.
 
+A converted pack is not finished. The command ends with a list of what you
+still have to settle in each pack, by file, line and field. The pack does
+not compile until you have done so.
+
 For the complete 0.2.0 to 0.2.1 migration, including the groups change, run
 
 ```sh
@@ -19,8 +23,50 @@ For packs already on configuration schema 4, run only the schema 4 to 5 stage
 
 The corresponding Python functions are `migrate(source, destination)` and
 `migrate_4_to_5(source, destination)` from `scripts.migration_0_2_1`. Both
-arguments are `pathlib.Path` objects. After either migration validate each
-pack with `.venv/bin/python -m townlet.universe validate new-packs/example`.
+arguments are `pathlib.Path` objects. The command converts only the historical
+declarations described here. When it moves an adaptive curiosity strategy,
+it writes an `episode_length` progress measure with `select: "true"` and
+`perspective: actor` so that every eligible completion counts as before.
+
+## What the full conversion writes and what it leaves to you
+
+Some fields are new since 0.2.0, but only one value does what 0.2.0 did.
+The full conversion writes that value where you can see it and change it.
+A value you have already written stays.
+
+| Field | Written value | What 0.2.0 did |
+| --- | --- | --- |
+| `terminals.stops` | Every condition, in list order | Every terminal ended the episode. The first in the list won. |
+| `drive.delivery` | `combined` | Paid the plain sum |
+| `drive.novelty` | `continuing` | Paid no novelty on a step that a terminal ended |
+| `eligibility` of a step term | `continuing` | Paid no step term on that step |
+| `weight` of a step or terminal term | `"1.0"` | Paid the value as written |
+| `arena.structure_disclosure` of a grid | `whole_region` | Gave each whole wall one row |
+| `movement` and `functions`, in a new `movement.yaml` | `standard_move` for every action | Gave the agent the move it asked for |
+| `type` of a clock named by `day_length.period_of` | `int`, with a whole initial value | Counted ticks in a scalar |
+| `subject_disclosure` of an agent, global or unobservable effect | `null` | Had no subject to show |
+
+The rest needs a decision. The command lists each place it applies.
+
+- Name the reward. Give each `drive` an `id` and set `brain.reward` to the
+  one the brain learns from.
+- Remove the retired `outcome` from each terminal. To keep counting success
+  or failure, declare a [measure](../../docs/config-schemas/measures.md)
+  over the terminals you mean.
+- Add [`execution_limits`](../../docs/config-schemas/effects.md#execution-limits)
+  to `effects` if the pack runs any command.
+- Choose [`subject_disclosure`](../../docs/config-schemas/effects.md#subject_disclosure-required)
+  for each observable effect on an item or affordance.
+
+The list also shows any other field that the current schemas refuse. After
+you have settled it, run
+`.venv/bin/python -m townlet.universe validate new-packs/example`, which also
+checks how the declarations fit together. Then review the
+[declarations](../../docs/config-schemas/declarations.md#closed-declaration-families)
+and report selections for your experiment.
+
+`--from-schema 4` writes none of the values in the table. It lists every
+missing field instead.
 
 ## What changes in schema 5
 
@@ -131,7 +177,9 @@ recordings or previously compiled artifacts.
 
 ## Recheck the shipped migration
 
-Run the comparison in a source checkout with the test dependencies installed.
+This comparison covers the packs as they were shipped with schema 5. It reports
+a difference for each pack added or changed since then. Run it in a source
+checkout with the test dependencies installed.
 
 ```sh
 .venv/bin/python -m scripts.migration_0_2_1.verify

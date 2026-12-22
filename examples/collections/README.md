@@ -5,6 +5,11 @@ Eating adds one energy per tick for three ticks. Choose whether the agent
 can carry the box or check its contents remotely. Both options are ordinary
 YAML. Nothing loads this directory at runtime.
 
+The item group in `groups.yaml` has `fragment_order: {groups: 10}`.
+The agent group in each `meal.yaml` has position 20, so the same bindings
+survive a file rename. When combining both groups into one list, preserve
+that order and remove the two [fragment positions](../../docs/config-schemas/declarations.md#identity-fragments-and-order).
+
 ## Try all three
 
 After [setup](../../README.md#quick-start), run these commands from the

@@ -46,7 +46,7 @@ class Capture:
         rows = []
         for world in worlds:
             key = (world["episode"], world["world_id"])
-            if key not in self.rows or self.rows[key].steps != world["survival_steps"]:
+            if key not in self.rows or self.rows[key].steps != world["live_transitions"]:
                 raise ValueError(f"Diagnostic and evaluation step counts disagree at {key}")
             rows.append({"episode": key[0], "world_id": key[1], **asdict(self.rows[key])})
         if len(self.rows) != len(rows) or self.illegal_actions:

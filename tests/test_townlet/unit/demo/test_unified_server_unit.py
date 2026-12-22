@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -152,3 +153,29 @@ def test_preflight_creates_a_fresh_run_directory(unified_server: UnifiedServer, 
     unified_server.stop()
 
     assert "hello-fresh-run" in (run_dir / "training.log").read_text()
+
+
+def test_training_stops_before_the_viewer(unified_server: UnifiedServer) -> None:
+    """A spectator can hear that training ended only while the viewer still serves."""
+    stopped: list[str] = []
+    asked = threading.Event()
+
+    def work() -> None:
+        assert asked.wait(10)
+        stopped.append("training")
+
+    class Runner:
+        should_shutdown = property(None, lambda self, value: asked.set())
+
+    class Session:
+        process = None
+
+        def close(self) -> None:
+            stopped.append("viewer")
+
+    unified_server.runner = Runner()  # type: ignore[assignment]
+    unified_server.inference_session = Session()  # type: ignore[assignment]
+    unified_server.training_thread = threading.Thread(target=work)
+    unified_server.training_thread.start()
+    unified_server.stop()
+    assert stopped == ["training", "viewer"]

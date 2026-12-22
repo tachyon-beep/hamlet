@@ -102,9 +102,3 @@ def test_collection_names_must_resolve_unambiguously(name):
     data["groups"][0]["members"][0]["id"] = name
     with pytest.raises(ValidationError):
         GroupsConfig.model_validate(data)
-
-
-def test_arena_capacity_is_a_live_storage_limit():
-    assert _items(arena_capacity=1010).arena_capacity == 1010
-    with pytest.raises(ValidationError, match="arena_capacity"):
-        _items(arena_capacity=1011)

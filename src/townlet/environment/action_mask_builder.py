@@ -17,6 +17,7 @@ import torch
 
 if TYPE_CHECKING:
     from townlet.environment.action_builder import ComposedActionSpace
+    from townlet.environment.vectorized_env import VectorizedHamletEnv
     from townlet.items import ItemActionHandler
     from townlet.substrate.base import SpatialSubstrate
     from townlet.world.affordance_layout import AffordanceLayout
@@ -24,6 +25,59 @@ if TYPE_CHECKING:
 
 class NoLegalActionError(ValueError):
     """A live world has no selectable action."""
+
+
+def _gate_details(env: VectorizedHamletEnv, lane: int, key: str, slot: int | None) -> str:
+    """Read bound state at the failed mask without calling a predicate or drawing again."""
+    expression = env.level.level_expressions[key]
+    origin = expression.origin
+    state = []
+    for symbol in sorted(expression.reads, key=lambda read: read.spelling):
+        reading = env.vfs_registry.get(symbol.name, reader="engine")[lane]
+        if slot is not None and symbol.own_row:
+            reading = reading[slot]
+        state.append(f"{symbol.spelling}={reading.tolist()}")
+    return f"{key} {expression.ast.source_text} at {origin.location} ({origin.pointer}) {' '.join(state)}"
+
+
+def exhausted_mask(env: VectorizedHamletEnv, masks: torch.Tensor, empty: torch.Tensor, *, phase: str, message: str) -> NoLegalActionError:
+    """Attach private operator notes only to the exception. The observation and public error text stay unchanged."""
+    error = NoLegalActionError(message)
+    for lane in empty.nonzero().flatten().tolist():
+        world = env.world_ids[lane]
+        actor = None
+        if env.runtime_registry is not None:
+            actor = env.runtime_registry.get_snapshot_for_agent(lane).agent_id
+        error.add_note(
+            f"phase={phase} pack={env.config_pack_path} level={env.level_name} world={world} actor={actor} "
+            f"episode={env.vfs_randomness.context.world_episode_seqs[lane]} tick={env.global_tick} mask={masks[lane].tolist()}"
+        )
+        for action in env.action_space.actions:
+            if not action.enabled:
+                reason = "disabled by level.enabled_actions"
+            elif action.source == "custom" and action.id in env._action_predicates:
+                reason = _gate_details(env, lane, f"actions:{action.name}:when", None)
+            elif action.source == "item":
+                reason = "no available item for this command"
+            elif action.type == "movement":
+                reason = f"movement blocked at {env.positions[lane].tolist()} delta={action.delta}"
+            elif action.type == "interaction":
+                reasons = []
+                for name, position in env.affordance_layout.items():
+                    on_target = env.substrate.is_on_position(env.positions, position)
+                    if not bool(on_target[lane]):
+                        reasons.append(f"{name} out of reach")
+                    elif name in env._availability_predicates:
+                        slot = env.affordance_slots[name]
+                        key = f"levels/{env.level_name}/affordances:affordances[{slot}].available_when"
+                        reasons.append(_gate_details(env, lane, key, slot))
+                if not reasons:
+                    reasons.append("no open target here")
+                reason = ", ".join(reasons)
+            else:
+                reason = "masked without a declared exclusion"
+            error.add_note(f"[{action.id}] {action.name} {reason}")
+    return error
 
 
 class ActionMaskBuilder:

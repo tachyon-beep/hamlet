@@ -64,16 +64,16 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
         db.insert_episode(
             episode_id=0,
             timestamp=1.0,
-            survival_time=2,
+            live_transitions=2,
             batch_episode_steps=5,
             live_agent_transitions=7,
             terminal_id="test_terminal",
-            terminal_outcome="failure",
             completion_reason="authored_terminal",
             total_reward=1.0,
             extrinsic_reward=0.5,
             intrinsic_reward=0.3,
             shaping_reward=0.2,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             intrinsic_weight=0.1,
             curriculum_stage=1,
@@ -81,7 +81,7 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
             observation_schema_hash="schema",
         )
         row = latest_episodes(db, limit=100)[0]
-        assert (row["survival_time"], row["batch_episode_steps"], row["live_agent_transitions"]) == (2, 5, 7)
+        assert (row["live_transitions"], row["batch_episode_steps"], row["live_agent_transitions"]) == (2, 5, 7)
         assert row["completion_reason"] == "authored_terminal"
         assert row["shaping_reward"] == 0.2
     finally:
@@ -89,7 +89,7 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
     assert family_bytes(path)["-wal"] is None
     reopened = DemoDatabase(path)
     try:
-        assert latest_episodes(reopened, limit=100)[0]["survival_time"] == 2
+        assert latest_episodes(reopened, limit=100)[0]["live_transitions"] == 2
     finally:
         reopened.close()
 
@@ -135,16 +135,16 @@ _SUPPORTED_COLUMNS = {
     "episodes": (
         ("episode_id", "INTEGER PRIMARY KEY"),
         ("timestamp", "REAL NOT NULL"),
-        ("survival_time", "INTEGER NOT NULL"),
+        ("live_transitions", "INTEGER NOT NULL"),
         ("batch_episode_steps", "INTEGER NOT NULL"),
         ("live_agent_transitions", "INTEGER NOT NULL"),
         ("completion_reason", "TEXT NOT NULL"),
         ("terminal_id", "TEXT"),
-        ("terminal_outcome", "TEXT"),
         ("total_reward", "REAL NOT NULL"),
         ("extrinsic_reward", "REAL NOT NULL"),
         ("intrinsic_reward", "REAL NOT NULL"),
         ("shaping_reward", "REAL NOT NULL"),
+        ("adjustment_reward", "REAL NOT NULL"),
         ("composition_reward", "REAL NOT NULL"),
         ("intrinsic_weight", "REAL NOT NULL"),
         ("curriculum_stage", "INTEGER NOT NULL"),
@@ -158,6 +158,16 @@ _SUPPORTED_COLUMNS = {
         ("visit_count", "INTEGER NOT NULL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
+    "attempts": (
+        ("ordinal", "INTEGER PRIMARY KEY"),
+        ("attempt_id", "TEXT NOT NULL"),
+        ("batch_episode", "INTEGER NOT NULL"),
+        ("world_episodes", "TEXT NOT NULL"),
+        ("status", "TEXT NOT NULL"),
+        ("ticks", "INTEGER"),
+        ("sequence", "INTEGER"),
+        ("reason", "TEXT"),
+    ),
 }
 _EXPECTED_COLUMNS = {
     table: tuple(
@@ -348,6 +358,18 @@ def test_a_v9_database_with_the_deleted_heatmap_table_refuses(tmp_path: Path) ->
         DemoDatabase(path)
 
 
+def test_a_database_without_the_attempt_history_refuses_with_a_reason(tmp_path: Path) -> None:
+    path = tmp_path / "v11.db"
+    _make_closed_supported_database(path, changed_table=None, defect=None)
+    with sqlite3.connect(path) as connection:
+        connection.execute("DROP TABLE attempts")
+        connection.execute("PRAGMA user_version=11")
+    connection.close()
+    _assert_refusal_without_original_open(path)
+    with pytest.raises(UnsupportedRecordingFormatError, match="version: 11.*records every attempt at an episode. Start a new run"):
+        DemoDatabase(path)
+
+
 def test_closed_companion_free_current_wal_file_reopens(tmp_path: Path) -> None:
     path = tmp_path / "current.db"
     _make_closed_supported_database(path, changed_table=None, defect=None)
@@ -371,16 +393,16 @@ def test_episode_database_refuses_a_wrong_residual_at_cancellation_scale(tmp_pat
     data = dict(
         episode_id=0,
         timestamp=1.0,
-        survival_time=1,
+        live_transitions=1,
         batch_episode_steps=1,
         live_agent_transitions=1,
         completion_reason="cap",
         terminal_id=None,
-        terminal_outcome=None,
         total_reward=0.0,
         extrinsic_reward=float(2**60),
         intrinsic_reward=1.0,
         shaping_reward=float(-(2**60)),
+        adjustment_reward=0.0,
         intrinsic_weight=1.0,
         curriculum_stage=1,
         epsilon=0.0,

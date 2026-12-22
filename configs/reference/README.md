@@ -3,6 +3,8 @@
 Each of the six examples below runs at level `L0`. They use the standard
 [declarations](../../docs/config-schemas/declarations.md), including explicit
 learner, brain and evaluation settings in each pack's `machinery.yaml`.
+Every pack also declares starting values for its
+[execution limits](../../docs/config-schemas/effects.md#execution-limits).
 The existing [model pack](model_pack/) uses `L0_demo`.
 
 From the repository root, sample a pack or run the behavioral checks.
@@ -50,9 +52,9 @@ check both the active behavior and the conditions that block it.
 
 The lunchbox contains an item-scoped serving count. The inventory verb
 remains selectable while the empty box is held. Its guard prevents another
-benefit. Eating leaves the box in its slot until DROP. General held-item
-queries and removing an item on consumption remain separate work
-([#108](https://github.com/tachyon-beep/hamlet/issues/108)).
+benefit. Eating leaves the box in its slot until DROP. To use up an item
+instead, end its program with `- remove_item: item`. See
+[contexts](../../docs/config-schemas/items.md#context-mapping).
 To make the meal less nourishing as it cools, copy the pack and replace
 `duration: 3` on the `nourished` effect in `meal.yaml` with the following field.
 

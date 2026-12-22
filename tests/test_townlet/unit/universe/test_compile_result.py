@@ -58,6 +58,40 @@ def test_missing_directory_returns_a_located_preflight_diagnostic(tmp_path):
     assert not pack.exists()
 
 
+def test_clipping_and_resource_estimates_survive_a_cache_hit_and_reach_the_cli(tmp_path, capsys):
+    pack = _copy(tmp_path, "items_smoke")
+    path = (pack / "groups.yaml").rename(pack / "characters.yml")
+    text = path.read_text().replace("clip: true, min: 0.0, max: 100.0", "clip: true, min: 0.0, max: 50.0")
+    path.write_text(text)
+    fresh = compile_result(pack, cache="off")
+    assert fresh.universe is not None
+    for mode in ("read_write", "read"):
+        cached = compile_result(pack, cache=mode)
+        assert cached.universe is not None and cached.diagnostics == fresh.diagnostics
+    (clipped,) = [d for d in fresh.diagnostics if d.code == "OBSERVATION_CLIPPED"]
+    assert clipped.field_path == "groups:groups[0].members[2].normalization.max"
+    assert clipped.location == f"{path}:45" and clipped.column == 63
+    assert clipped.severity == "warning" and "money" in clipped.message
+    assert "50" in clipped.message and "100" in clipped.message and "L0_smoke" in clipped.message
+    (estimate,) = [d for d in fresh.diagnostics if d.code == "RESOURCE_ESTIMATE"]
+    assert estimate.field_path == "levels/L0_smoke/learner:replay.capacity"
+    # 4 worlds x 487 float32s. Replay holds 10,000 current and successor observations.
+    for fact in ("4 worlds", "487", "7792 bytes", "38960000 bytes", "10000", "effect", "52", "1000000"):
+        assert fact in estimate.message
+    capsys.readouterr()
+    for command in (["validate", str(pack)], ["compile", str(pack)], ["inspect", str(pack), "--level", "L0_smoke"]):
+        assert main(command) == 0
+        output = capsys.readouterr().out
+        assert output.count(clipped.message) == 1 and output.count(estimate.message) == 1
+    assert main(["inspect", str(pack), "--format", "json"]) == 0
+    details = json.loads(capsys.readouterr().out)["levels"]["L0_smoke"]
+    assert details["diagnostics"] == [asdict(d) for d in fresh.diagnostics]
+    assert f"{path}:45" in clipped.format()
+
+    path.write_text(text.replace("clip: true, min: 0.0, max: 50.0", "clip: true, min: 0.0, max: 100.0"))
+    assert not any(d.code == "OBSERVATION_CLIPPED" for d in compile_result(pack, cache="read").diagnostics)
+
+
 def test_cache_modes_do_not_confuse_read_only_with_no_access(tmp_path, monkeypatch):
     from townlet.universe.compiled import CompiledUniverse
     from townlet.universe.parsed_pack import ParsedPack

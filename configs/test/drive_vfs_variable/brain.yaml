@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Brain config for vfs_dependency_chain (migrated from agent.yaml)
   encoder:
     type: flat_mlp

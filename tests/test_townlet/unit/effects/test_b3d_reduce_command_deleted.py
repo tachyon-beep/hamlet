@@ -15,6 +15,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.ast_codec import encode_commands
@@ -48,6 +49,7 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
         "duration": 3,
         "reapply_policy": "renew",
         "observable": True,
+        "subject_disclosure": None,
         "on_spawn": [REDUCE],
         "on_tick": [],
         "on_despawn": [],
@@ -56,7 +58,16 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
     budget = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
     (pack / "effects.yaml").write_text(
         yaml.safe_dump(
-            {"effects": {"version": "1.0", "max_active_effects": budget, "traits": {}, "effect_definitions": [effect]}}, sort_keys=False
+            {
+                "effects": {
+                    "execution_limits": STARTING_LIMITS,
+                    "version": "1.0",
+                    "max_active_effects": budget,
+                    "traits": {},
+                    "effect_definitions": [effect],
+                }
+            },
+            sort_keys=False,
         )
     )
 

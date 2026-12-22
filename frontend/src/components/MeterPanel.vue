@@ -9,9 +9,8 @@
       One flat list in compiled index order. Every rendering decision below comes
       from the meter's declared bounds or the pack's declared presentation — never from
       the meter's name.
-      TODO: the bars no longer carry cascade text. A per-variable "changed by" view, derived
-      from the compiled rule read/write graph, awaits the holistic visualisation design.
     -->
+    <p v-if="meters && !rows.length" data-unsupplied>No meter is supplied.</p>
     <div v-if="meters" class="meters" role="list">
       <template v-for="row in rows" :key="row.name">
         <div
@@ -28,8 +27,15 @@
             </span>
           </div>
           <div v-if="row.note" class="meter-notes">
-            <span class="meter-critical-note" :title="`Declared ${row.note}`">⚠ {{ row.note }}</span>
+            <span class="meter-critical-note" :title="`Declared ${row.note}`"><span v-if="row.critical" aria-hidden="true">⚠ </span>{{ row.note }}</span>
           </div>
+          <details v-if="row.writers.length" class="meter-writers">
+            <summary>Possible causes</summary>
+            <p>Declared to change this value. Not observed on this tick.</p>
+            <p v-for="writer in row.writers" :key="`${writer.kind}/${writer.writer}`" data-writer>
+              {{ writer.writer }} ({{ writer.kind }})<span v-if="writer.reads.length"> · reads {{ writer.reads.join(', ') }}</span>
+            </p>
+          </details>
           <div class="meter-bar-container">
             <div
               class="meter-bar"
@@ -46,24 +52,26 @@
         </div>
       </template>
 
-      <!-- Age meter (progress toward the episode step cap) -->
+      <!-- Completed ticks and, where the source has a cap, progress towards it. -->
       <div class="meter" role="listitem" data-meter="age">
         <div class="meter-header">
-          <span class="meter-name">Age</span>
+          <span class="meter-name">Elapsed</span>
           <span class="meter-value" aria-live="polite" aria-atomic="true" role="status">
-            {{ (props.agentAge / 24).toFixed(1) }} days
+            {{ props.agentAge ?? '—' }} {{ props.agentAge === 1 ? 'tick' : 'ticks' }}
           </span>
         </div>
-        <div v-if="props.lifetimeProgress !== null" class="meter-bar-container">
+        <div v-if="props.capProgress !== null" class="meter-notes" data-cap>Progress to the step cap</div>
+        <div v-if="props.capProgress !== null" class="meter-bar-container">
           <div
             class="meter-bar age-bar"
             role="progressbar"
-            :aria-valuenow="Math.round(props.lifetimeProgress * 100)"
+            aria-label="Progress to the step cap"
+            :aria-valuenow="Math.round(props.capProgress * 100)"
             aria-valuemin="0"
             aria-valuemax="100"
             :style="{
-              width: (props.lifetimeProgress * 100) + '%',
-              background: getAgeColor(props.lifetimeProgress)
+              width: (props.capProgress * 100) + '%',
+              background: 'var(--color-info)'
             }"
           ></div>
         </div>
@@ -75,7 +83,7 @@
       v-else
       icon="📊"
       title="No Agent Data"
-      message="Connect to the simulation to see agent meters."
+      message="Agent meters appear with the first decision."
     />
   </section>
 </template>
@@ -108,13 +116,20 @@ const props = defineProps({
     type: Object,
     default: null
   },
-  lifetimeProgress: {
-    type: Number,
-    default: 0
+  // Declared possible writers, from the source's `dependencies`: { variable, writer, kind, reads }.
+  dependencies: {
+    type: Array,
+    required: true
   },
+  // Steps against the episode's step cap, 0 to 1. Null when the source has no cap.
+  capProgress: {
+    type: [Number, null],
+    required: true
+  },
+  // Null when the source does not supply it.
   agentAge: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   }
 })
 
@@ -144,19 +159,13 @@ const rows = computed(() => {
       percentage: getMeterPercentage(value, meta.bounds),
       color: meterColor(value, meta.bounds, entry),
       critical: isMeterCritical(value, meta.bounds, entry),
-      note: criticalNote(meta.bounds, entry)
+      note: criticalNote(meta.bounds, entry),
+      writers: props.dependencies.filter(hint => hint.variable === meta.name)
     })
   }
   return out
 })
 
-// Get color for age (progress toward the episode step cap) bar
-function getAgeColor(progress) {
-  // Green -> Yellow -> Red as agent ages
-  if (progress < 0.5) return 'var(--color-success)' // young
-  if (progress < 0.75) return 'var(--color-warning)' // middle age
-  return 'var(--color-error)' // near the step cap
-}
 </script>
 
 <style scoped>
@@ -212,12 +221,17 @@ function getAgeColor(progress) {
 
 /* ===== Declared fact: the critical threshold note ===== */
 .meter-critical-note {
-  color: var(--color-error);
+  color: var(--color-text-muted);
   font-weight: var(--font-weight-medium);
   padding: calc(var(--spacing-xs) / 2) var(--spacing-xs);
   background: rgba(255, 255, 255, 0.03);
   border-radius: var(--border-radius-sm);
-  border-left: 2px solid var(--color-error);
+  border-left: 2px solid var(--color-text-muted);
+}
+
+.meter.critical .meter-critical-note {
+  color: var(--color-error);
+  border-left-color: var(--color-error);
 }
 
 .meter.critical {
@@ -280,5 +294,14 @@ function getAgeColor(progress) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.meter-writers {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.meter-writers summary {
+  cursor: pointer;
 }
 </style>

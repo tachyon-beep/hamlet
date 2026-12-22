@@ -13,10 +13,12 @@ from townlet.effects.schema import CommandNode
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
 from townlet.universe.compilers.expressions import CheckedExpressions, resolve_expressions
+from townlet.universe.compilers.movement import refuse_aspatial_movement, validate_movement
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.validation.limits import validate_pack_limits
+from townlet.universe.validation.practice import validate_practice
 from townlet.universe.validation.references import validate_item_profiles, validate_measure_sources
 from townlet.universe.validation.semantics import (
     validate_arena_placement,
@@ -24,6 +26,7 @@ from townlet.universe.validation.semantics import (
     validate_item_placements,
     validate_level_actions,
 )
+from townlet.universe.validation.static_access import validate_static_write_targets
 from townlet.vfs.profiles import CircularDependencyError
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
@@ -57,13 +60,18 @@ def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstr
             if level.arena is not None and isinstance(arena := level.arena.arena, GridArena) and arena != arena.lower_zones():
                 raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
             validate_level_actions(level, substrates[name], raw, location, arena_errors)
+        refuse_aspatial_movement(raw, arena_errors)
         arena_errors.check_and_raise()
         reference_errors = CompilationErrorCollector(stage="Compiled universe references")
         validate_evaluation_inputs(raw, None, reference_errors)
         validate_measure_sources(raw, None, reference_errors)
+        validate_practice(raw, raw.source_map, reference_errors)
         validate_item_profiles(raw, None, reference_errors)
         reference_errors.check_and_raise()
-        checked = resolve_expressions(raw, None)
+        checked = resolve_expressions(raw, raw.source_map)
+        validate_static_write_targets(raw, raw.source_map, checked.target_types())
+        validate_movement(raw, substrates, reference_errors)
+        reference_errors.check_and_raise()
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     return checked
@@ -99,15 +107,14 @@ def bind_stored_expressions(
     for key, wire in stored.items():
         field = f"{field_name}.{key}"
         expr = decode_expr(wire, root=root, field_name=field)
-        # Source marks are provenance, not part of the proof. Decode validates their
-        # transport, but the declaration supplies no marks to compare them with.
-        proof = encode_expr(expected[key], root=root)[:5]
-        for component, actual, want in zip(("AST", "type", "rows", "reads", "context"), wire[:5], proof, strict=True):
+        proof = encode_expr(expected[key], root=root)
+        for component, actual, want in zip(("AST", "type", "rows", "reads", "context", "origin"), wire, proof, strict=True):
             if not _same_value(actual, want):
                 raise ValueError(
                     f"Compiled universe cache field '{field}' at {expr.origin.location}: {component} disagrees with its checked declaration"
                 )
-        bound[key] = expr
+        # Keep the checked tree, including diagnostics reconstructed from the source map.
+        bound[key] = expected[key]
     return bound
 
 

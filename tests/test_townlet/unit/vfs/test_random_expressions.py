@@ -9,6 +9,7 @@ batch size or on another world's actions. The item spawn predicate carries no st
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.config_builder import append_rules, authored_rules_path
 from tests.test_townlet.helpers.expression import evaluate_profile
 from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
@@ -26,12 +27,14 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.items.manager import SpawnPredicateReads
+from townlet.universe import __main__ as compiler_cli
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import SPAWN_PREDICATE
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
-from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext, reference_uniform
+from townlet.vfs.random_draws import DrawStream, VFSRandomness, VFSWorldContext, reference_uniform
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import VTCTransitionRuleProgram, VTCWriteTarget, compile_vtc_transition_rules
 from townlet.world.expression import ExpressionParser
@@ -378,6 +381,138 @@ def test_a_random_expression_is_stored_not_inlined_so_a_rule_reads_the_observed_
         # then re-rolled for instant k+1.
         assert torch.equal(_reg(env, "copy"), shown)
         assert not torch.equal(_reg(env, "coin"), shown)
+
+
+def test_a_formula_combines_fresh_stock_with_one_saved_rate_while_a_sampled_product_stays_fixed(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        [
+            _decl("stock", initial_value=2.0, bounds=[0.0, 10.0]),
+            _decl("rate", expression="uniform(0.0, 1.0)"),
+            _decl("price", expression="fraction(stock) * rate"),
+            _decl("quote", expression="fraction(stock) * uniform(0.0, 1.0)"),
+            _decl("first"),
+            _decl("second"),
+            _decl("fixed"),
+        ],
+        rules=[
+            {**_rule("restock", "stock", "8.0"), "phase": "after_interactions"},
+            _rule("customer_a", "first", "price"),
+            _rule("customer_b", "second", "price"),
+            _rule("keep_quote", "fixed", "quote"),
+        ],
+    )
+    whole = _compile(pack)
+    # Write the later fragment first. Its declared order must still preserve the same reads and draw identities.
+    source = authored_rules_path(pack)
+    data = yaml.safe_load(source.read_text())["rules"]
+    rows = data["rules"]
+    fragments = [
+        {"rules": {**data, "rules": part, "fragment_order": {"rules": order}}} for order, part in ((20, rows[-3:]), (10, rows[:-3]))
+    ]
+    source.write_text(yaml.safe_dump_all(fragments, sort_keys=False))
+    split = CompiledUniverse.from_dict(_compile(pack).to_dict())
+    assert whole.get_level(LEVEL).family_hashes == split.get_level(LEVEL).family_hashes
+    samples = []
+    for universe in (whole, split):
+        env, _, step = _started(universe)
+        rate, quote = _reg(env, "rate").clone(), _reg(env, "quote").clone()
+        step(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
+        assert torch.equal(_reg(env, "first"), 0.8 * rate)
+        assert torch.equal(_reg(env, "second"), 0.8 * rate)
+        assert torch.equal(_reg(env, "fixed"), quote)
+        samples.append(torch.stack((rate, quote, _reg(env, "rate"), _reg(env, "quote"))))
+    assert torch.equal(*samples)
+
+
+def test_inspect_names_saved_samples_and_only_the_shared_condition_draws(tmp_path, capsys, monkeypatch):
+    draw = "uniform(0.0, 1.0)"
+    rule = _rule("test_both", "first", f"rate + {draw}", condition=f"{draw} < 0.5")
+    write = rule["writes"][0]
+    write["condition"] = rule["condition"]  # Identical text, but this second call belongs to each write.
+    rule["writes"].append({**write, "variable_id": "second"})
+    pack = _pack(
+        tmp_path,
+        [_decl("rate", expression=draw), _decl("weather", scope="global", expression=draw), _decl("first"), _decl("second")],
+        rules=[rule],
+    )
+    product = _compile(pack)
+    artifact = tmp_path / "shared.msgpack"
+    product.save_to_cache(artifact)
+    capsys.readouterr()
+    monkeypatch.setattr(DrawStream, "uniform", lambda *_: pytest.fail("Inspection consumed a sample"))
+    command = ["inspect", str(artifact), "--level", LEVEL]
+    assert compiler_cli.main([*command, "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    samples = {row["site"]: row["scope"] for row in report["sampled_variables"]}
+    assert samples["var:rate"] == "agent" and samples["var:weather"] == "global"
+    writes = [row for row in report["rule_writes"] if row["rule"] == "test_both"]
+    assert [row["target"] for row in writes] == ["first", "second"]
+    assert [row["rule_condition_draws"] for row in writes] == [{"site": "rule:test_both:condition", "calls": 1, "scope": "agent"}] * 2
+    assert compiler_cli.main(command) == 0
+    table = capsys.readouterr().out
+    assert "var:rate (agent)" in table and "var:weather (global)" in table
+    assert table.count("rule:test_both:condition (1 draw per agent row)") == 2
+
+
+@pytest.mark.parametrize("formula", ["(stock + stock)", "twice"])
+def test_reuse_preserves_discarded_draws_and_the_shared_rule_condition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, formula: str
+) -> None:
+    draw = "uniform(0.0, 1.0)"
+    # The discarded branch must draw, but its invalid arithmetic must stay discarded.
+    expression = f"where(stock < 0.0, {draw} + 1.0 / (stock - stock), {formula}) - {formula} + {draw}"
+    predicate = f"{formula} > 0.0 and {draw} < 1.0"
+    rule = _rule("check_draws", "first", expression, condition=predicate)
+    write = rule["writes"][0]
+    write["condition"] = predicate
+    rule["writes"].append({**write, "variable_id": "second"})
+    universe = _compile(
+        _pack(
+            tmp_path,
+            [_decl("stock", initial_value=1.0), _decl("twice", expression="stock + stock"), _decl("first"), _decl("second")],
+            rules=[rule],
+        )
+    )
+    rules = universe.get_level(LEVEL).transition_schedule.transition_rule_program
+    program = VTCTransitionRuleProgram(tuple(r for r in rules.rules if r.rule_id == "check_draws"), rules.symbols)
+    device = torch.device("cpu")
+    ids = ("left", "right")
+    source = VFSRandomness(context=VFSWorldContext(training_seed=7, world_ids=ids, world_episode_seqs=(1, 1)))
+    observed: list[torch.Tensor] = []
+    uniform = DrawStream.uniform
+
+    def record(self: DrawStream, name: str, like: torch.Tensor) -> torch.Tensor:
+        observed.append(uniform(self, name, like))
+        return observed[-1]
+
+    def expected(site: str, ordinal: int) -> torch.Tensor:
+        return torch.tensor(
+            [
+                reference_uniform(training_seed=7, world_id=world, world_episode_seq=1, tick=5, site=site, ordinal=ordinal, element=0)
+                for world in ids
+            ]
+        )
+
+    monkeypatch.setattr(DrawStream, "uniform", record)
+    result = program.apply(
+        vfs_state={"stock": torch.tensor([1.0, 2.0]), "first": torch.zeros(2), "second": torch.zeros(2)},
+        active_mask=torch.ones(2, dtype=torch.bool),
+        device=device,
+        draws=source.instant(tick=5, device=device),
+        interactions=None,
+        variable_bounds={},
+        day_length=None,
+        literals=program.bind_literals(device),
+    )
+    assert len(observed) == 8
+    for index, target in enumerate(("first", "second")):
+        shared, local, discarded, used = observed[4 * index : 4 * (index + 1)]
+        assert torch.equal(shared, expected("rule:check_draws:condition", 0))
+        assert torch.equal(local, expected(f"rule:check_draws:{index}:condition", 0))
+        assert torch.equal(discarded, expected(f"rule:check_draws:{index}:expression", 0))
+        assert torch.equal(used, expected(f"rule:check_draws:{index}:expression", 1))
+        assert torch.equal(result.values[target], used)
 
 
 def test_a_tick_lifetime_random_expression_compiles_but_a_rule_reading_it_refuses(tmp_path: Path) -> None:

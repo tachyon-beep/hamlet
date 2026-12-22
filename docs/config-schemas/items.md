@@ -79,8 +79,8 @@ apple's `take` program needs no change.
 
 | Setting | Range | What it limits in each world |
 | --- | --- | --- |
-| `items.max_items_in_world` | 0–1000, at most `arena_capacity` | A spawn needs a free ground place. |
-| `items.arena_capacity` | 0–1010 | Live instances across all item groups. Each gets one arena row. |
+| `items.max_items_in_world` | 0 or more, at most `arena_capacity` | A spawn needs a free ground place. |
+| `items.arena_capacity` | 0 or more | Live instances across all item groups. Each gets one arena row and one [compiled slot](declarations.md#resource-estimates). |
 | `capacity` on an item group | 1 through the arena size | Live instances in that group, including attached and unplaced ones. |
 
 The group limits may sum to more than the arena size. Each group draws
@@ -114,9 +114,11 @@ level. See the [smoke level](../../configs/test/items_smoke/levels/L0_smoke/item
 
 ## Catalog Configuration
 
-Schema 5 uses declaration `version: "1.0"`. Declare both
+Use declaration `version: "1.0"`. Declare both
 [capacity settings](#three-capacity-checks), `projection`, `actions` and
-`item_types`. The catalog accepts up to 200 item types.
+`item_types`. Above 200 item types the compiler and trainer
+[warn about cost](declarations.md#resource-estimates). A catalog with
+201 types can still share a pool of 50 live rows per world.
 `projection` takes the name of one agent collection or
 `null`. It controls [slot metadata](#item-observations). `actions` is an
 ordered list of [item actions](#actions). Use `actions: []` for a pack
@@ -285,11 +287,11 @@ items_appearance:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `item_type` | string | yes | Item type ID from catalog. One rule per item type |
-| `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
+| `spawn_count` | int | yes | Size of the level-start batch only (0 = no batch). A later replacement is always for one item. A `scripted` rule must declare `0`: its script places its items |
 | `placement` | object | yes | Where items go; one of the placement modes below |
 | `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
 | `when` | string \| null | yes | Boolean expression gating spawn (e.g., `energy > 0.5`) or `null` for no condition |
-| `max_total` | int \| null | yes | Maximum successful spawns including initial spawns, at least 1, or `null` for no cumulative limit |
+| `max_total` | int \| null | yes | Maximum items this rule may place in one world and episode, counting its batch, script and replacements, at least 1, or `null` for no cumulative limit |
 
 Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
 A missing field, another mode's field, or an unknown mode is refused at parse.
@@ -303,9 +305,9 @@ A missing field, another mode's field, or an unknown mode is refused at parse.
 
 | Schedule `type` | Fields | Meaning |
 |-----------------|--------|---------|
-| `periodic` | `period`: int >= 1 | Respawn `period` ticks after a despawn |
+| `periodic` | `period`: int >= 1 | Try a replacement `period` ticks after a despawn, and every `period` ticks after a refusal |
 | `time_window` | `start_tick`: int >= 0; `end_tick`: int >= 0 or `null`, `start_tick <= end_tick` | Spawn only inside the inclusive window; `end_tick: null` never closes it (the key is still required) |
-| `poisson` | `rate`: float > 0 | After a despawn, respawn each tick with probability `1 - exp(-rate)` |
+| `poisson` | `rate`: float > 0 | After a despawn, try a replacement each tick with probability `1 - exp(-rate)` |
 | `normal` | `mean`, `std_dev`: float > 0 | Respawn a normally drawn delay (rounded, at least 1 tick) after a despawn |
 
 **One rule per item type.** Respawn timers are keyed by item type, so a second rule for the same
@@ -348,7 +350,6 @@ a wrapping seam. On an aspatial substrate every placed item is in reach.
 ### Spawn Condition Examples
 
 ```yaml
-# doc-guard: skip
 items_appearance:
   version: "1.0"
   items:
@@ -384,6 +385,17 @@ For example, store `count(bag)` in an agent expression variable with
 `lifetime: episode` and read that variable in `when`. Predicates run after
 the instant's expressions at reset and respawn. See
 [expression timing](variables.md#transition-phases-and-evaluation-order).
+
+A world consults `when` only on a tick when it is about to place something for that rule. That is
+its level-start batch, an open deferred batch, a due script event or a due replacement that has
+passed its schedule. Every rule and world reads the same committed values on that tick, since
+placing an item changes no variable. A calculation outside its domain, such as `1.0 / hunger`
+at zero, fails the run only when the world holding that value consults the rule. The error names
+the item type, the tick and the world:
+
+```text
+Expression at spawn predicate for coin at tick 6 is outside its domain in worlds (1,)
+```
 
 ### Advanced Spawn Rules Examples
 
@@ -462,7 +474,11 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 ```
 
 Notes:
-- `max_total` counts all successful spawns (initial and respawn) and stops further spawns when reached.
+- `max_total` counts the items the rule placed itself. A refused attempt and an item made by a
+  `spawn_item` command count for nothing. Once the limit is reached the rule stops: it checks no
+  predicate, makes no draw and drops its remaining script events.
+- A batch larger than the limit draws random positions only for the successes left. If one of
+  those candidates is refused, the batch goes on with the rest of its `spawn_count`.
 
 ---
 
@@ -512,7 +528,9 @@ editing a reference preserves the instance and its stored values. A
 respawn gets a new instance id and fresh values, even when it takes the
 same row. An `item_ref` can address a row of its own world or be null
 (`-1`). A collection tracks a live instance and clears its reference
-when that instance leaves.
+when that instance leaves. Item-owned lists reserve space for eligible
+owners. A new owner in a recycled arena row starts with empty lists. See
+[collection storage](groups.md#declare-a-collection) for a worked example.
 
 ### Declaring item members
 
@@ -564,7 +582,7 @@ On a visible item token, distinguish three pieces of information.
 
 | Field | Meaning |
 | --- | --- |
-| `item_slot` | Arena row within the world divided by `arena_capacity`. Match this to `owner_slot` on the item's `variable_element` rows. |
+| `item_slot` | Arena row within the world divided by `arena_capacity`. Match this to `owner_slot` on the item's `variable_element` rows and on authorised item effects. |
 | `carried` | 1 when the item follows the agent directly or through another item. The relative displacement is zero. |
 | `owner_slot` and `owner_slot_applicable` | When the item is in the projected collection, the slot divided by collection capacity and an applicability flag of 1. Otherwise both are zero. |
 
@@ -572,6 +590,12 @@ For example, a placed apple listed in projected slot zero has
 `owner_slot = 0`, `owner_slot_applicable = 1` and `carried = 0`. An
 apple attached to the agent outside the projection has `carried = 1`
 and `owner_slot_applicable = 0`.
+
+An [effect association](effects.md#subject_disclosure-required) follows that
+item between collections. With `subject_disclosure: visible` the effect
+loses its join while its subject is out of sight. Only match rows in the
+same world and frame. After removal a new item can occupy the same row.
+The operator's `item_instance` distinguishes those two lifetimes.
 
 ### What the brain sees of an item type
 
@@ -598,7 +622,7 @@ readout. The join improved binding on slots seen during training. Errors
 remained substantial on slots withheld from training. The study did not
 test policy learning.
 
-`python -m townlet.universe check <pack>` reports
+`python -m townlet.universe validate <pack>` reports
 [aliased item types](declarations.md#checking-pack-behavior) whose behaviour
 differs while their published identities and member rows look alike to the
 encoder. Type-specific actions may still distinguish them in the action mask.
@@ -613,17 +637,50 @@ encoder. Type-specific actions may still distinguish them in the action mask.
   holds. Every schedule spawns this batch at once (a `poisson` or `normal` schedule times
   respawns, never the level-start batch), except `time_window`, which holds the batch until
   `start_tick` and drops it if the window has closed
-- A world whose `when:` refuses the batch arms the rule's respawn timer instead
+- A world whose `when:` refuses the batch gives it up and arms the rule's respawn timer for **one**
+  item instead. A batch held back by a `time_window` stays whole: it waits inside the window for
+  `when:` to hold, then tries all `spawn_count` items once. A window already open at level start
+  (`start_tick: 0`) holds nothing back, so a refusal there leaves one item too
+- `spawn_count: 0` makes no batch. Nothing is checked, drawn or armed at level start
 - Allocates an arena row and initializes it from the group's declared member values
 
 **Respawn** (during episode):
 - When an item despawns, its rule's `schedule` arms a respawn timer **relative to the despawn
   tick**: `periodic` at `+ period`; `normal` at `+ max(1, round(N(mean, std_dev)))`; `poisson`
-  at `+ 1`, then each tick admits the spawn with probability `1 - exp(-rate)`; `time_window` at
-  the next tick inside the window. `schedule: null` arms nothing
-- ItemManager.process_respawns() checks timers each tick and spawns one item when a timer
-  fires; it retries on the schedule when placement, capacity or cooldown refuses it
-- Timers are per world and per item type (hence one rule per item type)
+  at `+ 1`; `time_window` at the next tick inside the window. `schedule: null` arms nothing.
+  It does not matter what created the item, so a rule with `spawn_count: 0` replaces an item
+  that a command made
+- Timers are per world and per item type (hence one rule per item type). A newer departure
+  replaces the pending deadline: with period 5, departures at ticks 1 and 3 give one attempt at 8.
+  Departures that keep coming faster than the schedule keep putting the attempt off
+- ItemManager.process_respawns() checks timers each tick. A due timer asks for one item, whatever
+  the `spawn_count`. `random` tries one position. `fixed` and `grid` search their cells in order
+  for a free one
+- An attempt refused by `when:`, a full group or world, a cooldown or the lack of a free cell sets
+  the next deadline from the tick of the refusal:
+
+| Schedule | Next attempt after a refusal at tick `t` |
+| --- | --- |
+| `periodic` | `t + period`. With period 5, a departure at 0 and a cooldown until 7, the attempts are at 5 and 10 |
+| `normal` | `t` plus a newly drawn delay |
+| `poisson` | `t + 1`, with a new admission draw |
+| `time_window` | `t + 1`, until the window closes and the request ends |
+
+**Poisson admission.** Each due tick spends one draw `u` from the world's own item stream and
+admits the attempt when `u < 1 - exp(-rate)`, before `when:` is checked. The level-start batch
+spends none. The draw and the probability are double precision. On the CPU a draw is a multiple
+of 2⁻⁵³ (about 1.1e-16), so that is the smallest probability it can tell apart, and a rate of
+1e-8 is admitted about once in 1e8 ticks. On CUDA (measured with PyTorch 2.15) a draw below one
+half is an odd multiple of 2⁻⁵⁴, and from one half up it is a multiple of 2⁻⁵². Rate 10 still
+refuses about 1 tick in 22,000. Above a rate of about 37 the probability rounds to 1 and every draw is
+admitted, but the draw is still spent.
+
+**Walled grids.** `random` and `grid` rules are refused at compile and on load with
+`ARENA_INVALID` if they could put an item in a pocket the agent's spawn cannot reach. A rule with
+`spawn_count: 0` is held to this once a command in the level can create its item, the item can
+depart and the rule has a schedule. The error names the cell, the placement and that command.
+Conditions are not evaluated, so a creation behind `if: "false"` still counts. A list counts as
+holding every type its `holds` admits, and an effect target written as an expression as any item.
 
 **Scripted placement** (`mode: scripted`):
 - The script is the rule's only spawn list and only timing, so a scripted rule declares
@@ -631,7 +688,7 @@ encoder. Type-specific actions may still distinguish them in the action mask.
 - On each event's tick, **every** due event places one item at its cell (two events on one tick
   place two items), in every world whose `when:` holds. Events fire in tick order whatever
   their authored order
-- An event refused by `when:`, an occupied cell, ground capacity or `max_total` is **dropped,
+- An event refused by `when:`, an occupied cell, capacity, cooldown or `max_total` is **dropped,
   not retried**: its tick is when it happens, not a lower bound
 - A scripted item that despawns is not respawned: no respawn timer is armed for it
 
@@ -680,12 +737,14 @@ For runtime checks, watch the successor action mask and the step's
 ## Migration from Legacy
 
 For an existing schema 4 pack, the migration tool writes a new directory
-outside the source. Replace the two example paths before running the commands.
+outside the source. Replace the two example paths before running the command.
 
 ```bash
 python -m scripts.migration_0_2_1 --from-schema 4 packs/old packs/new
-python -m townlet.universe validate packs/new
 ```
+
+The tool ends by listing the fields that the [current declarations](declarations.md)
+require and the pack lacks, by file, line and field. Settle them. Then run `python -m townlet.universe validate packs/new`.
 
 The [migration guide](../../scripts/migration_0_2_1/README.md#item-actions-and-collections)
 describes how the tool converts the former hooks into programs and writes

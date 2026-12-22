@@ -210,14 +210,19 @@ def test_moving_the_declaration_to_another_file_moves_nothing(tmp_path: Path) ->
     assert _moved(_compile(base_pack), _compile(moved_pack)) == set()
 
 
-def test_hidden_declaration_moved_into_an_earlier_fragment_moves_variables_identity(tmp_path: Path) -> None:
-    """Moving one world variable into an earlier fragment reorders the merged roster."""
+def test_explicit_fragment_order_moves_variables_identity_independently_of_filename(tmp_path: Path) -> None:
+    """A hidden variable moves only if the author reorders the merged roster."""
     base_pack = _pack(tmp_path, "base")
     split_pack = _pack(tmp_path, "split")
     hidden = _declaration("world_score")
     _edit_yaml(base_pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].append(hidden))
-    fragment = {"variables": {"version": "1.0", "traits": {}, "declarations": [hidden]}}
-    (split_pack / "aaa_more_state.yaml").write_text(yaml.safe_dump(fragment, sort_keys=False))
+    _edit_yaml(split_pack / "variables.yaml", lambda doc: doc["variables"].update(fragment_order={"declarations": 10}))
+    fragment = {"variables": {"version": "1.0", "traits": {}, "declarations": [hidden], "fragment_order": {"declarations": 20}}}
+    path = split_pack / "aaa_more_state.yaml"
+    path.write_text(yaml.safe_dump(fragment, sort_keys=False))
+    assert _moved(_compile(base_pack), _compile(split_pack)) == set()
+    fragment["variables"]["fragment_order"]["declarations"] = 5
+    path.write_text(yaml.safe_dump(fragment, sort_keys=False))
     assert _moved(_compile(base_pack), _compile(split_pack)) == {"variables_hash"}
 
 

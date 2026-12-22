@@ -19,6 +19,7 @@ from townlet.training.telemetry import (
     DriveTelemetry,
     EpisodeScalars,
     HiddenResetTelemetry,
+    InteractionTelemetry,
     LearnerTelemetry,
     ReplayTelemetry,
     episode_scalars,
@@ -229,6 +230,20 @@ class TestCuriosityReplayHidden:
             "Replay/Weight_Min": 0.25,
             "Replay/Sampled_Draw_Ratio_Mean": 1.0,
         }
+
+
+class TestInteractions:
+    def test_each_fact_counts_for_its_own_offer_and_an_inactive_world_adds_nothing(self):
+        def decision(active, resolved, interrupted, completed):
+            facts = {"resolved_slot": resolved, "interrupted_slot": interrupted, "completed_slot": completed}
+            return {"active": torch.tensor(active), **{name: torch.tensor(slots) for name, slots in facts.items()}}
+
+        # Slot 1 belongs to an affordance this level does not deploy.
+        empty = InteractionTelemetry.empty(affordance_slots={"Job": 2, "Bed": 0}, num_agents=2, device=torch.device("cpu"))
+        first = empty.record(decision([True, True], [2, -1], [-1, -1], [-1, -1]))
+        second = first.record(decision([True, False], [0, 2], [2, 2], [0, 2]))
+        assert second.read() == ({"Job": (1, 1, 0), "Bed": (1, 0, 1)}, {})
+        assert first.read() == ({"Job": (1, 0, 0)}, {})  # an earlier reference keeps its own counts
 
 
 class TestPublication:

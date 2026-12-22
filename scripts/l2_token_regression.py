@@ -3,7 +3,7 @@
 
 Each candidate cell trains L2 at representative seed 45 under the exact summed
 live-agent transition budget of the reference L2 baseline run, and reports greedy
-survival against that baseline. Seed 45 is the shortest and lowest-scoring member of
+duration against that baseline. Seed 45 is the shortest and lowest-scoring member of
 the reference cohort, so it is the strictest cheap deterministic check. A vector
 environment step is indivisible: if its live lanes would exceed the remaining budget,
 training stops before that step and records the shortfall. A run is budget-compliant
@@ -448,7 +448,7 @@ def read_transition_artifact(run_dir: Path) -> list[tuple[int, int]]:
 def write_training_curves(run_dir: Path) -> None:
     """Write the per-episode curve and the authoritative transition accounting for one run.
 
-    ``curves.csv`` distinguishes slot-zero survival, vector ticks and live-agent
+    ``curves.csv`` distinguishes slot-zero duration, vector ticks and live-agent
     transitions, reconciled with actual per-lane TensorBoard events.
     ``transitions.csv`` retains the digest-verified checkpoint counters, which must
     agree with episode accounting and end at the metadata's realized count.
@@ -467,13 +467,13 @@ def write_training_curves(run_dir: Path) -> None:
             )
         cumulative = 0
         lines = [
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+            "episode,live_transitions_agent0,batch_episode_steps,live_agent_transitions,"
             "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
         ]
         for row in rows:
             cumulative += row.live_agent_transitions
             lines.append(
-                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
+                f"{row.episode_id},{row.live_transitions_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
                 f"{cumulative},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
             )
         if cumulative != realized:
@@ -618,9 +618,9 @@ def cmd_eval(args: argparse.Namespace) -> None:
                 alive &= ~dones.detach().cpu().bool()
                 if not alive.any():
                     break
-            episodes.append({"episode": episode, "survival_steps": steps.tolist()})
+            episodes.append({"episode": episode, "live_transitions": steps.tolist()})
 
-        flat = [step for episode in episodes for step in cast(list[int], episode["survival_steps"])]
+        flat = [step for episode in episodes for step in cast(list[int], episode["live_transitions"])]
         result = {
             "run_dir": str(run_dir),
             "checkpoint_episode": runner.current_episode,
@@ -633,16 +633,19 @@ def cmd_eval(args: argparse.Namespace) -> None:
             "episode_cap": MAX_STEPS_PER_EPISODE,
             "protocol": (
                 "greedy: argmax over action-masked Q, epsilon 0, no learning; recurrent hidden state "
-                "starts at zero per episode and threads across its steps; survival = env.step calls an "
+                "starts at zero per episode and threads across its steps; duration = env.step calls an "
                 "agent was alive entering, capped; agents stay dead until the batch episode ends"
             ),
-            "mean_survival": sum(flat) / len(flat),
-            "median_survival": sorted(flat)[len(flat) // 2],
+            "mean_live_transitions": sum(flat) / len(flat),
+            "median_live_transitions": sorted(flat)[len(flat) // 2],
             "episodes": episodes,
         }
     output = run_dir / "greedy_eval.json"
     output.write_text(json.dumps(result, indent=2, sort_keys=True))
-    print(f"[l2_token_regression] greedy eval mean={result['mean_survival']:.6f} median={result['median_survival']} -> {output}")
+    print(
+        f"[l2_token_regression] greedy eval mean={result['mean_live_transitions']:.6f} "
+        f"median={result['median_live_transitions']} -> {output}"
+    )
 
 
 def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: int) -> dict[str, Any]:
@@ -667,9 +670,9 @@ def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: 
         raise ValueError(f"{eval_path}: seed contract mismatch")
     if evaluation.get("eval_episodes") != 100 or evaluation.get("num_agents") != 8 or evaluation.get("episode_cap") != 1000:
         raise ValueError(f"{eval_path}: greedy evaluation protocol mismatch")
-    mean = evaluation.get("mean_survival")
+    mean = evaluation.get("mean_live_transitions")
     if not isinstance(mean, (int, float)) or isinstance(mean, bool) or not math.isfinite(mean):
-        raise ValueError(f"{eval_path}: mean_survival must be finite")
+        raise ValueError(f"{eval_path}: mean_live_transitions must be finite")
     episodes = evaluation.get("episodes")
     if not isinstance(episodes, list) or len(episodes) != 100:
         raise ValueError(f"{eval_path}: episodes must contain the 100 raw evaluation episodes")
@@ -677,15 +680,15 @@ def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: 
     for episode_index, episode in enumerate(episodes):
         if not isinstance(episode, dict) or episode.get("episode") != episode_index:
             raise ValueError(f"{eval_path}: episodes[{episode_index}] has an invalid episode index")
-        survival_steps = episode.get("survival_steps")
-        if not isinstance(survival_steps, list) or len(survival_steps) != 8:
-            raise ValueError(f"{eval_path}: episodes[{episode_index}].survival_steps must contain eight agents")
-        if any(not isinstance(step, int) or isinstance(step, bool) or not 0 <= step <= MAX_STEPS_PER_EPISODE for step in survival_steps):
-            raise ValueError(f"{eval_path}: episodes[{episode_index}].survival_steps contains an invalid value")
-        raw_steps.extend(cast(list[int], survival_steps))
+        live_transitions = episode.get("live_transitions")
+        if not isinstance(live_transitions, list) or len(live_transitions) != 8:
+            raise ValueError(f"{eval_path}: episodes[{episode_index}].live_transitions must contain eight agents")
+        if any(not isinstance(step, int) or isinstance(step, bool) or not 0 <= step <= MAX_STEPS_PER_EPISODE for step in live_transitions):
+            raise ValueError(f"{eval_path}: episodes[{episode_index}].live_transitions contains an invalid value")
+        raw_steps.extend(cast(list[int], live_transitions))
     raw_mean = sum(raw_steps) / len(raw_steps)
     if float(mean) != raw_mean:
-        raise ValueError(f"{eval_path}: mean_survival={mean!r} does not match raw episodes mean {raw_mean!r}")
+        raise ValueError(f"{eval_path}: mean_live_transitions={mean!r} does not match raw episodes mean {raw_mean!r}")
     realized = metadata.get("realized_live_agent_steps")
     if not isinstance(realized, int) or isinstance(realized, bool):
         raise ValueError(f"{meta_path}: realized_live_agent_steps must be an integer")
@@ -726,7 +729,7 @@ def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: 
         "budget_shortfall": shortfall,
         "budget_exact": shortfall == 0,
         "budget_compliant": budget_compliant,
-        "mean_survival": float(mean),
+        "mean_live_transitions": float(mean),
         "parameter_count": parameter_count,
         **{key: metadata[key] for key in identity_keys},
         "learner_template_sha256": metadata["learner_template_sha256"],
@@ -747,7 +750,7 @@ def summarize_results(run_root: Path) -> dict[str, Any]:
     for architecture in ARCHITECTURES:
         for aggregator in AGGREGATORS:
             seeds = [_read_seed_result(run_root, architecture, aggregator, seed) for seed in SEEDS]
-            score = seeds[0]["mean_survival"]
+            score = seeds[0]["mean_live_transitions"]
             score_passed = score >= ACCEPTANCE_THRESHOLD
             budget_exact = all(row["budget_exact"] for row in seeds)
             budget_compliant = all(row["budget_compliant"] for row in seeds)
@@ -767,7 +770,7 @@ def summarize_results(run_root: Path) -> dict[str, Any]:
                     "architecture": architecture,
                     "aggregator": aggregator,
                     "seeds": seeds,
-                    "greedy_mean_survival": score,
+                    "greedy_mean_live_transitions": score,
                     "score_passed": score_passed,
                     "budget_exact": budget_exact,
                     "budget_compliant": budget_compliant,

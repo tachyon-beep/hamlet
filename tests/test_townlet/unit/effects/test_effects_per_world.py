@@ -19,6 +19,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
@@ -77,6 +78,7 @@ def _effect(effect_id: str, scope: str, on_tick: list[dict], *, on_spawn: list[d
         "duration": duration,
         "reapply_policy": "renew",
         "observable": True,
+        "subject_disclosure": "hidden" if scope in ("item", "affordance") else None,
         "on_spawn": on_spawn or [],
         "on_tick": on_tick,
         "on_despawn": [],
@@ -84,7 +86,7 @@ def _effect(effect_id: str, scope: str, on_tick: list[dict], *, on_spawn: list[d
     }
 
 
-def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[dict], spawns: list[str], budget: dict) -> Path:
+def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[dict], spawns: list[tuple[str, str]], budget: dict) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(EPISTEMIC, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables = _yaml(pack / "variables.yaml")
@@ -97,14 +99,14 @@ def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[d
             variables["variables"]["declarations"].append(member)
     _write(pack / "groups.yaml", groups)
     _write(pack / "variables.yaml", variables)
-    effects_payload: dict[str, Any] = {"version": "1.0", "traits": {}, "effect_definitions": effects}
+    effects_payload: dict[str, Any] = {"execution_limits": STARTING_LIMITS, "version": "1.0", "traits": {}, "effect_definitions": effects}
     if effects:
         effects_payload["max_active_effects"] = budget
     _write(pack / "effects.yaml", {"effects": effects_payload})
     affordances_path = pack / "levels" / LEVEL / "affordances.yaml"
     affordances = _yaml(affordances_path)
     sleep = next(a for a in affordances["affordances"]["affordances"] if a["name"] == "SLEEP")
-    sleep["interactions"]["on_start"] += [{"spawn_effect": effect_id, "target": "target", "intensity": 1.0} for effect_id in spawns]
+    sleep["interactions"]["on_start"] += [{"spawn_effect": effect_id, "target": target, "intensity": 1.0} for effect_id, target in spawns]
     _write(affordances_path, affordances)
     return pack
 
@@ -226,11 +228,12 @@ AGENT_PROC = _effect(
 @pytest.fixture(scope="module")
 def effects_universe(tmp_path_factory: pytest.TempPathFactory):
     declarations = [_declaration(v) for v in ("g", "g_rand", "g_aff", "g_agent")] + [_declaration("mood", scope="agent")]
+    declarations.append(_declaration("bed_index") | {"type": "int", "initial_value": 0})
     pack = _epistemic_pack(
         tmp_path_factory.mktemp("effects"),
         declarations=declarations,
         effects=[WORLD_PROC, AFFORDANCE_PROC, AGENT_PROC],
-        spawns=["world_proc", "aff_proc", "agent_proc"],
+        spawns=[("world_proc", "target"), ("aff_proc", "bed_index"), ("agent_proc", "target")],
         budget={"global": 1, "agent": 1, "item": 0, "affordance": 1},
     )
     return UniverseCompiler().compile(pack, use_cache=False)
@@ -272,6 +275,8 @@ def test_each_world_gets_its_own_instance_and_its_own_random_stream(effects_univ
     step(torch.full((N,), wait, dtype=torch.long))
     manager = env.effect_manager
     assert sorted(manager.global_effects) == [0, 1]
+    assert env.affordance_names[0] == "SLEEP"
+    assert sorted(manager.affordance_effects) == [(0, 0), (1, 0)]
     assert [len(manager.global_effects[w]) for w in (0, 1)] == [1, 1]
     g = env.vfs_registry.get("g", reader="engine").tolist()
     assert g[0] == g[1] > 0 and g[2] == g[3] == 0.0
@@ -350,7 +355,7 @@ def test_a_dead_agents_world_is_frozen_and_its_persistent_global_carries_no_post
         tmp_path,
         declarations=[_declaration("g_eff"), _declaration("g_persist", lifetime="persistent")],
         effects=[ticker],
-        spawns=["ticker"],
+        spawns=[("ticker", "target")],
         budget={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
     include_end_lane_action(pack, LEVEL)
@@ -606,12 +611,6 @@ def test_an_item_ref_must_name_a_row_of_its_own_world() -> None:
     registry.write_item("p", "other", 6.0, 5, writer="engine")
     with pytest.raises(RuntimeError, match="Engine defect: item_ref 'p.other' on item row 5"):
         registry.write_item("p", "other", 1.0, 5, writer="engine")
-
-
-def test_the_item_arena_is_guarded_like_every_other_tensor(items_universe) -> None:
-    profiles = items_universe.compiled_vfs_profiles.item_profiles
-    with pytest.raises(ValueError, match="Item arena .* exceeds max supported elements"):
-        VariableRegistry(variables=[], num_agents=4096, items_per_world=1000, device=torch.device("cpu"), item_profiles=profiles)
 
 
 def test_each_worlds_item_stream_is_its_own() -> None:

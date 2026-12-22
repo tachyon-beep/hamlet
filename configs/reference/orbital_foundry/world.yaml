@@ -8,6 +8,28 @@ stratum:
     type: grid
     grid: {topology: square, distance_metric: manhattan, diagonals: false}
   temporal_support: disabled
+
+# What an agent's move becomes. This one changes nothing: the agent gets the move it asked for.
+# Edit it, or add a function and name it under `movement`, to change how things move.
+functions:
+  version: "1.0"
+  functions:
+    - name: standard_move
+      parameters: {move: vector}
+      returns: vector
+      writes: []
+      body:
+        - {return: "move"}
+
+# Every action runs `move` once per tick, whether or not it is a movement action. Replace
+# `standard_move` to change how things move. `after_move` can react to where the agent ended up.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: standard_move
+      after_move: null
+
 variables:
   version: "1.0"
   traits: {}
@@ -25,25 +47,35 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 6.0}
 
 terminals:
+  stops: [dominance]
   conditions:
-  - {id: dominance, when: "influence >= 1.0", outcome: success}
+  - {id: dominance, when: "influence >= 1.0"}
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: station, kind: terminal, terminal: dominance, when: "true", value: "1.0"}
+  - {id: station, kind: terminal, weight: "1.0", terminal: dominance, when: "true", value: "1.0"}
   shaping: []
 measures:
   dominance_rate:
     source: {terminal: dominance, stat: rate}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null
   minerals_left:
     source: {variable: minerals, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null
   alloys_left:
     source: {variable: galaxy_alloys, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

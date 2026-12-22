@@ -11,6 +11,7 @@ import pytest
 
 from scripts.learning_check import run as study
 from scripts.teaching_quality_213 import train_eval, train_experiment, train_report, training_behaviour
+from townlet.demo.evaluation_view import policy_randomness
 
 
 @pytest.fixture
@@ -119,7 +120,7 @@ def complete_long_report(monkeypatch):
         worlds = []
         measures = []
         for episode in range(1, episodes + 1):
-            measures.append({"episode": episode, "measures": {"episode_length": {"value": 3, "samples": 2}}})
+            measures.append({"episode": episode, "measures": {"episode_length": {"value": 3, "samples": 2, "excluded": 0}}})
             for world in ("eval0", "eval1"):
                 key = {"episode": episode, "world_id": world}
                 for before, interaction in [(0.125, "SLEEP"), (0.865, "SLEEP"), (0.99, None)]:
@@ -128,13 +129,22 @@ def complete_long_report(monkeypatch):
                     {
                         **key,
                         "world_episode_seq": episode,
-                        "survival_steps": 3,
+                        "live_transitions": 3,
                         "measures": {"episode_length": 3},
                         "action_counts": {"INTERACT": 2, "WAIT": 1},
-                        "end_reason": "done",
-                        "terminal_outcome": "failure",
+                        "completion_reason": "authored_terminal",
+                        "events": [
+                            {
+                                "world_id": world,
+                                "world_episode_seq": episode,
+                                "actor": 0,
+                                "decision_tick": 2,
+                                "tick": 3,
+                                "matched": ["health_lethal_min"],
+                                "terminal_id": "health_lethal_min",
+                            }
+                        ],
                         "terminal_id": "health_lethal_min",
-                        "success": 0,
                         "metric_reward": 0.0,
                         "reward_components": {"extrinsic": 0.0},
                         "total_reward": 0.0,
@@ -143,16 +153,20 @@ def complete_long_report(monkeypatch):
         data = {
             "run": {"source_run_id": "run42", "world_ids": ["eval0", "eval1"], "world_identity": "worlds"},
             "seeds": {"training": 42, "evaluation": 1042},
+            "randomness": policy_randomness("greedy_eval", simulation_seed=1042, policy_seed=1042),
             "reward_metric": "extrinsic",
             "episode_cap": 1000,
             "reward_identity": "rewards",
+            "view_identity": "view1",
             "curiosity": {},
             "epsilon": 0.01,
+            "comparison_contract": {"practice": None},
             "overrides": {},
             "policy": {
                 "checkpoint": {"sha256": "sha42", "training_epsilon": 0.15, "next_episode": 1},
                 "mode": "greedy_eval",
                 "baseline": None,
+                "candidate": None,
             },
             "measure_declarations": {"episode_length": study.DECLARATION},
             "episode_measures": measures,
@@ -161,9 +175,7 @@ def complete_long_report(monkeypatch):
             "behaviour": observer.capture.result(worlds),
             "summary": {
                 "samples": len(worlds),
-                "success_rate": 0.0,
-                "failure_rate": 1.0,
-                "mean_survival_steps": 3,
+                "mean_live_transitions": 3,
                 "mean_metric_reward": 0.0,
                 "mean_total_reward": 0.0,
             },
@@ -208,16 +220,18 @@ def test_long_reports_refuse_wrong_source_incomplete_cohorts_and_inconsistent_ob
     target = tmp_path / "eval_long_declared.json"
     target.write_text(json.dumps(report))
     with pytest.raises(ValueError):
-        train_report.load_long(target, "declared", 2, short)
+        train_report.load_long(target, "declared", 2, short, {"declared": "view1", "greedy": "view2"})
 
 
 def test_greedy_resume_reads_embedded_time_and_exports_every_action_and_energy(tmp_path, complete_long_report):
     short, report = complete_long_report
-    report.update(epsilon=0.0, overrides={"epsilon": 0.0})
+    report.update(epsilon=0.0, overrides={"epsilon": 0.0}, view_identity="view2")
     report["evaluation_identity"] = train_report.evaluation_identity(report)
     target = tmp_path / "eval_long_greedy.json"
     target.write_text(json.dumps(report))
-    rows, elapsed, execution = train_report.load_long(target, "greedy", 2, short)
+    rows, elapsed, execution = train_report.load_long(target, "greedy", 2, short, {"declared": "view1", "greedy": "view2"})
+    with pytest.raises(ValueError):
+        train_report.load_long(target, "greedy", 2, short, {"declared": "view1", "greedy": "wrong"})
     assert len(rows) == 4 and elapsed == 1.25 and execution["device"] == "cpu"
     run = {"seed": 42, "arm": "control", "rows": {tag: rows for tag in train_experiment.LONG_EVALS}}
     table = list(csv.DictReader(io.StringIO(train_report.heldout_csv([run, {**run, "arm": "treatment"}]))))

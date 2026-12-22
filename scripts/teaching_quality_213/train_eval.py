@@ -45,7 +45,7 @@ class Observer:
         rows = []
         for world in worlds:
             key = (world["episode"], world["world_id"])
-            if key not in self.rows or self.rows[key]["steps"] != world["survival_steps"]:
+            if key not in self.rows or self.rows[key]["steps"] != world["live_transitions"]:
                 raise ValueError(f"The observer and the evaluator count different steps at {key}")
             seen = self.rows[key]
             rows.append(

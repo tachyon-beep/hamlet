@@ -1,6 +1,9 @@
 # Meters fixture: NIGHT opens 22->6 (start after end), LATE opens 20->28 (end past 24), DAY 9->17; a 24-tick clock and episodes longer than a day cross every window edge.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: money}
-  - {id: energy_lethal_min_pay, kind: terminal, terminal: energy_lethal_min, when: "true", value: "0.0"}
+  - {id: alive, kind: step, eligibility: continuing, weight: "1.0", when: 'true', value: money}
+  - {id: energy_lethal_min_pay, kind: terminal, weight: "1.0", terminal: energy_lethal_min, when: "true", value: "0.0"}
   shaping: []

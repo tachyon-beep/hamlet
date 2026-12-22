@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import agent_members, group
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe.__main__ import main
@@ -22,6 +23,8 @@ def _check(pack: Path, level: str, ticks: int, seed: int) -> int:
 def test_check_finds_duplicate_wait_and_unreachable_terminal(capsys):
     assert _check(FIXTURE, "L0_check", 12, 7) == 1
     out = capsys.readouterr().out
+    assert "Sampled level L0_check in 12 ticks from seed 7" in out
+    assert "apply only to this sample" in out
     assert "Indistinguishable actions: WAIT, PAUSE in 12 ticks from seed 7" in out
     assert "Terminal never fired: impossible (not observed in 12 ticks from seed 7)" in out
 
@@ -112,6 +115,16 @@ def test_bitwise_comparison_distinguishes_signed_zero_in_strided_tensor():
     assert _bitwise(positive_zero) != _bitwise(negative_zero)
 
 
+@pytest.mark.parametrize("flag, value", [("--seed", str(2**64)), ("--ticks", str(2**63))])
+def test_check_rejects_unrepresentable_arguments_before_sampling(flag, value, capsys, monkeypatch):
+    def refuse_sampling(*args, **kwargs):
+        pytest.fail("invalid sampling arguments reached the engine")
+
+    monkeypatch.setattr("townlet.universe.behavior_check.check", refuse_sampling)
+    assert main(["check", str(FIXTURE), "--level", "L0_check", "--ticks", "1", "--seed", "7", flag, value]) == 1
+    assert "[CLI_CHECK_ARGUMENT]" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("missing", ["--level", "--ticks", "--seed"])
 def test_check_requires_all_sampling_options(missing, capsys):
     argv = ["check", str(FIXTURE)]
@@ -196,6 +209,7 @@ def _reporting_pack(tmp_path: Path) -> Path:
             "interactions": {"on_start": [{"modify": "hidden", "value": "hidden"}], "per_tick": [], "on_completion": []},
         }
 
+    declare_no_effects(pack)
     affordances = {
         "affordances": {
             "version": "1.0",
@@ -242,9 +256,9 @@ def test_check_names_the_lethal_terminals_that_never_fired_on_l0_5():
     from townlet.universe.compiler import UniverseCompiler
 
     universe = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
-    entries = universe.get_level("L0_5_dual_resource").terminal_program.entries
-    lethal = {entry.id for entry in entries if entry.outcome == "failure"}
-    assert lethal, "L0_5 declares no failure terminal; re-derive this test"
+    program = universe.get_level("L0_5_dual_resource").terminal_program
+    lethal = {program.entries[index].id for index in program.stops}
+    assert lethal == {"energy_lethal_min", "health_lethal_min"}
     findings = check(universe, level_name="L0_5_dual_resource", ticks=3, seed=7)
     assert lethal <= set(findings.never_fired)
 
@@ -274,7 +288,7 @@ def test_check_reports_nothing_for_a_flat_brain(capsys):
     assert "Near-twins" not in out
 
 
-def test_token_census_advisory_appears_only_in_check(tmp_path, capsys, caplog):
+def test_static_token_census_is_also_visible_before_sampling(tmp_path, capsys, caplog):
     pack = tmp_path / "large_census"
     shutil.copytree("configs/test/item_profile_rows", pack, ignore=shutil.ignore_patterns(".compiled"))
     items_path = pack / "items.yaml"
@@ -284,9 +298,9 @@ def test_token_census_advisory_appears_only_in_check(tmp_path, capsys, caplog):
 
     assert main(["compile", str(pack)]) == 0
     compiled = capsys.readouterr()
-    assert "Token census advisory" not in compiled.out + compiled.err + caplog.text
+    assert compiled.out.count("Token census advisory") == 1
     assert main(["inspect", str(pack), "--level", "L0_items"]) == 0
-    assert "ADVISORY" not in capsys.readouterr().out
+    assert capsys.readouterr().out.count("Token census advisory") == 1
     assert _check(pack, "L0_items", 1, 7) == 0
     checked = capsys.readouterr()
     assert checked.out.count("Token census advisory") == 1

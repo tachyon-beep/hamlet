@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: "Dueling Q-network with prioritized replay for L0"
   encoder:
     type: flat_mlp

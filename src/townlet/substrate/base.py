@@ -10,7 +10,45 @@ import torch
 if TYPE_CHECKING:
     from townlet.config.arena_config import GridRegion
     from townlet.environment.action_config import ActionConfig
-    from townlet.substrate.description import SubstrateDescription
+    from townlet.substrate.description import DistanceMetric, SubstrateDescription
+
+
+class MoveRequestError(ValueError):
+    """A requested move the substrate cannot carry out as written.
+
+    ``rows`` index the batch the caller passed and ``values`` hold each row's whole
+    vector. ``sites`` says what asked for each. The substrate knows only the row, so its
+    caller raises the error again with the function, world and tick.
+    """
+
+    def __init__(self, rows: tuple[int, ...], values: tuple[tuple[float, ...], ...], reason: str, sites: tuple[str, ...]) -> None:
+        super().__init__(rows, values, reason, sites)
+        self.rows = rows
+        self.values = values
+        self.reason = reason
+        self.sites = sites
+
+    def __str__(self) -> str:
+        shown = "; ".join(f"{site}: {value}" for site, value in zip(self.sites[:3], self.values[:3], strict=False))
+        more = len(self.rows) - 3
+        return f"{self.reason} Got {shown}{f' and {more} more' if more > 0 else ''}."
+
+
+def refuse_moves(moves: torch.Tensor, refused: torch.Tensor, reason: str) -> MoveRequestError:
+    """Read the refused rows to the host. Only a failing step pays for this."""
+    rows = refused.any(-1).nonzero().flatten()
+    values = tuple(tuple(float(x) for x in row) for row in moves[rows].tolist())
+    indices = tuple(int(row) for row in rows.tolist())
+    return MoveRequestError(indices, values, reason, tuple(f"row {row}" for row in indices))
+
+
+def require_move_batch(positions: torch.Tensor, moves: torch.Tensor, position_dim: int) -> None:
+    """Refuse a batch that is not one float32 vector of standard moves per position."""
+    require_position_batch(positions, position_dim, argument="positions")
+    if moves.shape != positions.shape:
+        raise ValueError(f"moves must hold one move per position, shape {tuple(positions.shape)}, got {tuple(moves.shape)}")
+    if moves.dtype != torch.float32:
+        raise ValueError(f"moves must be float32 counts of standard moves, got {moves.dtype}")
 
 
 def movement_wall_bounds(boundary: str, bounds: Iterable[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
@@ -27,11 +65,11 @@ def wrap_grid_moves(positions: torch.Tensor, deltas: torch.Tensor, sizes: tuple[
     return torch.where(step >= room, step - room, origin + step)
 
 
-def wrap_continuous_moves(positions: torch.Tensor, deltas: torch.Tensor, stride: float, bounds: list[tuple[float, float]]) -> torch.Tensor:
+def wrap_continuous_moves(
+    positions: torch.Tensor, deltas: torch.Tensor, stride: float, low: torch.Tensor, high: torch.Tensor, span: torch.Tensor
+) -> torch.Tensor:
     """Discard full turns before advancing from the stored position on each axis."""
     direction = deltas.double()
-    low, high = direction.new_tensor(bounds).unbind(1)
-    span = high - low
     # Split the authored stride so each product with a float32 action component
     # fits in float64. A single rounded product can lose the entire final partial lap.
     mantissa, exponent = math.frexp(stride)
@@ -43,7 +81,7 @@ def wrap_continuous_moves(positions: torch.Tensor, deltas: torch.Tensor, stride:
     # An equivalent short step preserves the residual when a move is almost a full lap.
     step = torch.where(step.abs() > span / 2, step - span.copysign(step), step)
     # The stored endpoints can differ from the authored floats. Both denote the same seam.
-    at_seam = (positions == low.float()) | (positions == high.float())
+    at_seam = (positions == low.to(positions.dtype)) | (positions == high.to(positions.dtype))
     origin = torch.where(at_seam, torch.where(step < 0, high, low), positions.double())
     proposed = origin + step
     # TwoSum retains the addition's roundoff. A sub-ULP overshoot at a large
@@ -53,8 +91,8 @@ def wrap_continuous_moves(positions: torch.Tensor, deltas: torch.Tensor, stride:
     beyond_high = (proposed - high) + error
     beyond_low = (proposed - low) + error
     wrapped = torch.where(beyond_high >= 0, low + beyond_high, torch.where(beyond_low < 0, high + beyond_low, proposed))
-    stored = wrapped.float()
-    return torch.where(stored == high.float(), low.float(), stored)
+    stored = wrapped.to(positions.dtype)
+    return torch.where(stored == high.to(positions.dtype), low.to(positions.dtype), stored)
 
 
 def reflect_grid_moves(positions: torch.Tensor, deltas: torch.Tensor, sizes: tuple[int, ...] | list[int]) -> torch.Tensor:
@@ -71,10 +109,10 @@ def reflect_grid_moves(positions: torch.Tensor, deltas: torch.Tensor, sizes: tup
     return torch.where(traversals.remainder(2) == 0, endpoint, edge - endpoint)
 
 
-def reflect_continuous_moves(positions: torch.Tensor, offsets: torch.Tensor, bounds: list[tuple[float, float]]) -> torch.Tensor:
+def reflect_continuous_moves(
+    positions: torch.Tensor, offsets: torch.Tensor, low: torch.Tensor, high: torch.Tensor, span: torch.Tensor
+) -> torch.Tensor:
     """Fold signed world-space travel before adding it to the stored position."""
-    low, high = offsets.new_tensor(bounds).unbind(1)
-    span = high - low
     period = 2 * span
     # Use a signed remainder: mapping a tiny negative step to nearly a full period
     # can erase the step. Choose an equivalent displacement of at most one span.
@@ -83,7 +121,7 @@ def reflect_continuous_moves(positions: torch.Tensor, offsets: torch.Tensor, bou
     origin = positions.double().clamp(low, high)
     proposed = origin + step
     reflected = torch.where(proposed < low, low + (low - proposed), torch.where(proposed > high, high - (proposed - high), proposed))
-    return reflected.clamp(low, high).float()
+    return reflected.clamp(low, high).to(positions.dtype)
 
 
 def _wrapped_axis_deltas(origin: torch.Tensor, target: torch.Tensor, low: torch.Tensor | float, high: torch.Tensor) -> torch.Tensor:
@@ -99,37 +137,11 @@ def _wrapped_axis_deltas(origin: torch.Tensor, target: torch.Tensor, low: torch.
     )
 
 
-def continuous_axis_deltas(origin: torch.Tensor, target: torch.Tensor, bounds: list[tuple[float, float]], boundary: str) -> torch.Tensor:
+def continuous_axis_deltas(origin: torch.Tensor, target: torch.Tensor, low: torch.Tensor, high: torch.Tensor) -> torch.Tensor:
     """Displacement in continuous world units, with normal PyTorch batch broadcasting."""
-    if boundary != "wrap":
-        return target - origin
     # Endpoints must be the same representable coordinates as runtime positions.
-    low, high = torch.tensor(bounds, device=origin.device, dtype=torch.float32).double().unbind(dim=1)
+    low, high = low.to(origin.dtype).double(), high.to(origin.dtype).double()
     return _wrapped_axis_deltas(origin, target, low, high).to(torch.promote_types(torch.result_type(origin, target), torch.float32))
-
-
-def pairwise_axis_deltas(
-    self_pos: torch.Tensor,
-    entity_pos: torch.Tensor,
-    wrap_extents: torch.Tensor | None,
-) -> torch.Tensor:
-    """Signed per-axis deltas ``entity − self`` as ``[N, M, D]`` float32.
-
-    ``entity_pos`` is either ``[M, D]`` (one entity set every observer shares) or
-    ``[N, M, D]`` (a per-observer entity set: row ``i`` is what observer ``i`` sees,
-    e.g. per-world items). Shared helper for the token visibility/egocentric contract.
-    Under wrap (``wrap_extents`` = per-axis extent tensor ``[D]``) each axis delta is the
-    toroidal shortest signed path: ``((d + e/2) mod e) − e/2``. The half-extent tie on an
-    even extent maps deterministically to the NEGATIVE half (remainder arithmetic) —
-    pinned by test, part of the contract.
-    """
-    entities = entity_pos.to(dtype=torch.float32)
-    if entities.dim() == 2:
-        entities = entities.unsqueeze(0)
-    origin = self_pos.to(dtype=torch.float32).unsqueeze(1)
-    if wrap_extents is not None:
-        return _wrapped_axis_deltas(origin, entities, 0.0, wrap_extents).float()
-    return entities - origin
 
 
 def combine_metric(abs_deltas: torch.Tensor, distance_metric: str) -> torch.Tensor:
@@ -188,17 +200,22 @@ class SpatialSubstrate(ABC):
     """
 
     boundary: str | None
+    distance_metric: DistanceMetric
     # Inclusive per-axis limits for boundary modes that restrict action legality.
     wall_bounds: tuple[tuple[float, float], ...]
+
+    @property
+    def stride(self) -> float:
+        """The length of one standard move in world units."""
+        return 1.0
+
+    def measure_displacement(self, displacement: torch.Tensor, metric: str | None) -> torch.Tensor:
+        """Reduce an already boundary-adjusted displacement without changing reach or visibility."""
+        return combine_metric(displacement.abs(), self.distance_metric if metric is None else metric)
 
     @abstractmethod
     def describe(self) -> SubstrateDescription:
         """Return an owned, JSON-native description of this substrate's shape."""
-
-    def _sticky_endpoint(self, positions: torch.Tensor, proposed: torch.Tensor) -> torch.Tensor:
-        """Resolve sticky axes independently, including broadcast lane-by-action proposals."""
-        low, high = proposed.new_tensor(self.wall_bounds).unbind(dim=1)
-        return torch.where((proposed < low) | (proposed > high), positions, proposed).to(self.position_dtype)
 
     def blocked_regions(self) -> tuple[GridRegion, ...]:
         """Each blocked region publishes one structure token. Only grids have walls."""
@@ -238,13 +255,13 @@ class SpatialSubstrate(ABC):
 
         Returns:
             torch.long for discrete grids (integer coordinates)
-            torch.float32 for continuous spaces (float coordinates)
+            torch.float64 for continuous spaces (float coordinates)
 
         This enables substrates to mix int and float positioning without dtype errors.
 
         Example:
             Grid2D: torch.long (positions are integers)
-            Continuous2D: torch.float32 (positions are floats)
+            Continuous2D: torch.float64 (positions are floats)
         """
         pass
 
@@ -309,6 +326,26 @@ class SpatialSubstrate(ABC):
         Boundary handling (clamp, wrap, bounce) is substrate-specific.
         """
         pass
+
+    @abstractmethod
+    def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Resolve any requested vector against edges, walls and topology.
+
+        Args:
+            positions: [rows, position_dim] current positions
+            moves: [rows, position_dim] float32 vectors counted in standard moves: one cell
+                on a grid, one ``movement_delta`` in continuous space
+
+        Returns:
+            The new positions and the travelled vector, both [rows, position_dim].
+            ``travelled`` is float32 in the unit of ``moves``: the distance covered along a
+            wrapped axis, laps included, and the net change in position on any other. A row
+            that nothing stopped or turned back returns its request bit for bit.
+
+        Raises:
+            MoveRequestError: a value that is not finite, or on a grid is not a whole
+                number of cells that float32 can count exactly
+        """
 
     @abstractmethod
     def compute_distance(

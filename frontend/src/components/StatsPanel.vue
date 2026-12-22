@@ -5,7 +5,7 @@
 
     <div class="stats-grid">
       <div class="stat-item">
-        <span class="stat-label">Steps</span>
+        <span class="stat-label">Decision tick</span>
         <!-- ✅ ARIA live region for real-time updates -->
         <span
           class="stat-value compact-value"
@@ -13,7 +13,7 @@
           aria-atomic="true"
           role="status"
         >
-          {{ props.currentStep }}
+          {{ props.currentStep ?? '—' }}
         </span>
       </div>
 
@@ -26,11 +26,11 @@
           aria-atomic="true"
           role="status"
         >
-          {{ displayEpisode }}
+          {{ props.currentEpisode ?? '—' }}
         </span>
       </div>
 
-      <div v-if="props.checkpointEpisode > 0" class="stat-item checkpoint-ref">
+      <div v-if="props.checkpointEpisode !== null" class="stat-item checkpoint-ref">
         <span class="stat-label">Checkpoint</span>
         <span class="stat-value compact-value">
           {{ props.checkpointEpisode }}
@@ -39,13 +39,13 @@
     </div>
 
     <div v-if="props.episodeHistory.length > 0" class="history">
-      <h4>Performance</h4>
+      <h4>Episode durations</h4>
 
       <!-- ✅ Chart with accessibility: role="img" and aria-label -->
       <div
         class="history-chart"
         role="img"
-        :aria-label="`Episode performance chart showing survival time over last ${chartData.length} episodes, ranging from ${minSurvival} to ${maxSurvival} steps`"
+        :aria-label="`Episode chart showing duration over last ${chartData.length} episodes, ranging from ${minDuration} to ${maxDuration} steps`"
       >
         <svg viewBox="0 0 300 100" class="chart-svg" aria-hidden="true">
           <!-- Grid lines -->
@@ -81,24 +81,24 @@
 
         <!-- ✅ Screen reader alternative text -->
         <div class="sr-only">
-          Chart data: Last {{ chartData.length }} episodes with survival times ranging from
-          {{ minSurvival }} to {{ maxSurvival }} steps.
-          Average survival: {{ averageSurvivalTime }} steps.
+          Chart data: Last {{ chartData.length }} episodes with durations ranging from
+          {{ minDuration }} to {{ maxDuration }} steps.
+          Average duration: {{ averageDuration }} steps.
         </div>
       </div>
 
       <div class="history-stats">
         <div class="history-stat">
-          <span class="label">Avg Survival:</span>
-          <span class="value">{{ averageSurvivalTime }} steps</span>
+          <span class="label">Mean</span>
+          <span class="value">{{ averageDuration }} steps</span>
         </div>
         <div class="history-stat">
-          <span class="label">Last Episode:</span>
+          <span class="label">Latest</span>
           <span class="value">{{ lastEpisodeSteps }} steps</span>
         </div>
         <div class="history-stat">
-          <span class="label">Best Survival:</span>
-          <span class="value">{{ bestSurvivalTime }} steps</span>
+          <span class="label">Maximum</span>
+          <span class="value">{{ maxDuration }} steps</span>
         </div>
       </div>
     </div>
@@ -107,52 +107,35 @@
 
 <script setup>
 import { computed } from 'vue'
-import { ACTION_ICONS } from '../utils/constants'
 
 // ✅ Props First: Receive data from parent instead of importing store
 const props = defineProps({
+  // The episode and tick the displayed decision names, or null before the first one.
   currentEpisode: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   },
   currentStep: {
-    type: Number,
-    default: 0
-  },
-  cumulativeReward: {
-    type: Number,
-    default: 0
-  },
-  lastAction: {
-    type: [Number, String],  // Accept both Number (from server) and String (legacy)
-    default: null
+    type: [Number, null],
+    required: true
   },
   episodeHistory: {
     type: Array,
     default: () => []
   },
+  // Null when the source plays no checkpoint.
   checkpointEpisode: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   }
 })
 
 // Computed for derived values
 
-// ✅ Display episode starting at 1 (backend sends 0-indexed)
-const displayEpisode = computed(() => {
-  return props.currentEpisode + 1
-})
-
-const averageSurvivalTime = computed(() => {
+const averageDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const sum = props.episodeHistory.reduce((acc, ep) => acc + ep.steps, 0)
   return Math.round(sum / props.episodeHistory.length)
-})
-
-// ✅ Extract toFixed() from template to computed property
-const formattedReward = computed(() => {
-  return props.cumulativeReward.toFixed(1)
 })
 
 const lastEpisodeSteps = computed(() => {
@@ -160,19 +143,14 @@ const lastEpisodeSteps = computed(() => {
   return props.episodeHistory[props.episodeHistory.length - 1].steps
 })
 
-const bestSurvivalTime = computed(() => {
-  if (props.episodeHistory.length === 0) return 0
-  return Math.max(...props.episodeHistory.map(ep => ep.steps))
-})
-
-// ✅ Min/max survival for accessibility aria-label
-const minSurvival = computed(() => {
+// ✅ Min/max duration for accessibility aria-label
+const minDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const history = props.episodeHistory.slice(-10)
   return Math.min(...history.map(ep => ep.steps))
 })
 
-const maxSurvival = computed(() => {
+const maxDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const history = props.episodeHistory.slice(-10)
   return Math.max(...history.map(ep => ep.steps))
@@ -194,12 +172,6 @@ const chartData = computed(() => {
 const chartPoints = computed(() => {
   return chartData.value.map(p => `${p.x},${p.y}`).join(' ')
 })
-
-// ✅ Use imported constant from utils
-function formatAction(action) {
-  if (!action) return '—'
-  return ACTION_ICONS[action] || action
-}
 </script>
 
 <style scoped>

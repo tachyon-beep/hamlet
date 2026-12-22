@@ -58,6 +58,7 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     del table["test/effect_twins"]
     del table["test/trait_roles_a"]
     del table["test/trait_roles_b"]
+    del table["test/practice_counters"]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
     for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
         del table[name]
@@ -79,7 +80,11 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # Named item programs move seven of these entries to take, use and release.
     # Each retains its command and row. Eighteen item action predicates join
     # the pinned corpus, four agent-row membership tests and fourteen scalar literals.
+    # The explicit selection on each duration measure adds 46 scalar expressions.
+    # Omitting these sites reproduces the previous digest over the other 2,547 rows.
+    filters = [row for sites in table.values() for key, row in sites.items() if key.endswith("measures:episode_length.select")]
+    assert filters == ["scalar"] * 46
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "002bd3c84e37c3494743342e01183ecbf61074eda5e2745e5bb0ff8d647c7797"
+        == "080ab9cbd1588cfbd3205f505391780b76ac23ac9e59f6da0aad95ad9580caf6"
     )

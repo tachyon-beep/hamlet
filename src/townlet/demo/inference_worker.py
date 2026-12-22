@@ -4,7 +4,8 @@ Building the viewer policy and resetting viewer worlds draw from the ambient RNG
 process that does it. Beside training that must never be the trainer's process, so the
 unified server runs the viewer through ``InferenceSession``: a spawned child builds the
 ``LiveInferenceServer`` and serves its public websocket. The child reports its bound port,
-or its startup failure, over a pipe, and exits when the parent goes away (pipe EOF).
+or its startup failure, over a pipe. When the parent closes the pipe or goes away, the child
+tells its connections what is known already, closes them and exits within ``DRAIN_SECONDS``.
 """
 
 from __future__ import annotations
@@ -15,11 +16,20 @@ import multiprocessing
 import os
 import threading
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 
+from townlet.demo.viewer_frames import View
+
 logger = logging.getLogger(__name__)
+
+#: The most time that a stopping viewer gives its connections.
+DRAIN_SECONDS = 2.0
+
+#: ``serve_live_viewer``'s arguments before ``on_ready``, in order.
+_ViewerArguments = tuple[Path, Path, str, int, int, Path, str, tuple[str, ...], int | None, View, str | None]
 
 
 def serve_live_viewer(
@@ -32,12 +42,18 @@ def serve_live_viewer(
     host: str,
     extra_origins: Sequence[str],
     run_seed: int | None,
-    on_ready: Callable[[int], None],
+    view: View,
+    watch_world: str | None,
+    on_ready: Callable[[int, Callable[[], None]], None],
 ) -> None:
-    """Build and serve the viewer on ``host``; call ``on_ready`` with the bound port once it listens.
+    """Build and serve the viewer on ``host``; call ``on_ready`` once it listens.
+
+    ``on_ready`` receives the bound port and a function for another thread to call before it stops this process.
+    That function lets the connections finish and returns within ``DRAIN_SECONDS``, whatever they do.
 
     ``extra_origins`` are browser origins allowed by CORS besides the frontend dev server's.
     ``run_seed`` is the training launch's explicit seed override, or None when it used the declared seed.
+    ``view`` limits what every connection receives, and ``watch_world`` is the world shown first.
     """
     import uvicorn
 
@@ -56,6 +72,8 @@ def serve_live_viewer(
         source_run_id=source_run.run_id,
         source_db_path=source_db_path,
         extra_origins=extra_origins,
+        view=view,
+        watch_world=watch_world,
     )
     if run_seed is not None:
         viewer.select_run_seed(run_seed)
@@ -69,23 +87,38 @@ def serve_live_viewer(
             serving.result()
             # uvicorn returns normally when lifespan startup (policy build, first load) fails.
             raise RuntimeError("Inference server failed to start (lifespan startup error)")
-        on_ready(server.servers[0].sockets[0].getsockname()[1] if port == 0 else port)
+        loop = asyncio.get_running_loop()
+
+        def drain() -> None:
+            # A server that is busy, stuck or already stopping is left at the limit. The process ends either way.
+            with suppress(Exception):
+                asyncio.run_coroutine_threadsafe(viewer.drain(DRAIN_SECONDS), loop).result(DRAIN_SECONDS)
+
+        on_ready(server.servers[0].sockets[0].getsockname()[1] if port == 0 else port, drain)
         await serving
 
     asyncio.run(serve())
 
 
-def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path, str, tuple[str, ...], int | None]) -> None:
+def _child_main(connection: Connection, args: _ViewerArguments) -> None:
+    drains: list[Callable[[], None]] = []
+
     def exit_with_parent() -> None:
-        try:
+        with suppress(EOFError, OSError):
             connection.recv()
-        except EOFError, OSError:
-            pass
-        os._exit(0)
+        try:
+            for drain in drains:
+                drain()
+        finally:
+            os._exit(0)
+
+    def ready(port: int, drain: Callable[[], None]) -> None:
+        drains.append(drain)
+        connection.send(("ready", port))
 
     threading.Thread(target=exit_with_parent, name="ParentWatch", daemon=True).start()
     try:
-        serve_live_viewer(*args, on_ready=lambda port: connection.send(("ready", port)))
+        serve_live_viewer(*args, on_ready=ready)
     except BaseException as error:
         connection.send(("error", f"{type(error).__name__}: {error}"))
         raise
@@ -106,8 +139,10 @@ class InferenceSession:
         host: str,
         extra_origins: Sequence[str],
         run_seed: int | None,
+        view: View,
+        watch_world: str | None,
     ):
-        self._args = (
+        self._args: _ViewerArguments = (
             Path(checkpoint_dir),
             Path(config_dir),
             level_name,
@@ -117,9 +152,12 @@ class InferenceSession:
             host,
             tuple(extra_origins),
             run_seed,
+            view,
+            watch_world,
         )
         self.process: BaseProcess | None = None
         self._connection: Connection | None = None
+        self._port: int | None = None
         self._closed = False
 
     def start(self) -> None:
@@ -149,19 +187,27 @@ class InferenceSession:
         if status == "error":
             self.process.join()
             raise RuntimeError(f"The inference session failed to start: {value}")
-        return int(value)
+        self._port = int(value)
+        return self._port
 
     def close(self) -> None:
-        """Stop and reap the child in whatever state it is in. Idempotent."""
+        """Stop and reap the child in whatever state it is in. A viewer that is serving finishes first. Idempotent."""
         self._closed = True
         self._reap()
 
     def _reap(self) -> None:
-        if self._connection is not None:
+        serving = self._port is not None
+        if self._connection is not None and not self._connection.closed:
+            # Its report may be waiting unread.
+            with suppress(OSError):
+                if self._connection.poll():
+                    serving = True
             self._connection.close()
         process = self.process
         if process is None or process.pid is None:
             return
+        if serving:
+            process.join(timeout=DRAIN_SECONDS + 1.0)
         if process.is_alive():
             process.terminate()
             process.join(timeout=10)

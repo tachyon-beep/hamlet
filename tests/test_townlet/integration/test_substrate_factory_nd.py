@@ -77,29 +77,29 @@ class TestFactoryEdgeCases:
     """Test factory behavior with edge cases and boundary conditions."""
 
     def test_gridnd_max_dimensions(self):
-        """Test GridND with the maximum rank (MAX_POSITION_RANK, the widest token position)."""
-        from townlet.config.stratum_config import MAX_POSITION_RANK
+        """Test GridND with the maximum rank (BASE_POSITION_WIDTH, the widest token position)."""
+        from townlet.config.stratum_config import BASE_POSITION_WIDTH
 
         config_dict = {
             "type": "gridnd",
-            "gridnd": {"distance_metric": "manhattan", "topology": "hypercube", "rank": len([2] * MAX_POSITION_RANK)},
+            "gridnd": {"distance_metric": "manhattan", "topology": "hypercube", "rank": len([2] * BASE_POSITION_WIDTH)},
         }
-        arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [2] * MAX_POSITION_RANK])
+        arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [2] * BASE_POSITION_WIDTH])
         config = SubstrateConfig(**config_dict)
         substrate = SubstrateFactory.build(config, arena)
 
-        assert substrate.position_dim == MAX_POSITION_RANK
-        assert len(substrate.get_default_actions()) == 2 * MAX_POSITION_RANK + 1
+        assert substrate.position_dim == BASE_POSITION_WIDTH
+        assert len(substrate.get_default_actions()) == 2 * BASE_POSITION_WIDTH + 1
 
     def test_continuousnd_max_dimensions(self):
-        """Test ContinuousND with the maximum rank (MAX_POSITION_RANK)."""
-        from townlet.config.stratum_config import MAX_POSITION_RANK
+        """Test ContinuousND with the maximum rank (BASE_POSITION_WIDTH)."""
+        from townlet.config.stratum_config import BASE_POSITION_WIDTH
 
-        bounds = [(0.0, 1.0)] * MAX_POSITION_RANK
+        bounds = [(0.0, 1.0)] * BASE_POSITION_WIDTH
         config_dict = {
             "type": "continuousnd",
             "continuous": {
-                "dimensions": MAX_POSITION_RANK,
+                "dimensions": BASE_POSITION_WIDTH,
                 "movement_delta": 0.01,
                 "interaction_radius": 0.1,
                 "distance_metric": "euclidean",
@@ -109,7 +109,7 @@ class TestFactoryEdgeCases:
         config = SubstrateConfig(**config_dict)
         substrate = SubstrateFactory.build(config, arena)
 
-        assert substrate.position_dim == MAX_POSITION_RANK
+        assert substrate.position_dim == BASE_POSITION_WIDTH
 
     def test_gridnd_boundary_modes(self):
         """Test GridND with all boundary modes."""

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
-from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes
+from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes, canonical_hash
 from townlet.training.load_modes import check_run_id, run_directory
 
 
@@ -34,16 +34,17 @@ def transfer_report_path(db_path: Path) -> Path:
 def publish_transfer_report(db_path: Path, run: TrainingRun, report: str) -> None:
     """Record the transfer before publishing a run that must never restart from a seed."""
     path = transfer_report_path(db_path)
-    record = {"schema": "policy-transfer-v1", "run_id": run.run_id, "report": json.loads(report)}
+    contents = json.loads(report)
+    record = {"schema": "policy-transfer-v2", "run_id": run.run_id, "report": contents, "report_hash": canonical_hash(contents)}
     if not _publish_new_file(path, canonical_bytes(record) + b"\n"):
         raise ValueError(f"Policy transfer report already exists at {path}. Use an unused metrics database.")
 
 
-def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: bool) -> None:
+def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: bool) -> str | None:
     """Never admit an interrupted transfer as an ordinary random initialization."""
     path = transfer_report_path(db_path)
     if not os.path.lexists(path):
-        return
+        return None
     if not has_checkpoint:
         raise ValueError(
             f"Policy transfer at {path} has no published receiver checkpoint. "
@@ -55,12 +56,14 @@ def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: b
         record = json.loads(path.read_bytes())
         if (
             type(record) is not dict
-            or record.keys() != {"schema", "run_id", "report"}
-            or record["schema"] != "policy-transfer-v1"
+            or record.keys() != {"schema", "run_id", "report", "report_hash"}
+            or record["schema"] != "policy-transfer-v2"
             or record["run_id"] != run_id
             or type(record["report"]) is not dict
+            or record["report_hash"] != canonical_hash(record["report"])
         ):
             raise ValueError("Transfer report does not identify the receiver")
+        return str(record["report_hash"])
     except (ValueError, OSError) as error:
         raise ValueError(f"Invalid or mismatched policy transfer report at {path}") from error
 

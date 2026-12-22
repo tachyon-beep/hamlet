@@ -125,7 +125,8 @@ def test_current_native_dict_json_msgpack_clone_and_cache_roundtrip(pack, tmp_pa
 @pytest.mark.parametrize("operation", ["clone", "to_dict", "save_to_cache"])
 def test_foreign_run_declaration_refuses_before_clone_or_export(pack, tmp_path, operation):
     compiled = compile_pack(pack)
-    selected = compiled.get_level("L0_test")
+    # Inject a foreign run behind the detached public views.
+    selected = compiled._all_levels["L0_test"]
     run_payload = selected.run.model_dump()
     run_payload["identity"]["seed"] += 1
     foreign = RunConfig.model_validate(run_payload)

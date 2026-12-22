@@ -438,9 +438,11 @@ def test_telemetry_names_every_trait_parameter_under_its_token_type():
 def _spatial_ship(tmp_path: Path) -> TokenSpec:
     """trait_roles_a on a 5x5 grid, REFUEL and REPAIR placed apart."""
     pack = _copy(tmp_path, SHIP_A, "spatial")
-    shutil.copy(SUMS_ONLY / "stratum.yaml", pack / "stratum.yaml")
+    for name in ("stratum.yaml", "functions.yaml", "movement.yaml"):
+        shutil.copy(SUMS_ONLY / name, pack / name)
     arena = {
         "arena": {
+            "structure_disclosure": "whole_region",
             "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
@@ -515,6 +517,7 @@ def test_a_flat_brain_reports_the_traits_it_never_reads(tmp_path, capsys):
     pack = _copy(tmp_path, SHIP_A, "flat")
     flat = BrainConfig.model_validate(
         {
+            "reward": "reward",
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},

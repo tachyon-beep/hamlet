@@ -77,7 +77,7 @@ def test_int_initial_value_must_be_an_exact_integer(initial):
     ("fields", "reason"),
     [
         ({"scope": "item", "item_profile": "food"}, "item-arena"),
-        ({"exposed_to": ["agent"], "semantic_type": "custom", "normalization": {"kind": "none"}}, "float32"),
+        ({"exposed_to": ["agent"], "semantic_type": "custom", "normalization": {"kind": "none"}}, "cyclical_sin_cos"),
         ({"bounds": [0, 4]}, "bounds"),
         ({"dims": 2}, "dims"),
         ({"shape": [1]}, "shape"),
@@ -195,7 +195,7 @@ def _reset_compiled_env(compiled, level_name, world_ids):
     )
     authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
     release = env.install_boundary_release(authority.bootstrap())
-    env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
+    env.reset(reservation=env.prepare_episode(batch_episode=0, release=release, practice_stage=0))
     return env
 
 

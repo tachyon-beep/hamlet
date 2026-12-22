@@ -14,7 +14,7 @@ import pytest
 
 from tests.test_townlet.helpers.accounting import read_accounting_rows
 from tests.test_townlet.unit.demo.test_episode_database_schema import _make_closed_supported_database
-from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run, _write_survival_event
+from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run, _write_duration_event
 from townlet.training.tensorboard_segments import event_segment_suffix
 
 
@@ -64,7 +64,7 @@ def _prepare(run_dir: Path, control: str) -> None:
         _write_accounting_run(
             run_dir,
             duplicate=False,
-            wrong_survival=control == "late_tb_failure",
+            wrong_duration=control == "late_tb_failure",
             old_columns=control == "legacy",
         )
     if control.startswith("zero_"):
@@ -132,7 +132,7 @@ def test_accepted_closed_current_wal_read_preserves_family_and_uses_private_conn
     assert _family(database) == before
     assert opened_paths and database.absolute() not in opened_paths
     if rows is not None:
-        assert [(row.survival_steps_agent0, row.batch_episode_steps, row.live_agent_transitions) for row in rows] == [(2, 5, 7)] * 2
+        assert [(row.live_transitions_agent0, row.batch_episode_steps, row.live_agent_transitions) for row in rows] == [(2, 5, 7)] * 2
     else:
         assert (run_dir / "curves.csv").is_file()
     for connection in connections:
@@ -148,18 +148,18 @@ def test_reader_uses_only_the_selected_runs_tensorboard_events(tmp_path: Path) -
     from townlet.demo.run_identity import training_event_directory
 
     run_dir = tmp_path / "run"
-    _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+    _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
     foreign = declare_training_run(tmp_path / "other" / "demo.db", world_roster=REPORTING_ROSTER)
     with SummaryWriter(
         str(training_event_directory(run_dir / "demo.db", run_id=foreign.run_id)), filename_suffix=event_segment_suffix(0)
     ) as writer:
-        _write_survival_event(writer, "agent_0/Episode/Survival_Time", 900, 0)
+        _write_duration_event(writer, "agent_0/Episode/Live_Transitions", 900, 0)
     assert [row.live_agent_transitions for row in read_accounting_rows(run_dir)] == [7, 7]
 
 
 def test_reader_refuses_unsuffixed_event_file_by_name(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
-    _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+    _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
     (event_file,) = run_dir.rglob("events.out.tfevents.*")
     legacy = event_file.with_name(event_file.name.removesuffix(event_segment_suffix(0)))
     event_file.rename(legacy)
@@ -224,7 +224,7 @@ def test_external_family_change_during_real_event_read_refuses_before_export(con
         ("precision_mismatch", "disagreement"),
     ],
 )
-def test_reader_and_exporters_refuse_invalid_survival_streams(consume, tmp_path: Path, control: str, diagnostic: str) -> None:
+def test_reader_and_exporters_refuse_invalid_duration_streams(consume, tmp_path: Path, control: str, diagnostic: str) -> None:
     from tensorboard.compat.proto.summary_pb2 import Summary, SummaryMetadata
     from tensorboard.compat.proto.tensor_pb2 import TensorProto
     from tensorboard.compat.proto.tensor_shape_pb2 import TensorShapeProto
@@ -235,32 +235,32 @@ def test_reader_and_exporters_refuse_invalid_survival_streams(consume, tmp_path:
 
     run_dir = tmp_path / "run"
     db = run_dir / "demo.db"
-    survival, batch = 2**53 + 1, 2**53 + 3
-    _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False, lane_steps=(survival, batch))
+    duration, batch = 2**53 + 1, 2**53 + 3
+    _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False, lane_steps=(duration, batch))
     event_dir = training_event_directory(db, run_id=read_training_run(db).run_id)
     for path in event_dir.glob("events.out.tfevents.*"):
         path.unlink()
-    tag = "agent_0/Episode/Survival_Time"
+    tag = "agent_0/Episode/Live_Transitions"
     dtype = DT_DOUBLE if control == "dtype" else DT_INT64
     shape = TensorShapeProto(unknown_rank=control == "unknown_rank")
     if control == "rank":
         shape.dim.add(size=1)
-    values = {"empty": [], "multiple": [survival, survival], "zero": [0], "negative": [-1], "precision_mismatch": [survival + 1]}
-    tensor = TensorProto(dtype=dtype, tensor_shape=shape, int64_val=values.get(control, [survival]))
+    values = {"empty": [], "multiple": [duration, duration], "zero": [0], "negative": [-1], "precision_mismatch": [duration + 1]}
+    tensor = TensorProto(dtype=dtype, tensor_shape=shape, int64_val=values.get(control, [duration]))
     metadata = SummaryMetadata(plugin_data=SummaryMetadata.PluginData(plugin_name="text" if control == "plugin" else "scalars"))
     with SummaryWriter(str(event_dir), filename_suffix=event_segment_suffix(0)) as writer:
         for step in (0, 1):
-            _write_survival_event(writer, "agent_1/Episode/Survival_Time", batch, step)
+            _write_duration_event(writer, "agent_1/Episode/Live_Transitions", batch, step)
             if control == "legacy":
-                writer.add_scalar(tag, survival, step)
+                writer.add_scalar(tag, duration, step)
             elif step == 0:
-                _write_survival_event(writer, tag, survival, step)
+                _write_duration_event(writer, tag, duration, step)
             elif control != "missing":
                 writer._get_file_writer().add_summary(Summary(value=[Summary.Value(tag=tag, tensor=tensor, metadata=metadata)]), step)
         if control == "collision":
-            writer.add_scalar(tag, survival, 1)
+            writer.add_scalar(tag, duration, 1)
         if control in {"duplicate", "extra"}:
-            _write_survival_event(writer, tag, survival, 0 if control == "duplicate" else 2)
+            _write_duration_event(writer, tag, duration, 0 if control == "duplicate" else 2)
 
     before = _family(db)
     with pytest.raises(ValueError, match=diagnostic):
@@ -269,9 +269,43 @@ def test_reader_and_exporters_refuse_invalid_survival_streams(consume, tmp_path:
     assert not (run_dir / "curves.csv").exists() and not (run_dir / "transitions.csv").exists()
 
 
-def test_reader_keeps_all_survival_observations_above_chart_reservoir_size(tmp_path: Path) -> None:
+def test_reader_keeps_all_duration_observations_above_chart_reservoir_size(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
-    _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False, episode_count=521)
+    _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False, episode_count=521)
     rows = read_accounting_rows(run_dir)
     assert [row.episode_id for row in rows] == list(range(521))
     assert [row.live_agent_transitions for row in rows] == [7] * 521
+
+
+@pytest.mark.parametrize(
+    "reason, stop, eligible",
+    [
+        ("authored_terminal", "settled", True),
+        ("cap", None, True),
+        ("budget", None, False),
+        ("shutdown", None, False),
+        ("failure", None, False),
+    ],
+)
+def test_completion_at_the_same_tick_preserves_the_actual_last_observation_and_reason(reason, stop, eligible):
+    import torch
+
+    from townlet.training.episode import EpisodeCompletion, LaneEnding, eligible_outcome
+
+    values = {
+        "agent_idx": 0,
+        "survival_time": 4,
+        "reason": reason,
+        "terminal": stop,
+        "final_observation": torch.tensor([2.0, 4.0]),
+        "final_state": torch.tensor([3.0]),
+    }
+    assert eligible_outcome(reason, stop) is eligible
+    record = LaneEnding(batch_episode=0, world_id="w", world_episode_seq=0, **values)
+    assert (record.survival_time, record.reason, record.terminal) == (4, reason, stop)
+    assert record.final_observation.tolist() == [2.0, 4.0]
+    if reason == "failure":
+        with pytest.raises(ValueError, match="Unknown completion reason"):
+            EpisodeCompletion(**values)
+    else:
+        assert EpisodeCompletion(**values).terminal == stop

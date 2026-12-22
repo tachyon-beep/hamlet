@@ -11,6 +11,7 @@ from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_registry import env_field
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.helpers.viewer_client import SteppedViewer
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
@@ -20,6 +21,7 @@ from townlet.demo.runner import DemoRunner
 from townlet.recording.replay import ReplayManager
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.error_codes import ErrorCode
+from townlet.universe.errors import compilation_advisories
 
 WORLDS = ("a", "b", "c", "d")
 
@@ -324,7 +326,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         return draw(canvas)
 
     monkeypatch.setattr(FigureCanvasAgg, "draw", capture)
-    renderer = EpisodeVideoRenderer(width=7, height=3, dpi=30, style="dark")
+    renderer = EpisodeVideoRenderer(width=7, height=3, presentation=None, dpi=30, style="dark")
     assert renderer.render_frame(replay.steps[0], recorded, replay.get_affordances()).shape == (270, 480, 3)
     grid_panel, meter_panel = figures[0].axes[:2]
     assert [label.get_text() for label in meter_panel.get_yticklabels()] == ["energy", "health", "money"]
@@ -339,25 +341,17 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         source_db_path=db_path,
     )
 
-    class ViewerClient:
-        def __init__(self):
-            self.messages = []
-
-        async def send_json(self, message):
-            self.messages.append(message)
-
     try:
         server._initialize_components()
         assert asyncio.run(server._check_and_load_checkpoint())
-        start = server._begin_served_episode()
+        start = server._begin_served_episode([0])
         assert start["substrate"] == recorded["substrate"]
         messages = server._advance_served_episode()
         assert messages[0]["type"] == "state_update"
         assert messages[0]["grid"]["blocked"] == [[3, 0], [3, 2]]
-        client = ViewerClient()
-        server.clients.add(client)
-        asyncio.run(server._handle_load_replay(client, {"run_id": run_id, "lane": 0, "episode_id": 0}))
-        assert client.messages[-2]["type"] == "replay_loaded"
+        client = SteppedViewer(server)
+        asyncio.run(client.command("follow", kind="recording", world_id=runner.world_roster.world_ids[0], episode=0))
+        assert client.messages[-2]["type"] == "source" and client.messages[-2]["kind"] == "recording"
         assert client.messages[-1]["substrate"] == recorded["substrate"]
         assert client.messages[-1]["grid"]["blocked"] == [[3, 0], [3, 2]]
     finally:
@@ -454,7 +448,56 @@ def test_an_enclosed_pocket_only_refuses_when_scattered_items_can_spawn(tmp_path
     _refuses_at(pack, "L0_smoke", arena, "Free cell [4, 4] is unreachable from spawn cell", ErrorCode.ARENA_INVALID)
 
 
-def test_a_random_spawn_zone_must_be_two_way_connected(effects):
+def _return_warning(pack):
+    compiled = _compile(pack)
+    for view in [compiled, CompiledUniverse.from_dict(compiled.to_dict())]:
+        (warning,) = [issue for issue in compilation_advisories(view, view.source_map) if issue.code == ErrorCode.GRID_TRAVEL]
+        assert "return" in warning.message
+        assert str(pack / "levels" / EFFECTS_LEVEL / "level.yaml") in warning.location
+    return compiled
+
+
+def test_one_way_course_warns_and_admits_the_trip(effects):
+    pack, path = effects
+    with edit(path) as doc:
+        arena = doc["arena"]
+        arena["axes"] = [{"size": size, "boundary": "clamp"} for size in (3, 1)]
+        arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 0]}, "FOOD": {"type": "fixed", "at": [2, 0]}}
+        arena["spawn"] = {"type": "fixed", "at": [0, 0]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    env, step = start_vector_action_episode(_return_warning(pack), level=EFFECTS_LEVEL, worlds=("a",))
+    for x in (1, 2):
+        step(torch.tensor([env.action_ids["RIGHT"]]))
+        assert env.positions.tolist() == [[x, 0]]
+    assert not env.get_action_masks()[0, env.action_ids["RIGHT"]]
+    assert step(torch.tensor([env.action_ids["INTERACT"]])).info["successful_interactions"] == {0: "FOOD"}
+
+    # At this spawn no enabled choice is possible, even though RIGHT would be possible elsewhere.
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["LEFT", "INTERACT"]}
+    _refuses_at(pack, EFFECTS_LEVEL, path.parent / "level.yaml", "No enabled action", ErrorCode.NO_LEGAL_ACTION)
+
+
+def test_stationary_course_needs_a_live_choice(effects):
+    pack, path = effects
+    with edit(path) as doc:
+        arena = doc["arena"]
+        arena["axes"] = [{"size": 1, "boundary": "clamp"}] * 2
+        arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [0, 0]}, "FOOD": {"type": "fixed", "at": [0, 0]}}
+        arena["spawn"] = {"type": "fixed", "at": [0, 0]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["INTERACT", "WAIT"]}
+    env, step = start_vector_action_episode(_compile(pack), level=EFFECTS_LEVEL, worlds=("a",))
+    assert {a.name for a in env.action_space.actions if env.get_action_masks()[0, a.id]} == {"INTERACT", "WAIT"}
+    assert step(torch.tensor([env.action_ids["WAIT"]])).info["successful_interactions"] == {}
+    assert step(torch.tensor([env.action_ids["INTERACT"]])).info["successful_interactions"] == {0: "BED"}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT"]}
+    _refuses_at(pack, EFFECTS_LEVEL, path.parent / "level.yaml", "No enabled action", ErrorCode.NO_LEGAL_ACTION)
+
+
+def test_a_random_spawn_zone_may_be_one_way(effects):
     """Review case: spawn over a two-cell room walked with RIGHT only strands the left affordance."""
     pack, path = effects
     with edit(path) as doc:
@@ -466,10 +509,10 @@ def test_a_random_spawn_zone_must_be_two_way_connected(effects):
         arena["spawn"] = {"type": "random", "zone": "room", "avoid_affordances": False}
     with edit(path.parent / "level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
-    _refuses_at(pack, EFFECTS_LEVEL, path, "Spawn zone 'room' is not connected", ErrorCode.ARENA_INVALID)
+    _return_warning(pack)
 
 
-def test_a_walled_spawn_with_no_legal_move_refuses(effects):
+def test_a_walled_spawn_can_use_nonmovement_actions(effects):
     """Review case: one free cell walled on every side leaves no movement action at reset."""
     pack, path = effects
     with edit(path) as doc:
@@ -479,7 +522,85 @@ def test_a_walled_spawn_with_no_legal_move_refuses(effects):
         arena["blocked"] = [[x, y] for x in range(3) for y in range(3) if (x, y) != (1, 1)]
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [1, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [1, 1]}
-    _refuses_at(pack, EFFECTS_LEVEL, path, "Spawn cell [1, 1] has no legal move", ErrorCode.ARENA_INVALID)
+    _compile(pack)
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "LEFT"]}
+    _refuses_at(pack, EFFECTS_LEVEL, path.parent / "level.yaml", "No enabled action", ErrorCode.NO_LEGAL_ACTION)
+
+
+@pytest.mark.parametrize("diagonals", [True, False])
+@pytest.mark.parametrize("boundary", ["wrap", "clamp", "bounce", "sticky"])
+def test_sparse_wall_routes_agree_with_per_cell_travel(diagonals, boundary):
+    from itertools import product
+
+    from townlet.config.arena_config import GridArena
+    from townlet.substrate.grid2d import Grid2DSubstrate
+    from townlet.universe.validation.grid_routes import isolated_boxes
+
+    cells = set(product(range(5), range(3)))
+    generator = torch.Generator().manual_seed(879)
+    for _ in range(20):
+        walls = tuple(cell for cell in sorted(cells - {(0, 0)}) if torch.rand((), generator=generator).item() < 0.5)
+        arena = GridArena.model_validate(
+            {
+                "axes": [{"size": 5, "boundary": boundary}, {"size": 3, "boundary": "wrap"}],
+                "zones": {},
+                "blocked": walls,
+                "structure_disclosure": "whole_region",
+                "max_structure_regions": 15,
+                "placement": {"resample": "never", "affordances": {}},
+                "spawn": {"type": "fixed", "at": [0, 0]},
+            }
+        )
+        space = Grid2DSubstrate(
+            width=5,
+            height=3,
+            boundaries=(boundary, "wrap"),
+            distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=diagonals,
+            blocked=walls,
+        )
+        free = sorted(cells - set(walls))
+        positions = torch.tensor(free)
+        deltas = torch.tensor([a.delta for a in space.get_default_actions() if a.type == "movement"], dtype=torch.long)
+        legal = torch.ones((len(free), len(deltas)), dtype=torch.bool)
+        space.mask_blocked_moves(legal, positions, deltas)
+        targets = space.apply_movement(positions[:, None], deltas)
+        edges = {cell: set(map(tuple, row[mask].tolist())) for cell, row, mask in zip(free, targets, legal, strict=True)}
+        reachable, pending = {(0, 0)}, [(0, 0)]
+        while pending:
+            new = edges[pending.pop()] - reachable
+            reachable.update(new)
+            pending.extend(new)
+        isolated = isolated_boxes(arena, diagonals)
+        boxes = () if isolated is None else isolated[1]
+        assert {cell for lo, hi in boxes for cell in product(range(lo[0], hi[0] + 1), range(lo[1], hi[1] + 1))} == set(free) - reachable
+
+
+def test_walls_do_not_require_a_dense_grid(monkeypatch):
+    from townlet.substrate.gridnd import GridNDSubstrate
+
+    def refuse_scan(*args):
+        pytest.fail("A sparse wall must not require every cell")
+
+    for sizes in ([1000] * 7, [2] * 7):
+        wall = [0] * 6 + [1]
+        space = GridNDSubstrate(
+            dimension_sizes=sizes,
+            boundaries=("clamp",) * 7,
+            distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(tuple(wall), (1,) * 7, (0, 1, 0, 0, 1, 0, 0)),
+        )
+        monkeypatch.setattr(space, "get_all_positions", refuse_scan)
+        position = torch.zeros((1, 7), dtype=torch.long)
+        delta = torch.tensor([wall])
+        mask = torch.ones((1, 1), dtype=torch.bool)
+        space.mask_blocked_moves(mask, position, delta)
+        assert not mask.item() and torch.equal(space.apply_movement(position, delta), position)
+        draws = space.initialize_positions(4096, torch.device("cpu"), generator=torch.Generator().manual_seed(48))
+        assert not (draws[:, None] == torch.tensor(space.describe()["blocked"])).all(dim=-1).any()
 
 
 def test_unwalled_free_cells_keep_each_substrates_own_cell_order():
@@ -538,7 +659,7 @@ def test_fully_walled_zones_and_arenas_refuse_located(effects, case):
 
 def test_reachability_uses_only_the_levels_enabled_moves(effects):
     """A level that disables moves makes the move graph directed. A one-row corridor walked with
-    RIGHT only reaches every cell from spawn, yet nothing can come back, so it refuses."""
+    RIGHT only reaches every cell from spawn, yet nothing can come back, so it warns."""
     pack, path = effects
     with edit(path) as doc:
         arena = doc["arena"]
@@ -550,7 +671,7 @@ def test_reachability_uses_only_the_levels_enabled_moves(effects):
     _compile(pack)  # every move enabled: the corridor is two-way
     with edit(path.parent / "level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
-    _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
+    _return_warning(pack)
     with edit(path.parent / "level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
     _compile(pack)  # UP and DOWN are disabled, but they only led into walls
@@ -590,7 +711,7 @@ def test_open_grid_with_disabled_moves_checks_two_way_reachability(effects):
     _compile(pack)
     with edit(path.parent / "level.yaml") as doc:
         doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
-    _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
+    _return_warning(pack)
 
 
 def test_grid_items_cannot_land_in_a_pocket_off_the_spacing_lattice(tmp_path):

@@ -10,7 +10,7 @@ import yaml
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import item_world_context, make_vectorized_env_from_pack
-from townlet.items.manager import ItemManager
+from townlet.items.manager import FreeRows, ItemManager
 
 
 def _environment():
@@ -57,9 +57,9 @@ def test_initial_spawn_and_step_report_count_each_group_refusal(monkeypatch) -> 
     assert step(wait).info["item_group_capacity_refusals"] == ()
     manager.worlds[1].respawn_timers["apple"] = 0
     result = step(wait)
-    # A respawn has three candidate positions. All three are refused for world 1 alone.
-    assert result.info["item_group_capacity_refusals"] == ({"world": 1, "group": "apple", "count": 3},)
-    assert manager.capacity_refusals() == {(0, "apple"): 1, (1, "apple"): 4}
+    # One replacement asks for one candidate, although the level starts with three. World 1 alone is refused.
+    assert result.info["item_group_capacity_refusals"] == ({"world": 1, "group": "apple", "count": 1},)
+    assert manager.capacity_refusals() == {(0, "apple"): 1, (1, "apple"): 2}
 
 
 def test_get_matches_only_eligible_programs_in_a_narrow_collection(tmp_path: Path) -> None:
@@ -94,3 +94,14 @@ def test_get_matches_only_eligible_programs_in_a_narrow_collection(tmp_path: Pat
     assert env.item_handler.execute("GET", world=1, current_tick=0)
     assert manager.collections.get(1, "bag", 0, owner=None) is coin
     assert not env._build_action_masks()[1, get]
+
+
+def test_rows_are_reused_lowest_first() -> None:
+    rows = FreeRows(4, 8)
+    assert [rows.take_lowest() for _ in range(3)] == [4, 5, 6]
+    saved = rows.copy()
+    rows.add(6)
+    rows.add(4)
+    assert rows == {4, 6, 7} and len(rows) == 3 and list(rows) == [4, 6, 7] and 5 not in rows
+    assert [rows.take_lowest() for _ in range(3)] == [4, 6, 7] and not rows
+    assert saved == {7}

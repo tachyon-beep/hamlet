@@ -26,7 +26,7 @@ from tempfile import TemporaryDirectory
 from types import MappingProxyType
 
 from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
-from townlet.config.run_config import RunConfig
+from townlet.config.run_config import MAX_RUN_COUNT, RunConfig
 
 # Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
@@ -34,11 +34,11 @@ from townlet.demo.inference_worker import InferenceSession
 from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
+from townlet.demo.training_feed import FeedRequest
 from townlet.demo.viewer_access import LOOPBACK_HOST
+from townlet.demo.viewer_frames import View
+from townlet.training.accounting import TrainingResult
 from townlet.universe.declarations import DeclarationStore, config_documents
-from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.stages import CompilationStage
 
 logger = logging.getLogger(__name__)
 
@@ -56,23 +56,26 @@ class UnifiedServer:
 
     def __init__(
         self,
-        config_dir: str,
+        config_dir: str | ResolvedLaunch,
         total_episodes: int | None,
         checkpoint_dir: str | None = None,
         inference_port: int = 8766,
         level_name: str = "L1_full_observability",
         *,
         metrics_db: Path | None = None,
+        max_environment_steps: int | None = None,
         rewind_to_sequence: int | None = None,
         transfer: PolicyTransfer | None = None,
         inference_host: str = LOOPBACK_HOST,
         inference_extra_origins: Sequence[str] = (),
+        inference_view: View = "operator",
+        training_feed: FeedRequest | None = None,
     ):
         """
         Initialize unified server.
 
         Args:
-            config_dir: Authored experiment root or direct levels/<name> directory.
+            config_dir: Authored experiment root, direct levels/<name> directory or the CLI selection.
             total_episodes: Explicit episode bound for this launch; None stops at the level's
                 declared ``run.identity.episodes``.
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
@@ -81,35 +84,23 @@ class UnifiedServer:
             transfer: Install a donor policy when starting a new run.
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
+            inference_view: Who watches: ``operator`` (everything) or ``participant`` (what the agent itself may know).
+            training_feed: Let the viewer follow one world of training, within a fixed number of bytes.
         """
-        entry = Path(config_dir).resolve()
-        if entry.parent.name == "levels":
-            if level_name != entry.name:
-                raise CompilationError(
-                    CompilationStage.PREFLIGHT.label,
-                    [
-                        CompilationMessage(
-                            code=ErrorCode.DECLARATION_SCOPE,
-                            message=f"Direct-level input selects '{entry.name}', conflicting with explicit level '{level_name}'.",
-                            location=f"{entry}:1",
-                        )
-                    ],
-                )
-            self.config_dir = entry.parent.parent
-            self.level_name = entry.name
+        if isinstance(config_dir, ResolvedLaunch):
+            resolved = config_dir
+            if resolved.level_name != level_name:
+                raise ValueError(f"Launch selects {resolved.level_name!r}, conflicting with explicit level {level_name!r}")
         else:
-            self.config_dir = entry
-            self.level_name = level_name
-        self._install_resolved_launch(resolve_launch(entry, level_name=level_name))
-        if total_episodes is not None and (type(total_episodes) is not int or total_episodes < 0):
-            raise ValueError("total_episodes must be a non-negative integer or None")
-        # The explicit request as given: None means the launch overrides nothing.
+            resolved = resolve_launch(Path(config_dir), level_name=level_name)
+        if total_episodes is not None and (type(total_episodes) is not int or not 0 <= total_episodes <= MAX_RUN_COUNT):
+            raise ValueError(f"total_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
+        if max_environment_steps is not None and (type(max_environment_steps) is not int or not 0 < max_environment_steps <= MAX_RUN_COUNT):
+            raise ValueError(f"max_environment_steps must be a positive integer or None (at most {MAX_RUN_COUNT})")
+        self.max_environment_steps = max_environment_steps
         self.launch_request = MappingProxyType({"total_episodes": total_episodes})
-        # The bound this launch stops at; the viewer's progress gauge reads it.
-        self.total_episodes = self._load_run_config().identity.episodes
-        if total_episodes is not None:
-            self.total_episodes = total_episodes
         self.run_seed: int | None = None
+        self._install_resolved_launch(resolved)
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
@@ -117,6 +108,8 @@ class UnifiedServer:
         self.inference_port = inference_port
         self.inference_host = inference_host
         self.inference_extra_origins = tuple(inference_extra_origins)
+        self.inference_view: View = inference_view
+        self.training_feed = training_feed
 
         # Component handles (initialized in start())
         self.training_thread: threading.Thread | None = None
@@ -144,6 +137,13 @@ class UnifiedServer:
         source_path, separator, source_line = origin.rpartition(":")
         if not separator or not source_line.isdecimal() or int(source_line) < 1 or not Path(source_path).is_absolute():
             raise ValueError("Resolved run origin must contain an absolute declaration path and authored line")
+        if self.run_seed is not None:
+            resolved.compiled.with_run_seed(resolved.level_name, self.run_seed)
+        requested = self.launch_request["total_episodes"]
+        if requested is None:
+            self.total_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
+        else:
+            self.total_episodes = requested
         self.config_dir = resolved.root
         self.level_name = resolved.level_name
         self.run_config_path = Path(source_path)
@@ -188,7 +188,7 @@ class UnifiedServer:
             candidate.rename(snapshot)
         return snapshot
 
-    def start(self) -> None:
+    def start(self) -> TrainingResult | None:
         """
         Start all components and block until shutdown.
 
@@ -196,7 +196,10 @@ class UnifiedServer:
         It starts training and inference (the frontend is started by hand), then blocks
         until a shutdown signal is received.
         """
-        self._install_resolved_launch(resolve_launch(self.config_dir, level_name=self.level_name))
+        admitted = resolve_launch(self.config_dir, level_name=self.level_name)
+        if admitted.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
+            logger.warning("Pack changed before startup. Rechecking the selected level and applying overrides to the new declarations.")
+        self._install_resolved_launch(admitted)
         logger.info("Starting unified server components...")
 
         try:
@@ -210,7 +213,7 @@ class UnifiedServer:
             if self.metrics_db is None:
                 self.metrics_db = self.checkpoint_dir.parent / "metrics.db"
             if self.shutdown_requested:
-                return
+                return None
 
             # Phase 2: Start training thread
             logger.info("[Training] Starting background training...")
@@ -253,6 +256,7 @@ class UnifiedServer:
         if self._training_error is not None:
             raise RuntimeError("Training failed during the demo") from self._training_error
         logger.info("UnifiedServer.start() exiting")
+        return self.runner.result if self.training_completed_normally else None
 
     def _load_run_config(self) -> RunConfig:
         """Read the selected run declaration from the admitted pack."""
@@ -347,7 +351,7 @@ class UnifiedServer:
 
         Shutdown sequence:
         1. Set shutdown flag
-        2. Stop training thread (finish current episode)
+        2. Stop the training thread and discard its open episode
         3. Stop inference server
         4. Wait for all to exit cleanly
         """
@@ -361,13 +365,7 @@ class UnifiedServer:
 
         logger.info("Initiating graceful shutdown...")
 
-        # Stop inference session (idempotent; reaps a failed child too)
-        session = self.inference_session
-        if session is not None:
-            session.close()
-            logger.info("[Inference] Viewer stopped (status %s)", self.inference_process.exitcode if self.inference_process else None)
-
-        # Stop training thread last (may need to finish episode)
+        # Training first. The viewer then tells its spectators that the source ended and what was discarded.
         if self.training_thread and self.training_thread.is_alive():
             logger.info("[Training] Stopping training thread...")
             if hasattr(self, "runner") and self.runner:
@@ -378,6 +376,12 @@ class UnifiedServer:
                 logger.warning("[Training] Thread did not stop within timeout!")
             else:
                 logger.info("[Training] Thread stopped successfully")
+
+        # Stop inference session (idempotent; reaps a failed child too)
+        session = self.inference_session
+        if session is not None:
+            session.close()
+            logger.info("[Inference] Viewer stopped (status %s)", self.inference_process.exitcode if self.inference_process else None)
 
         logger.info("All components stopped successfully")
 
@@ -408,8 +412,10 @@ class UnifiedServer:
                 db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
                 max_episodes=self.launch_request["total_episodes"],
+                max_environment_steps=self.max_environment_steps,
                 rewind_to_sequence=self.rewind_to_sequence,
                 transfer=self.transfer,
+                training_feed=self.training_feed,
             ) as runner:
                 if self.run_seed is not None:
                     runner.select_run_seed(self.run_seed)
@@ -422,7 +428,7 @@ class UnifiedServer:
                     return
                 logger.info("[Training] Preparing training run...")
                 runner.run()
-            logger.info("[Training] Training loop completed normally")
+            logger.info("[Training] Training thread finished")
 
             # Mark as normal completion
             self.training_completed_normally = True
@@ -446,7 +452,8 @@ class UnifiedServer:
             raise RuntimeError("Inference requires an admitted checkpoint directory and metrics run")
         session = InferenceSession(
             self.checkpoint_dir,
-            self.config_dir,
+            # Training publishes a verified snapshot. A standalone viewer selects a pack directly.
+            self._snapshot_dir if self._snapshot_dir is not None else self.config_dir,
             self.level_name,
             self.total_episodes,
             self.inference_port,
@@ -454,6 +461,8 @@ class UnifiedServer:
             host=self.inference_host,
             extra_origins=self.inference_extra_origins,
             run_seed=self.run_seed,
+            view=self.inference_view,
+            watch_world=None if self.training_feed is None else self.training_feed.world_id,
         )
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session

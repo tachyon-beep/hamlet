@@ -1,25 +1,36 @@
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
   - id: alive
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.01 + 0.5 * energy + 0.5 * health'
   - id: energy_lethal_min_pay
     kind: terminal
+    weight: "1.0"
     terminal: energy_lethal_min
     when: "true"
     value: "0.0"
   - id: health_lethal_min_pay
     kind: terminal
+    weight: "1.0"
     terminal: health_lethal_min
     when: "true"
     value: "0.0"
   shaping:
   - id: approach_eat
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 5.0), 0.0, 0.01)'
   - id: completed_sleep
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'completed("SLEEP")'
     value: '0.1'

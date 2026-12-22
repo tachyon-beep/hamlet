@@ -1,0 +1,109 @@
+experiment:
+  version: "1.0"
+  experiment_name: schoolyard
+  metadata: {name: Schoolyard, description: "Can one worker save 100 before collapsing?"}
+
+stratum:
+  substrate:
+    type: grid
+    grid: {topology: square, distance_metric: manhattan, diagonals: false}
+  temporal_support: disabled
+
+# What an agent's move becomes. This one changes nothing: the agent gets the move it asked for.
+# Edit it, or add a function and name it under `movement`, to change how things move.
+functions:
+  version: "1.0"
+  functions:
+    - name: standard_move
+      parameters: {move: vector}
+      returns: vector
+      writes: []
+      body:
+        - {return: "move"}
+
+# Every action runs `move` once per tick, whether or not it is a movement action. Replace
+# `standard_move` to change how things move. `after_move` can react to where the agent ended up.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: standard_move
+      after_move: null
+
+variables: {version: "1.0", traits: {}, declarations: []}
+actions: {version: "1.0", custom_actions: [], labels: {preset: gaming}}
+
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+
+affordances:
+  version: "1.0"
+  traits: {}
+  affordances:
+    - name: Job
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start:
+          - {modify: money, value: "money + 10.0"}
+          - {modify: tiredness, value: "tiredness + 0.2"}
+        per_tick: []
+        on_completion: []
+    - name: Bed
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start:
+          - {modify: tiredness, value: "tiredness - 0.5"}
+        per_tick: []
+        on_completion: []
+
+rules:
+  version: "1.0"
+  rules:
+    - id: fatigue
+      priority: null
+      phase: tick
+      condition: null
+      writes:
+        - {variable_id: tiredness, expression: "0.01", composition: additive_delta,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
+    - id: exhaustion
+      priority: null
+      phase: after_effects
+      condition: "tiredness > 0.8"
+      writes:
+        - {variable_id: health, expression: "-0.02", composition: additive_delta,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
+
+terminals:
+  stops: [saved_up, collapsed]
+  conditions:
+    - {id: saved_up, when: "money >= 100.0"}
+    - {id: collapsed, when: "health <= 0.0"}
+
+measures:
+  saved:
+    source: {terminal: saved_up, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
+    better: higher
+    empty: null
+  ticks:
+    source: {episode: live_transitions, stat: final}
+    aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
+    better: lower
+    empty: null

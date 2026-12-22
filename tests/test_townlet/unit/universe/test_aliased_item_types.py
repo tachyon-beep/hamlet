@@ -3,7 +3,7 @@
 An item type declares its named programs, duration and cooldown. An observed group supplies a selector. Interchangeable
 groups can still differ through exposed member rows. ``check`` reports each
 pair of catalogued types that differ in what they do and that the brain cannot tell apart. It is
-a report: the pack compiles unchanged, with no refusal, stamp or advisory.
+a report. The compiler warns without adding observations or changing the model.
 
 Every fixture is a test-local copy of ``configs/test/items_smoke`` with two item types, ``alpha``
 and ``beta``, and the brain under test:
@@ -29,6 +29,7 @@ import yaml
 
 from tests.test_townlet.helpers.group_declarations import agent_members, group
 from townlet.universe.__main__ import main
+from townlet.universe.authoring import compile_result
 from townlet.universe.behavior_check import check
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -164,7 +165,9 @@ def _pack(
     (level / "items.yaml").write_text(yaml.safe_dump({"items_appearance": {"version": "1.0", "items": rules}}, sort_keys=False))
 
     encoder, memory = BRAINS[brain]
-    document = {"brain": {"description": "aliased item types fixture", "encoder": encoder, "memory": memory, "head": _HEAD}}
+    document = {
+        "brain": {"reward": "reward", "description": "aliased item types fixture", "encoder": encoder, "memory": memory, "head": _HEAD}
+    }
     (pack / "brain.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
     if memory["type"] == "lstm":
         recurrent = yaml.safe_load(RECURRENT_LEARNER.read_text())["learner"]
@@ -221,6 +224,14 @@ def test_two_types_on_groups_that_expose_nothing_are_reported(tmp_path, brain):
     pack = _pack(tmp_path, brain, _item_type("alpha"), _item_type("beta", use=DRAIN_HEALTH), exposed={}, traits={})
 
     assert _reports(pack) == (AliasedItemTypesReport(("alpha", "beta"), ("programs",), "nothing_exposed", brain != "flat", True),)
+
+    for mode in ("off", "read_write", "read"):
+        result = compile_result(pack, cache=mode)
+        assert result.universe is not None
+        (notice,) = [d for d in result.diagnostics if d.code == "ITEM_TYPES_ALIASED"]
+        assert notice.severity == "warning"
+        assert all(text in notice.message for text in (LEVEL, "alpha", "beta", "programs"))
+        assert notice.location.startswith(str(pack / "items.yaml") + ":")
 
 
 @pytest.mark.parametrize("brain", FEEDFORWARD)
@@ -348,10 +359,9 @@ def test_report_explains_separation_and_action_mask():
     assert "item_join" in equal.text and "identity: observed" in equal.text
 
 
-def test_check_prints_the_report_for_the_shipped_items_pack_and_compile_does_not(capsys):
+def test_check_and_compilation_report_the_same_alias_for_the_shipped_items_pack(capsys):
     """``items_smoke`` ships three types on a flat brain. ``apple`` and ``coin`` use groups that
-    expose nothing; ``medkit``'s group exposes ``durability``. The report changes neither the
-    exit code of ``check`` nor anything ``compile`` or ``validate`` says."""
+    expose nothing. The report remains advisory on all three paths."""
     expected = AliasedItemTypesReport(("apple", "coin"), ("programs",), "nothing_exposed", False, True)
 
     assert main(["check", str(ITEMS_SMOKE), "--level", LEVEL, "--ticks", "2", "--seed", "0"]) == 0
@@ -361,11 +371,12 @@ def test_check_prints_the_report_for_the_shipped_items_pack_and_compile_does_not
     assert main(["validate", str(ITEMS_SMOKE)]) == 0
     assert main(["compile", str(ITEMS_SMOKE), "--no-cache"]) == 0
     captured = capsys.readouterr()
-    assert "Aliased item types" not in captured.out + captured.err
+    assert captured.out.count(expected.text) == 2
+    assert captured.out.count("ITEM_TYPES_ALIASED") == 2
 
 
 def test_the_report_is_not_stored_on_the_compiled_level():
-    """No advisory and no stamp: the compiled level of a reported pack carries neither."""
+    """An alias advisory is derived from compiled bindings. It needs no additional stamp."""
     level = _compile(ITEMS_SMOKE).get_level(LEVEL)
 
     assert level.token_advisories == ()

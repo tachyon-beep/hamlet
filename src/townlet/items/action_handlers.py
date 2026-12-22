@@ -16,14 +16,13 @@ from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.vfs.collection_reads import CandidateCollectionReads
 from townlet.vfs.history import walk
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 from townlet.vfs.namespace import SymbolKind, bind_reads
 from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import Constant, FunctionCall
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.domain import ExpressionDomainError, index_details
+from townlet.world.expression.evaluator import FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
@@ -49,6 +48,8 @@ __all__ = ["ItemActionHandler", "ObjectSelection"]
 
 # Bound temporary evaluator rows independently of the arena and world batch.
 _CANDIDATE_BATCH_SIZE = 4096
+# A wide predicate evaluates fewer rows at once. The split never changes a choice.
+_CANDIDATE_BATCH_ELEMENTS = 1_000_000
 type _Candidates = dict[int, ItemInstance | ExpressionDomainError]
 
 
@@ -103,7 +104,9 @@ class _PredicateBatch:
             else:
                 return None
         width = max(width, prod(axes))
-        return cls(tuple(world), tuple(item), positions, REQUIRES_VARIABLE_BOUNDS in requirements, max(1, MAX_TENSOR_ELEMENTS // width))
+        return cls(
+            tuple(world), tuple(item), positions, REQUIRES_VARIABLE_BOUNDS in requirements, max(1, _CANDIDATE_BATCH_ELEMENTS // width)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,9 +200,9 @@ class ItemActionHandler:
         layout = None
         if plan.positions:
             assert indices is not None
-            positions = self.agent_positions().index_select(0, indices).float()
+            positions = self.agent_positions().index_select(0, indices)
             current = self.affordance_layout()
-            layout = AffordanceLayout(current.positions.index_select(0, indices).float(), current.slots)
+            layout = AffordanceLayout(current.positions.index_select(0, indices), current.slots)
         values = {}
         for symbol in plan.world:
             assert indices is not None
@@ -246,7 +249,7 @@ class ItemActionHandler:
         for group in batched(candidates, min(_CANDIDATE_BATCH_SIZE, plan.limit)):
             context = self._candidate_context(plan, group, reads)
             frame = context.frame
-            result = Evaluator(frame, context).evaluate(action.where.ast)
+            result = FoldedEvaluator(frame, context, self.vfs_registry.program_literals).evaluate(action.where.ast)
             assert isinstance(result.value, torch.Tensor)
             allowed = frame.settle(result.value, 0).tolist()
             invalid = None
@@ -257,7 +260,9 @@ class ItemActionHandler:
                     continue
                 if invalid is not None and invalid[index]:
                     # Deliver at the original (world, action) in request order.
-                    selected[world] = ExpressionDomainError(f"items action {action.name!r} where", (world,))
+                    site = f"items action {action.name!r} where"
+                    details = index_details(result.trace, site=site, row=(index,), shape=frame.shape, world=world)
+                    selected[world] = ExpressionDomainError(site, (world,), *details)
                 elif allowed[index]:
                     selected[world] = item
         return selected

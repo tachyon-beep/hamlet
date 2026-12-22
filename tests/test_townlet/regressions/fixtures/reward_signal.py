@@ -10,7 +10,7 @@ from tests.test_townlet.helpers.group_declarations import agent_members
 def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
     """A constant step term, with large witnesses fed through VFS."""
     if abs(reward) <= 2**24:
-        return [{"id": "alive", "kind": "step", "when": "true", "value": repr(float(reward))}]
+        return [{"weight": "1.0", "eligibility": "continuing", "id": "alive", "kind": "step", "when": "true", "value": repr(float(reward))}]
     variable = "learner_reward_signal"
     path = pack / "groups.yaml"
     document = yaml.safe_load(path.read_text())
@@ -29,4 +29,4 @@ def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
         }
     )
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    return [{"id": variable, "kind": "step", "when": "true", "value": variable}]
+    return [{"weight": "1.0", "eligibility": "continuing", "id": variable, "kind": "step", "when": "true", "value": variable}]

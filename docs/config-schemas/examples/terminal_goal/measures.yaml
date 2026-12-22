@@ -3,9 +3,13 @@ measures:
     source: {terminal: goal, stat: rate}
     aggregate: {over: worlds, by: mean}
     empty: null
+    select: "true"
+    perspective: actor
     better: higher
   fuel_left:
     source: {variable: fuel, stat: final}
     aggregate: {over: worlds, by: mean}
     empty: null
+    select: "true"
+    perspective: actor
     better: higher

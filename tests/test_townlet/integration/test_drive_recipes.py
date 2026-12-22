@@ -346,3 +346,31 @@ def test_potential_recipe_pays_gamma_phi_successor_minus_phi_entry():
             assert shaping[1].item() == 4.0 and entry[1].item() == -4.0
     assert paid_steps > 0 and paid_endings == 1
     assert not bool(env.dones[0]) and bool(env.dones[1])
+
+
+def test_rising_edge_pays_once_while_the_underlying_event_persists(tmp_path):
+    import shutil
+
+    import yaml
+
+    from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+
+    pack = shutil.copytree(
+        Path("openspec/recovery/examples/transaction-alerts"), tmp_path / "stream", ignore=shutil.ignore_patterns(".compiled")
+    )
+    world = pack / "world.yaml"
+    content = yaml.safe_load(world.read_text())
+    content["terminals"] = {"conditions": [{"id": "tired", "when": "fatigue > 0.0"}], "stops": []}
+    world.write_text(yaml.safe_dump(content, sort_keys=False))
+    learning = pack / "learning.yaml"
+    declarations = yaml.safe_load(learning.read_text())
+    declarations["drive"]["extrinsic"] = [
+        {"id": name, "kind": "step", "when": predicate, "eligibility": "live", "weight": "1.0", "value": value}
+        for name, predicate, value in (("onset", "rose.tired", "3.0"), ("current", "event.tired", "1.0"))
+    ]
+    learning.write_text(yaml.safe_dump(declarations, sort_keys=False))
+    compiled = UniverseCompiler().compile(pack, write_cache=False)
+    _, step = start_named_action_episode(compiled, level="L0", worlds=("reader",))
+    trace = [step(action) for action in ("ALERT", "ALERT", "SILENT", "SILENT", "ALERT")]
+    assert [row.rewards.item() for row in trace] == [4.0, 1.0, 1.0, 0.0, 4.0]
+    assert all(not row.dones.any() for row in trace)

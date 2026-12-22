@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import os
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Set
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from heapq import heappop, heappush
+from itertools import chain
+from typing import TYPE_CHECKING, Any, Literal
 
 import torch
 
@@ -25,24 +28,26 @@ from townlet.config.items_config import (
     NormalSchedule,
     PeriodicSchedule,
     PoissonSchedule,
+    RandomItemPlacement,
     ScriptedItemPlacement,
     ScriptedSpawnEvent,
     TimeWindowSchedule,
 )
 from townlet.config.world_roster import canonical_bytes
 from townlet.effects.programs import ItemCatalogProgram
-from townlet.items.instance import ItemInstance, SpatialParent
+from townlet.items.instance import ItemInstance, SpatialParent, SpawnPosition
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.vfs.collections import CollectionStore
 from townlet.vfs.namespace import SPAWN_PREDICATE, Namespace, bind_reads
 from townlet.vfs.registry import item_row_world
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.domain import Typed
+from townlet.world.expression.evaluator import FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.references import ENTITY_NAMES
 
-__all__ = ["ItemManager", "SpawnPredicateReads", "WorldItemState"]
+__all__ = ["ItemManager", "SpawnChecks", "SpawnPredicateReads", "WorldItemState"]
 
 
 class SpawnPredicateReads:
@@ -57,8 +62,8 @@ class SpawnPredicateReads:
 
     Global and agent reads both yield one value per world (S1: one agent per world),
     and items are per world too, so the predicate is evaluated per world
-    (`ItemManager._should_spawn_rule` gives one bool per world): each world decides its
-    own spawn. There is no reduction across worlds.
+    (`SpawnChecks` keeps one row per world): each world decides its own spawn. There is
+    no reduction across worlds.
     """
 
     CONTEXT = SPAWN_PREDICATE
@@ -99,6 +104,84 @@ class SpawnPredicateReads:
         )
 
 
+class SpawnChecks:
+    """One tick's spawn predicates, each evaluated once for the batch and judged row by row.
+
+    The first world to consult a rule evaluates it for every world, and the values and
+    their validity reach the host in one transfer. A row outside its domain raises only
+    when its own world consults the rule, so a world that is waiting, exhausted, refused
+    by its schedule or already stopped cannot fail another. Creating an object writes no
+    variable a predicate can read, so every world consults the state it would read alone.
+    """
+
+    def __init__(self, manager: ItemManager, current_tick: int) -> None:
+        self._manager = manager
+        self._tick = current_tick
+        self._rules: dict[str, tuple[FoldedEvaluator, Typed, list[bool], list[bool]]] = {}
+
+    def admits(self, rule: ItemAppearanceRuleConfig, world: int) -> bool:
+        """Whether `rule`'s predicate holds in `world`. Call it only when the world is making the attempt."""
+        if rule.when_ast is None:
+            if rule.when is not None:
+                raise RuntimeError("Spawn condition provided without compiled AST. Run UniverseCompiler before using spawn conditions.")
+            return True
+        if rule.item_type not in self._rules:
+            self._rules[rule.item_type] = self._evaluate(rule)
+        evaluator, result, holds, invalid = self._rules[rule.item_type]
+        if invalid[world]:
+            consulting = torch.arange(len(invalid), device=self._manager.device) == world
+            site = f"spawn predicate for {rule.item_type} at tick {self._tick}"
+            evaluator.check_live(result, site=site, live=consulting, world_offset=0)
+        return holds[world]
+
+    def _evaluate(self, rule: ItemAppearanceRuleConfig) -> tuple[FoldedEvaluator, Typed, list[bool], list[bool]]:
+        manager = self._manager
+        assert rule.when_ast is not None
+        if manager.vfs_registry is None:
+            raise RuntimeError("Spawn conditions read registry state; this item manager has no VFS registry")
+        frame = Frame(manager.num_worlds, ())
+        context = SpawnPredicateReads.context(frame=frame, registry=manager.vfs_registry, device=manager.device)
+        evaluator = FoldedEvaluator(frame, context, manager.vfs_registry.program_literals)
+        result = evaluator.evaluate(rule.when_ast)
+        assert isinstance(result.value, torch.Tensor)
+        values = frame.settle(result.value, result.rank)
+        if result.poison is None:
+            return evaluator, result, values.tolist(), [False] * manager.num_worlds
+        holds, invalid = torch.stack((values, frame.settle(result.poison, 0))).tolist()
+        return evaluator, result, holds, invalid
+
+
+class FreeRows(Set[int]):
+    """One world's unoccupied arena rows, lowest first. A row never used costs nothing to hold."""
+
+    def __init__(self, start: int, stop: int) -> None:
+        self._next, self._stop = start, stop  # Every row from _next on has never been taken.
+        self._returned: list[int] = []
+
+    def __contains__(self, row: object) -> bool:
+        return isinstance(row, int) and (self._next <= row < self._stop or row in self._returned)
+
+    def __iter__(self) -> Iterator[int]:
+        return chain(sorted(self._returned), range(self._next, self._stop))
+
+    def __len__(self) -> int:
+        return len(self._returned) + self._stop - self._next
+
+    def add(self, row: int) -> None:
+        heappush(self._returned, row)
+
+    def take_lowest(self) -> int:
+        if self._returned:
+            return heappop(self._returned)
+        self._next += 1
+        return self._next - 1
+
+    def copy(self) -> FreeRows:
+        copied = FreeRows(self._next, self._stop)
+        copied._returned = self._returned.copy()
+        return copied
+
+
 @dataclass
 class WorldItemState:
     """One world's item lifecycle (S1: the batch is independent single-agent worlds).
@@ -109,10 +192,12 @@ class WorldItemState:
     globally unique and effect/expression row keys stay valid without a world beside them.
     """
 
-    free_rows: set[int]
+    free_rows: FreeRows
     next_instance_ordinal: int
     capacity_refusals: Counter[str]
     by_row: dict[int, ItemInstance]  # every live instance, including unplaced objects
+    #: The same instances counted by item type, so comparing by_row already compares this.
+    live: Counter[str] = field(metadata={"runtime": True})
     attachments: dict[int, SpatialParent]  # child instance ID to its current spatial parent
     active: dict[int, ItemInstance] = field(default_factory=dict)  # placed, by instance id in placement order
     position_index: dict[tuple[int, ...] | tuple[float, ...], set[int]] = field(default_factory=dict)
@@ -197,8 +282,6 @@ class ItemManager:
         self._rule_keys: dict[int, str] = {}
         # Each scripted rule's events in tick order (stable: authored order within a tick).
         self._scripts: dict[str, list[ScriptedSpawnEvent]] = {}
-        # Enumerated grid cells, built on first use by `grid` placement.
-        self._cells: list[tuple[int, ...]] | None = None
 
     def _world_generators(self, context: VFSWorldContext) -> list[torch.Generator]:
         """Bind independent item streams to the episode identities in current lane order."""
@@ -215,10 +298,11 @@ class ItemManager:
     def _fresh_world(self, world: int) -> WorldItemState:
         base = world * self.items_per_world
         return WorldItemState(
-            free_rows=set(range(base, base + self.items_per_world)),
+            free_rows=FreeRows(base, base + self.items_per_world),
             next_instance_ordinal=0,
             capacity_refusals=Counter(),
             by_row={},
+            live=Counter(),
             attachments={},
         )
 
@@ -338,17 +422,6 @@ class ItemManager:
             return tuple(float(x) for x in values)
         return tuple(int(round(float(x))) for x in values)
 
-    def _grid_cells(self) -> list[tuple[int, ...]]:
-        """Every cell of a discrete grid substrate, in the substrate's enumeration order.
-
-        `grid` placement is refused at compile on any other substrate.
-        """
-        if self._cells is None:
-            if not isinstance(self.substrate, DiscreteGridSubstrate):
-                raise RuntimeError("grid item placement needs a discrete grid substrate; the compiler refuses it here")
-            self._cells = [tuple(int(c) for c in cell) for cell in self.substrate.free_cells()]
-        return self._cells
-
     def _position_occupied(self, world: int, position: tuple[int, ...] | tuple[float, ...]) -> bool:
         """Check whether a position is occupied by an active item of `world` (O(1) lookup)."""
         return bool(self.world_state(world).position_index.get(position))
@@ -390,12 +463,15 @@ class ItemManager:
             dtype = self.substrate.position_dtype
             base = torch.tensor([list(self._position_key(origin))], dtype=dtype, device=self.device).reshape(1, dim)
             occupied = self.world_state(world).position_index
+            generator = self.world_rngs[world]
+            before = generator.get_state()
             for _ in range(retries):
                 # A unit step per axis, through the substrate's own boundary rule.
-                step = torch.randint(-1, 2, (1, dim), device=self.device, generator=self.world_rngs[world]).to(dtype=dtype)
+                step = torch.randint(-1, 2, (1, dim), device=self.device, generator=generator).to(dtype=dtype)
                 candidate = self._position_key(self.substrate.apply_movement(base.clone(), step)[0])
                 if not occupied.get(candidate):
                     return candidate
+            generator.set_state(before)
             raise RuntimeError("Failed to find free position for random spawn_item after retries")
 
         raise RuntimeError(f"Unsupported spawn strategy '{strategy}'")
@@ -426,7 +502,7 @@ class ItemManager:
         self,
         world: int,
         item_type: str,
-        position: Iterable[Any] | torch.Tensor,
+        position: Iterable[Any] | torch.Tensor | SpawnPosition,
         current_tick: int,
         initial_state: dict[str, float] | None = None,
     ) -> ItemInstance | None:
@@ -447,8 +523,7 @@ class ItemManager:
         if item_def is None:
             raise KeyError(f"Unknown item type: {item_type}")
         # One row per live object, however many references point to it.
-        live = sum(item.item_type == item_type for item in state.by_row.values())
-        if live >= item_def.capacity:
+        if state.live[item_type] >= item_def.capacity:
             state.capacity_refusals[item_type] += 1
             return None
 
@@ -466,10 +541,13 @@ class ItemManager:
         # Allocate an arena row of this world
         if not state.free_rows:
             return None  # No VFS slots available
-        # Row selection depends only on available membership. set.pop() keeps
-        # a hidden cursor which a refused effect cascade cannot restore.
-        vfs_index = min(state.free_rows)
-        state.free_rows.remove(vfs_index)
+        if isinstance(position, SpawnPosition):
+            coordinates = self.find_spawn_location(world, position.strategy, position.origin, position.explicit)
+        else:
+            coordinates = self._position_key(position)
+        # Row selection depends only on available membership, which a refused
+        # effect cascade can restore.
+        vfs_index = state.free_rows.take_lowest()
 
         # Initialize item VFS state from profile defaults + initial_state overrides
         if self.vfs_registry is not None and item_def.item_profile:
@@ -487,7 +565,7 @@ class ItemManager:
         instance = ItemInstance(
             item_type=item_type,
             instance_id=state.next_instance_ordinal * self.num_worlds + world,
-            position=self._position_key(position),
+            position=coordinates,
             vfs_index=vfs_index,
             item_profile=item_def.item_profile,  # Assign VFS profile from item type
             name=item_def.name,
@@ -500,6 +578,7 @@ class ItemManager:
 
         state.active[instance.instance_id] = instance
         state.by_row[instance.vfs_index] = instance
+        state.live[item_type] += 1
         self.live_items[instance.instance_id] = instance
         self.collections.register(instance)
         self._index_position(state, instance)
@@ -583,6 +662,7 @@ class ItemManager:
                 del state.attachments[child]
         del self.live_items[instance_id]
         del state.by_row[item.vfs_index]
+        state.live[item.item_type] -= 1
 
         # Unregister item instance from VFS registry
         if self.vfs_registry is not None:
@@ -622,16 +702,23 @@ class ItemManager:
             current_tick=current_tick,
         )
 
-    def _arm_respawn_timer(self, world: int, rule: Any, current_tick: int) -> None:
-        """Queue the rule's next spawn attempt in `world` from its declared schedule.
+    def _successes_left(self, world: int, rule: ItemAppearanceRuleConfig) -> int | None:
+        """How many more objects `rule` may place in `world`, or None without a cumulative limit."""
+        if rule.max_total is None:
+            return None
+        return rule.max_total - self.worlds[world].rule_spawn_counts[self._rule_keys[id(rule)]]
 
-        Called when an item despawns and when a rule's `when:` predicate rejects a spawn
-        in this world (initial or respawn), so a rejected rule retries on its declared
-        period rather than never (initial) or every tick (respawn). Every timer is armed
-        relative to `current_tick`. A rule without a schedule queues nothing, and neither
-        does a scripted rule: its script is its whole spawn list (`_fire_script`).
+    def _arm_respawn_timer(self, world: int, rule: ItemAppearanceRuleConfig, current_tick: int) -> None:
+        """Set the deadline of the rule's one pending replacement in `world` from its declared schedule.
+
+        Called when an item despawns, when a level-start batch is refused by its `when:`
+        and when a due replacement is refused for any reason. Every deadline is relative to
+        `current_tick`, so a refused periodic replacement waits a whole period. A rule
+        without a schedule queues nothing, and neither does a scripted rule: its script is
+        its whole spawn list (`_fire_script`). A rule that has spent `max_total` queues
+        nothing and draws no delay.
         """
-        if isinstance(rule.placement, ScriptedItemPlacement):
+        if self._successes_left(world, rule) == 0:
             return
         timers = self.worlds[world].respawn_timers
         schedule = rule.schedule
@@ -642,10 +729,7 @@ class ItemManager:
         elif isinstance(schedule, PoissonSchedule):
             timers[rule.item_type] = current_tick + 1
         elif isinstance(schedule, TimeWindowSchedule):
-            if current_tick < schedule.start_tick:
-                timers[rule.item_type] = schedule.start_tick
-            else:
-                timers[rule.item_type] = current_tick + 1
+            timers[rule.item_type] = max(current_tick + 1, schedule.start_tick)
 
     def _normal_delay(self, world: int, schedule: NormalSchedule) -> int:
         """One respawn delay drawn from `world`'s stream: the rounded sample, at least one tick."""
@@ -683,37 +767,6 @@ class ItemManager:
 
     # -- spawn rules ------------------------------------------------------------------
 
-    def _should_spawn_rule(
-        self,
-        rule: Any,
-        *,
-        live: torch.Tensor,
-    ) -> list[bool]:
-        """The rule's spawn predicate per world, in the `SpawnPredicateReads` context.
-
-        Every readable value has one row per world (S1), so the predicate is a `[N]`
-        bool: each world decides its own spawn. There is no cross-world reduction. A value
-        outside its domain raises only in a `live` world; a done world's frozen state may
-        mark its row, and a done world never spawns.
-        """
-        if rule.when_ast is None:
-            if rule.when is not None:
-                raise RuntimeError("Spawn condition provided without compiled AST. Run UniverseCompiler before using spawn conditions.")
-            return [True] * self.num_worlds
-
-        if self.vfs_registry is None:
-            raise RuntimeError("Spawn conditions read registry state; this item manager has no VFS registry")
-
-        frame = Frame(self.num_worlds, ())
-        context = SpawnPredicateReads.context(frame=frame, registry=self.vfs_registry, device=self.device)
-        values = Evaluator(frame, context).settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=live)
-        if tuple(values.shape) != (self.num_worlds,):
-            raise RuntimeError(
-                f"Spawn predicate {rule.when!r} for {rule.item_type!r} produced shape {tuple(values.shape)}; "
-                f"it must give one value per world ({self.num_worlds})"
-            )
-        return [bool(v) for v in values.tolist()]
-
     def _placement_mode(self, rule: Any) -> str:
         return str(rule.placement.mode)
 
@@ -728,9 +781,10 @@ class ItemManager:
         """Up to `count` positions in `world` for one spawn event of `rule`.
 
         random: the substrate's own position initialization (every substrate, any rank).
-        fixed / grid: cells of a discrete grid. Every authored fixed cell is checked
-        against the grid at compile ([ITEM-PLACEMENT-SUBSTRATE]). Scripted rules place
-        through `_fire_script`, never here.
+        Each position is one candidate, drawn whether or not a spawn there succeeds.
+        fixed / grid: the first free cells of a discrete grid, in order and without a draw.
+        Every authored fixed cell is checked against the grid at compile
+        ([ITEM-PLACEMENT-SUBSTRATE]). Scripted rules place through `_fire_script`, never here.
         """
         mode = self._placement_mode(rule)
         placement = rule.placement
@@ -752,37 +806,39 @@ class ItemManager:
             return positions
 
         if isinstance(placement, GridItemPlacement):
-            for cell in self._grid_cells():
-                if len(positions) >= count:
-                    break
-                if placement.matches_grid_spacing(cell) and not self._position_occupied(world, cell):
+            if not isinstance(self.substrate, DiscreteGridSubstrate):
+                raise RuntimeError("Grid item placement requires a discrete grid substrate")
+            if count <= 0:
+                return positions
+            for cell in self.substrate.lattice(placement.grid_spacing):
+                if not self._position_occupied(world, cell):
                     positions.append(cell)
+                    if len(positions) == count:
+                        break
             return positions
 
         raise RuntimeError(f"Unknown item placement mode {mode!r}")
 
-    def _schedule_allows_spawn(self, world: int, rule: Any, current_tick: int) -> bool:
+    def _schedule_allows_spawn(self, world: int, rule: ItemAppearanceRuleConfig, current_tick: int) -> bool:
         """Whether the schedule admits a spawn in `world` at `current_tick`.
 
-        time_window admits ticks inside its window, and poisson draws its per-tick
-        Bernoulli from `world`'s stream. periodic and normal admit every tick: their
-        timing is the respawn timer itself (`_arm_respawn_timer`).
+        time_window admits ticks inside its window. periodic and normal admit every tick:
+        their timing is the respawn timer itself (`_arm_respawn_timer`).
+
+        poisson always spends one draw u in [0, 1) from `world`'s stream and admits when
+        u < 1 - exp(-rate). `expm1` keeps the probability of a small rate, which the
+        subtraction would round away, and the comparison is in double precision. A double
+        draw is a multiple of 2**-53 on the CPU. Measured on CUDA, it is an odd multiple of
+        2**-54 below one half and a multiple of 2**-52 from there up. So a probability is
+        realised to about 2**-53, and one that rounds to 1 (a rate above about 37) admits
+        every draw.
         """
-
         schedule = rule.schedule
-        if schedule is None:
-            return True
-
         if isinstance(schedule, TimeWindowSchedule):
             return schedule.contains(current_tick)
-
         if isinstance(schedule, PoissonSchedule):
-            rate = schedule.rate
-            prob = 1.0 - torch.exp(torch.tensor(-rate))
-            if prob >= 0.9999:
-                return True
-            return bool(torch.rand((), device=self.device, generator=self.world_rngs[world]) < prob)
-
+            draw = torch.rand((), dtype=torch.float64, device=self.device, generator=self.world_rngs[world]).item()
+            return draw < -math.expm1(-schedule.rate)
         return True
 
     def spawn_initial_items(
@@ -799,14 +855,14 @@ class ItemManager:
         # Store config for periodic respawning
         self.set_appearance_config(appearance_config)
 
-        # Level start: every world is live.
-        live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
-        predicate: dict[int, list[bool]] = {}
+        checks = SpawnChecks(self, current_tick)
         for index, rule in enumerate(appearance_config.items):
             if isinstance(rule.placement, ScriptedItemPlacement):
                 for world in range(self.num_worlds):
-                    self._fire_script(world, rule, current_tick, predicate=predicate, live=live)
+                    self._fire_script(world, rule, current_tick, checks=checks)
                 continue
+            if rule.spawn_count == 0:
+                continue  # No batch to check, defer or retry. A later departure can still arm a replacement.
             # The level-start batch spawns now in every world the predicate admits. A
             # schedule governs respawns, except that a time window holds the batch back
             # until it opens (and drops it once it has closed).
@@ -818,24 +874,33 @@ class ItemManager:
                     for state in self.worlds:
                         state.pending_initial_rules.add(index)
                     continue
-            if id(rule) not in predicate:
-                predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
             for world in range(self.num_worlds):
-                if not predicate[id(rule)][world]:
+                if checks.admits(rule, world):
+                    self._spawn_initial_batch(world, rule, current_tick)
+                else:
                     self._arm_respawn_timer(world, rule, current_tick)
-                    continue
-                self._spawn_initial_batch(world, rule, current_tick)
 
     def _spawn_initial_batch(self, world: int, rule: ItemAppearanceRuleConfig, current_tick: int) -> None:
-        if rule.spawn_count <= 0:
-            return
-        key = self._rule_keys[id(rule)]
+        """Try the rule's `spawn_count` candidates in `world`, stopping once `max_total` is spent.
+
+        Random candidates are drawn no further ahead than the successes left, so a batch
+        that spends the limit leaves the stream where a batch of just that size would.
+        """
         counts = self.worlds[world].rule_spawn_counts
-        for position in self._placement_positions(world, rule, current_tick=current_tick, count=rule.spawn_count):
-            if rule.max_total is not None and counts[key] >= rule.max_total:
-                break
-            if self.spawn_item(world, rule.item_type, position, current_tick) is not None:
-                counts[key] += 1
+        remaining = rule.spawn_count
+        while remaining:
+            left = self._successes_left(world, rule)
+            if left == 0:
+                return
+            count = remaining
+            if left is not None and isinstance(rule.placement, RandomItemPlacement):
+                count = min(remaining, left)
+            remaining -= count
+            for position in self._placement_positions(world, rule, current_tick=current_tick, count=count):
+                if self._successes_left(world, rule) == 0:
+                    return
+                if self.spawn_item(world, rule.item_type, position, current_tick) is not None:
+                    counts[self._rule_keys[id(rule)]] += 1
 
     def set_appearance_config(self, appearance_config: ItemsAppearanceConfig) -> None:
         """Store the level's spawn rules for respawning; reset every world's counters.
@@ -868,15 +933,15 @@ class ItemManager:
         rule: ItemAppearanceRuleConfig,
         current_tick: int,
         *,
-        predicate: dict[int, list[bool]],
-        live: torch.Tensor,
+        checks: SpawnChecks,
     ) -> None:
         """Fire `rule`'s script events due at `current_tick` in `world`.
 
         The script is the rule's only spawn list and timing (the rule declares
         `spawn_count: 0` and `schedule: null`). Every due event places one item at its
         cell when the rule's `when:` holds in this world. An event refused by `when:`, an
-        occupied cell, capacity or `max_total` is dropped, not retried. Events are
+        occupied cell, capacity or `max_total` is dropped, not retried, and a rule that has
+        spent `max_total` drops its later events without checking `when:`. Events are
         consumed in tick order, and an event whose tick has passed (the world started
         after it) never fires.
         """
@@ -891,14 +956,10 @@ class ItemManager:
             due.append(events[cursor])
             cursor += 1
         state.script_cursor[key] = cursor
-        if not due:
-            return
-        if id(rule) not in predicate:
-            predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
-        if not predicate[id(rule)][world]:
+        if not due or self._successes_left(world, rule) == 0 or not checks.admits(rule, world):
             return
         for event in due:
-            if rule.max_total is not None and state.rule_spawn_counts[key] >= rule.max_total:
+            if self._successes_left(world, rule) == 0:
                 break
             cell = tuple(int(c) for c in event.position)
             if self._position_occupied(world, cell):
@@ -922,20 +983,12 @@ class ItemManager:
             return  # No appearance config, no respawning
 
         live_worlds = self._live_worlds(live)
-        # The predicate is per world; evaluate it at most once per rule this tick.
-        predicate: dict[int, list[bool]] = {}
+        checks = SpawnChecks(self, current_tick)
         for world in range(self.num_worlds):
             if world in live_worlds:
-                self._process_world_respawns(world, current_tick, predicate=predicate, live=live)
+                self._process_world_respawns(world, current_tick, checks)
 
-    def _process_world_respawns(
-        self,
-        world: int,
-        current_tick: int,
-        *,
-        predicate: dict[int, list[bool]],
-        live: torch.Tensor,
-    ) -> None:
+    def _process_world_respawns(self, world: int, current_tick: int, checks: SpawnChecks) -> None:
         assert self.appearance_config is not None
         state = self.worlds[world]
         timers = state.respawn_timers
@@ -948,15 +1001,13 @@ class ItemManager:
             if schedule.closed_by(current_tick):
                 state.pending_initial_rules.remove(index)
                 continue
-            if id(initial_rule) not in predicate:
-                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, live=live)
-            if predicate[id(initial_rule)][world]:
+            if checks.admits(initial_rule, world):
                 self._spawn_initial_batch(world, initial_rule, current_tick)
                 state.pending_initial_rules.remove(index)
 
         for scripted_rule in self.appearance_config.items:
             if isinstance(scripted_rule.placement, ScriptedItemPlacement):
-                self._fire_script(world, scripted_rule, current_tick, predicate=predicate, live=live)
+                self._fire_script(world, scripted_rule, current_tick, checks=checks)
 
         expired_types = [item_type for item_type, respawn_tick in timers.items() if current_tick >= respawn_tick]
 
@@ -966,47 +1017,34 @@ class ItemManager:
                 # Rule removed from config, clear timer
                 del timers[item_type]
                 continue
-            rule_key = self._rule_keys[id(rule)]
             schedule = rule.schedule
-
-            if not self._schedule_allows_spawn(world, rule, current_tick=current_tick):
-                # Reschedule according to schedule type
-                if isinstance(schedule, PoissonSchedule):
-                    timers[item_type] = current_tick + 1
-                elif isinstance(schedule, TimeWindowSchedule):
-                    if schedule.closed_by(current_tick):
-                        del timers[item_type]
-                    else:
-                        timers[item_type] = max(current_tick + 1, schedule.start_tick)
+            if self._successes_left(world, rule) == 0 or (isinstance(schedule, TimeWindowSchedule) and schedule.closed_by(current_tick)):
+                del timers[item_type]
                 continue
-
-            if id(rule) not in predicate:
-                predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
-            if not predicate[id(rule)][world]:
+            refusal = self._attempt_replacement(world, rule, current_tick, checks)
+            if refusal is None:
+                del timers[item_type]
+            else:
+                # The attempt is spent whatever refused it. The schedule alone sets the next deadline.
+                self._log_items("replacement_refused", item_type=item_type, world=world, reason=refusal, current_tick=current_tick)
                 self._arm_respawn_timer(world, rule, current_tick)
-                continue
 
-            current_total = state.rule_spawn_counts.get(rule_key, 0)
-            if rule.max_total is not None and current_total >= rule.max_total:
-                continue
+    def _attempt_replacement(
+        self, world: int, rule: ItemAppearanceRuleConfig, current_tick: int, checks: SpawnChecks
+    ) -> Literal["schedule", "predicate", "placement", "spawn"] | None:
+        """Try to place one object of `rule` in `world`: None on success, else the check that refused it.
 
-            count = rule.spawn_count
-            if count <= 0:
-                del timers[item_type]
-                continue
-            spawned_any = False
-            for position in self._placement_positions(world, rule, current_tick=current_tick, count=count):
-                if self.spawn_item(world, item_type, position, current_tick) is not None:
-                    spawned_any = True
-                    state.rule_spawn_counts[rule_key] = current_total + 1
-                    break  # respawn one per timer
-
-            if spawned_any:
-                del timers[item_type]
-            # Reschedule retry
-            elif isinstance(schedule, PoissonSchedule):
-                timers[item_type] = current_tick + 1
-            elif isinstance(schedule, TimeWindowSchedule):
-                timers[item_type] = max(current_tick + 1, schedule.start_tick)
-            elif isinstance(schedule, NormalSchedule):
-                timers[item_type] = current_tick + self._normal_delay(world, schedule)
+        The request is for one object whatever the rule's `spawn_count`. Random placement
+        draws one candidate. Fixed and grid placement search on for one free cell.
+        """
+        if not self._schedule_allows_spawn(world, rule, current_tick):
+            return "schedule"
+        if not checks.admits(rule, world):
+            return "predicate"
+        positions = self._placement_positions(world, rule, current_tick=current_tick, count=1)
+        if not positions:
+            return "placement"
+        if self.spawn_item(world, rule.item_type, positions[0], current_tick) is None:
+            return "spawn"  # Capacity or cooldown.
+        self.worlds[world].rule_spawn_counts[self._rule_keys[id(rule)]] += 1
+        return None

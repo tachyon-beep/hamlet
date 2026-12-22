@@ -2,38 +2,44 @@
 
 import hashlib
 import json
+import logging
 import os
+import shlex
 import shutil
 import sqlite3
 import stat
 import tempfile
 import threading
 import uuid
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import closing, contextmanager
+from collections.abc import Callable, Collection, Iterator, Mapping
+from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from functools import wraps
 from pathlib import Path
 from typing import Any, Concatenate, cast, get_args
 
-from townlet.config.terminals_config import TerminalOutcome
+from townlet.demo import attempts
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import EpisodeMetadata, UnsupportedRecordingFormatError
 from townlet.recording.receipts import RecordingPublicationError
-from townlet.training.episode import CompletionReason, require_terminal_ending
+from townlet.training.accounting import TrainingResult
+from townlet.training.episode import NativeCompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
+logger = logging.getLogger(__name__)
+
+# v12: the attempts table is added, and each batch receipt carries its practice and candidate decisions.
 # v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
-DEMO_SCHEMA_VERSION = 10
+DEMO_SCHEMA_VERSION = 12
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"
 DEMO_FAMILY_SUFFIXES = ("", "-wal", "-shm", "-journal")
 OWNED_BATCH_PREFIX = "townlet.owned-batch:"
 RECORDING_BINDING_PREFIX = "townlet.recording-index:"
-# v8: the always-zero generation column and the legacy reserved run are deleted. v7: indexed terminal identity.
-RECORDING_INDEX_VERSION = 8
+# v9 records the selected stop without a verdict, and separates delivery adjustment from rounding.
+RECORDING_INDEX_VERSION = 9
 RECORDING_BINDING_KEY = f"townlet.recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_BINDING_TAG = f"townlet-recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_INDEX_DDL = {
@@ -46,9 +52,9 @@ RECORDING_INDEX_DDL = {
         "CREATE TABLE recordings (index_id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, episode_id INTEGER NOT NULL, "
         "lane INTEGER NOT NULL CHECK(lane>=0), sequence INTEGER NOT NULL, "
         "file_path TEXT NOT NULL, file_sha256 TEXT NOT NULL, codec TEXT NOT NULL CHECK(codec IN('lz4','none')), "
-        "frame_count INTEGER NOT NULL, completion_reason TEXT NOT NULL, terminal_id TEXT, terminal_outcome TEXT, "
+        "frame_count INTEGER NOT NULL, completion_reason TEXT NOT NULL, terminal_id TEXT, "
         "total_reward REAL NOT NULL, extrinsic_reward REAL NOT NULL, "
-        "intrinsic_reward REAL NOT NULL, shaping_reward REAL NOT NULL, composition_reward REAL NOT NULL, "
+        "intrinsic_reward REAL NOT NULL, shaping_reward REAL NOT NULL, adjustment_reward REAL NOT NULL, composition_reward REAL NOT NULL, "
         "final_done INTEGER NOT NULL CHECK(final_done IN(0,1)), "
         "recording_reason TEXT NOT NULL, file_size_bytes INTEGER NOT NULL, compressed_size_bytes INTEGER NOT NULL, "
         "metadata_json TEXT NOT NULL, UNIQUE(run_id,episode_id,lane))"
@@ -161,8 +167,10 @@ def inspect_recording_index(path, binding):
 def _inspect_recording_index(path: Path, binding: dict[str, str], *, require_current_metadata: bool) -> None:
     before = demo_family_snapshot(path)
     try:
-        if before[0] is None or before[0][2] == 0 or any(member is not None for member in before[1:]):
-            raise ValueError("A nonempty stopped companion-free recording index is required")
+        if before[0] is None or before[0][2] == 0:
+            raise ValueError(f"A nonempty recording index is required: {path}")
+        if any(member is not None for member in before[1:]):
+            raise ValueError(_open_family(path))
         data, signature = _read_regular(path)
         if signature != before[0] or len(data) < 100 or data[:16] != b"SQLite format 3\x00":
             raise ValueError("Malformed or changing recording-index family")
@@ -229,20 +237,25 @@ def _validate_recording_row(row, *, require_current_metadata: bool):
             raise ValueError("Recording metadata must be an object")
         if require_current_metadata and set(metadata) != {field.name for field in fields(EpisodeMetadata)}:
             raise ValueError("Recording metadata must retain the exact episode schema")
-        if metadata["episode_id"] != row["episode_id"] or metadata["survival_steps"] != row["frame_count"]:
+        if metadata["episode_id"] != row["episode_id"] or metadata["live_transitions"] != row["frame_count"]:
             raise ValueError("Recording metadata identity/count differs from its index")
-        if metadata["completion_reason"] != row["completion_reason"] or row["completion_reason"] not in get_args(CompletionReason):
+        if metadata["completion_reason"] != row["completion_reason"] or row["completion_reason"] not in get_args(NativeCompletionReason):
             raise ValueError("Recording index has an invalid ending")
-        require_terminal_ending(row["completion_reason"], row["terminal_id"], row["terminal_outcome"])
-        if require_current_metadata and any(metadata[key] != row[key] for key in ("terminal_id", "terminal_outcome")):
+        require_terminal_ending(row["completion_reason"], row["terminal_id"])
+        if require_current_metadata and metadata["terminal_id"] != row["terminal_id"]:
             raise ValueError("Recording terminal identity differs from its index")
         if row["final_done"] != int(row["terminal_id"] is not None):
             raise ValueError("Recording index has an inconsistent final done flag")
-        for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "composition_reward"):
+        for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "adjustment_reward", "composition_reward"):
             if metadata[key] != row[key]:
                 raise ValueError("Recording metadata reward differs from its index")
         require_composition(
-            row["total_reward"], row["extrinsic_reward"], row["intrinsic_reward"], row["shaping_reward"], row["composition_reward"]
+            row["total_reward"],
+            row["extrinsic_reward"],
+            row["intrinsic_reward"],
+            row["shaping_reward"],
+            row["adjustment_reward"],
+            row["composition_reward"],
         )
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("Malformed immutable recording metadata") from error
@@ -254,16 +267,16 @@ DEMO_TABLE_COLUMNS = {
     "episodes": (
         ("episode_id", "INTEGER PRIMARY KEY"),
         ("timestamp", "REAL NOT NULL"),
-        ("survival_time", "INTEGER NOT NULL"),
+        ("live_transitions", "INTEGER NOT NULL"),
         ("batch_episode_steps", "INTEGER NOT NULL"),
         ("live_agent_transitions", "INTEGER NOT NULL"),
         ("completion_reason", "TEXT NOT NULL"),
         ("terminal_id", "TEXT"),
-        ("terminal_outcome", "TEXT"),
         ("total_reward", "REAL NOT NULL"),
         ("extrinsic_reward", "REAL NOT NULL"),
         ("intrinsic_reward", "REAL NOT NULL"),
         ("shaping_reward", "REAL NOT NULL"),
+        ("adjustment_reward", "REAL NOT NULL"),
         ("composition_reward", "REAL NOT NULL"),
         ("intrinsic_weight", "REAL NOT NULL"),
         ("curriculum_stage", "INTEGER NOT NULL"),
@@ -277,6 +290,7 @@ DEMO_TABLE_COLUMNS = {
         ("visit_count", "INTEGER NOT NULL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
+    "attempts": attempts.ATTEMPT_COLUMNS,
 }
 DEMO_EXPECTED_COLUMNS: dict[str, tuple[Column, ...]] = {
     table: tuple(
@@ -289,16 +303,16 @@ DEMO_SCHEMA_DDL = """
             CREATE TABLE episodes (
                 episode_id INTEGER PRIMARY KEY,
                 timestamp REAL NOT NULL,
-                survival_time INTEGER NOT NULL,
+                live_transitions INTEGER NOT NULL,
                 batch_episode_steps INTEGER NOT NULL,
                 live_agent_transitions INTEGER NOT NULL,
                 completion_reason TEXT NOT NULL,
                 terminal_id TEXT,
-                terminal_outcome TEXT,
                 total_reward REAL NOT NULL,
                 extrinsic_reward REAL NOT NULL,
                 intrinsic_reward REAL NOT NULL,
                 shaping_reward REAL NOT NULL,
+                adjustment_reward REAL NOT NULL,
                 composition_reward REAL NOT NULL,
                 intrinsic_weight REAL NOT NULL,
                 curriculum_stage INTEGER NOT NULL,
@@ -320,8 +334,22 @@ DEMO_SCHEMA_DDL = """
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+""" + attempts.ATTEMPT_DDL
 
-        """
+
+def _unsupported_schema(version: int) -> str:
+    return (
+        f"Unsupported demo schema version: {version}. This release reads version {DEMO_SCHEMA_VERSION}, which records every "
+        "attempt at an episode. Start a new run with an unused metrics database and checkpoint directory."
+    )
+
+
+def _open_family(path: Path) -> str:
+    return (
+        f"{path} has a write-ahead log or journal beside it, and this reader needs a closed database. A trainer still has it open, was "
+        "killed, or finished while another process was reading. Nothing is lost. Once no process uses the database, close it with: "
+        f"python -m sqlite3 {shlex.quote(str(path))} 'PRAGMA wal_checkpoint(TRUNCATE)'"
+    )
 
 
 def _read_regular(path: Path) -> tuple[bytes, Signature]:
@@ -362,7 +390,7 @@ def _demo_schema_is_empty(connection: sqlite3.Connection) -> bool:
     if version == 0 and not objects:
         return True
     if version != DEMO_SCHEMA_VERSION:
-        raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
+        raise UnsupportedRecordingFormatError(_unsupported_schema(version))
     tables = {name for kind, name in objects if kind == "table" and not name.startswith("sqlite_")}
     if tables != set(DEMO_EXPECTED_COLUMNS):
         raise ValueError("Unsupported demo table layout")
@@ -420,7 +448,7 @@ def read_recording_roots(path: Path) -> frozenset[Path]:
     if not family or (family == [path] and path.stat().st_size == 0):
         return frozenset()
     try:
-        with _private_frontier_connection(path, family) as connection:
+        with _observing_reader(path, family) as connection:
             if _demo_schema_is_empty(connection):
                 return frozenset()
             row = connection.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
@@ -477,7 +505,7 @@ class TrainingDatabaseInspection:
 
 
 def require_episode_completion_reason(reason: object) -> None:
-    if type(reason) is not str or reason not in get_args(CompletionReason):
+    if type(reason) is not str or reason not in get_args(NativeCompletionReason):
         raise ValueError(f"Unsupported episode completion reason {reason!r}")
 
 
@@ -605,7 +633,7 @@ def inspect_existing_demo_schema(
     before = demo_family_snapshot(path)
     try:
         if any(reading is not None for reading in before[1:]):
-            raise ValueError("Existing WAL/SHM/journal family is unsupported; preserve it unchanged")
+            raise ValueError(_open_family(path))
         if before[0] is None or before[0][2] == 0:
             return
         data, signature = _read_regular(path)
@@ -615,7 +643,7 @@ def inspect_existing_demo_schema(
             raise ValueError("Malformed nonempty demo database header")
         version = int.from_bytes(data[60:64], "big")
         if version != DEMO_SCHEMA_VERSION:
-            raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
+            raise UnsupportedRecordingFormatError(_unsupported_schema(version))
         # WAL may exist only in this private directory. No immutable assumption.
         with tempfile.TemporaryDirectory(prefix="demo-schema-preflight-") as directory:
             private_path = Path(directory) / "probe.db"
@@ -626,7 +654,7 @@ def inspect_existing_demo_schema(
                     raise ValueError("Corrupt demo database")
                 (stamp,) = connection.execute("PRAGMA user_version").fetchone()
                 if stamp != DEMO_SCHEMA_VERSION:
-                    raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {stamp}")
+                    raise UnsupportedRecordingFormatError(_unsupported_schema(stamp))
                 actual_tables = {
                     row[0]
                     for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table' AND substr(name, 1, 7) != 'sqlite_'")
@@ -707,13 +735,66 @@ def _live_reader(path: Path) -> Iterator[sqlite3.Connection]:
             raise ValueError("Live WAL family changed identity during observation")
 
 
+def _observing_reader(path: Path, family: list[Path]) -> AbstractContextManager[sqlite3.Connection]:
+    """Read a family that a trainer may have open, or may have left with its write-ahead log."""
+    if Path(str(path) + "-wal") in family:
+        return _live_reader(path)
+    return _private_frontier_connection(path, family)
+
+
+def read_system_state(metrics_path: Path, key: str) -> str | None:
+    """Read one recorded setting without opening a writer or recovering the source."""
+    path = metrics_path.absolute()
+    family = _regular_family(path)
+    if not family:
+        return None
+    try:
+        with _observing_reader(path, family) as connection:
+            if _demo_schema_is_empty(connection):
+                return None
+            row = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()
+            if row is None:
+                return None
+            return str(row[0])
+    except sqlite3.DatabaseError as error:
+        raise ValueError(f"Cannot read {key} in {path}: {error}") from error
+
+
+def _read_attempts[Result](metrics_path: Path, select: Callable[[sqlite3.Connection], Result], *, absent: Result) -> Result:
+    """Read the run's attempts while its trainer may still be writing, without recovering the source."""
+    path = metrics_path.absolute()
+    family = _regular_family(path)
+    if not family:
+        return absent
+    try:
+        with _observing_reader(path, family) as connection:
+            return absent if _demo_schema_is_empty(connection) else select(connection)
+    except sqlite3.DatabaseError as error:
+        raise ValueError(f"Cannot read the attempt history in {path}: {error}") from error
+
+
+def read_attempt_history(metrics_path: Path, *, limit: int | None) -> tuple[attempts.AttemptRecord, ...]:
+    """The run's latest ``limit`` attempts, or all of them for ``None``."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_attempts(connection, limit=limit), absent=())
+
+
+def read_withdrawn_attempts(metrics_path: Path, *, limit: int) -> tuple[attempts.AttemptRecord, ...]:
+    """The run's latest ``limit`` withdrawn attempts."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_withdrawn(connection, limit=limit), absent=())
+
+
+def read_named_attempts(metrics_path: Path, attempt_ids: Collection[str]) -> dict[str, attempts.AttemptRecord]:
+    """These attempts of the run, by identity."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_named(connection, attempt_ids), absent={})
+
+
 def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None) -> list[dict[str, Any]]:
     """Read one admitted recording index without opening a writable sink.
 
     ``lane=None`` reads every lane the run recorded.
 
-    Stopped families are copied and fingerprinted. Live observation requires
-    existing SQLite WAL families and pins read transactions while validating ownership.
+    A closed family is copied and fingerprinted. One with a write-ahead log, whether
+    its trainer is running or left the log behind, is read in a pinned transaction.
     The artifact, not the SQLite row, carries the recording format version.
     Consumers validate format-specific metadata after checking that version.
     """
@@ -725,36 +806,12 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
         _inspect_recording_connection(connection, binding, require_current_metadata=False)
         return [dict(row) for row in connection.execute(query, (run_id, lane))]
 
-    if live:
-        with _live_reader(metrics) as connection:
-            tables = {
-                row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table' AND substr(name,1,7) != 'sqlite_'")
-            }
-            (version,) = connection.execute("PRAGMA user_version").fetchone()
-            if version != DEMO_SCHEMA_VERSION:
-                raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
-            if tables != set(DEMO_EXPECTED_COLUMNS):
-                raise ValueError("Unsupported live demo schema")
-            for table, columns in DEMO_EXPECTED_COLUMNS.items():
-                if tuple(connection.execute(f'PRAGMA table_xinfo("{table}")')) != columns:
-                    raise ValueError("Unsupported live demo columns")
-            binding = _recording_binding_from(connection)
-            if binding is None:
-                return []
-            with _live_reader(metrics.with_name(binding["index_name"])) as index:
-                return selected(index, binding)
-
-    baseline = demo_family_snapshot(metrics)
-    if any(member is not None for member in baseline[1:]):
-        raise ValueError("Incomplete metric family cannot be observed")
-    try:
-        binding = _read_recording_binding(metrics)
-        if binding is None:
-            candidate = metrics.with_name(metrics.name + ".recordings.sqlite3")
-            if any(member is not None for member in demo_family_snapshot(candidate)):
-                raise ValueError("Unassociated recording-index family")
-            return []
+    def recorded(binding: dict[str, str]) -> list[dict[str, Any]]:
+        # Each family was closed or left open on its own, whatever became of the other.
         path = metrics.with_name(binding["index_name"])
+        if Path(str(path) + "-wal").exists():
+            with _live_reader(path) as index:
+                return selected(index, binding)
         before = demo_family_snapshot(path)
         _inspect_recording_index(path, binding, require_current_metadata=False)
         data, signature = _read_regular(path)
@@ -768,6 +825,36 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
         if demo_family_snapshot(path) != before:
             raise ValueError("Recording index changed during observation")
         return result
+
+    if live:
+        with _live_reader(metrics) as connection:
+            tables = {
+                row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table' AND substr(name,1,7) != 'sqlite_'")
+            }
+            (version,) = connection.execute("PRAGMA user_version").fetchone()
+            if version != DEMO_SCHEMA_VERSION:
+                raise UnsupportedRecordingFormatError(_unsupported_schema(version))
+            if tables != set(DEMO_EXPECTED_COLUMNS):
+                raise ValueError("Unsupported live demo schema")
+            for table, columns in DEMO_EXPECTED_COLUMNS.items():
+                if tuple(connection.execute(f'PRAGMA table_xinfo("{table}")')) != columns:
+                    raise ValueError("Unsupported live demo columns")
+            binding = _recording_binding_from(connection)
+            if binding is None:
+                return []
+            return recorded(binding)
+
+    baseline = demo_family_snapshot(metrics)
+    if any(member is not None for member in baseline[1:]):
+        raise ValueError("Incomplete metric family cannot be observed")
+    try:
+        binding = _read_recording_binding(metrics)
+        if binding is None:
+            candidate = metrics.with_name(metrics.name + ".recordings.sqlite3")
+            if any(member is not None for member in demo_family_snapshot(candidate)):
+                raise ValueError("Unassociated recording-index family")
+            return []
+        return recorded(binding)
     finally:
         if demo_family_snapshot(metrics) != baseline:
             raise ValueError("Metric family changed during observation")
@@ -815,6 +902,7 @@ class DemoDatabase:
             _regular_family(self.db_path)
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._confirmed_training_status: TrainingStatus | None = None
+        self._training_receipt: Callable[[str], TrainingResult] | None = None
         try:
             if inspection is None:
                 fresh = _demo_schema_is_empty(self.conn)
@@ -888,20 +976,43 @@ class DemoDatabase:
     def set_checkpoint_frontier(self, *, sequence: int, next_episode: int) -> None:
         self._ensure_open()
         self._assert_metrics_identity()
-        self._write_checkpoint_frontier(CheckpointFrontier(sequence, next_episode))
+        frontier = CheckpointFrontier(sequence, next_episode)
+        with self.conn:
+            self._write_system_state(self.conn, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
+            attempts.retain_attempts(self.conn, sequence=sequence, next_episode=next_episode)
+
+    @_locked
+    def open_attempt(self, *, attempt_id: str, batch_episode: int, world_episodes: tuple[int, ...]) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.open_attempt(self.conn, attempt_id=attempt_id, batch_episode=batch_episode, world_episodes=world_episodes)
+
+    @_locked
+    def accept_attempt(self, *, attempt_id: str, ticks: int) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.accept_attempt(self.conn, attempt_id=attempt_id, ticks=ticks)
+
+    @_locked
+    def withdraw_attempt(self, *, attempt_id: str, ticks: int, reason: attempts.WithdrawalReason) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.withdraw_attempt(self.conn, attempt_id=attempt_id, ticks=ticks, reason=reason)
+
+    @_locked
+    def attempt_history(self) -> tuple[attempts.AttemptRecord, ...]:
+        self._ensure_open()
+        return attempts.read_attempts(self.conn, limit=None)
 
     @_locked
     def acknowledge_rewind(self, *, frontier: CheckpointFrontier) -> None:
         """Lower the frontier before unlinking publications, after sink preflight."""
-        self._write_checkpoint_frontier(frontier)
-
-    def _write_checkpoint_frontier(self, frontier: CheckpointFrontier) -> None:
         with self.conn:
             self._write_system_state(self.conn, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
 
     @_locked
     def truncate_from(self, *, next_episode: int, sequence: int) -> None:
-        """Atomically drop metric batches at or after the checkpoint boundary."""
+        """Atomically drop metric batches at or after the checkpoint boundary and settle every attempt against it."""
         frontier = CheckpointFrontier(sequence, next_episode)
         self._ensure_open()
         assert self._episode_conn is not None
@@ -913,6 +1024,7 @@ class DemoDatabase:
                 _owned_batch_cut_args(next_episode),
             )
             self._write_system_state(connection, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
+            attempts.reconcile_attempts(connection, sequence=sequence, next_episode=next_episode)
 
     @_locked
     def truncate_recordings_from(self, *, run_id: str, next_episode: int) -> None:
@@ -926,16 +1038,16 @@ class DemoDatabase:
         self,
         episode_id: int,
         timestamp: float,
-        survival_time: int,
+        live_transitions: int,
         batch_episode_steps: int,
         live_agent_transitions: int,
-        completion_reason: CompletionReason,
+        completion_reason: NativeCompletionReason,
         terminal_id: str | None,
-        terminal_outcome: TerminalOutcome | None,
         total_reward: float,
         extrinsic_reward: float,
         intrinsic_reward: float,
         shaping_reward: float,
+        adjustment_reward: float,
         composition_reward: float,
         intrinsic_weight: float,
         curriculum_stage: int,
@@ -947,7 +1059,7 @@ class DemoDatabase:
         Args:
             episode_id: Episode number
             timestamp: Unix timestamp
-            survival_time: Eligible slot-zero transitions
+            live_transitions: Eligible slot-zero transitions
             batch_episode_steps: Vector ticks in this batch
             live_agent_transitions: Eligible transitions across all lanes
             completion_reason: Frozen slot-zero completion reason
@@ -955,7 +1067,8 @@ class DemoDatabase:
             extrinsic_reward: Environment reward
             intrinsic_reward: Effective canonical DAC contributor
             shaping_reward: Canonical DAC shaping contributor
-            composition_reward: What DAC normalize and clip changed
+            adjustment_reward: Authored delivery change
+            composition_reward: Reward rounding
             intrinsic_weight: Current intrinsic weight
             curriculum_stage: Curriculum stage the episode was played at
             epsilon: Current exploration epsilon
@@ -966,31 +1079,31 @@ class DemoDatabase:
         """
         self._ensure_open()
         require_episode_completion_reason(completion_reason)
-        require_terminal_ending(completion_reason, terminal_id, terminal_outcome)
-        require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward)
+        require_terminal_ending(completion_reason, terminal_id)
+        require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, adjustment_reward, composition_reward)
         assert self._episode_conn is not None
         with self._episode_conn:
             self._episode_conn.execute(
                 """INSERT OR REPLACE INTO episodes
-                   (episode_id, timestamp, survival_time, batch_episode_steps, live_agent_transitions,
-                    completion_reason, terminal_id, terminal_outcome,
+                   (episode_id, timestamp, live_transitions, batch_episode_steps, live_agent_transitions,
+                    completion_reason, terminal_id,
                     total_reward, extrinsic_reward,
-                    intrinsic_reward, shaping_reward, composition_reward, intrinsic_weight, curriculum_stage, epsilon,
+                    intrinsic_reward, shaping_reward, adjustment_reward, composition_reward, intrinsic_weight, curriculum_stage, epsilon,
                     observation_schema_hash)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     episode_id,
                     timestamp,
-                    survival_time,
+                    live_transitions,
                     batch_episode_steps,
                     live_agent_transitions,
                     completion_reason,
                     terminal_id,
-                    terminal_outcome,
                     total_reward,
                     extrinsic_reward,
                     intrinsic_reward,
                     shaping_reward,
+                    adjustment_reward,
                     composition_reward,
                     intrinsic_weight,
                     curriculum_stage,
@@ -1076,7 +1189,10 @@ class DemoDatabase:
 
     @_locked
     def insert_affordance_visits(self, episode_id: int, transitions: dict[str, dict[str, int]]):
-        """Insert affordance transition counts for an episode.
+        """Insert how often one successful interaction tick followed another in an episode.
+
+        A repeat at the same affordance counts, so consecutive ticks of one multi-tick
+        interaction are transitions too. These counts say nothing about completions.
 
         Args:
             episode_id: Episode number
@@ -1243,11 +1359,11 @@ class DemoDatabase:
             "compressed_size_bytes": compressed_size,
             "completion_reason": metadata.completion_reason,
             "terminal_id": metadata.terminal_id,
-            "terminal_outcome": metadata.terminal_outcome,
             "total_reward": metadata.total_reward,
             "extrinsic_reward": metadata.extrinsic_reward,
             "intrinsic_reward": metadata.intrinsic_reward,
             "shaping_reward": metadata.shaping_reward,
+            "adjustment_reward": metadata.adjustment_reward,
             "composition_reward": metadata.composition_reward,
             "final_done": int(final_done),
             "metadata_json": json.dumps(asdict(metadata), sort_keys=True, separators=(",", ":"), allow_nan=False),
@@ -1330,18 +1446,27 @@ class DemoDatabase:
         """The terminal value confirmed by this connection's close publisher."""
         return self._confirmed_training_status
 
+    def stage_training_receipt(self, receipt: Callable[[str], TrainingResult]) -> None:
+        """Resolve the receipt under the final status, including any data-owner close failure."""
+        self._training_receipt = receipt
+
     def close_training(self, *, status: str) -> None:
         """Publish the terminal outcome through the owner of the SQLite close checks."""
-        if type(status) is not str or status not in ("completed", "interrupted", "failed"):
+        if type(status) is not str or status not in get_args(TrainingStatus):
             raise ValueError("Training close requires a terminal training status")
         self._close(training_status=cast(TrainingStatus, status))
 
     @staticmethod
-    def _checkpoint_for_close(connection: sqlite3.Connection) -> None:
+    def _checkpoint_for_close(connection: sqlite3.Connection, path: Path) -> None:
+        """Fold the write-ahead log into the file. The log already holds every commit, so a reader cannot fail the run."""
         if connection.in_transaction:
             connection.rollback()
         if connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] != 0:
-            raise RuntimeError("Owned SQLite family remained busy during close")
+            logger.warning(
+                "%s keeps its write-ahead log, because another process was still reading it when it closed. "
+                "Its contents are complete, and the next launch recovers them.",
+                path,
+            )
 
     def _metrics_file_identity(self) -> tuple[int, int]:
         info = self._metrics_path.stat(follow_symlinks=False)
@@ -1384,6 +1509,14 @@ class DemoDatabase:
             connection.execute("BEGIN IMMEDIATE")
             self._assert_metrics_identity()
             prior = connection.execute(status_query).fetchone()
+            if self._training_receipt is not None:
+                result = self._training_receipt(status)
+                if result.status != status:
+                    raise RuntimeError("Training receipt disagrees with terminal status")
+                encoded = json.dumps(result.to_dict(), allow_nan=False, sort_keys=True)
+                # One row per admitted launch. Never rewrite an earlier attempt to describe a later save.
+                connection.execute("INSERT INTO system_state(key,value) VALUES(?,?)", (f"townlet.launch:{uuid.uuid4().hex}", encoded))
+                self._write_system_state(connection, "training_receipt", encoded)
             self._write_system_state(connection, "training_status", status)
             if connection.execute(status_query).fetchone() != (status,):
                 raise RuntimeError("Terminal training status did not match the written value")
@@ -1420,11 +1553,11 @@ class DemoDatabase:
             self._release_connection(self._episode_conn, errors, committed_status=None)
             self._episode_conn = None
         # Close the recording index first so its outcome informs the training status.
-        for connection in (self._index_conn, self.conn):
+        for connection, path in ((self._index_conn, self._index_path), (self.conn, self._metrics_path)):
             if connection is None:
                 continue
             try:
-                self._checkpoint_for_close(connection)
+                self._checkpoint_for_close(connection, path)
             except BaseException as error:
                 errors.append(error)
             finally:

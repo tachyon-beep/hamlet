@@ -140,7 +140,14 @@ def test_duplicate_id_across_lists_is_refused_at_the_second(tmp_path):
 
 def test_position_function_on_an_aspatial_level_is_refused(tmp_path):
     """9. An aspatial substrate has no positions to measure."""
-    term = {"id": "near", "kind": "step", "when": "true", "value": 'distance_to_affordance("X")'}
+    term = {
+        "weight": "1.0",
+        "eligibility": "continuing",
+        "id": "near",
+        "kind": "step",
+        "when": "true",
+        "value": 'distance_to_affordance("X")',
+    }
     path, issues = _refusals(tmp_path, ASPATIAL, f"levels/{ASPATIAL_LEVEL}/drive.yaml", lambda d: d["shaping"].append(term))
     issue = _one(issues, "EXPRESSION-POSITION-ASPATIAL", "the substrate is aspatial")
     assert f"levels/{ASPATIAL_LEVEL}/drive:shaping[0].value" in issue.message
@@ -156,7 +163,7 @@ def test_undeployed_affordance_is_refused_where_it_is_measured(tmp_path, field, 
     """10. L0_5 declares SHOWER (the pack's affordances) but deploys only SLEEP, EAT, WORK and DOCTOR:
     SHOWER has no position there to measure to."""
     level = "L0_5_dual_resource"
-    term = {"id": "shower", "kind": "step", "when": "true", "value": "0.1", field: text}
+    term = {"weight": "1.0", "eligibility": "continuing", "id": "shower", "kind": "step", "when": "true", "value": "0.1", field: text}
     path, issues = _refusals(tmp_path, CURRICULUM, f"levels/{level}/drive.yaml", lambda d: d["shaping"].append(term))
     issue = _one(issues, "EXPRESSION-AFFORDANCE-UNDEPLOYED", "does not deploy 'SHOWER'")
     assert f"levels/{level}/drive:shaping[0].{field}" in issue.message
@@ -170,7 +177,9 @@ def test_undeployed_affordance_predicate_compiles(tmp_path, text):
     copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = copy / f"levels/{level}/drive.yaml"
     document = yaml.safe_load(path.read_text())
-    document["drive"]["shaping"].append({"id": "shower", "kind": "step", "when": text, "value": "0.1"})
+    document["drive"]["shaping"].append(
+        {"weight": "1.0", "eligibility": "continuing", "id": "shower", "kind": "step", "when": text, "value": "0.1"}
+    )
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     UniverseCompiler().compile(copy, use_cache=False, write_cache=False)
 
@@ -179,7 +188,14 @@ def test_pack_scope_drive_is_checked_against_every_level_that_inherits_it(tmp_pa
     """L1, L2 and L3 deploy SHOWER; L0_5, made to inherit the pack drive here, does not."""
     copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     (copy / "levels" / "L0_5_dual_resource" / "drive.yaml").unlink()
-    term = {"id": "toward_shower", "kind": "step", "when": "true", "value": 'distance_to_affordance("SHOWER") * 0.01'}
+    term = {
+        "weight": "1.0",
+        "eligibility": "continuing",
+        "id": "toward_shower",
+        "kind": "step",
+        "when": "true",
+        "value": 'distance_to_affordance("SHOWER") * 0.01',
+    }
     path, issues = _refusals(tmp_path / "edited", copy, "drive.yaml", lambda d: d["shaping"].append(term))
     refused = [issue for issue in issues if issue.code == "EXPRESSION-AFFORDANCE-UNDEPLOYED"]
     assert [issue.message.partition(":")[0] for issue in refused] == ["levels/L0_5_dual_resource/drive"]
@@ -240,7 +256,7 @@ def test_forbidden_potential_gate_preserves_a_bad_value(tmp_path):
 
 
 def test_terminal_tag_does_not_shadow_the_terminal_field(tmp_path):
-    term = {"id": "arrived", "kind": "terminal", "terminal": [], "when": "true", "value": 1.0}
+    term = {"weight": "1.0", "id": "arrived", "kind": "terminal", "terminal": [], "when": "true", "value": 1.0}
     path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
     assert len(issues) == 2
     reference = _one(issues, "LEVEL_LOAD_ERROR", "(shaping[2].terminal)")
@@ -271,3 +287,9 @@ def test_old_shape_drive_is_refused_at_its_origin(tmp_path):
     assert _located_line(path, extrinsic) == "extrinsic:"
     modifiers = _one(issues, "LEVEL_LOAD_ERROR", "(modifiers): Extra inputs are not permitted")
     assert _located_line(path, modifiers) == "modifiers: {}"
+
+
+@pytest.mark.parametrize("text", ["energy", "uniform(0.0, 1.0)", "combined > 0.0", "tick", "event.early", 'interacted("SLEEP")'])
+def test_delivery_accepts_only_numeric_expressions_over_realised_components(tmp_path, text):
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d.update(delivery=text))
+    assert any("delivery" in issue.message and "delivery:" in _located_line(path, issue) for issue in issues)

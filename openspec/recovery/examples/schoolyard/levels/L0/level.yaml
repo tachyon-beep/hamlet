@@ -1,0 +1,26 @@
+level:
+  progress_measure: saved
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 500}
+  enabled_affordances: [Job, Bed]
+  enabled_actions: {custom: []}
+
+arena:
+  axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
+  blocked: []
+  structure_disclosure: whole_region
+  max_structure_regions: 0
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      Job: {type: random, zone: null}
+      Bed: {type: random, zone: null}
+  spawn: {type: random, zone: null, avoid_affordances: true}
+
+run:
+  identity: {seed: 42, worlds: 1, episodes: 2000}
+  envelope: {checkpoint_interval: 500, recording: null, output_subdir: L0}

@@ -428,7 +428,7 @@ def test_vtc_action_writes_refuses_a_vector_result_on_a_scalar_target_at_compile
             ),
             _write_with_metadata(
                 variable_id="energy",
-                expression="one_hot(agent_id, 3)",
+                expression="one_hot(1, 3)",
                 condition=None,
                 composition="overwrite",
                 phase="after_interactions",

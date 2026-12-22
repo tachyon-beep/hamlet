@@ -136,14 +136,14 @@ def declare_terminal(pack, predicate, reward):
         pack,
         f"levels/{LEVEL}/terminals.yaml",
         "terminals",
-        lambda body: body["conditions"].append({"id": "probe", "when": predicate, "outcome": "success"}),
+        lambda body: (body["conditions"].append({"id": "probe", "when": predicate}), body["stops"].append("probe")),
     )
     edit(
         pack,
         f"levels/{LEVEL}/drive.yaml",
         "drive",
         lambda body: body["extrinsic"].append(
-            {"id": "probe_reward", "kind": "terminal", "terminal": "probe", "when": "true", "value": reward}
+            {"weight": "1.0", "id": "probe_reward", "kind": "terminal", "terminal": "probe", "when": "true", "value": reward}
         ),
     )
 
@@ -184,7 +184,13 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
 
 @pytest.mark.parametrize(
     "expression",
-    ["normalize(one_hot(1, 3))", "scatter(other, 2, 1.0)", "if true then other else one_hot(1, 3)"],
+    [
+        "normalize(one_hot(1, 3))",
+        "scatter(other, 2, 1.0)",
+        "if true then other else one_hot(1, 3)",
+        "other * 2.0",
+        "sink + vector(1.0, 0.0, 0.0)",
+    ],
 )
 def test_modify_refuses_a_vector_of_the_wrong_width_at_the_value_line(tmp_path, expression):
     from townlet.universe.errors import CompilationError
@@ -208,6 +214,56 @@ def test_modify_refuses_a_vector_of_the_wrong_width_at_the_value_line(tmp_path, 
     ), failure.value
 
 
+def test_a_product_of_vectors_is_refused_at_the_expression(tmp_path):
+    from townlet.universe.errors import CompilationError
+
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    append_members(pack, [variable("sink", "agent", initial_value=0.0)])
+    expression = "gather(vector(1.0, 2.0) * vector(energy, energy), 0)"
+    declare_rule(pack, "sink", expression, None)
+    with pytest.raises(CompilationError) as failure:
+        UniverseCompiler().compile(pack, use_cache=False)
+    (issue,) = [issue for issue in failure.value.issues if issue.code == "EXPRESSION-VECTOR-OPERATOR"]
+    file, _, line = issue.location.rpartition(":")
+    assert expression in issue.message and expression in Path(file).read_text().splitlines()[int(line) - 1]
+
+
+@pytest.mark.parametrize("expression", ["vector(1.0, 2.0)", "vector(energy, 0.0) * 2.0"])
+def test_action_writes_and_rules_still_refuse_a_vector_value(tmp_path, expression):
+    from townlet.universe.errors import CompilationError
+
+    for declare in (lambda pack: declare_action(pack, expression, None), lambda pack: declare_rule(pack, "sink", expression, None)):
+        pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+        append_members(pack, [variable("sink", "agent", type="vec2f", initial_value=[0.0, 0.0])])
+        declare(pack)
+        with pytest.raises(CompilationError, match="assigns a vec2f expression"):
+            UniverseCompiler().compile(pack, use_cache=False)
+        shutil.rmtree(pack)
+
+
+def test_a_command_stores_a_live_vector(tmp_path, monkeypatch):
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    edit(pack, f"levels/{LEVEL}/run.yaml", "run", lambda run: run["identity"].update(worlds=2))
+    append_members(
+        pack,
+        [
+            variable("sink", "agent", type="vec2f", initial_value=[2.0, -1.5]),
+            variable("speed", "agent", initial_value=5.0),
+        ],
+    )
+    declare_action(pack, "speed", None)
+
+    def store(body):
+        probe = next(action for action in body["custom_actions"] if action["name"] == "PROBE")
+        probe.update(writes=[], commands=[{"modify": "sink", "value": "round(sink * speed) - vector(0.0, speed / 2.0)"}])
+
+    edit(pack, "actions.yaml", "actions", store)
+    env, step = start_vector_action_episode(UniverseCompiler().compile(pack, use_cache=False), level=LEVEL, worlds=("world-0", "world-1"))
+    inject_world_zero(env, monkeypatch, ("speed",))
+    step(torch.full((2,), env.action_ids["PROBE"]))
+    assert env.vfs_registry.get("sink", reader="engine").tolist() == [[2.0, -2.5], [10.0, -10.5]]
+
+
 def source(form, condition, width):
     yes, no = f"one_hot(0, {width})", f"one_hot(1, {width})"
     return {
@@ -215,6 +271,8 @@ def source(form, condition, width):
         "if": f"gather(if {condition} then {yes} else {no}, 0)",
         "where": f"gather(where({condition}, {yes}, {no}), 0)",
         "masked_set": f"gather(masked_set({no}, {yes}, {condition}), 0)",
+        # As many elements as worlds, so a number on the wrong axis would still have a valid shape.
+        "arithmetic": f"gather({yes} * (if {condition} then 1.0 else 0.0) + {no} * 0.0, 0)",
     }[form]
 
 
@@ -254,7 +312,7 @@ def inject_world_zero(env, monkeypatch, names):
     monkeypatch.setattr(env._action_executor, "move", inject)
 
 
-@pytest.mark.parametrize("form", ["scalar", "if", "where", "masked_set"])
+@pytest.mark.parametrize("form", ["scalar", "if", "where", "masked_set", "arithmetic"])
 @pytest.mark.parametrize("worlds", [2, 3])
 @pytest.mark.parametrize(
     "site",
@@ -342,6 +400,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
                     "duration": 3,
                     "reapply_policy": "renew",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_tick": [{"modify": "sink", "value": expression}],
                     "on_spawn": [],
                     "on_despawn": [],
@@ -391,7 +450,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
 
 
 @pytest.mark.parametrize("worlds", [2, 4])
-@pytest.mark.parametrize("form", ["scalar", "if", "where", "masked_set"])
+@pytest.mark.parametrize("form", ["scalar", "if", "where", "masked_set", "arithmetic"])
 def test_affordance_rule_world_zero_differential(tmp_path, monkeypatch, worlds, form):
     pack = shutil.copytree(Path("configs/static_epistemic_access"), tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     level = "L0_simple"

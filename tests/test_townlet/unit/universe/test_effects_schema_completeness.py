@@ -112,6 +112,7 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
             duration=1,
             reapply_policy="renew",
             observable=False,
+            subject_disclosure=None,
             on_spawn=[],
             on_tick=[dict(modify="scalar", value="vector")],
             on_despawn=[],

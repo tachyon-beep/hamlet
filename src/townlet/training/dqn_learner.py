@@ -93,7 +93,7 @@ class DQNLearner:
     ) -> None:
         self.algorithm = algorithm
         self.reward_transform = reward_transform
-        self.reward_scale = RewardScale.initial(reward_transform)
+        self.reward_scale = RewardScale.initial(reward_transform, updates=0)
         self.loss = loss
         self.max_grad_norm = max_grad_norm
         self.recurrent = recurrent
@@ -125,6 +125,10 @@ class DQNLearner:
         if loss.type == "smooth_l1":
             return F.smooth_l1_loss(predictions, targets, reduction="none")
         return F.mse_loss(predictions, targets, reduction="none")
+
+    def restart_reward_scale(self, *, updates: int) -> None:
+        """Forget the rewards sampled so far. The next update's own rewards start the new scale."""
+        self.reward_scale = RewardScale.initial(self.reward_transform, updates=updates)
 
     def sync_target(self, *, updates: int) -> bool:
         if updates % self.algorithm.target_sync_updates != 0:

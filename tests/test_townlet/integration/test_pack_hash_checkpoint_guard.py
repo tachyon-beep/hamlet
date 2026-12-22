@@ -143,6 +143,24 @@ def _stamped(universe: CompiledUniverse, level: str) -> dict[str, object]:
     return checkpoint
 
 
+@pytest.mark.parametrize("domain", ["expression_timing", "command_draws"])
+def test_world_identity_includes_execution_semantics_even_with_unchanged_declarations(monkeypatch, domain):
+    from townlet.effects import streams
+    from townlet.vfs import schema_hashes
+
+    with monkeypatch.context() as prior:
+        if domain == "expression_timing":
+            prior.setattr(schema_hashes, "EXPRESSION_SEMANTICS_VERSION", "prior-evaluation")
+        else:
+            prior.setattr(streams, "COMMAND_DRAW_DOMAIN", "prior-sampling")
+        old = _compile(ITEMS_SMOKE)
+        before = old.resume_hash_for_level("L0_smoke")
+    current = _compile(ITEMS_SMOKE)
+    assert old.get_level("L0_smoke").token_type_schema_hash == current.get_level("L0_smoke").token_type_schema_hash
+    assert old.get_level("L0_smoke").brain_hash == current.get_level("L0_smoke").brain_hash
+    assert current.resume_hash_for_level("L0_smoke") != before
+
+
 @pytest.mark.parametrize("edit", EDITS, ids=[edit.name for edit in EDITS])
 def test_pack_edit_moves_a_compared_hash_and_refuses_resume(tmp_path: Path, edit: Edit) -> None:
     base_pack = _pack(tmp_path, edit.pack, "base")

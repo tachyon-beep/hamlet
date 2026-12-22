@@ -56,6 +56,19 @@ def test_overlap_with_another_levels_training_roster_is_located(pack):
     assert all(part in message for part in ("w2", "other", "evaluation.yaml:", "run.yaml:", "overlap")), message
 
 
+def test_validation_checks_exact_overlap_without_materialising_training_lanes(pack, monkeypatch):
+    def refuse_expansion(count):
+        pytest.fail(f"Constructed {count} lane IDs for a validation-only operation")
+
+    monkeypatch.setattr("townlet.config.run_config._training_roster", refuse_expansion)
+    declare(pack, ["w1", "w00", "W0", "w٠", "0", "w" + "9" * 5000])
+    product = UniverseCompiler().compile(pack, write_cache=False)
+    CompiledUniverse.from_dict(product.to_dict())
+    declare(pack, ["w0"])
+    with pytest.raises(CompilationError, match="overlap"):
+        UniverseCompiler().compile(pack, write_cache=False)
+
+
 def test_holdout_order_roundtrips_is_inspectable_and_does_not_gate_resume(pack, capsys):
     declare(pack, ["z", "a"])
     first = UniverseCompiler().compile(pack)

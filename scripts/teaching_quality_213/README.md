@@ -307,6 +307,12 @@ alive. Keep the same source checkout and output directory through reporting.
 The launcher refuses changes to the design, device list, source or study reference.
 The report rebuilds its training tables from the original database, event files
 and run-scoped recording index, even on retries.
+Current runs check the worker's launch receipt against the recorded database
+launch, all committed clocks and the checkpoint's training evidence. The
+report resolves both declared and greedy views from the run's own pack and
+checks selected stops against the events for that world and episode. Duration
+is measured in live transitions. These checks require fresh runs with the
+current formats.
 
 When it finishes, `<out>/report` holds:
 

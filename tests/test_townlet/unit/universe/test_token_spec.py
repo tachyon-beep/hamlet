@@ -29,6 +29,7 @@ from townlet.universe.dto.token_spec import (
     _VARIABLE_TYPE_DTYPE,
     AFFORDANCE_DURATION_FEATURES,
     AFFORDANCE_SIGNATURE_WIDTH,
+    BASE_POSITION_WIDTH,
     BOUNDS_FEATURES,
     DESCRIPTOR_BLOCK_FEATURES,
     DESCRIPTOR_BLOCK_WIDTH,
@@ -38,7 +39,6 @@ from townlet.universe.dto.token_spec import (
     ENCODING_VERSION,
     LIFETIME_ONE_HOT_WIDTH,
     LIFETIME_VOCABULARY,
-    MAX_POSITION_RANK,
     MEAN_CENSUS_ADVISORY,
     NORMALIZATION_KIND_ONE_HOT_WIDTH,
     NORMALIZATION_PARAM_SLOTS,
@@ -214,7 +214,7 @@ class TestRoster:
             )
 
     def test_engine_constants(self):
-        assert MAX_POSITION_RANK == 8
+        assert BASE_POSITION_WIDTH == 8
         assert VALUE_BLOCK_WIDTH == 2
         assert MEAN_CENSUS_ADVISORY == 64
 
@@ -257,7 +257,7 @@ class TestDescriptorBlock:
         # + 1 (log count) + 2. The scope one-hot fell 7 -> 4 when pair/message/agent_private were
         # deleted; the four bounds lanes joined when meters became bounded variables.
         assert DESCRIPTOR_BLOCK_WIDTH == 34
-        assert len(PAYLOAD_SCHEMAS["variable_element"]) == (MAX_POSITION_RANK + 1) + (VALUE_BLOCK_WIDTH + 1) + DESCRIPTOR_BLOCK_WIDTH
+        assert len(PAYLOAD_SCHEMAS["variable_element"]) == (BASE_POSITION_WIDTH + 1) + (VALUE_BLOCK_WIDTH + 1) + DESCRIPTOR_BLOCK_WIDTH
 
     def test_describe_variable_has_descriptor_width_and_marks_declaration(self):
         var = _var(normalization=_minmax(0.0, 10.0), default=5.0)
@@ -510,9 +510,10 @@ class TestPositionRank:
     def test_rank_eight_accepted(self):
         require_position_rank(8, substrate_type="gridnd")
 
-    def test_rank_nine_refuses_loudly(self):
-        with pytest.raises(ValueError, match="MAX_POSITION_RANK"):
-            require_position_rank(9, substrate_type="gridnd")
+    def test_rank_nine_requires_a_wider_schema(self):
+        assert require_position_rank(9, substrate_type="gridnd") == 9
+        with pytest.raises(ValueError, match="negative position rank"):
+            require_position_rank(-1, substrate_type="gridnd")
 
     def test_aspatial_rank_zero_accepted(self):
         require_position_rank(0, substrate_type="aspatial")
@@ -530,16 +531,16 @@ class TestPayloadSchemas:
         assert n_interaction >= 1  # size derives from the enum; the layout below is the contract
         assert [f for f in features if f.startswith("interaction_type_")] == [f"interaction_type_{t}" for t in get_args(InteractionType)]
         assert features[n_interaction : n_interaction + 2] == AFFORDANCE_DURATION_FEATURES == ("duration_applicable", "duration_ticks")
-        assert sum(f.startswith("position_") for f in features) == MAX_POSITION_RANK + 1
-        assert sum(f.startswith("egocentric_") for f in features) == MAX_POSITION_RANK
+        assert sum(f.startswith("position_") for f in features) == BASE_POSITION_WIDTH + 1
+        assert sum(f.startswith("egocentric_") for f in features) == BASE_POSITION_WIDTH
         assert not any(f.startswith("effect_") for f in features)
-        assert len(features) == n_interaction + 2 + (MAX_POSITION_RANK + 1) + MAX_POSITION_RANK
+        assert len(features) == n_interaction + 2 + (BASE_POSITION_WIDTH + 1) + BASE_POSITION_WIDTH
 
     def test_structure_payload_is_visible_anchor_extents_and_count(self):
         assert PAYLOAD_SCHEMAS["structure"] == (
-            tuple(f"position_{i}" for i in range(MAX_POSITION_RANK))
+            tuple(f"position_{i}" for i in range(BASE_POSITION_WIDTH))
             + ("position_rank",)
-            + tuple(f"{feature}_{i}" for feature in ("egocentric", "extent_min", "extent_max") for i in range(MAX_POSITION_RANK))
+            + tuple(f"{feature}_{i}" for feature in ("egocentric", "extent_min", "extent_max") for i in range(BASE_POSITION_WIDTH))
             + ("log_visible_cells",)
         )
 
@@ -575,8 +576,12 @@ class TestPayloadSchemas:
 
     def test_variable_element_payload_is_position_value_descriptor(self):
         features = PAYLOAD_SCHEMAS["variable_element"]
-        assert features[: MAX_POSITION_RANK + 1] == tuple(f"position_{i}" for i in range(MAX_POSITION_RANK)) + ("position_rank",)
-        assert features[MAX_POSITION_RANK + 1 : MAX_POSITION_RANK + 1 + VALUE_BLOCK_WIDTH + 1] == ("value_0", "value_1", "value_width_used")
+        assert features[: BASE_POSITION_WIDTH + 1] == tuple(f"position_{i}" for i in range(BASE_POSITION_WIDTH)) + ("position_rank",)
+        assert features[BASE_POSITION_WIDTH + 1 : BASE_POSITION_WIDTH + 1 + VALUE_BLOCK_WIDTH + 1] == (
+            "value_0",
+            "value_1",
+            "value_width_used",
+        )
         assert "presence" not in features
 
     def test_effect_payload_scope_one_hot_from_enum(self):

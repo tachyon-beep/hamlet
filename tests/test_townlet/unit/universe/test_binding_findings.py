@@ -63,6 +63,7 @@ def _brain(encoder: str, memory: str, slot_identity: str) -> dict[str, Any]:
         memory_block = {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0}
     return {
         "brain": {
+            "reward": "reward",
             "description": "rule table row",
             "encoder": {
                 "type": "token_set",
@@ -279,6 +280,7 @@ def test_a_recurrent_flat_brain_compiles_twins_unchecked(tmp_path):
     refusal and no stamp."""
     flat = {
         "brain": {
+            "reward": "reward",
             "description": "flat recurrent",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0},
@@ -303,6 +305,7 @@ def _fixture_spec(fixture: str) -> TokenSpec:
     root = Path(tempfile.mkdtemp(prefix="rule-table-"))
     brain = {
         "brain": {
+            "reward": "reward",
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},

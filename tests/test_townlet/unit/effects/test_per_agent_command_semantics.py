@@ -13,6 +13,7 @@ with it as a write mask. A scalar condition is the degenerate mask.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,10 +22,12 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS, declared_limits
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
+from townlet.effects.scheduler import Scheduler, SchedulingChain
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.schema import VariableDef
@@ -225,6 +228,7 @@ def test_spawn_effect_under_a_mask_is_the_target_agents_decision() -> None:
     class Manager:
         current_step = 0
         catalog = SimpleNamespace(get=lambda effect_id: SimpleNamespace(scope="agent"))
+        scheduler = Scheduler(time_enabled=False, limits=declared_limits())
 
         def spawn_effect(self, **kwargs: object) -> None:
             spawned.append(int(kwargs["target_entity_id"]))  # type: ignore[call-overload]
@@ -238,24 +242,40 @@ def test_spawn_effect_under_a_mask_is_the_target_agents_decision() -> None:
     assert spawned == [1]
 
 
+class _RecordingScheduler(Scheduler):
+    """The real scheduler, keeping each (world, tick, operation) it charges."""
+
+    def __init__(self) -> None:
+        super().__init__(time_enabled=True, limits=declared_limits())
+        self.charges: list[tuple[int, int, str]] = []
+
+    def charge(self, world: int, tick: int, operation: str, chain: Sequence[CommandNode], scheduled_by: SchedulingChain) -> None:
+        self.charges.append((world, tick, operation))
+        super().charge(world, tick, operation, chain, scheduled_by)
+
+
 def test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block() -> None:
     delay = CommandNode(type=CommandType.DELAY, delay_ticks_expr="1", delay_commands=[_modify("energy", "0.0")])
     command = _compile(_if("health < 0.5", then=[delay]))
-    scheduled: list[dict] = []
-    scheduler = SimpleNamespace(schedule=lambda **kw: scheduled.append(kw))
+    scheduler = _RecordingScheduler()
     store, bars = meter_registry(_bars())
     CommandExecutor().execute(
         command, ExecutionContext(vfs_registry=store, scheduler=scheduler, target_index=1, write_mask=torch.tensor([False, True, False]))
     )
-    assert len(scheduled) == 1
-    mask = scheduled[0]["context_overrides"]["write_mask"]
+    # The `if` and the `delay` it chose. Enqueueing is part of the delay's own dispatch.
+    assert scheduler.charges == [(1, 0, "dispatch"), (1, 0, "dispatch")]
+    assert [len(items) for items in scheduler.pending.values()] == [1]
+    scheduler.charges.clear()
+    (delivered,) = scheduler.advance(1)
+    mask = delivered.context_overrides["write_mask"]
     assert mask.tolist() == [False, True, False]
     # The scheduler rebuilds the delayed context from these overrides (manager
     # _execute_scheduled_items pops write_mask); the delayed block then writes only the
     # agents that satisfied the condition when it was scheduled.
-    executor = CommandExecutor()
-    for cmd in scheduled[0]["commands"]:
-        executor.execute(cmd, ExecutionContext(vfs_registry=store, target_index=1, write_mask=mask))
+    CommandExecutor().execute_commands(
+        delivered.commands, ExecutionContext(vfs_registry=store, scheduler=scheduler, target_index=1, write_mask=mask, current_tick=1)
+    )
+    assert scheduler.charges == [(1, 1, "deliver delay"), (1, 1, "dispatch")]
     assert bars["energy"].tolist() == [1.0, 0.0, 1.0]
 
 
@@ -269,6 +289,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
         yaml.safe_dump(
             {
                 "effects": {
+                    "execution_limits": STARTING_LIMITS,
                     "version": "1.0",
                     "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
                     "traits": {},
@@ -279,6 +300,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
                             "duration": 5,
                             "reapply_policy": "renew",
                             "observable": False,
+                            "subject_disclosure": None,
                             "on_spawn": [],
                             "on_tick": on_tick,
                             "on_despawn": [],

@@ -10,6 +10,7 @@ import yaml
 from tests.test_townlet.helpers.group_declarations import add_item, agent_members, append_members, group
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import meter_roster
+from townlet.demo.viewer_sessions import RecordingSource
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -34,9 +35,18 @@ def drop_terminal_term(drive, terminal):
 
 def author_lethal_bounds(pack, *conditions):
     """Author terminals ahead of the level's own, each paid ``0.0``: a world ends at its meter's bound."""
-    lethal = [{"id": terminal_id, "when": when, "outcome": "failure"} for terminal_id, when in conditions]
-    mutate(pack, "terminals", lambda terminals: terminals.update(conditions=[*lethal, *terminals["conditions"]]))
-    pay = [{"id": f"{entry['id']}_pay", "kind": "terminal", "terminal": entry["id"], "when": "true", "value": "0.0"} for entry in lethal]
+    lethal = [{"id": terminal_id, "when": when} for terminal_id, when in conditions]
+    mutate(
+        pack,
+        "terminals",
+        lambda terminals: terminals.update(
+            conditions=[*lethal, *terminals["conditions"]], stops=[*(entry["id"] for entry in lethal), *terminals["stops"]]
+        ),
+    )
+    pay = [
+        {"id": f"{entry['id']}_pay", "kind": "terminal", "terminal": entry["id"], "when": "true", "value": "0.0", "weight": "1.0"}
+        for entry in lethal
+    ]
     mutate(pack, "drive", lambda drive: drive.update(extrinsic=[*drive["extrinsic"], *pay]))
 
 
@@ -150,7 +160,7 @@ def test_terminal_precedence(tmp_path, lethal_first):
     entries = universe.get_level(LEVEL).terminal_program.entries
     assert [entry.id for entry in entries] == (["fuel_lethal_min", "fuel_lethal_max"] if lethal_first else []) + ["goal", "out_of_fuel"]
     if lethal_first:
-        assert [entry.outcome for entry in entries[:2]] == ["failure", "failure"]
+        assert universe.get_level(LEVEL).terminal_program.stops[:2] == (0, 1)
     _, step = start_named_action_episode(universe, level=LEVEL, worlds=("one",))
     for _ in range(2):
         assert not step("ADVANCE").dones.item()
@@ -237,12 +247,14 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
     assert reason in diagnostic
 
 
-def test_every_authored_terminal_needs_a_terminal_term(tmp_path):
+def test_stopping_need_not_make_a_payment(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "goal"))
-    with pytest.raises(CompilationError, match=r"TERMINAL-REWARD.*drive\.yaml:\d+") as caught:
-        compile_goal(pack)
-    assert "['goal'] have no `kind: terminal` term" in str(caught.value)
+    env, step = start_named_action_episode(compile_goal(pack), level=LEVEL, worlds=("one",))
+    for _ in range(3):
+        result = step("ADVANCE")
+    assert result.dones.item() and env.terminal_for_lane(0) == "goal"
+    assert result.rewards.item() == 0.0
 
 
 @pytest.mark.parametrize("lethal", [False, True])
@@ -259,11 +271,9 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     from townlet.training.q_targets import legal_td_target
 
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    action, steps, expected_id, outcome, reward = (
-        ("WAIT", 4, "fuel_lethal_min", "failure", 0.0) if lethal else ("ADVANCE", 3, "goal", "success", 1.25)
-    )
+    action, steps, expected_id, reward = ("WAIT", 4, "fuel_lethal_min", 0.0) if lethal else ("ADVANCE", 3, "goal", 1.25)
     if lethal:
-        mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
+        mutate(pack, "terminals", lambda terminals: (terminals["conditions"].pop(), terminals["stops"].pop()))
         mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
         author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"))
     mutate(pack, "level", lambda settings: settings["episode"].update(time_limit=steps))
@@ -302,17 +312,15 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     ) as runner:
         runner.run()
         info = runner.curriculum.get_stage_info(0)
-        assert info["survival_time"] == steps
-        assert (info["terminal_id"], info["terminal_outcome"]) == (expected_id, outcome)
-        assert info["success"] == float(outcome == "success")
+        assert info["live_transitions"] == steps
+        assert info["terminal_id"] == expected_id
+        assert "terminal_outcome" not in info and "success" not in info
         replay_state = runner.population.replay_buffer.serialize()
     with closing(sqlite3.connect(runner.db_path)) as connection:
-        assert connection.execute("SELECT completion_reason,terminal_id,terminal_outcome FROM episodes").fetchall() == [
-            ("authored_terminal", expected_id, outcome)
-        ]
+        assert connection.execute("SELECT completion_reason,terminal_id FROM episodes").fetchall() == [("authored_terminal", expected_id)]
     index = runner.db_path.with_name(runner.db_path.name + ".recordings.sqlite3")
     with closing(sqlite3.connect(index)) as connection:
-        assert connection.execute("SELECT terminal_id,terminal_outcome FROM recordings").fetchall() == [(expected_id, outcome)]
+        assert connection.execute("SELECT terminal_id FROM recordings").fetchall() == [(expected_id,)]
     done = replay_state["dones"][-1:]
     delivered = replay_state["rewards"][-1:]
     legal = replay_state["next_action_masks"][-1:]
@@ -323,7 +331,8 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     replay = ReplayManager(runner.db_path, runner.recordings_root, run_id=runner.training_run.run_id, lane=0)
     assert replay.load_episode(0)
     assert replay.metadata["terminal_id"] == expected_id
-    assert replay.metadata["terminal_outcome"] == outcome
+    assert "terminal_outcome" not in replay.metadata
+    assert replay.steps[-1]["events"]["terminal_id"] == expected_id
     assert replay.steps[-1]["done"]
     assert replay.steps[-1]["reward"] == replay.steps[-1]["extrinsic_reward"] == reward
     assert replay.steps[-1]["composition_reward"] == 0.0
@@ -347,24 +356,25 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
             return torch.tensor([env.action_ids[action]])
 
         monkeypatch.setattr(server, "_select_viewer_actions", viewer_select)
-        server._begin_served_episode()
+        server._begin_served_episode([0])
         for _ in range(steps - 1):
             (earlier,) = server._advance_served_episode()
-            assert earlier["terminal_id"] is earlier["terminal_outcome"] is None
+            assert earlier["terminal_id"] is None and "terminal_outcome" not in earlier
         live, end = server._advance_served_episode()
-        assert end["reason"] == "done"
-        server.replay_manager = replay
-        server.mode = "replay"
-        frames = []
-
-        async def capture(message):
-            frames.append(message)
-
-        monkeypatch.setattr(server, "_broadcast_to_clients", capture)
-        replay.seek(steps - 1)
-        await server._send_replay_step()
-        for frame in (live, frames[-1]):
-            assert (frame["terminal_id"], frame["terminal_outcome"]) == (expected_id, outcome)
+        assert end["reason"] == "authored_terminal"
+        recorded = RecordingSource(
+            replay.read_episode(0),
+            server.viewed,
+            space=server.env.substrate,
+            run_id="terminal-viewer",
+            world_id=roster.world_ids[0],
+            lane=0,
+            attempt=None,
+            status="accepted",
+        ).read(steps - 1)
+        for frame in (live, recorded.message):
+            assert frame["terminal_id"] == expected_id and "terminal_outcome" not in frame
+            assert frame["events"]["terminal_id"] == expected_id
     finally:
         await server.shutdown()
 
@@ -420,7 +430,7 @@ def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
         assert not step("ADVANCE").dones.item()
     assert step("ADVANCE").info["terminals_fired"].tolist() == [[True, False]]
 
-    level_path.write_text("terminals:\n  conditions:\n  - id: goal\n    when: progress >= 1.0\n    outcome: success\n")
+    level_path.write_text("terminals:\n  conditions:\n  - id: goal\n    when: progress >= 1.0\n  stops: [goal]\n")
     mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
 
     replaced = compile_goal(pack)
@@ -437,7 +447,6 @@ def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
         ("no_conditions", "TERMINAL-REWARD", "extrinsic[1].terminal", "this level authors no terminals"),
         ("unknown", "TERMINAL-REWARD", "extrinsic[1].terminal", "names unknown terminal 'not_declared'"),
         ("duplicate_id", "DRIVE-TERM", "extrinsic[3].id", "duplicate term id 'goal_reward'"),
-        ("missing", "TERMINAL-REWARD", "drive:extrinsic", "['out_of_fuel'] have no `kind: terminal` term"),
         ("bool", "DRIVE-TERM", "extrinsic[1].value", "is bool, not numeric"),
         ("false_gate", "DRIVE-TERM", "extrinsic[1].when", "always false, so it can never pay"),
     ],
@@ -455,8 +464,6 @@ def test_terminal_term_refusals(tmp_path, malformed, code, field, message):
                 goal["terminal"] = "not_declared"
             case "duplicate_id":
                 drive["extrinsic"].append(goal.copy())
-            case "missing":
-                drop_terminal_term(drive, "out_of_fuel")
             case "bool":
                 goal["value"] = "progress > 0"
             case "false_gate":
@@ -537,7 +544,7 @@ def test_zero_meter_terminal_level_compiles(tmp_path):
     agent_members(body)[:] = [d for d in agent_members(body) if d["id"] != "fuel"]
     variables.write_text(yaml.safe_dump(body, sort_keys=False))
     mutate(pack, "rules", lambda rules: rules.update(rules=[rule for rule in rules["rules"] if rule["id"] != "tick_fuel"]))
-    mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
+    mutate(pack, "terminals", lambda terminals: (terminals["conditions"].pop(), terminals["stops"].pop()))
     mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
     mutate(pack, "drive", lambda drive: terminal_term(drive, "goal").update(value="1.0"))
     level = compile_goal(pack).get_level(LEVEL)
@@ -547,7 +554,7 @@ def test_zero_meter_terminal_level_compiles(tmp_path):
 
 def test_artifact_rebinds_terminal_program():
     payload = compile_goal().to_dict()
-    payload["all_levels"][LEVEL]["terminal_program"][0]["id"] = "forged"
+    payload["all_levels"][LEVEL]["terminal_program"]["conditions"][0]["id"] = "forged"
     with pytest.raises(ValueError, match="terminal_program"):
         CompiledUniverse.from_dict(payload)
 
@@ -558,3 +565,252 @@ def test_terminal_is_not_evaluated_at_reset(tmp_path):
     env, step = start_named_action_episode(compile_goal(pack), level=LEVEL, worlds=("one",))
     assert not env.dones.item()
     assert step("WAIT").info["terminal"].item() == 0
+
+
+@pytest.mark.parametrize("reload", [False, True])
+@pytest.mark.parametrize("stops", [[], ["out_of_fuel", "goal"], ["goal", "out_of_fuel"]])
+def test_one_successor_draw_feeds_report_both_stops_payment_and_measurement(tmp_path, monkeypatch, reload, stops):
+    from townlet.measures import WorldEnding, measure_episode
+    from townlet.universe.compilers.terminals import event_record
+    from townlet.vfs.random_draws import DrawStream
+
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    template = next(v for v in agent_members(yaml.safe_load((pack / "groups.yaml").read_text())) if v["id"] == "progress")
+    append_members(pack, [dict(template, id="roll", scope="agent", expression="uniform(0.0, 1.0)", bounds=None)])
+    names = ["noted", "goal", "out_of_fuel"]
+    mutate(pack, "terminals", lambda t: t.update(conditions=[{"id": name, "when": "roll >= 0.0"} for name in names], stops=stops))
+    mutate(
+        pack,
+        "drive",
+        lambda d: d.update(
+            extrinsic=[
+                {"id": "bonus", "kind": "terminal", "terminal": name, "when": "event.noted", "weight": "1.0", "value": "roll"}
+                for name in stops[:1]
+            ]
+        ),
+    )
+    selected = f"selected.{stops[0]} and event.noted" if stops else "event.noted"
+    (pack / "measures.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "measures": {
+                    "roll_reading": {
+                        "source": {"expression": "roll", "stat": "final"},
+                        "select": selected,
+                        "empty": None,
+                        "aggregate": {"over": "worlds", "by": "mean"},
+                        "perspective": "observer",
+                        "better": None,
+                    }
+                }
+            }
+        )
+    )
+    compiled = compile_goal(pack)
+    if reload:
+        compiled = CompiledUniverse.from_dict(compiled.to_dict())
+    env, step = start_named_action_episode(compiled, level=LEVEL, worlds=("unit",))
+    original = DrawStream.uniform
+    draws = []
+
+    def capture(self, name, like):
+        result = original(self, name, like)
+        draws.append(result.clone())
+        return result
+
+    monkeypatch.setattr(DrawStream, "uniform", capture)
+    result = step("WAIT")
+    terminal = stops[0] if stops else None
+    expected = {
+        "world_id": "unit",
+        "world_episode_seq": env.vfs_randomness.context.world_episode_seqs[0],
+        "actor": 0,
+        "decision_tick": 0,
+        "tick": 1,
+        "matched": names,
+        "terminal_id": terminal,
+    }
+    assert event_record(result.info["events"], 0) == expected
+    assert env.events_for_lane(0, steps=1) == (expected,)
+    assert result.dones.item() is bool(stops)
+    end = WorldEnding("unit", "authored_terminal" if stops else "cap", terminal, 1)
+    measured = measure_episode(env.level, env, [end])
+    assert len(draws) == 1
+    assert measured.readings[0].by_lane == (draws[0].item(),)
+    assert result.rewards.item() == (draws[0].item() if stops else 0.0)
+    if not stops:
+        assert result.info["successor_action_masks"].any()
+
+
+def test_stream_cuts_at_32_or_stops_at_500_or_503_without_repeating_the_final_payment(tmp_path):
+    from townlet.measures import WorldEnding, measure_episode
+    from townlet.universe.compilers.terminals import event_record
+
+    pack = shutil.copytree(
+        Path("openspec/recovery/examples/transaction-alerts"), tmp_path / "alerts", ignore=shutil.ignore_patterns(".compiled")
+    )
+    stream = UniverseCompiler().compile(pack, write_cache=False)
+    env, step = start_named_action_episode(stream, level="L0", worlds=("reader",))
+    for _ in range(32):
+        result = step("SILENT")
+        assert result.rewards.item() == 0.0 and not result.dones.item()
+    assert env.level.settings.episode.time_limit == 32
+    assert env.events_for_lane(0, steps=32) == ()
+    assert measure_episode(env.level, env, [WorldEnding("reader", "cap", None, 32)]) is None
+    level = pack / "levels/L0/level.yaml"
+    level.write_text(level.read_text().replace("time_limit: 32", "time_limit: 600"))
+    world = pack / "world.yaml"
+    content = yaml.safe_load(world.read_text())
+    content["variables"]["declarations"].append(
+        {
+            "id": "turns",
+            "type": "int",
+            "lifetime": "episode",
+            "expression": "tick",
+            "initial_value": 0,
+            "bounds": None,
+            "readable_by": ["engine"],
+            "writable_by": ["engine"],
+            "exposed_to": [],
+        }
+    )
+    payments = []
+    for chosen, end_tick in (("five_hundred", 500), ("rested", 503)):
+        content["terminals"] = {
+            "conditions": [
+                {"id": "five_hundred", "when": "turns == 500"},
+                {"id": "rested", "when": "turns >= 500 and fatigue <= 0.0"},
+            ],
+            "stops": [chosen],
+        }
+        world.write_text(yaml.safe_dump(content, sort_keys=False))
+        compiled = UniverseCompiler().compile(pack, write_cache=False)
+        env, step = start_named_action_episode(compiled, level="L0", worlds=("reader",))
+        for tick in range(1, end_tick + 1):
+            result = step("ALERT" if 498 <= tick <= 500 else "SILENT")
+            assert result.dones.item() == (tick == end_tick)
+            if tick == 500:
+                assert env.vfs_registry.get("fatigue", reader="engine").item() == 0.75
+                assert event_record(result.info["events"], 0)["matched"] == ["five_hundred"]
+                payments.append(result.rewards.item())
+                expected = env.vfs_registry.get("handled_amount", reader="engine") / 100.0 - 0.75
+                assert result.rewards.item() == expected.item()
+        records = env.events_for_lane(0, steps=end_tick)
+        assert records[0]["tick"] == 500
+        assert (records[-1]["tick"], records[-1]["terminal_id"]) == (end_tick, chosen)
+    assert payments[0] == payments[1] != 0.0
+
+
+@pytest.mark.parametrize(
+    ("example", "filename", "old", "new", "diagnostic"),
+    [
+        ("schoolyard", "world.yaml", "id: saved_up,", "id: saved_up, outcome: success,", "Retired terminal 'outcome'"),
+        ("schoolyard", "world.yaml", "stops: [saved_up, collapsed]", "", "stops"),
+        ("schoolyard", "world.yaml", "perspective: actor", "", "perspective"),
+        ("transaction-alerts", "learning.yaml", "reward: reward", "", "reward"),
+        ("transaction-alerts", "learning.yaml", 'delivery: "combined"', "", "delivery"),
+        ("transaction-alerts", "learning.yaml", "eligibility: live", "", "eligibility"),
+    ],
+)
+def test_recovery_examples_refuse_superseded_declarations_at_source(tmp_path, example, filename, old, new, diagnostic):
+    pack = shutil.copytree(Path("openspec/recovery/examples") / example, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / filename
+    path.write_text(path.read_text().replace(old, new, 1))
+    with pytest.raises(CompilationError, match=diagnostic) as exc:
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    assert filename in str(exc.value)
+
+
+def test_same_schoolyard_collapse_and_measurements_under_opposite_rewards(tmp_path):
+    from townlet.measures import WorldEnding, measure_episode
+
+    pack = shutil.copytree(Path("openspec/recovery/examples/schoolyard"), tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    learning = pack / "learning.yaml"
+    declarations = yaml.safe_load(learning.read_text())
+    stamps, readings, amounts = [], [], []
+    for price in ("-1.0", "1.0"):
+        collapse = next(term for term in declarations["drive"]["extrinsic"] if term["terminal"] == "collapsed")
+        collapse["value"] = price
+        learning.write_text(yaml.safe_dump(declarations, sort_keys=False))
+        compiled = UniverseCompiler().compile(pack, write_cache=False)
+        universe = CompiledUniverse.from_dict(compiled.to_dict())
+        env, step = start_named_action_episode(universe, level="L0", worlds=("worker",))
+        level = env.level
+        stamps.append((level.brain_hash, level.drive_hash, level.measures_hash))
+        for tick in range(1, level.settings.episode.time_limit + 1):
+            legal = env.get_action_masks()[0].tolist()
+            action = next(name for index, name in env.get_action_names().items() if name != "INTERACT" and legal[index])
+            result = step(action)
+            if result.dones.item():
+                break
+            assert result.rewards.item() == 0.0
+        assert env.terminal_for_lane(0) == "collapsed"
+        amounts.append(result.rewards.item())
+        measured = measure_episode(level, env, [WorldEnding("worker", "authored_terminal", "collapsed", tick)])
+        assert measured.for_lane(0)["measures"] == {"saved": 0.0, "ticks": float(tick)}
+        readings.append((env.events_for_lane(0, steps=tick), measured.for_lane(0)))
+    assert amounts == [-1.0, 1.0] and readings[0] == readings[1]
+    assert stamps[0][1] != stamps[1][1]
+    assert stamps[0][0] == stamps[1][0] and stamps[0][2] == stamps[1][2]
+
+    declarations["brain"]["reward"] = "new_goal"
+    learning.write_text(yaml.safe_dump(declarations, sort_keys=False))
+    with pytest.raises(CompilationError, match="unknown reward"):
+        UniverseCompiler().compile(pack, write_cache=False)
+    declarations["drive"]["id"] = "new_goal"
+    learning.write_text(yaml.safe_dump(declarations, sort_keys=False))
+    rebound = UniverseCompiler().compile(pack, write_cache=False)
+    assert rebound.get_level("L0").brain_hash != stamps[1][0]
+    assert rebound.get_level("L0").reward_program.reward_id == "new_goal"
+    payload = rebound.to_dict()
+    payload["all_levels"]["L0"]["reward_program"]["reward_id"] = "reward"
+    with pytest.raises(ValueError, match="reward_program"):
+        CompiledUniverse.from_dict(payload)
+
+
+@pytest.mark.parametrize("reload", [False, True])
+def test_event_program_reads_only_its_checked_variables_once_per_step(tmp_path, monkeypatch, reload):
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    terminals = pack / "levels" / LEVEL / "terminals.yaml"
+    declaration = yaml.safe_load(terminals.read_text())
+    declaration["terminals"]["conditions"] = [
+        {"id": "first", "when": "progress >= 0.0"},
+        {"id": "second", "when": "progress < 1.0"},
+    ]
+    declaration["terminals"]["stops"] = ["second"]
+    terminals.write_text(yaml.safe_dump(declaration))
+    (terminals.parent / "drive.yaml").write_text(
+        'drive: {id: reward, extrinsic: [], shaping: [], novelty: continuing, delivery: "combined"}\n'
+    )
+    compiled = compile_goal(pack)
+    if reload:
+        compiled = CompiledUniverse.from_dict(compiled.to_dict())
+    env, _ = start_named_action_episode(compiled, level=LEVEL, worlds=("one", "two"))
+    original = env.vfs_registry.get
+    names = []
+
+    def observed(name, **kwargs):
+        names.append(name)
+        return original(name, **kwargs)
+
+    monkeypatch.setattr(env.vfs_registry, "get", observed)
+    result = env.level.terminal_program.apply(registry=env.vfs_registry, active=~env.dones, literals=env._terminal_literals)
+    assert result.fired_all.tolist() == [[True, True], [True, True]]
+    assert result.winner.tolist() == [1, 1]
+    assert names == ["progress"]
+
+
+def test_a_step_observer_cannot_edit_event_history_or_the_next_rising_edge():
+    from townlet.universe.compilers.terminals import EventHistory, TerminalDecision
+
+    program = compile_goal().get_level(LEVEL).terminal_program
+    history = EventHistory(program, ("one",))
+    decision = TerminalDecision(torch.tensor([0]), torch.tensor([[True, False]]))
+    shared = history.append(decision, (1,), 1)
+    shared["winner"].fill_(1)
+    shared["fired_all"].logical_not_()
+    assert decision.winner.item() == 0 and decision.fired_all.tolist() == [[True, False]]
+    (original,) = history.records(0, steps=1)
+    assert original["matched"] == ["goal"] and original["terminal_id"] == "goal"
+    original["matched"].clear()
+    assert history.records(0, steps=1)[0]["matched"] == ["goal"]

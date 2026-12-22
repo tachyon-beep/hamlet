@@ -168,14 +168,14 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
         assert decoded["steps"] == expected["steps"]
         assert decoded["version"] == RECORDING_FORMAT_VERSION
         assert [frame["step"] for frame in decoded["steps"]] == [0, 1]
-        assert decoded["metadata"]["survival_steps"] == 2
+        assert decoded["metadata"]["live_transitions"] == 2
         assert rows[0]["episode_id"] == decoded["metadata"]["episode_id"] == 0
         assert rows[0]["run_id"] == runner.training_run.run_id
         assert rows[0]["lane"] == 0
         assert rows[0]["frame_count"] == len(decoded["steps"])
         assert rows[0]["final_done"] == int(decoded["steps"][-1]["done"])
         assert json.loads(rows[0]["metadata_json"]) == decoded["metadata"]
-        for name in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "completion_reason"):
+        for name in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "adjustment_reward", "completion_reason"):
             assert rows[0][name] == decoded["metadata"][name]
         assert rows[0]["recording_reason"] == "periodic"
         assert rows[0]["file_size_bytes"] == outcome["serialized_size"]

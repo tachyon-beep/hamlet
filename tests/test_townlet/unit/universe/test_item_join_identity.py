@@ -8,6 +8,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from tests.test_townlet.unit.universe.test_aliased_item_types import DRAIN_HEALTH, LEVEL, _compile, _item_type, _pack
 from townlet.agent.networks import TokenSetEncoder
@@ -52,6 +53,54 @@ def _swaps(universe, level_name, high):
             env.vfs_registry.write_item(item.item_type, "charge", high * value, item.vfs_index, writer="engine")
         frames.append(env._get_observations().clone())
     return torch.cat(frames)
+
+
+@pytest.mark.parametrize("join", ["coordinates", "members"])
+@pytest.mark.parametrize("disclosure", ["visible", "hidden"])
+def test_effect_join_survives_the_item_encoder_only_when_authorised(tmp_path, join, disclosure):
+    pack = shutil.copytree("configs/test/item_profile_rows", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    _brain(pack, join, LINEAR, MEAN)
+    marker = dict(
+        id="repair",
+        scope="item",
+        duration=4,
+        observable=True,
+        subject_disclosure=disclosure,
+        reapply_policy="renew",
+        on_spawn=[],
+        on_tick=[],
+        on_interrupt=[],
+        on_despawn=[],
+    )
+    effects = dict(
+        version="1.0",
+        traits={},
+        effect_definitions=[marker],
+        max_active_effects={"global": 0, "agent": 0, "affordance": 0, "item": 1},
+        execution_limits=STARTING_LIMITS,
+    )
+    (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}))
+    universe = CompiledUniverse.from_dict(_compile(pack).to_dict())
+    level = universe.get_level("L0_items")
+    encoder = TokenSetEncoder(level.token_spec, level.brain.encoder)
+    with torch.no_grad():
+        for parameter in encoder.parameters():
+            parameter.zero_()
+        # Read only the effect join. Changing charge, wear or location cannot explain a difference here.
+        encoder.encoders["effect"].weight[0, PAYLOAD_SCHEMAS["effect"].index("owner_slot")] = 1
+        for worlds in (("first", "second"), ("second", "first")):
+            env = create_world_environment(universe, level="L0_items", worlds=worlds, device="cpu")
+            start_manual_episode(env)
+            for lane, name in enumerate(worlds):
+                items = env.item_manager.items_in_world(lane)
+                for index, item in enumerate(items):
+                    env.vfs_registry.write_item(item.item_type, "charge", (index + 1) / 4, item.vfs_index, writer="engine")
+                owner = items[int(name == "second")]
+                env.effect_manager.spawn_effect(
+                    "repair", owner.vfs_index, 1.0, 0, world=lane, vfs_registry=env.vfs_registry, item_manager=env.item_manager
+                )
+            values = encoder(env._get_observations())[:, 0]
+            assert (values > 0).tolist() == [name == "second" and disclosure == "visible" for name in worlds]
 
 
 @pytest.mark.parametrize("memory", ["none", "none_recurrent"])

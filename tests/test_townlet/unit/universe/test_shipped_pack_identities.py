@@ -14,10 +14,46 @@ The stamps are pinned twice, so that a failure says what moved and not only that
 one digest per pack, and one digest per stamp field over all packs. A failure lists the fields
 that moved and the packs that moved. It does not say which level, or the value before.
 
-The digests were recorded after the A44 schema migration. The comparison with schema 4
-covers every pre-migration pack, including the three deliberately invalid packs.
-Compared with the intermediate single-collection format, 1.96 moves the compiled version
-on all 58 valid packs and the items and resume hashes on six. The layouts stay identical.
+Against 39d876df33f, declaration 6 and artifact 1.98 change all 58 valid packs.
+All 83 levels keep their compact widths and layouts. Token 2.2 identifies effect
+subjects. Exact ticks change VFS, checked clock operands (including Workshop's
+actions), temporal observations and the declarations that expose them. Grid
+disclosure and sparse placement change arena identity. Stop order, brain reward
+bindings, payment and measure contracts change their families and resume gates.
+
+Against 027b471b57b, artifact 1.100, declaration 7.0.0 and expression semantics
+``consumer-snapshot-v2`` move ``compiled_schema_version``, ``vfs_hash`` and
+``resume_gate_hash`` in all 58 packs. Declared execution limits also move
+``effects_hash`` in every pack with a command program. No shipped pack declares a
+parallel group, an occupancy claim or a source affordance, so every action,
+transition, token and layout hash stays.
+
+Against 9d6d5e5f4f0, artifact 1.101 and expression semantics ``consumer-snapshot-v3``
+move ``compiled_schema_version``, ``vfs_hash`` and ``resume_gate_hash`` in all 58 packs.
+Exact effect counters also move ``effects_hash`` in the nine packs with effect hooks.
+The spawn attempt rules move ``items_appearance_hash`` in the six packs that declare
+appearance rules.
+
+Against 7f4c970f879, artifact 1.102 adds ``practice_hash`` and ``candidate_hash`` to every
+level, both null in the 58 packs that declare neither. ``practice`` gates resume, so its
+null joins the gate and ``resume_gate_hash`` moves in all 58 with ``compiled_schema_version``.
+Their other stamps stay. ``test/practice_counters`` is a new pack. It joins the corpus of
+every field, so each field digest is recorded again.
+
+Against 9d548295440, artifact 1.103 can hold a pack's functions. No shipped pack declares any,
+so ``compiled_schema_version`` is the only stamp that moves, in all 59 packs.
+
+Against c64a6c2f0b1, artifact 1.104 and declaration 8.0.0 add ``movement_hash`` to every level,
+null in the 12 packs without space. The transition schedule gains the move programs, so
+``transition_graph_hash``, ``vfs_hash`` and ``resume_gate_hash`` move in all 59 packs with
+``compiled_schema_version``. Every other stamp stays, the token and layout hashes included.
+
+Against e54eac8af1d, artifact 1.105 and expression semantics ``consumer-snapshot-v4`` move
+``compiled_schema_version``, ``vfs_hash`` and ``resume_gate_hash`` in all 59 packs. ``agent_id``
+is an ``agent_ref`` and no longer an ``int``. The names an action or a rule can read are part of
+its checked expression, so ``action_schema_hash``, ``actions_hash``, ``rules_hash`` and
+``transition_graph_hash`` move with it, though no shipped pack reads ``agent_id``. The token and
+layout hashes stay.
 """
 
 from __future__ import annotations
@@ -38,101 +74,105 @@ from townlet.universe.dto.token_spec import ENCODING_VERSION, TOKEN_TRANSPORT_VE
 _STAMPED_VERSIONS = frozenset({"compiled_schema_version", "encoding_version", "transport_version"})
 
 EXPECTED_PACK_DIGESTS: dict[str, str] = {
-    "L5_multi_agent": "ea898c18ecbc0debf4136d829e3c5f750a65193343b572ac9d2db681432738c9",
-    "aspatial_test": "f1e4d362a1dc3eb2b0ff3ea3a0bffb6af53cfe05a52ada8bbf611e447235035d",
-    "default_curriculum": "052b47e37af75e2a3b629a0a0f72a644f3f6098df81c515080ed9a1755c72ab2",
-    "reference/dispatch_a": "2665346e636f9db16f412f5f7d0ae3ad6faa9d57feeb9633e791fa3eecd83150",
-    "reference/dispatch_b": "c802ae91c5f6dc95575061a63a89f9c8333274fa8b453b739092e1b20008d8dd",
-    "reference/lunchbox": "3e8ea9e2ee2c6b9f75e3e565e63772f0b602f4ed66a5e0839a3c13bbfd9f9007",
-    "reference/model_pack": "7546553737dcddc099089d8a3f9c64825a5dfa9a0a2e5fcba3d77cd40f8816db",
-    "reference/orbital_foundry": "58caf588d5168adfbf67c177923159a3e0bbc2d972cfe415f4e016cbb17c0bed",
-    "reference/workshop": "0eca9bb6f36b1db783e4dae116824ba81d1aabd718c66c138e5512a7a641bcbc",
-    "reference/zyjkl": "357c58bfd6b7fc5ee2ca39e0a1a80fba3f70da915c7a30c11bb3bcc43b93b733",
-    "simple": "168d9dd59313458b5aab0508e456fd3bea03beade1daaec4a8546b69def2f766",
-    "static_epistemic_access": "b10240cea230fa411408fea31c241c286e103bf5b3b8608829a0e71358184149",
-    "test/action_masking": "a888734c6f7a214ba1b2d235c4f5a33d5878f8c7b1bc26f7b77f657383de4ace",
-    "test/action_space/aspatial": "f1e4d362a1dc3eb2b0ff3ea3a0bffb6af53cfe05a52ada8bbf611e447235035d",
-    "test/action_space/continuous1d": "10539f7f68f99a413ec42619ef679eba9e9cf41f9cd9c19a6069bbaf9d2870ce",
-    "test/action_space/grid2d": "61439d90cadee601b217574aa706d0e9b46951611e43e91a91357a0f0d3ea384",
-    "test/affordance_yield": "c7745ddfb0287cae04a77c2a0e705948ce0c33a8b3e5c5fc59ae142a5de274bc",
-    "test/bac_remediation/dueling": "8b36048c4fc69a46924bef0eadbe9912cccf223c2a9e6c2ae0a504e54a8db7ca",
-    "test/bac_remediation/feedforward": "d2c7aabc577717710c52d35bc9e960b1a1a6b1b4600d1318ce133cb0183cee99",
-    "test/bac_remediation/recurrent": "f99d2818c6cd4569357c19206e7aa3ed7ee6e6861d69c192a93893430ddf3d80",
-    "test/bac_remediation/token_set": "f64ecf5b0c320169c3b3aaa9fd28b13d56256ec55da59e8f5b5d1decb63e1607",
-    "test/check_wait": "5b2d94fbb31a5462392c16778d322b96e386002aa90853d7a75f95206ab2d678",
-    "test/drive_recipes": "b0794b1a08e58b2c0463e6c796c93c0996c5f95a7be7266def55e0353af7b25f",
-    "test/drive_vfs_variable": "8aef5571b154ae5bc0a31973de2a68d41f50da68c39ede3b224d1c89b4efbf43",
-    "test/effect_twins": "34b80951c23f5e6c1b1098940230a6adcf6e11c1b695ada46846b16693d9f106",
-    "test/effects_smoke": "270da9736d642176a1493923e330cc1b47653a120a19089935b6fec28b0a44dd",
-    "test/episode_lanes": "4c6c857c0b3058655192aa0d76662989846f51503ec4438d942b74a60e2993fb",
-    "test/gridnd_4d_pack": "8c67418a556889e0f33968e2759a0c5d25b6edbd8e69cd6e45da914ba810086d",
-    "test/item_profile_rows": "a57ae93515a0015905a1fcbedb63d2ab94d33c3b2541e3238b554e5b9a168507",
-    "test/items_smoke": "8ffab2093f82abd94bb7fac297bc5b99d7182b0a91fc62a1b5c7a958526e49e1",
-    "test/legality_trade": "b44d37e52fc5fb8255850cd40dd1e84ef2140073b33d23cc329565d5c32702ef",
-    "test/meters_fixtures/colocated_gate": "ed8dd4f5296e2f7438b321fe2bd156249be1d39485f90208190ae6a10da28fa1",
-    "test/meters_fixtures/hours_exposed": "d7328cdde6cbdd69c3f4f843d8f74fb6d69faddff5bb685c134c890478b58df5",
-    "test/meters_fixtures/interact_cost_when": "d0f575746a1e24c70881871ed8387cdf5f7c5d991d225d0b48fd18356e16abe0",
-    "test/meters_fixtures/lethal_tie": "78e41e2e708c89a6224e6a34ba28965b8730c0c9c7ddabaf73c17e097b885b0c",
-    "test/meters_fixtures/modulated_multitick": "423ff062df390c8b776d78794fba8bdbe1196985557ae2b4e3b47231efe6bfd0",
-    "test/meters_fixtures/wrapping_hours": "b2d8df695f20db785d6c6573f6bacc37acf05992a225f70ba183d8cae1d3b254",
-    "test/model_config": "c65006b4c0e3045ec29a7cbf67b93b346d14b124d9440910a293acb62c8d87ad",
-    "test/model_config_12meter": "55a5106820126a78cc2bd5d534a120ce2b8df352e7f250bf55ac497e308eb9d0",
-    "test/model_config_4meter": "c65cdcf6f02ef5cf49dcf9b77b8a2b7fa80e4227011642f193e9dcdc9fd0e0e3",
-    "test/substrate_variants/boundary_wrap": "7cc90b878dc58154b594207c803e10468704253581c5513a212a609590aa19f6",
-    "test/substrate_variants/cubic_partial": "ac18c2cbbc70a776437de72aefa7a4528e5d765a59d4c575db28c0dc73be685d",
-    "test/substrate_variants/rect": "738db00a3bf2d50f7939e57370e8d258314304fed710b6d244e3099ea3596b2f",
-    "test/terminal_goal": "6245db2e701e25f22ae70a2393a48a50dedc1110e08b2053fa05a92d9ad215ef",
-    "test/token_none_distinct": "39c919c4caa5d88421705f25a42428635ef5494933dcfa906ffc57c7ca8ea69d",
-    "test/token_set_smoke": "dcede9eeed849ea835cd5d53767f067eb88a00361820782d0fac8c6e0c267880",
-    "test/token_sums_only": "bfccfccf580c50655413d89d0dcdf9750bbc60612b936954500f682d7b084827",
-    "test/token_transfer_a": "2b2d5e8d25b810ee4fd555f8292505d350007eaadb5ea55c439e5086912b4311",
-    "test/token_transfer_b": "ffd1e5bd4abbb5ad968dd96736f69cd4253cc6c1bd057c50f024d9e8378c8d32",
-    "test/token_transfer_c": "347fd6058d3edf1ff71203dadf4056bd357576eca5162735c51c760cb18b0a96",
-    "test/trait_roles_a": "294248006409cffc09996fa352da52c08faa38bbbbd13e6698a487289360a892",
-    "test/trait_roles_b": "f11a7b1bdd48ebbe0f1b80978c9710086337f19d37b78a6325276b70a444acc5",
-    "test/two_rooms": "2d2e33c68cfe9b8b589287997857bfe0b1ab7570c752941e209c1bf551c387e1",
-    "test/two_zones": "5d51ed65cc368e1135591e6bae675e074e6ca74cd4461120686fb2cd92a20951",
-    "test/vfs_bar_access": "1fe32b84f79af9fb938dfc6b53e315e5ace7c6547e0dd4f285cb186365a27b06",
-    "test/vfs_dependency_chain": "8b66bea1567adf7f13704f4f05f36d1d7df1e19e58334ee2019b40641de0c21d",
-    "trial002_money_log_gdp": "497bef66d12f95508a44682c1804f6adc00fa50f14da19138e095197b1f34048",
-    "trial_k_cold": "cced5a4fce8f31caea8c63ed600a5a9eae597d4db6e4d3c81f638262d02fd9d2",
+    "L5_multi_agent": "824abe9f6c63d7bdf543daddd96e6a9452ea5e5044be3df592f9f02bffbf6b97",
+    "aspatial_test": "49da6317f817c787b45bbd7a5d993c140d205bc4d6a2cceff967cf443d403369",
+    "default_curriculum": "d7f1bb70791d95478ec67b94175fe6be257554d53c480c88a4cfff7b918bf6f2",
+    "reference/dispatch_a": "91e5280bd64024f99e8036ee4c0981d3b63905d4d1f9657d39cba5332fa6cb0a",
+    "reference/dispatch_b": "b5348bcc7845ddf80af04376a79e4ff0f7b27389395f26c585d21a32be10cc1a",
+    "reference/lunchbox": "bc71bda1d39e4c85a4f8e42bd4c2407b48954883bda8b5405718e659f483bab7",
+    "reference/model_pack": "d0f8e120316f198a5c2afe0fc210eabf9fefd6c4734822eef479a029687957ee",
+    "reference/orbital_foundry": "635c1d72c1069f6e1e1086d387100d35ec7b38a845247e037a00addb906d08a2",
+    "reference/workshop": "86346d8a3835938d3814e2307074e93bfc56e80cde6c37cae18f796bf0efc769",
+    "reference/zyjkl": "0a2b053f285982359e18516a4195d903b7064ca222f8ce5accc86876cb2780db",
+    "simple": "14923c44f843cbe97299a330d7326f0753f78f78301383f51a0e4ac2c156a90b",
+    "static_epistemic_access": "c0a47017b1396737d5789262f86ffa0e0a338bac39b7c288bd4fa34bcd14ff9d",
+    "test/action_masking": "27b61902094b86f9f60dc1fe8762d43b7273404d05d4fc38e1fbddcdb503b7e5",
+    "test/action_space/aspatial": "49da6317f817c787b45bbd7a5d993c140d205bc4d6a2cceff967cf443d403369",
+    "test/action_space/continuous1d": "87cd885c9e1169048ac0dbfeeec13e9e093b4591b9b33e4a8e62ba895a161ccc",
+    "test/action_space/grid2d": "d2997b4220af619ba5b3bfb1261b3cafb110e8a801c7ad119d7e9639a51b681f",
+    "test/affordance_yield": "bcec8a7905266ca7c919bfb5fbdeb3662b54b164635def02ca47bb42d584c2c0",
+    "test/bac_remediation/dueling": "3ca5ca3815336fc548fc8520f8a12d2938e374c15d9fe757945b9ba8d6a55f0d",
+    "test/bac_remediation/feedforward": "0d20516ffcbea31f7a0b238f42ac49005da47fd3510f17f05a5e489a77a692c1",
+    "test/bac_remediation/recurrent": "e78a5c476efbb520530f0381714cbf4812b8c55a2e2fd595d2f44438b3d4f42a",
+    "test/bac_remediation/token_set": "fbccb3378ea21cd4ba14322fa80c5719ce636d369d93e57f301dc669a79d74f4",
+    "test/check_wait": "69437c8814d903a75d11c8d6597ff6ff75e1688c4284a0c54d44ce8fbd26586c",
+    "test/drive_recipes": "f4a6e1540d48ecbc35ba16fdbf77dfa7ad6a975e2fd3fafcb54a8c758eb5c5f9",
+    "test/drive_vfs_variable": "4af8bf6c916700986ac8b01dad616a8bb12773381609f58e45b1d60356b4dba0",
+    "test/effect_twins": "05e6e1a013bf9cec580957070f67a3eb8c06b8390b4db0f3d7c189a01f47926f",
+    "test/effects_smoke": "a5a215a5b0221f837dc02a081ec17a5fcff25faf4ff6dcea197c17354510e16c",
+    "test/episode_lanes": "80b03c5ce75269ed6a97da784fef612c686e3c8b64a7af9dcd3749fab25eade1",
+    "test/gridnd_4d_pack": "714ee236e3c6596a0ffc7d418e194e74d044a88a82fd54af0cd56ba72f784c2c",
+    "test/item_profile_rows": "2ecc6c7da3036af2bcf61e57133c4d03b0c258ff0373db366187570e1017471f",
+    "test/items_smoke": "365cbe960106429e63e5724291313275a7afbd6bd773afc831634b95b09c213e",
+    "test/legality_trade": "f97779750a3783ab0f37b62eaa01694f32f11bf4d4234916287e81d08a3d3e42",
+    "test/meters_fixtures/colocated_gate": "4f7172e8c8b2fc31b652bdc29e702e281742f6b2653ce6355974578fb33fb14a",
+    "test/meters_fixtures/hours_exposed": "081160103094c3358471fa35955bf090aef8fdc6e05183edf2dfb3502ae30d72",
+    "test/meters_fixtures/interact_cost_when": "9552115d7422ccc76703391691c4679baacc03453408a9635268f1bfa57bb43e",
+    "test/meters_fixtures/lethal_tie": "083b3e5dc61c289ac909aa8691810aece0eeadc402f93a3b8e385bf45d868da6",
+    "test/meters_fixtures/modulated_multitick": "740aaf5fbbe39c322e48e34e822f56c0483b65322db61fc5c66c0d078be2d8fd",
+    "test/meters_fixtures/wrapping_hours": "68e4189fc14c0708f994da5a97fc2adaf4ac05d42e95f9f78d77696476412c49",
+    "test/model_config": "7056ca566d77529e3fac2270e92cc7e9a8f81cfce74a4b67cb023d880540f4f1",
+    "test/model_config_12meter": "4939998f06077ce31997c7e88b612bcdfa5b3a809b4d4b34705381ed30b415ab",
+    "test/model_config_4meter": "51afb6aa9865dde415a17f7aa4c637e633a05f01f5f2b0e9b3625fa45a47f899",
+    "test/practice_counters": "f11770c2e40c2f2f84367bd8a1a7b25870eb00e2937f528751b60fc50a66ce1d",
+    "test/substrate_variants/boundary_wrap": "0e3c84330165c05e8ebad50e096f9aa8971cf4bdfbda6ecff77845bae4b81e32",
+    "test/substrate_variants/cubic_partial": "3f3f12f3b8c527660a2d77f9417d0aab0d950dfd8549392143f16e482c34b9ff",
+    "test/substrate_variants/rect": "6d2e813620b939f44af13c9194ca134d75b387410ead9168204b0457b8f9a382",
+    "test/terminal_goal": "1234fd64ead20b7af26dc95c154b460d803a061da0022cb67ba02cbacf145b98",
+    "test/token_none_distinct": "aa37302cdfd15e498e7d2e40e523e731fd23cd3432ab2abce151e79554f79941",
+    "test/token_set_smoke": "284601ebd2ffe3294773af354fdc29086a5b80ff98d1cd7e4099f60a49d6a335",
+    "test/token_sums_only": "6caced6b013bcde4d592cc30f805bd9a0c96243a7eb0b207c5a66c40cce33776",
+    "test/token_transfer_a": "ebeee0c30700efaf9b05fcdd4158c08a0a5cb1b9730b8e623ef11eb644a5d12e",
+    "test/token_transfer_b": "c1a0c335902c525c94ce56eff191c6795a2ce365f814429604b6f9d9d906329b",
+    "test/token_transfer_c": "1121c925ea1f206654c0ad746069c2748d24f3f9685883bc4cd5504f09ce865b",
+    "test/trait_roles_a": "e73b9296eeb16199d0e597fabd5ec66d7e9f322518e55a82561c36b167bc667b",
+    "test/trait_roles_b": "f1cf3784af8b37faa9ac9fb6a6bbe12ec2681778ec0edf3b9c108084ce3034b0",
+    "test/two_rooms": "5515e568a86498807d07e411717cf75ffcadba7c822a76e573b9a134102f2096",
+    "test/two_zones": "df90bba08fa808a5241efb613f6dbcccc472c898addc5c7097679d84fdb0670e",
+    "test/vfs_bar_access": "96ca02d68e9e44b09cd67e0b7dd4f16d115c3f4c99c2c15725f868882908a360",
+    "test/vfs_dependency_chain": "0a0e6dad2b80fe857913f58b764a382ae09b86d804c432da0681e1f0c0c654d1",
+    "trial002_money_log_gdp": "cb7230d36f6ae4d57bbd249fa7c694282422bd9125042eef3522106744566f57",
+    "trial_k_cold": "497b18edae766f9a5cab3f02907b1ce9a337738c5fe61400d030a40348007315",
 }
 
 #: One digest per stamp field, over every pack and level that carries the field.
 EXPECTED_STAMP_DIGESTS: dict[str, str] = {
-    "action_schema_hash": "0f44b3a1d62153e3adeb2bc09b9d5f34a61e5c42cbf10468f3e085f492ced756",
-    "actions_hash": "0b5cde1bbb4696bfb2fc944756aca18daeaf84ed946eccb3c285793ed8ecfbc6",
-    "affordances_hash": "e095f1ce322f0f460d341e7a889c0a3888318ca8d7c37baeb7dc4dcb9eb964cf",
-    "arena_hash": "b11db49a525c64fb1a4215e6ec493a2a801fc40c6aef52dbbf3732b6c1ba71d9",
-    "brain_hash": "a2d0113631eac890c3bf3cb56cd97e76e2c2963d42bf76bbbbe63fd0e49ef7e2",
-    "compiled_schema_version": "a0ca78e33ad6dddcee12236525d778c3d3ab72628d5ecf29dd1cd2d21164651b",
-    "drive_hash": "b513923b0cf3dac47a3be8b2464c593cccf4744e30fcabfa2ef6586247a4bbeb",
-    "effects_hash": "c8f687b12413e45c4aa58cfdfb903ea7682ee4b7d0fe74c766ef038e4ee74de3",
-    "encoding_version": "2404a6ca5f38dc633862a3c6e317de4aa05d49d0c2d4b9879ae5bed0c49280c1",
-    "evaluation_hash": "74cdd833d583143054f43603ccbdd70f948d1acaab64f62ffa5ce7cec08a71a0",
-    "evaluation_worlds_hash": "163ee9b07bdda3762c0c52d9cd3fa167659f962366ceb80a31860706695192c0",
-    "experiment_hash": "a286aa515555460cc292555e97dd5376b6be094ac63c03018876ed256c874895",
-    "groups_hash": "b262ec04c933a784612b58cfe602b6f212d4efb0e1de0d32b18b9fea234aa5b3",
-    "items_appearance_hash": "ef366c1bb85d75656cbc2f4ea1cf6846a01b7160a41508908145d6d91377925b",
-    "items_hash": "1efdc6a576ae395791ce581806a9cf1baabf13f47f08478ffbe32e3db6f340a3",
-    "layout_hash": "7576cfb3e72cd944ed253e1a3c114f93c3f85b714e48a613759ca26d99fff92e",
-    "learner_hash": "2b9dda722c1aea88e4ad193d0602362686bc78808ef05242534f4a2ff59a8155",
-    "level_hash": "9cbeed35c5ca38ff18f9135dd65fcd81098eb8f631bd27e07535807d1eeb5fba",
-    "measures_hash": "3847d94e47eb05c1df1d2825e3db7f484f667db8fb03b181e3255d867c835773",
-    "observation_schema_hash": "966eccb5ed8292c519baf4e8decf305ab8c6fb86abb3baa271ed925efc058b33",
-    "pack_brain_hash": "8ac9e8c0402ae86c5cc408138ef951d9642c833b1d53db9036e2df5b422bb54e",
-    "resume_gate_hash": "0d9c9f911801b2102c1c4b33e2d3402ddedd67bb8175498d4ad0cd5dfe13b5f9",
-    "rules_hash": "a85483a4299da55a5233742acf95f6493248413e96fb1090de7047ab53fb4b09",
-    "run_hash": "127a531f7decc217081d6e97310b438fdcc5264670df0fa257d672671b3717dc",
-    "stratum_hash": "42e3cc8825c6555c65f3f7d602bfd88e4557369b9cc22bf4b91a771f0ef4932c",
-    "terminals_hash": "d1421c622d88e1c495a36f7839f88217bd43039ad1c03155139ab52bba4eb1a5",
-    "token_type_schema_hash": "395dc527d3fc95ea91efedd8ecf1497739dc4d2a40653839738178dcaebcb5c2",
-    "total_dims": "eff2601e75d6c4ecce8ef680c34a56c4653092ed488e97255706f6befbbcf729",
-    "transition_graph_hash": "b22383bf1ce9199e40079c5bb4c1e45b543e1a5adc85cca20ec1552bc458d50c",
-    "transport_version": "d69f63ba218ac4f2aaca30d7771de6baa60d3d3348d851ef4d6836529b586481",
-    "variable_schema_hash": "85962c5cca6352f6b952aa2284099743de70f31257951dbaa35d468fa77dddc6",
-    "variables_hash": "c6126d46ee819daef99d849ef78c41134a340d5ddbfa912b4f2d3f10fb490d03",
-    "vfs_hash": "ecb5b7dd77e117f0c6d201fcc4299b260c96d2810c83e77127c4b14b5dcf7d6d",
+    "action_schema_hash": "9cadedf26a0516ae01ea81c6a386e94ae7c5afa5264cfc9e6901a937c86acf55",
+    "actions_hash": "541a14e589d2c9df5479dfb94e87d01af257c0a562b15052ead8ff1b5365e638",
+    "affordances_hash": "0178925e70fad7283ac72c9f72cb6277d72d80e70c4e88a0be3fffe21e96abe4",
+    "arena_hash": "ba7e6e1a02ee5b5c01ecba806bbfeed5aab7221a1afb0934e22878b59fc9a81e",
+    "brain_hash": "1bef23cda5b2b1790bb4bc8242805bb493c7af7b733c7be348121e072419a541",
+    "candidate_hash": "345a49e6afb47a299028bc57d4bf2455893b5d326ab5d8e4d26efb6974ea83da",
+    "compiled_schema_version": "0f5eec047ab02f6ce6d546fc551ddffdedb6f104d9c530d9da81bd9a7d87be52",
+    "drive_hash": "698820030f14d7475c29d454eb95d00001fa7056d58ef6cf8d77f693d4dffb1b",
+    "effects_hash": "b9230ed3ce420ca7180f8d643ebf7ed08ad81c9fa86e13e6d1713ec930397c35",
+    "encoding_version": "3b42feca2839cb55fe47c1fe8d416f17fc2a516afe2ac37c67a21880992db054",
+    "evaluation_hash": "0d87db1c278e7ed2b3eb07d00f43cfcdaa889b3b55a33d146077b4d01e6eda7b",
+    "evaluation_worlds_hash": "a182ce5b285a88726c9b80bbda07383506edd2ca806987f8bb757b8d96f89549",
+    "experiment_hash": "91688bbb6cce381076322236ef50a3ad656e06ce7d6b5b0f5e04c12d90f7da0d",
+    "groups_hash": "e4fb54493646d6d32d51d65cea9a5644c53665808e3a2610acbd573850096c20",
+    "items_appearance_hash": "d39714d207244ab2abbca83f72d9e093202e49f4e00e23923e9e518a16352d0f",
+    "items_hash": "c01786770741791c0d6fd9d988233593a37b73e22513c1030171626b4ec5139a",
+    "layout_hash": "9ed5e26fefd4e9d96c69632dfd099084a944e16977b1b7217bd49c1cd0867407",
+    "learner_hash": "e1f2dd8881b8e8717613e2d93c6f7c6d3096b85e1e7505ef1c538869d7558e6a",
+    "level_hash": "6b1f0a6f73f5c491932f97994e94596421b06af33976e292d91a04a85e703d28",
+    "measures_hash": "d559a1eb8e32878f34ecd55060b45f89e0149f9372bc26aaf9047cff3000b7b4",
+    "movement_hash": "63d3411a7e90ac60802f5f67571145d4dec0001600b23c3133278f83ca86825b",
+    "observation_schema_hash": "e47c1ef4e86a3c13a8f2b8c154388a152023c6526dbb56a9b3e9fd275ae2f104",
+    "pack_brain_hash": "2712668741486b7db02ee606f77d3c44b98203c39e20ef781ff15056937bc319",
+    "practice_hash": "f66ba9a3839c7ce2bbe32f05d9842e4bba25e6f09dd94b507e9c176b276c4842",
+    "resume_gate_hash": "7ac004033b16558cc4d4c5777b35f9f1863f60f58d0d30593ef76d037592ac87",
+    "rules_hash": "408feeb8d4a9f0a7dce444a25485c0dbc95559336eaa0e5028bcff758d357dc9",
+    "run_hash": "7ff76a6ac99ad9ce8b5e976abeb25a8cbd8dc6e2f9f54ecd8ee15f294513312d",
+    "stratum_hash": "742d47572872cacd30f9dcbdbf1818a5cfa38561eaa4bdafccf80c4067d7931d",
+    "terminals_hash": "93bde5c3c5c7070a4766392675a0185ac6ca4eba50a16c193fcac28920978384",
+    "token_type_schema_hash": "7a974fdaba886ca1e5b042e92ef9d2b1c3547ae1016d5ab8ec622ac52dbdef06",
+    "total_dims": "8d4f18953e74e3d47d6fe0b0fddbcd1ba30896de00c806fe710c2458a5394eb1",
+    "transition_graph_hash": "48bda649c44126c8f711ff6493ab42e734f9054661c9b2675c806f40369e7ae3",
+    "transport_version": "6328773828fa74c98805b598683045b6aaff3501751e32f08ae12974047412eb",
+    "variable_schema_hash": "b4da06e71d77d9e39b5c375d3766310262bb4ebe42c49baee4a12aed276179cb",
+    "variables_hash": "51c8cea752db272ae5a02dcfcf5f09f030964761fafb919c78a606420a2fdbb2",
+    "vfs_hash": "594f892098d4b2cf57976265c309ef77cb5d279bf4f4d3c417e1cb1e9265a14a",
 }
 
 #: Fields whose name ends in ``_hash`` and are not identity. ``config_hash`` is the compile
@@ -225,10 +265,10 @@ def test_engine_versions_are_the_recorded_ones() -> None:
         "encoding": ENCODING_VERSION,
         "transport": TOKEN_TRANSPORT_VERSION,
     } == {
-        "declaration_schema": "5.0.0",
-        "compiled_schema": "1.96",
-        "checkpoint_format": 37,
-        "encoding": "token-2.1",
+        "declaration_schema": "8.0.0",
+        "compiled_schema": "1.105",
+        "checkpoint_format": 42,
+        "encoding": "token-2.2",
         "transport": "compact-1",
     }
 

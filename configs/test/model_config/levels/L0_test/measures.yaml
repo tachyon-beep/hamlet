@@ -6,5 +6,7 @@ measures:
     aggregate:
       over: worlds
       by: mean
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

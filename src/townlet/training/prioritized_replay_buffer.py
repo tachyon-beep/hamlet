@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -24,7 +24,6 @@ from townlet.training.replay_contract import (
     HistoricalLegalityUnavailable,
     PreparedReplay,
     ReplayBatch,
-    ReplayCustody,
     ReplayPrefix,
     ReplayReadiness,
     ReplayRequest,
@@ -38,8 +37,10 @@ from townlet.training.replay_contract import (
     replay_row_selector,
     validate_successor_masks,
 )
+from townlet.training.replay_stages import EligibleSlots, PriorityRule, StagedReplay, StageRuns, check_priorities, mapped_priorities
+from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
-PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 15
+PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 17  # Each row records the practice stage it was collected in.
 PRIORITIZED_REPLAY_BUFFER_KIND = "prioritized"
 
 
@@ -56,7 +57,7 @@ def _per_tensor_spec(name: str, size: int, obs_dim: int) -> tuple[tuple[int, ...
 
 
 _PER_TENSOR_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
-_STORAGE_FIELDS = (*_PER_TENSOR_FIELDS, "next_action_masks", "legality_recorded")
+_STORAGE_FIELDS = (*_PER_TENSOR_FIELDS, "reward_evidence", "next_action_masks", "legality_recorded", "collected_stage")
 _PER_RING_STATE_KEYS = frozenset(
     {
         "replay_kind",
@@ -78,6 +79,9 @@ _PER_ROW_STATE_KEYS = _PER_RING_STATE_KEYS | {
     "legality_mode",
     "next_action_masks",
     "legality_recorded",
+    "collected_stage",
+    "reward_evidence",
+    "reward_layout",
 }
 PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = _PER_ROW_STATE_KEYS | {
     "unit_ids",
@@ -122,10 +126,13 @@ class _PrioritizedRows:
     observations: torch.Tensor | None
     actions: torch.Tensor | None
     rewards: torch.Tensor | None
+    reward_evidence: torch.Tensor | None
+    reward_layout: RewardLayout | None
     next_observations: torch.Tensor | None
     dones: torch.Tensor | None
     next_action_masks: torch.Tensor | None
     legality_recorded: torch.Tensor | None
+    collected_stage: torch.Tensor | None
 
 
 @dataclass(frozen=True)
@@ -155,6 +162,7 @@ class _PrioritizedRestoreCandidate(_PrioritizedRows):
     unit_ids: np.ndarray
     next_unit_id: int
     sampler: _SamplerConfiguration
+    stage_runs: StageRuns
 
 
 @dataclass(frozen=True)
@@ -164,7 +172,7 @@ class _NativePrioritizedPayload:
     configuration: tuple[float, float, bool]
 
 
-class PrioritizedReplayBuffer(ReplayCustody):
+class PrioritizedReplayBuffer(StagedReplay):
     """Physical ring storage."""
 
     _flat_wire_version = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
@@ -229,7 +237,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 args,
                 kwargs,
                 retained,
-                size=self.size_current,
+                size=self._eligible_rows(),
                 mode=self._sampler.mode,
                 with_replacement=self._sampler.mode == per_sampling.INDEPENDENT,
                 strict=False,
@@ -246,16 +254,21 @@ class PrioritizedReplayBuffer(ReplayCustody):
         *,
         sampling_mode: str,
         rng: np.random.Generator,
+        reward_layout: RewardLayout | None = None,
     ):
         self.capacity, self.alpha, self.beta = capacity, alpha, beta
         self.beta_initial, self.beta_annealing, self.device = beta, beta_annealing, device
         self.observations: torch.Tensor | None = None
         self.actions: torch.Tensor | None = None
         self.rewards: torch.Tensor | None = None
+        self.reward_layout = reward_layout
+        self.reward_evidence: torch.Tensor | None = None
         self.next_observations: torch.Tensor | None = None
         self.dones: torch.Tensor | None = None
         self.next_action_masks: torch.Tensor | None = None
         self.legality_recorded: torch.Tensor | None = None
+        self.collected_stage: torch.Tensor | None = None
+        self._stage_runs = StageRuns(())
         self.action_dim: int | None = None
         self.legality_mode = "unconstrained"
         self.priorities = np.zeros(capacity, dtype=np.float32)
@@ -414,6 +427,27 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def retained_transitions(self) -> int:
         return self.size_current
 
+    def _highest_stage(self) -> int:
+        return self._stage_runs.highest
+
+    @property
+    def _oldest_slot(self) -> int:
+        return (self.position - self.size_current) % self.capacity
+
+    def _eligible_rows(self) -> int:
+        if self._eligible_stages is None:
+            return self.size_current
+        return self._stage_runs.eligible_rows(self._eligible_stages)
+
+    def _population(self) -> tuple[np.ndarray, EligibleSlots | None]:
+        """Priorities a draw may use, with the slots they came from when a stage restricts them."""
+        if self._eligible_stages is None:
+            return self.priorities[: self.size_current].astype(np.float64), None
+        eligible = self._stage_runs.eligible_slots(self._eligible_stages, oldest=self._oldest_slot, capacity=self.capacity)
+        if not eligible.count:
+            raise ValueError("Cannot sample: no retained example was collected in an eligible stage")
+        return eligible.gather(self.priorities).astype(np.float64), eligible
+
     def _validate_push(
         self,
         observations: torch.Tensor,
@@ -458,11 +492,12 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def push(
         self, observations: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_observations: torch.Tensor, dones: torch.Tensor
     ) -> None:
-        """Retain the explicitly unconstrained public adapter and dictionary sample."""
+        """Retain the explicitly unconstrained public adapter and dictionary sample. Its rows belong to stage 0."""
+        stage = self._unstaged_adapter()
         masks = None
         if self.action_dim is not None:
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
-        self._push(observations, actions, rewards, next_observations, dones, masks)
+        self._push(observations, actions, rewards, next_observations, dones, masks, None, stage)
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def push_recorded(
@@ -473,11 +508,15 @@ class PrioritizedReplayBuffer(ReplayCustody):
         next_observations: torch.Tensor,
         dones: torch.Tensor,
         next_action_masks: torch.Tensor,
+        reward_evidence: torch.Tensor | None = None,
+        *,
+        collected_stage: int,
     ) -> None:
+        stage = self._admitted_stage(collected_stage)
         if not isinstance(next_action_masks, torch.Tensor) or next_action_masks.ndim != 2:
             raise ValueError("next_action_masks must be a bool tensor of shape [batch, action_dim]")
         validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
-        self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
+        self._push(observations, actions, rewards, next_observations, dones, next_action_masks, reward_evidence, stage)
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def declare_unconstrained_action_dim(self, *, action_dim: int) -> None:
@@ -515,9 +554,10 @@ class PrioritizedReplayBuffer(ReplayCustody):
         prefix.opaque(maximum)
         return self._insertion_priority(maximum)
 
-    def _push(self, observations, actions, rewards, next_observations, dones, masks) -> None:
+    def _push(self, observations, actions, rewards, next_observations, dones, masks, reward_evidence, stage) -> None:
         prefix = ReplayPrefix(planning=False)
         batch_size = self._validate_push(observations, actions, rewards, next_observations, dones, prefix=prefix)
+        require_evidence(self.reward_layout, reward_evidence, rewards, prefix=None)
         width = None
         if masks is not None:
             prefix.masks(masks, dones, action_dim=masks.shape[1])
@@ -533,7 +573,10 @@ class PrioritizedReplayBuffer(ReplayCustody):
             "next_observations": next_observations,
             "dones": dones,
         }
+        if reward_evidence is not None:
+            values["reward_evidence"] = reward_evidence
         values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
+        values["collected_stage"] = torch.full((batch_size,), stage, dtype=torch.int32, device=dones.device)
         if masks is not None:
             values["next_action_masks"] = masks
         moved = {name: value.detach().to(self._effective_replay_device).clone() for name, value in values.items()}
@@ -566,6 +609,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         self.priorities, self.unit_ids, self._id_to_slot = priorities, unit_ids, reverse
         self.max_priority = maximum
         self.next_unit_id += batch_size
+        self._stage_runs.append(batch_size, stage, evicted=max(0, self.size_current + batch_size - self.capacity))
         self.position = (self.position + batch_size) % self.capacity
         self.size_current = size
         self.action_dim = action_dim
@@ -582,11 +626,12 @@ class PrioritizedReplayBuffer(ReplayCustody):
             and isinstance(batch_size, (int, np.integer))
             and batch_size > 0
             and self._sampler.mode == per_sampling.SUCCESSIVE
-            and self.size_current < batch_size
+            and self._eligible_rows() < batch_size
         ):
-            raise ValueError(f"Buffer size ({self.size_current}) < batch_size ({batch_size})")
+            raise ValueError(f"Buffer size ({self._eligible_rows()}) < batch_size ({batch_size})")
+        priorities, eligible = self._population()
         receipt = per_sampling.sample_float32_units(
-            self.priorities[: self.size_current].astype(np.float64),
+            priorities,
             alpha=self.alpha,
             beta=self.beta,
             batch_size=batch_size,
@@ -594,6 +639,8 @@ class PrioritizedReplayBuffer(ReplayCustody):
             rng=self._sampler.rng,
         )
         indices = receipt.indices.copy()
+        if eligible is not None:
+            indices = eligible.slots(indices)
         # Retain the existing dictionary dtype without silently overflowing a
         # mathematically valid float64 correction at this narrower boundary.
         with np.errstate(over="ignore", under="ignore"):
@@ -607,6 +654,8 @@ class PrioritizedReplayBuffer(ReplayCustody):
             name: select_rows(getattr(self, name)) for name in ("observations", "actions", "rewards", "next_observations", "dones")
         }
         result.update(weights=torch.tensor(weights, dtype=torch.float32, device=self._effective_replay_device), indices=indices)
+        if self.reward_evidence is not None:
+            result["reward_evidence"] = select_rows(self.reward_evidence).clone()
         if self.next_action_masks is not None:
             assert self.legality_recorded is not None
             result["next_action_masks"] = select_rows(self.next_action_masks)
@@ -628,15 +677,18 @@ class PrioritizedReplayBuffer(ReplayCustody):
         qualified = (
             self.action_dim is not None and self.legality_recorded is not None and bool(self.legality_recorded[: self.size_current].all())
         )
+        eligible = self._eligible_rows()
         if qualified:
-            sampleable = self.size_current
+            sampleable = eligible
         else:
             sampleable = 0
-        if self.size_current < request.min_transitions:
-            return ReplayReadiness(False, self.size_current, sampleable, "warmup")
+        if self.size_current and not eligible:
+            return ReplayReadiness(False, self.size_current, eligible, sampleable, "no_eligible_examples")
+        if eligible < request.min_transitions:
+            return ReplayReadiness(False, self.size_current, eligible, sampleable, "warmup")
         if not sampleable or (self._sampler.mode == per_sampling.SUCCESSIVE and sampleable < request.batch_size):
-            return ReplayReadiness(False, self.size_current, sampleable, "batch_unavailable")
-        return ReplayReadiness(True, self.size_current, sampleable, "ready")
+            return ReplayReadiness(False, self.size_current, eligible, sampleable, "batch_unavailable")
+        return ReplayReadiness(True, self.size_current, eligible, sampleable, "ready")
 
     @replay_device_sample
     def sample_batch(self, request: ReplayRequest, *, lineage: RNGOperation | None) -> PrioritizedReplayBatch:
@@ -646,18 +698,23 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 f"prioritized replay unavailable: {ready.reason}; "
                 f"retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
             )
+        priorities, eligible = self._population()
         receipt = per_sampling.sample_units(
-            self.priorities[: self.size_current].astype(np.float64),
+            priorities,
             alpha=self.alpha,
             beta=self.beta,
             batch_size=request.batch_size,
             mode=self._sampler.mode,
             rng=self._sampler.rng,
         )
+        if eligible is not None:
+            receipt = replace(receipt, indices=eligible.slots(receipt.indices))
         indices, weights = receipt.indices, receipt.weights
         selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
         select_rows = replay_row_selector(selected, transport=True)
         return PrioritizedReplayBatch(
+            reward_layout=self.reward_layout,
+            reward_evidence=None if self.reward_evidence is None else select_rows(self.reward_evidence),
             **{
                 name: select_rows(getattr(self, name))
                 for name in ("observations", "actions", "rewards", "next_observations", "dones", "next_action_masks", "legality_recorded")
@@ -728,6 +785,22 @@ class PrioritizedReplayBuffer(ReplayCustody):
         return priorities, maximum
 
     @replay_mutation
+    def remap_priorities(self, rule: PriorityRule, *, active_stage: int) -> None:
+        """Apply a stage change's rule to every retained priority, eligible or not, and to the running maximum."""
+        stages = self._stage_runs.column(oldest=self._oldest_slot)
+        mapped, maximum = mapped_priorities(
+            rule, self.priorities[: self.size_current], stages, maximum=self.max_priority, active_stage=active_stage
+        )
+        with np.errstate(over="ignore", under="ignore"):
+            stored = mapped.astype(np.float32)
+        check_priorities(stored, stages)
+        maximum = max(maximum, float(stored.max(initial=0.0)))
+        self._insertion_priority(maximum)
+        priorities = self.priorities.copy()
+        priorities[: self.size_current] = stored
+        self.priorities, self.max_priority = priorities, maximum
+
+    @replay_mutation
     def anneal_beta(self, total_steps: int, current_step: int) -> None:
         if self.beta_annealing:
             if total_steps <= 0:
@@ -754,6 +827,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             setattr(self, name, None)
         self.action_dim, self.legality_mode = None, "unconstrained"
         self.priorities, self.unit_ids, self._id_to_slot = priorities, unit_ids, reverse
+        self._stage_runs = StageRuns(())
         self.max_priority = 1.0
 
     @replay_read
@@ -779,6 +853,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         empty = self.size_current == 0
         state = {
             "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
+            "reward_layout": layout_record(self.reward_layout),
             "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
             "capacity": self.capacity,
             "alpha": self.alpha,
@@ -940,6 +1015,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 f"PER checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
                 f"unknown={sorted(set(state) - expected_keys)}. Regenerate the checkpoint."
             )
+        require_layout(self.reward_layout, state["reward_layout"], prefix)
         capacity, beta, size, position, priorities, maximum = self._validate_checkpoint_ring(state, prefix)
         self._insertion_priority(maximum)
         mode = state["legality_mode"]
@@ -984,10 +1060,19 @@ class PrioritizedReplayBuffer(ReplayCustody):
             prefix.require(
                 lambda: not bool((tensors["actions"] < 0).any()), "PER checkpoint actions must be nonnegative", (tensors["actions"],)
             )
+            evidence = state["reward_evidence"]
+            require_evidence(self.reward_layout, evidence, tensors["rewards"], prefix=prefix)
+            if evidence is not None:
+                tensors["reward_evidence"] = prefix.tensor(evidence)
             recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
             if recorded.device != observations.device:
                 raise ValueError("PER checkpoint legality devices must agree with rows")
             tensors["legality_recorded"] = recorded
+            stages = self._require_tensor(state, "collected_stage", dtype=torch.int32, shape=(size,), prefix=prefix)
+            if stages.device != observations.device:
+                raise ValueError("PER checkpoint collected_stage device must agree with rows")
+            prefix.require(lambda: not bool((stages < 0).any()), "PER checkpoint collected_stage must be nonnegative", (stages,))
+            tensors["collected_stage"] = stages
             if mode == "recorded":
                 assert geometry is not None
                 masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, geometry), prefix=prefix)
@@ -1012,6 +1097,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         prefix.finish()
         return _ValidatedPrioritizedState(
             **tensors,
+            reward_layout=self.reward_layout,
             beta=beta,
             priorities=priorities.copy(),
             max_priority=maximum,
@@ -1034,6 +1120,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         owned = clone_transport(
             {
                 "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
+                "reward_layout": layout_record(state.reward_layout),
                 "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
                 "capacity": self.capacity,
                 "alpha": self.alpha,
@@ -1064,8 +1151,13 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 allocated = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
                 allocated[: state.size_current].copy_(value.to(self._effective_replay_device))
                 storage[name] = allocated
+        stage_runs = StageRuns(())
+        if state.collected_stage is not None:
+            oldest = (state.position - state.size_current) % self.capacity
+            stage_runs = StageRuns.from_column(state.collected_stage.cpu().numpy(), oldest=oldest)
         return _PrioritizedRestoreCandidate(
             **storage,
+            reward_layout=self.reward_layout,
             beta=state.beta,
             priorities=state.priorities.copy(),
             max_priority=state.max_priority,
@@ -1076,6 +1168,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             unit_ids=state.unit_ids.copy(),
             next_unit_id=state.next_unit_id,
             sampler=self._clone_sampler(state.sampler),
+            stage_runs=stage_runs,
         )
 
     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _PrioritizedRestoreCandidate:
@@ -1115,6 +1208,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 self.beta, self.priorities, self.max_priority = material.beta, priorities, material.max_priority
                 self.position, self.size_current = material.position, material.size_current
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self._stage_runs, self._eligible_stages = material.stage_runs.copy(), None
                 self.unit_ids, self.next_unit_id, self._id_to_slot = unit_ids, material.next_unit_id, reverse
                 self._sampler = sampler
 
@@ -1175,6 +1269,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 self.beta, self.priorities, self.max_priority = material.beta, material.priorities, material.max_priority
                 self.position, self.size_current = material.position, material.size_current
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self._stage_runs, self._eligible_stages = material.stage_runs.copy(), None
                 self.unit_ids, self.next_unit_id, self._id_to_slot = material.unit_ids, material.next_unit_id, payload.reverse
                 self._sampler = material.sampler
 

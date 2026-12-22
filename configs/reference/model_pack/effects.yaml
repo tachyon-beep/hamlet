@@ -1,5 +1,11 @@
 effects:
   version: "1.0"
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   traits: {}
 
   effect_definitions:
@@ -8,6 +14,7 @@ effects:
       duration: 10
       reapply_policy: stack
       observable: true
+      subject_disclosure: null
       on_spawn:
         - modify: is_digesting
           value: "true"

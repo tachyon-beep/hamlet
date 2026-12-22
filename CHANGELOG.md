@@ -6,13 +6,59 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Nothing yet.
+You can now decide what every move does, move one learner between lessons, keep its best model
+and watch a world while it trains. We also did a lot of repair work. Renaming a file or
+naming a calculation no longer changes an experiment, and one world no longer affects another.
+
+### Breaking changes
+
+**Every 0.2.1 pack needs edits.** Make the ones below, then run
+`python -m townlet.universe validate <pack>` until it passes. Each refusal names the file and line.
+
+| Declaration | What to change |
+| --- | --- |
+| `movement`, `functions` | Add both to a pack with space. [Copy the standard pair](docs/config-schemas/movement.md) to move as before. |
+| `arena` | Add [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas) on a grid. `whole_region` works as before. |
+| `effects` | Add [`execution_limits`](docs/config-schemas/effects.md#execution-limits) if the pack runs any command, and [`subject_disclosure`](docs/config-schemas/effects.md#subject_disclosure-required) to each effect. |
+| `drive` | Add [`id`, `novelty` and `delivery`](docs/config-schemas/drive.md#1-shape), `weight` on each `step` and `terminal` term, and `eligibility` on each `step` term. `continuing`, `"combined"` and `"1.0"` pay as before. |
+| `brain` | Add [`reward`](docs/config-schemas/brain.md#bind-a-reward), the `id` of its drive. |
+| `terminals` | List the events that end an episode in [`stops`](docs/config-schemas/terminals.md). Remove each `outcome`. |
+| `measures` | Add [`select` and `perspective`](docs/config-schemas/measures.md#choose-what-to-count). An `outcome` rate becomes a terminal rate or an expression. |
+| `presentation` | Add [`color`](docs/config-schemas/presentation.md#schema), which can be `null`, to each affordance. |
+| `variables` | Give the [clock](docs/config-schemas/declarations.md#clock-period-reference) that `day_length` names `type: int`. Rename anything called `stride`, now a reserved name. |
+| Lists split across files | Add [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order) in each file. |
+
+- [Number fields](docs/config-schemas/declarations.md#numbers) refuse `true`, `false` and quoted numbers, and integer
+  fields refuse `64.0`. Write `1e-4` as `1.0e-4`.
+- `agent_id` is a [reference](docs/config-schemas/variables.md#references), not a number. You cannot calculate with it or
+  compare it with a number, and [`for_each`](docs/config-schemas/effects.md#for_each-command) no longer takes a number as an agent.
+- `tick`, `elapsed_ticks` and `duration_remaining` are [integers](docs/config-schemas/effects.md#effect-counters).
+  Write `1.0 * tick` to store one in a `scalar`.
+- The same seed can play differently. Branches of [`parallel`](docs/config-schemas/effects.md#independent-branches) no
+  longer see each other's changes, and random draws in commands and [item replacements](docs/config-schemas/items.md) fall differently.
+- Start new training runs. Compiled packs, checkpoints, metrics databases and recordings from 0.2.1 are refused.
+- [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
+  and failure rates with the measures you declare.
+
+### Added
+
+- [Movement functions](docs/config-schemas/movement.md), for [falling and gliding](examples/side_view/README.md) or moves of several cells.
+- [`practice`](docs/config-schemas/practice.md) moves a learner between lessons, forward and back.
+- [`candidate`](docs/config-schemas/candidate.md) keeps the model with the best training result.
+- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains.
+- Expressions gain your own [`functions`](docs/config-schemas/functions.md), [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic)
+  and [`one_of`](docs/config-schemas/expressions.md#logic-and-masks).
+
+### Changed
+
+- Most fixed size limits are now [one memory check](docs/config-schemas/declarations.md#resource-estimates) at launch.
 
 ## [0.2.1] - 2026-12-20
 
 Use the [migration tool](scripts/migration_0_2_1/README.md)
 to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
-Validate each converted pack, recompile it and start a new training run.
+The tool ends by listing the fields you still have to settle in each pack. Settle them,
+validate each converted pack, recompile it and start a new training run.
 
 ### Breaking changes
 

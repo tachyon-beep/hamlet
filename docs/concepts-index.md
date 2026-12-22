@@ -47,7 +47,7 @@ In the Proof column, `recipes[id]` is short for
 | `timing_bonus` | An hour clock variable and its `lag`, read with `interacted("A")` (§6.5) | `recipes[timing_work]` |
 | `DACEngine`, which built reward functions from the strategy menu | Each level's drive compiles to a `reward_program` in the artifact. It is re-lowered and checked on load, and the runtime evaluates it once per step ([§8](config-schemas/drive.md#8-identity)) | `integration/test_reward_program.py::test_reward_program_is_relowered_on_load` |
 | The `completed_interactions` dict | `completed("A")` and `interacted("A")` read this step's interactions in each world ([§3](config-schemas/drive.md#3-what-a-term-may-read)) | `unit/environment/test_interaction_expression_functions.py::test_interacted_is_every_progress_tick_and_completed_only_the_final_tick` |
-| A metric argument to `distance_to_affordance`, `in_range` and `direction_to_affordance` | The substrate's declared metric and boundary, toroidal on `wrap` (§3) | `unit/world/expression/test_substrate_geometry_functions.py::test_a_metric_argument_is_refused_at_its_origin`, `::test_distance_uses_the_declared_metric` |
+| A metric argument to `in_range` and `direction_to_affordance` | The substrate's declared metric and boundary, toroidal on `wrap` (§3). `distance_to_affordance` still takes an optional [metric](config-schemas/expressions.md) for one reading, as in `distance_to_affordance("SLEEP", "manhattan")` | `unit/world/expression/test_substrate_geometry_functions.py::test_a_metric_argument_is_refused_at_its_origin`, `::test_metric_selection_keeps_undeployed_fallback_and_validates_literal` |
 | Potential-based shaping (had no spelling) | A `kind: potential` shaping term with Φ as its `value`. It pays γ·Φ(s′) − Φ(s), and −Φ(s) on any terminal; γ is `learner.algorithm.gamma` ([§6.6](config-schemas/drive.md#66-potential-based-shaping)) | `integration/test_drive_recipes.py::test_potential_recipe_pays_gamma_phi_successor_minus_phi_entry` (level `L1_potential`), `integration/test_reward_program.py::test_potential_pays_minus_phi_entry_when_a_terminal_fires` |
 
 A strategy-shaped drive is refused at its origin:
@@ -99,7 +99,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Removed | Why |
 | --- | --- |
-| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-what-is-not-a-recipe)). Clip one term with `clamp(...)`. The [learner transform](config-schemas/learner.md#reward-transforms) clips or scales training targets while keeping the delivered reward in replay and reports. Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
+| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-cap-delivery-or-the-training-target)). Clip one term with `clamp(...)`, or cap the total in `drive.delivery`. The [learner transform](config-schemas/learner.md#reward-transforms) clips or scales training targets while keeping the delivered reward in replay and reports. Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
 
 ## Deleted inert surface
 

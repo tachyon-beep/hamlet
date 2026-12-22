@@ -74,7 +74,10 @@ def test_levels_own_distinct_substrates_and_per_axis_boundaries(tmp_path: Path, 
     monkeypatch.setattr(SubstrateFactory, "build", staticmethod(counted_build))
     compiled = _compile(pack)
     assert len(instances) == len(compiled.all_levels)
-    assert set(instances) == {level.substrate for level in compiled.all_levels.values()}
+    assert len({id(instance) for instance in instances}) == len(instances)
+    for level in compiled.all_levels.values():
+        assert all(level.substrate is not instance for instance in instances)
+        assert any(vars(level.substrate) == vars(instance) for instance in instances)
     restored = CompiledUniverse.from_dict(compiled.to_dict())
     assert len(instances) == 2 * len(compiled.all_levels)
     for universe in (compiled, restored):
@@ -86,7 +89,9 @@ def test_levels_own_distinct_substrates_and_per_axis_boundaries(tmp_path: Path, 
         for left, right in zip(one.runtime_action_space.actions, two.runtime_action_space.actions, strict=True):
             assert (left.id, left.name, left.delta) == (right.id, right.name, right.delta)
         env = create_world_environment(universe, level=second, worlds=("arena-world",), device="cpu")
-        assert env.substrate is two.substrate
+        assert env.substrate is env.level.substrate
+        assert env.substrate is not two.substrate
+        assert vars(env.substrate) == vars(two.substrate)
         assert env.metadata.grid_cells == 96
         pos, delta = torch.tensor([[9, 7]]), torch.tensor([[1, 1]])
         assert one.substrate.apply_movement(pos, delta).tolist() == [[0, 7]]

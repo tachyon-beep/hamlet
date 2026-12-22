@@ -8,7 +8,7 @@ from typing import Any
 
 from townlet.config.arena_config import RandomSpawn
 from townlet.config.exploration_policy import ResolvedExplorationPolicy
-from townlet.config.run_config import RunIdentityConfig
+from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED, RunIdentityConfig
 from townlet.universe.compiled import CompiledUniverse
 
 EFFECTIVE_TELEMETRY_SCHEMA_VERSION = 6  # level_name identifies the level, level records its resolved settings
@@ -40,13 +40,36 @@ def encode_launch_overrides(
         "seed": {"declared": declared.seed, "override": seed_override, "effective": seed},
         "episodes": {"declared": declared.episodes, "override": episodes_override, "effective": episodes},
     }
-    for name, setting in settings.items():
+    for name, maximum in (("seed", MAX_RUN_SEED), ("episodes", MAX_RUN_COUNT)):
+        setting = settings[name]
         expected = setting["declared"]
         if setting["override"] is not None:
             expected = setting["override"]
+        if type(expected) is not int or not 0 <= expected <= maximum:
+            raise ValueError(f"Launch {name} must be an integer between 0 and {maximum}, got {expected!r}")
         if type(setting["effective"]) is not int or setting["effective"] != expected:
             raise ValueError(f"Launch {name} {setting['effective']!r} disagrees with its declaration and override: {setting}")
     return json.dumps({"schema_version": LAUNCH_OVERRIDES_SCHEMA_VERSION, **settings}, sort_keys=True, allow_nan=False)
+
+
+def recorded_episode_limit(record: str, *, declared: RunIdentityConfig) -> int:
+    """Read a training launch's actual stop bound, retaining zero and checking the record."""
+    try:
+        data = json.loads(record)
+        seed, episodes = data["seed"], data["episodes"]
+        expected = encode_launch_overrides(
+            declared=RunIdentityConfig(seed=seed["declared"], worlds=declared.worlds, episodes=declared.episodes),
+            seed_override=seed["override"],
+            episodes_override=episodes["override"],
+            seed=seed["effective"],
+            episodes=episodes["effective"],
+        )
+        if json.dumps(data, sort_keys=True, allow_nan=False) != expected:
+            raise ValueError("Launch settings disagree with the current schema or declared horizon")
+        bound: int = episodes["effective"]
+        return bound
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError(f"Invalid recorded launch settings: {error}") from error
 
 
 def effective_training_hparams(level: CompiledUniverse.LevelMetadata, policy: ResolvedExplorationPolicy) -> dict[str, Any]:

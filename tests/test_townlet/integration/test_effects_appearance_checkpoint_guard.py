@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.execution_limits import remove_affordance_programs
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DEMO_CHECKPOINT_KEYS,
@@ -163,7 +164,12 @@ def test_none_versus_value_is_a_change_for_both_nullable_hashes(tmp_path: Path) 
         assert_checkpoint_identity(rules_vanished, base, LEVEL)
 
     # A pack without effects or spawn rules stamps None for both and resumes against itself.
-    bare = UniverseCompiler().compile(REPO / "configs" / "test" / "token_transfer_a", use_cache=False)
+    # It runs no command either, since a program needs the limits an effects declaration carries.
+    source = tmp_path / "bare"
+    shutil.copytree(REPO / "configs" / "test" / "token_transfer_a", source, ignore=shutil.ignore_patterns(".compiled"))
+    (source / "effects.yaml").unlink()
+    remove_affordance_programs(source)
+    bare = _compile(source)
     assert bare.effects_hash is None and bare.get_level("L0_transfer").items_appearance_hash is None
     bare_checkpoint = _stamped(bare, "L0_transfer")
     assert bare_checkpoint["effects_hash"] is None and bare_checkpoint["items_appearance_hash"] is None

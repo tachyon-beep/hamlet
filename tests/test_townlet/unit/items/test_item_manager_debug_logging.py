@@ -1,5 +1,6 @@
 import logging
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.effects.programs import ItemCatalogProgram
 from townlet.effects.scheduler import Scheduler
@@ -17,7 +18,7 @@ def test_item_manager_debug_logging(monkeypatch, caplog):
             substrate=make_grid2d_substrate(),
             items_per_world=1,
             device="cpu",
-            scheduler=Scheduler(time_enabled=True),
+            scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
         )
         manager._log_items("debug_spawn", instance_id=1)
 
@@ -34,7 +35,7 @@ def test_item_manager_debug_disabled_by_default(caplog):
             substrate=make_grid2d_substrate(),
             items_per_world=1,
             device="cpu",
-            scheduler=Scheduler(time_enabled=True),
+            scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
         )
         manager._log_items("should_not_log", instance_id=2)
 

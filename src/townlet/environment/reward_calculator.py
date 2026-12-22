@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.vfs.namespace import Symbol
-from townlet.world.affordance_layout import AffordanceLayout
+from townlet.vfs.namespace import Symbol, SymbolKind
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.frame import Frame
 
@@ -52,14 +51,17 @@ class RewardCalculator:
         bound = {}
         for symbol in reads:
             # A variable or a meter: both are registry state, read by name.
-            value = env.vfs_registry.get(symbol.name, reader="engine")
+            if symbol.kind == SymbolKind.LOCAL:
+                value = env.event_value(symbol.spelling)
+            else:
+                value = env.vfs_registry.get(symbol.name, reader="engine")
             bound[symbol.spelling] = (symbol, frame.place(value, "world", symbol.element_rank))
         return ExecutionContext(
             frame,
             bound,
             env.device,
-            env.positions.to(dtype=torch.float32) if positions else None,
-            AffordanceLayout(env.affordance_positions.to(dtype=torch.float32), env.affordance_slots) if positions else None,
+            env.positions if positions else None,
+            env.affordance_layout if positions else None,
             None,
             None,
             None,
@@ -110,5 +112,11 @@ class RewardCalculator:
         )
         env.intrinsic_weights = step.intrinsic_weight
         env._last_reward_components = step.components
-        env._last_reward_terms = {"terms": step.terms, "fired": step.fired, "potentials": step.potentials}
+        env._last_reward_terms = {
+            "terms": step.terms,
+            "fired": step.fired,
+            "potentials": step.potentials,
+            "values": step.values,
+            "weights": step.weights,
+        }
         return step.delivered

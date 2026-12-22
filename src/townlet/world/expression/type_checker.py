@@ -12,6 +12,7 @@ Type Inference Rules:
     - Constants: Inferred from Python type
     - Variables: Looked up in schema
     - BinaryOp: Type-specific rules (e.g., int + int → int, int + float → float, int / int → float)
+    - Vector arithmetic: each element follows the number rule, and the widths must be known and equal
     - Functions: Signature lookup (e.g., max(int, int) → int)
     - Conditionals: Branches must unify to common type
 
@@ -22,7 +23,7 @@ Design:
 """
 
 import math
-from collections.abc import Mapping, Set
+from collections.abc import Callable, Mapping, Set
 
 from townlet.world.expression.ast_nodes import (
     ASTNode,
@@ -36,10 +37,12 @@ from townlet.world.expression.ast_nodes import (
     Variable,
 )
 from townlet.world.expression.functions import FUNCTION_SPECS, FunctionFacts
-from townlet.world.expression.proofs import world_local_reference
+from townlet.world.expression.proofs import world_local_at_every_level
 from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
 from townlet.world.expression.types import (
+    VectorTypes,
+    VectorWidthError,
     binary_type,
     branch_rank,
     common_width,
@@ -76,8 +79,11 @@ class TypeChecker(ASTVisitor):
         self.schema = schema
         self._inferred: dict[int, str | None] = {}
         self._widths: dict[int, int | None] = {}
+        self.index_widths: dict[int, int | None] = {}
         self._read_widths: Mapping[str, int] = {}
         self._facts: FunctionFacts | None = None
+        #: Appended to each issue: where its node was authored, when not in the text being checked.
+        self.place: Callable[[ASTNode], str] = lambda node: ""
 
     def check(self, node: ASTNode) -> str:
         """Type check an AST and return inferred type.
@@ -112,6 +118,8 @@ class TypeChecker(ASTVisitor):
         ranks: dict[int, int] = {}
 
         def infer(current: ASTNode) -> str | None:
+            if id(current) in inferred:
+                return inferred[id(current)]
             refused = isinstance(current, Variable) and current.name in refused_reads
             if isinstance(current, PathAccess):
                 refused = ".".join(current.segments) in refused_reads
@@ -143,11 +151,12 @@ class TypeChecker(ASTVisitor):
                     ranks[id(current)] = rank
                 except TypeCheckError as error:
                     result = None
-                    issues.append((error.code, str(error)))
+                    issues.append((error.code, f"{error}{self.place(current)}"))
             inferred[id(current)] = result
             return result
 
         self._inferred = inferred
+        self.index_widths.clear()
         self._read_widths = read_widths
         self._facts = facts
         try:
@@ -241,10 +250,30 @@ class TypeChecker(ASTVisitor):
         raise TypeCheckError(f"Path '{path_str}' not found in schema. Available paths: {list(self.schema.keys())}")
 
     def visit_binary_op(self, node: BinaryOp) -> str:
-        return binary_type(node.op, self._child_type(node.left), self._child_type(node.right))
+        left, right = self._child_type(node.left), self._child_type(node.right)
+        result = binary_type(node.op, left, right)
+        if left in VectorTypes and right in VectorTypes:
+            self._widths[id(node)] = self._equal_width(node)
+        elif result in VectorTypes:
+            self._widths[id(node)] = self._width(node.left if left in VectorTypes else node.right)
+        return result
+
+    def _equal_width(self, node: BinaryOp) -> int:
+        """Two vectors combine element by element, so an unproven width is refused and never broadcast."""
+        left, right = self._width(node.left), self._width(node.right)
+        if left is None or right is None:
+            raise VectorWidthError(
+                f"Operator {node.op.value} needs two vectors of one known width, got widths {left or 'unknown'} and {right or 'unknown'}"
+            )
+        if left != right:
+            raise VectorWidthError(f"Operator {node.op.value} needs two vectors of one width, got widths {left} and {right}")
+        return left
 
     def visit_unary_op(self, node: UnaryOp) -> str:
-        return unary_type(node.op, self._child_type(node.operand))
+        result = unary_type(node.op, self._child_type(node.operand))
+        if result in VectorTypes:
+            self._widths[id(node)] = self._width(node.operand)
+        return result
 
     def _check_selection(self, name: str, result: str, left: tuple[ASTNode, str], right: tuple[ASTNode, str]) -> int | None:
         """Prove both alternatives before the selection reaches any consumer."""
@@ -252,10 +281,7 @@ class TypeChecker(ASTVisitor):
             for value, kind in (left, right):
                 if kind != "int":
                     continue
-                periods: set[int | None] = {None}
-                if self._facts is not None and self._facts.day_lengths:
-                    periods = set(self._facts.day_lengths.values())
-                if not all(world_local_reference(value, result, self.schema, period) for period in periods):
+                if not world_local_at_every_level(value, result, self.schema, self._facts):
                     own = ""
                     if result == "agent_ref":
                         own = " or agent_id for the acting agent"
@@ -267,6 +293,8 @@ class TypeChecker(ASTVisitor):
         if result.startswith("tensor") and a is not None and b is not None and 1 in (a, b):
             # Tensor selection broadcasts singleton element axes within each row.
             return max(a, b)
+        if left[1] != right[1] and result in VectorTypes and (a is None or b is None):
+            raise VectorWidthError(f"'{name}' needs two vectors of one known width, got {left[1]} and {right[1]}")
         return common_width(name, a, b)
 
     def visit_function_call(self, node: FunctionCall) -> str:
@@ -291,6 +319,10 @@ class TypeChecker(ASTVisitor):
         elif spec.width_rule is not None:
             widths = [self._width(arg) for arg in node.arguments]
             self._widths[id(node)] = spec.width_rule(func, node.arguments, widths, self._facts)
+            if func in {"gather", "scatter"}:
+                self.index_widths[id(node)] = widths[0]
+            elif func == "one_hot":
+                self.index_widths[id(node)] = self._widths[id(node)]
         return result
 
     def visit_if_then_else(self, node: IfThenElse) -> str:

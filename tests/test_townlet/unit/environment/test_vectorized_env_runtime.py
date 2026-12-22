@@ -116,8 +116,10 @@ def test_vectorized_env_uses_level_programs_without_parsing_or_lowering(monkeypa
         env = create_world_environment(universe, worlds=("runtime",), level="L0_smoke", device="cpu")
         level = universe.get_level("L0_smoke")
         assert env.item_manager is not None
-        assert env.item_manager.catalog is level.interactions.items
-        assert env.affordance_engine.compiled_affordances is level.interactions.affordances
+        assert env.item_manager.catalog is env.level.interactions.items
+        assert env.affordance_engine.compiled_affordances is env.level.interactions.affordances
+        assert env.level.interactions is not level.interactions
+        assert env.level.interactions == level.interactions
 
 
 def test_vectorized_env_uses_compiled_runtime_action_space_without_substrate_rebuild(monkeypatch: pytest.MonkeyPatch) -> None:

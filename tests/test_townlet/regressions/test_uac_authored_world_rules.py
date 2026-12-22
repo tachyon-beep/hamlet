@@ -95,7 +95,16 @@ def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, form
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
         drive["shaping"] = []
-        drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": formula.format(base=base)}]
+        drive["extrinsic"] = [
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "alive",
+                "kind": "step",
+                "when": "true",
+                "value": formula.format(base=base),
+            }
+        ]
         drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
@@ -135,7 +144,16 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
         drive["shaping"] = []
-        drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * where(fraction(money) >= 0.25, 1.0, 0.5)"}]
+        drive["extrinsic"] = [
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "alive",
+                "kind": "step",
+                "when": "true",
+                "value": "1.0 * where(fraction(money) >= 0.25, 1.0, 0.5)",
+            }
+        ]
         drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     env, step = episode(pack)
     reading = step(action_pair(env, "WAIT", "WAIT"))
@@ -146,7 +164,16 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
 @pytest.mark.parametrize("peer_action", ["WAIT", "INTERACT"])
 def test_completion_bonus_is_paid_on_the_completed_step_only(pack: Path, peer_action: str) -> None:
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
-        doc["drive"]["shaping"] = [{"id": "charged", "kind": "step", "when": 'completed("energy_station")', "value": "0.5"}]
+        doc["drive"]["shaping"] = [
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "charged",
+                "kind": "step",
+                "when": 'completed("energy_station")',
+                "value": "0.5",
+            }
+        ]
     env, step = episode(pack)
     walk_to_affordances(env, step, ("energy_station", "energy_station"))
     completed = step(action_pair(env, "INTERACT", "WAIT"))
@@ -289,6 +316,8 @@ def test_approach_reward_uses_the_authored_distance_metric(pack: Path, metric: s
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         doc["drive"]["shaping"] = [
             {
+                "weight": "1.0",
+                "eligibility": "continuing",
                 "id": "approach",
                 "kind": "step",
                 "when": "true",

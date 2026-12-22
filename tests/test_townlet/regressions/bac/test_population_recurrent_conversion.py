@@ -61,6 +61,7 @@ def test_nonpristine_captured_uniform_to_per_preserves_rows_and_masks(recurrent_
         options=source_replay.replay_options,
         action_dim=source_replay.action_dim,
         legality_mode=source_replay.legality_mode,
+        reward_layout=source_replay.reward_layout,
     )
     prepared = installed.prepare_serialized(captured, expected_obs_dim=pop.current_obs.shape[1], lineage=None)
     installed.load_prepared(prepared, lineage=None)
@@ -75,7 +76,7 @@ def test_nonpristine_captured_uniform_to_per_preserves_rows_and_masks(recurrent_
     assert converted.retained_transitions == 3 * len(IDS)
     after = converted.serialize()
     assert after["format_version"] == SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
-    for field in ("episodes", "num_transitions", "action_dim", "legality_mode"):
+    for field in ("episodes", "num_transitions", "action_dim", "legality_mode", "reward_layout"):
         equal(after[field], captured[field])
     assert after["replay_options"]["sampling_mode"] == pop.learner_config.replay.sampling_mode
     assert after["priority_state"]["initialization"] == {

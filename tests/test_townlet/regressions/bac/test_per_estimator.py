@@ -46,6 +46,9 @@ CAPTURED_KEYS = OLD_KEYS | {
     "legality_recorded",
 }
 NEW_KEYS = {
+    "collected_stage",
+    "reward_evidence",
+    "reward_layout",
     "unit_ids",
     "next_unit_id",
     "sampling_mode",
@@ -141,7 +144,7 @@ def _push(buffer, rows, *, recorded=True):
     rewards = values + 100
     args = (observations, actions, rewards, observations + 1, dones)
     if recorded:
-        buffer.push_recorded(*args, masks)
+        buffer.push_recorded(*args, masks, collected_stage=0)
     else:
         buffer.push(*args)
     return observations, rewards, masks

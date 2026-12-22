@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS, remove_affordance_programs
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 
@@ -42,6 +43,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
         "version": "1.0",
         "max_active_effects": {"global": 8, "agent": 8, "item": 8, "affordance": 8},
         "traits": {},
+        "execution_limits": STARTING_LIMITS,
         "effect_definitions": [
             {
                 "id": "energy_regen",
@@ -49,6 +51,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
                 "duration": 1,
                 "reapply_policy": "stack",
                 "observable": True,
+                "subject_disclosure": None,
                 "on_spawn": [{"modify": "energy", "value": "energy + 0.2"}],
                 "on_tick": [],
                 "on_despawn": [],
@@ -100,6 +103,7 @@ def test_compiler_allows_missing_effects_yaml(tmp_path: Path):
     effects_yaml = experiment_dir / "effects.yaml"
     if effects_yaml.exists():
         effects_yaml.unlink()
+    remove_affordance_programs(experiment_dir)
 
     # Exercise
     compiler = UniverseCompiler()

@@ -7,7 +7,7 @@ import pytest
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.level_config import EnabledActionsConfig
-from townlet.config.stratum_config import GRIDND_MIN_RANK, MAX_POSITION_RANK
+from townlet.config.stratum_config import BASE_POSITION_WIDTH, GRIDND_MIN_RANK
 from townlet.environment.action_labels import PRESET_LABELS, ActionLabels, CanonicalAction
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.continuous import Continuous1DSubstrate, Continuous2DSubstrate, Continuous3DSubstrate
@@ -155,7 +155,7 @@ def test_compiler_projects_controls_in_substrate_order(preset, xy, z):
         assert metadata.label_description == PRESET_LABELS[preset].description
 
 
-@pytest.mark.parametrize("rank", range(GRIDND_MIN_RANK, MAX_POSITION_RANK + 1))
+@pytest.mark.parametrize("rank", range(GRIDND_MIN_RANK, BASE_POSITION_WIDTH + 1))
 @pytest.mark.parametrize("preset", ["gaming", "cardinal", "6dof", "math"])
 def test_nd_labels_follow_each_negative_positive_pair_before_interact(rank, preset):
     names = [f"DIM{axis}_{sign}" for axis in range(rank) for sign in ("NEG", "POS")] + ["INTERACT"]

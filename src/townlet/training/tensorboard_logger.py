@@ -11,7 +11,6 @@ Integration:
 
 import json
 import math
-import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -24,10 +23,9 @@ from tensorboard.plugins.scalar.metadata import create_summary_metadata  # type:
 from torch.utils.tensorboard import SummaryWriter
 from torch.utils.tensorboard.summary import hparams as hparams_summaries
 
-from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
-from townlet.training.episode import CompletionReason, completion_success
+from townlet.training.episode import CompletionReason
 from townlet.training.telemetry import EpisodeScalars
 from townlet.training.tensorboard_segments import event_segment_suffix
 
@@ -194,11 +192,12 @@ class TensorBoardLogger:
     def log_episode(
         self,
         episode: int,
-        survival_time: int,
+        live_transitions: int,
         total_reward: float,
         extrinsic_reward: float,
         intrinsic_reward: float,
         shaping_reward: float,
+        adjustment_reward: float,
         composition_reward: float,
         curriculum_stage: int,
         epsilon: float,
@@ -209,12 +208,13 @@ class TensorBoardLogger:
 
         Args:
             episode: Episode number (x-axis)
-            survival_time: Steps survived
+            live_transitions: Live transitions
             total_reward: Combined reward
             extrinsic_reward: Environment reward (DAC extrinsic component)
             intrinsic_reward: RND novelty reward (DAC intrinsic component)
             shaping_reward: Behavioral incentive reward (DAC shaping component)
-            composition_reward: What normalize and clip changed (total minus the other components)
+            adjustment_reward: Delivery adjustment
+            composition_reward: Floating rounding
             curriculum_stage: Curriculum stage the episode was played at
             epsilon: Exploration rate
             intrinsic_weight: Intrinsic motivation weight
@@ -223,11 +223,12 @@ class TensorBoardLogger:
         prefix = _agent_prefix(agent_id)
 
         scalars: dict[str, int | float] = {
-            "Episode/Survival_Time": _episode_count(survival_time, "survival_time", 0),
+            "Episode/Live_Transitions": _episode_count(live_transitions, "live_transitions", 0),
             "Episode/Total_Reward": _finite_episode_metric(total_reward, "total_reward"),
             "Episode/Extrinsic_Reward": _finite_episode_metric(extrinsic_reward, "extrinsic_reward"),
             "Episode/Intrinsic_Reward": _finite_episode_metric(intrinsic_reward, "intrinsic_reward"),
             "Episode/Shaping_Reward": _finite_episode_metric(shaping_reward, "shaping_reward"),
+            "Episode/Adjustment_Reward": _finite_episode_metric(adjustment_reward, "adjustment_reward"),
             "Episode/Composition_Reward": _finite_episode_metric(composition_reward, "composition_reward"),
             "Curriculum/Stage": _episode_count(curriculum_stage, "curriculum_stage", 0),
             "Exploration/Epsilon": _finite_episode_metric(epsilon, "epsilon"),
@@ -238,6 +239,7 @@ class TensorBoardLogger:
             scalars["Episode/Extrinsic_Reward"],
             scalars["Episode/Intrinsic_Reward"],
             scalars["Episode/Shaping_Reward"],
+            scalars["Episode/Adjustment_Reward"],
             scalars["Episode/Composition_Reward"],
         )
         if total_reward != 0:
@@ -262,11 +264,12 @@ class TensorBoardLogger:
         prepared: list[tuple[dict[str, Any], str]] = []
         required_fields = (
             "agent_id",
-            "survival_time",
+            "live_transitions",
             "total_reward",
             "extrinsic_reward",
             "intrinsic_reward",
             "shaping_reward",
+            "adjustment_reward",
             "composition_reward",
             "completion_reason",
             "curriculum_stage",
@@ -287,11 +290,12 @@ class TensorBoardLogger:
                 raise ValueError("Episode completion_reason is outside the shared vocabulary")
             metrics: dict[str, Any] = {
                 "agent_id": agent_identifier,
-                "survival_time": _episode_count(data["survival_time"], "survival_time", 1),
+                "live_transitions": _episode_count(data["live_transitions"], "live_transitions", 1),
                 "total_reward": _finite_episode_metric(data["total_reward"], "total_reward"),
                 "extrinsic_reward": _finite_episode_metric(data["extrinsic_reward"], "extrinsic_reward"),
                 "intrinsic_reward": _finite_episode_metric(data["intrinsic_reward"], "intrinsic_reward"),
                 "shaping_reward": _finite_episode_metric(data["shaping_reward"], "shaping_reward"),
+                "adjustment_reward": _finite_episode_metric(data["adjustment_reward"], "adjustment_reward"),
                 "composition_reward": _finite_episode_metric(data["composition_reward"], "composition_reward"),
                 "curriculum_stage": _episode_count(data["curriculum_stage"], "curriculum_stage", 0),
                 "epsilon": _finite_episode_metric(data["epsilon"], "epsilon"),
@@ -302,6 +306,7 @@ class TensorBoardLogger:
                 metrics["extrinsic_reward"],
                 metrics["intrinsic_reward"],
                 metrics["shaping_reward"],
+                metrics["adjustment_reward"],
                 metrics["composition_reward"],
             )
             if metrics["total_reward"] != 0 and not math.isfinite(metrics["intrinsic_reward"] / metrics["total_reward"]):
@@ -325,12 +330,7 @@ class TensorBoardLogger:
             self.log_multi_agent_episode(batch.batch_episode, display_rows)
             for lane in batch.lanes:
                 if lane.terminal_id is not None:
-                    self.writer.add_text(
-                        f"{lane.agent_id}/Episode/Terminal", f"{lane.terminal_id} ({lane.terminal_outcome})", batch.batch_episode
-                    )
-                score = completion_success(lane.completion_reason, lane.terminal_id, lane.terminal_outcome)
-                if score is not None:
-                    self.writer.add_scalar(f"{lane.agent_id}/Episode/Success", score, batch.batch_episode)
+                    self.writer.add_text(f"{lane.agent_id}/Episode/Terminal", lane.terminal_id, batch.batch_episode)
             self._write_exact_scalars(
                 batch.batch_episode,
                 {"Batch/Vector_Ticks": batch.clocks.vector_ticks, "Batch/Live_Agent_Transitions": batch.clocks.eligible_transitions},
@@ -357,48 +357,6 @@ class TensorBoardLogger:
         if type(status) is not str or status not in get_args(TrainingStatus):
             raise ValueError("Unknown terminal training status")
         self.writer.add_text("Owned/Terminal_Status", status, batch_episode)
-
-    def log_curriculum_transitions(self, episode: int, events: list[dict[str, Any]]) -> None:
-        """Publish each completed world's transition at its actual batch episode."""
-        _owned_event_step(episode)
-        rows: list[tuple[str, dict[str, int | float], str]] = []
-        for event in events:
-            world = event["world_id"]
-            if not isinstance(world, str) or not world.strip():
-                raise ValueError("Curriculum transition requires a world_id")
-            try:
-                world.encode("utf-8")
-            except UnicodeEncodeError as exc:
-                raise ValueError("Curriculum transition world_id must encode as UTF-8") from exc
-            if _episode_count(event["batch_episode"], "batch_episode", 0) != episode:
-                raise ValueError("Curriculum transition batch_episode disagrees with the completed batch")
-            lane = _episode_count(event["agent_idx"], "agent_idx", 0)
-            sequence = _episode_count(event["world_episode_seq"], "world_episode_seq", 0)
-            previous = _episode_count(event["from_stage"], "from_stage", 1)
-            stage = _episode_count(event["to_stage"], "to_stage", 1)
-            dwell = _episode_count(event["steps_at_stage"], "steps_at_stage", 0)
-            name, better = event["measure_name"], event["measure_better"]
-            if not isinstance(name, str) or re.fullmatch(TERMINAL_ID_PATTERN, name) is None:
-                raise ValueError("Curriculum transition requires a valid measure_name")
-            if better not in ("higher", "lower"):
-                raise ValueError("Curriculum transition measure_better must be higher or lower")
-            score = _finite_episode_metric(event["measure_value"], "measure_value")
-            progress = _finite_episode_metric(event["learning_progress"], "learning_progress")
-            entropy = _finite_episode_metric(event["entropy"], "entropy")
-            reason = event["reason"]
-            if reason not in ("advance", "retreat"):
-                raise ValueError("Unknown curriculum transition reason")
-            metrics: dict[str, int | float] = {"Stage": stage, f"Measures/{name}": score, "Learning_Progress": progress, "Entropy": entropy}
-            summary = (
-                f"{reason.upper()} {previous}→{stage} | {name}={score:.6g} ({better} is better), learning={progress:.3f}, "
-                f"entropy={entropy:.3f}, steps_at_stage={dwell}, lane={lane}, world_episode_seq={sequence}"
-            )
-            rows.append((f"{world}/Curriculum/", metrics, summary))
-
-        for prefix, metrics, summary in rows:
-            self._write_exact_scalars(episode, {prefix + label: value for label, value in metrics.items()})
-            if hasattr(self.writer, "add_text"):
-                self.writer.add_text(prefix + "Transition", summary, episode)
 
     def log_episode_telemetry(self, *, scalars: EpisodeScalars, episode: int, optimizer_updates: int, predictor_minibatches: int) -> None:
         """Publish one batch episode's BAC telemetry, each family on its own step axis.
@@ -457,11 +415,13 @@ class TensorBoardLogger:
         affordance_counts: dict[str, int],
         agent_id: str,
     ):
-        """Log affordance usage statistics.
+        """Log effort: the successful interaction ticks at each affordance.
+
+        Completions and interruptions are separate facts, published with the episode telemetry.
 
         Args:
             episode: Current episode
-            affordance_counts: Dict of affordance_name -> visit_count
+            affordance_counts: Dict of affordance_name -> successful ticks
             agent_id: Agent identifier
         """
         prefix = _agent_prefix(agent_id)

@@ -38,6 +38,7 @@ _DUELING = {
     "layer_norm": False,
 }
 _TOKEN = {
+    "reward": "reward",
     "encoder": {
         "type": "token_set",
         "row_encoder": {"mode": "interaction_mlp", "hidden_width": 8},
@@ -342,9 +343,9 @@ def test_per_replay_readings_follow_the_sampled_batches(tmp_path, monkeypatch):
     betas = []
     original = VectorizedPopulation._record_replay
 
-    def record_observed(self, ready, signature, batch):
+    def record_observed(self, readiness, batch):
         betas.append(self.replay_buffer.stats()["beta"])
-        return original(self, ready, signature, batch)
+        return original(self, readiness, batch)
 
     monkeypatch.setattr(VectorizedPopulation, "_record_replay", record_observed)
     scalars = _scalars(_episode(parent, 1)).by_episode

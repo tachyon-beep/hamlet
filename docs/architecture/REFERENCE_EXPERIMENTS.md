@@ -1,36 +1,42 @@
 # Reference experiments
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
+## What can I run?
 
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
-notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current.
+**21 December 2026 · source at `2ce7dbc0e27`.** q22 uses small experiments
+to ask whether authors can build, run and compare worlds without code.
+Start from the [reference packs](../../configs/reference/README.md) or
+the drafts linked here. The [original audit](#original-audit) below
+preserves the demands that motivated these examples.
 
-> **Decided (q22, 12 Dec 2026):** three small reference experiments are the yardstick for
-> auditing Hamlet against its strategic intent: "give game designers and high school students
-> a way to play around with DRL without having to learn Python". They become **packs compiled in
-> CI**, and the yardstick gains an A-against-B pair (the same world with two reward designs,
-> compared on one declared measure). *Not built yet: at 00f971ec the only reference pack is
-> `configs/reference/model_pack`; CI already validates every pack under `configs/`
-> (`scripts/validate_compiler_cli.py:12`, run by `.github/workflows/tests.yml:30-33`), so the new
-> packs get CI once they exist.* The sketches below are **not yet compiled packs**: they are an
-> audit of the code at 07b865072, written in its grammar. The pack contents themselves, and the
-> verdicts, are the audit, not ruled design.
+| Experiment | Available now | What it establishes and what remains |
+| --- | --- | --- |
+| [Zyjkl](../../configs/reference/zyjkl/) | One meter and one legal action in a mapless world | Exercises reaching and measuring a target. With no alternative action, there is no evidence of learning a preference. |
+| [Dispatch A and B](../config-schemas/comparison.md#try-the-dispatch-experiment) | Same world and measure, two reward designs | Supplies the paired experiment required by q22. Keep the declared measure fixed even if the learner’s return changes. |
+| [Schoolyard](../../openspec/recovery/examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) adds a second worker in that same world by changing the active count. The shipped reference is still due. |
+| [Orbital Foundry](../../configs/reference/orbital_foundry/) | Solitaire economy | Running independent galaxies demonstrates isolation. The competing-empires reference needs rivals in the same world. |
+| [Lunchbox](../../configs/reference/lunchbox/) and [Workshop](../../configs/reference/workshop/) | Collections, effects and other mechanics | Use these to examine both the desired behaviour and the conditions that block it. |
+| [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
 
-**0.2.1 implementation.** The [runnable examples](../../configs/reference/README.md)
-include Zyjkl, a [paired reward comparison](../config-schemas/comparison.md), a solitaire
-economy and eight mechanics across two packs. The sketches below preserve the original
-audit. Use the linked YAML to run them. The Schoolyard requires several agents per world
-and remains scheduled after step B.
+[CI discovery](../../scripts/validate_compiler_cli.py) starts under
+`configs/`. Drafts under `openspec/recovery/examples/` sit outside that
+discovery. **q22 is partly delivered.** The two-worker and competing
+examples remain open. The 20-minute authoring goal is a target. The
+original line counts and illustrative strategies provide no timing or
+learning evidence for the current examples.
 
-**Schema 5 update, 19 December 2026.** The runnable packs now declare one
-[agent group](../config-schemas/groups.md) with capacity 1. Agent and item
-members and the affordance roster live in `groups`. Earlier examples using
-`scope: agent`, `item_profiles` or `environment` below retain the grammar of
-the original audit. [VFS §0](VFS.md#0-what-vfs-is) gives the current spelling
-for the student's agent group.
+For [an authoring trial](HLD.md#11-three-users), record the starting
+materials and what the author can explain after the change. To assess
+behaviour, give the policy a meaningful alternative and compare against
+available constant, random and authored baselines on the same problem.
+Compiling a reference in CI establishes a narrower result.
+
+## Original audit
+
+The sketches, verdicts and relative dates from here on describe
+`07b865072` on 11 December 2026 with amendments for `00f971ec` on 13
+December. Use [current group declarations](../config-schemas/groups.md)
+for members and [the current architecture](HLD.md) for the six pillars.
+The sketches preserve earlier grammar for historical context.
 
 > **Grammar removed on 12 Dec (#121), applying to every sketch below.** The sketches were written
 > against the grammar of 07b865072 and keep it, so they no longer parse at 00f971ec. What changed:
@@ -66,7 +72,7 @@ measure of the distance to that budget; templates (`PRIMITIVES.md`) and starters
 
 ## Why three experiments
 
-The five pillars (VFS, BAC, UAC, Strata, the compiler) are meant to be a kit: "a system that
+The original review described the kit as "a system that
 lets you build any DRL experiment you can think of out of primitives and compare it against
 another one of a similar design". An abstract audit of a kit tends to grade each part on its
 own terms. A reference experiment grades the parts together, from the author's seat. Three
@@ -78,7 +84,7 @@ are chosen so that each one leans on a different promise:
 | **Zyjkl** | The engine has no built-in idea of survival: an experiment is only "what are you measuring and what are you calling done". | Expressible; survival leaks into telemetry and curiosity. |
 | **Stellaris-like** | Several agents, competing brains and group-level measures, the case that motivated the kit. | Blocked. |
 
-Each section gives the goal in one sentence, a pack sketch in today's syntax, what is
+Each section gives the goal in one sentence, a pack sketch in the original syntax, what is
 measured, what counts as done, and a verdict table.
 
 ### How to read the verdicts
@@ -95,7 +101,7 @@ Nothing here was run. The compiler and test suite were not executed for this pas
 `src/townlet/` unless they start with `configs/`, `docs/` or a dot. README is the status authority
 for what ships.
 
-### Status at a glance
+### Status at a glance (original audit)
 
 | Capability the three need | Status | Evidence |
 | --- | --- | --- |
@@ -425,7 +431,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 
 | Variation | Verdict | Evidence |
 | --- | --- | --- |
-| "The Job is only open 9 to 5" | Expressible on an active clock. Use `time_in_window(tick, 9, 17)` as an `available_when` conjunct. | [STRATA §9](STRATA.md) describes how the period follows the level's `day_length` (q32). |
+| "The Job is only open 9 to 5" | For one turn per hour starting at midnight, derive the hour from `tick % 24` and require `hour >= 9 and hour < 17`. | The [current helper](STRATA.md#9-time) uses the level period (q32). The [VFS schedule](VFS.md#one-clock-and-two-workers) also works without that switch. |
 | "The Bed costs 5 money a night" (`costs: {money: 5.0}`) | Expressible, because `money` is a meter. If the student had declared money as a plain variable, refused. | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* `costs` is deleted; the price is `requires: "money >= 5.0"` plus a leading `modify: money, value: money - 5.0`, on any bounded variable (q26; `configs/default_curriculum/affordances.yaml:8-16`) |
 | "Being very tired hurts health" written as a cascade | Blocked as meant. A cascade fires only while its source is *below* the threshold, so a "high is bad" meter like tiredness cannot drive one. Use a rule, as the sketch does. | `vfs/vtc.py:2908` (`condition = f"{source} < {threshold}"`). *Landed since (#121, 00f971ec):* cascades are authored rules with any comparison |
 | A cascade or modulation from money, threshold 20 | Blocked: thresholds are capped at 1.0 though compared with the raw value. | `config/bars_v2_config.py:131`; `config/affordances_v2_config.py:216`; `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* both are gone; a rule condition or a `let` factor reads the raw value (q26) |
@@ -552,6 +558,8 @@ drive:
 measures:
   reached:
     source: {terminal: reached_ten, stat: rate}
+    select: "true"
+    perspective: actor
     aggregate: {over: worlds, by: mean}
     better: higher
     empty: null
@@ -655,6 +663,11 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > multiple empires per world and aggregation by brain.
 > YAML comments below that cite `docs/remediation/STATUS.md` §3 name a file deleted in #125; the S1
 > rule is `CONTRIBUTING.md:120-123` at 00f971ec.
+
+**Correction to the historical MINE example.** The sketch below gives
+`minerals + 5.0` as an additive delta. Starting with 10, that adds 15
+and leaves 25. To leave 15, add the constant `5.0` or overwrite with
+`minerals + 5.0`. The original expression is preserved for context.
 
 Lines in today's spelling carry no marker if they would be accepted. Lines with no spelling today
 use an illustrative spelling and are marked `BLOCKED`. The illustrative spellings are not a
@@ -856,6 +869,9 @@ now use commands and expressions.
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q22):** The three reference experiments become packs compiled in CI, as the remediation's yardstick. The yardstick also gains an A-against-B pair (decided 12 Dec 2026).
 > *Not built yet: no reference pack exists beyond `configs/reference/model_pack` at 00f971ec.*
 
+That status is specific to the historical revision. See [current packs
+and remaining drafts](#what-can-i-run) for q22 on the recovery branch.
+
 > **Open question for John:** should the meter vocabulary stay embodied? `bars` names
 > movement and interaction rates, "recovery" and "lethal" bounds, and cascades that fire when a
 > level is low. A neutral spelling (per-tick rate, per-action rates keyed by action name, any
@@ -870,6 +886,9 @@ now use commands and expressions.
 > authored failure terminal, and its observation token is `variable_element`.
 
 ## Not verified
+
+These limits belong to the [original audit](#original-audit). In
+particular, the current Zyjkl reference above has just one legal choice.
 
 - No pack was compiled. The Schoolyard and zyjkl sketches were checked against the DTOs and
   validators named above, and their counts were taken from scratch copies with a YAML parser.

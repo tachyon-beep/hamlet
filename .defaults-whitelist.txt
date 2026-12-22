@@ -14,9 +14,11 @@ src/townlet/config/effects_config.py::CommandConfig::::else_:CALL003
 src/townlet/config/effects_config.py::CommandConfig::::delay_do:CALL003
 
 # Descriptions are display text. Every nonempty catalog requires an explicit
-# budget for every scope. Empty catalogs have no capacity to configure.
+# budget for every scope. Empty catalogs have no capacity to configure. The
+# compiler requires execution limits from every pack with a command program.
 src/townlet/config/effects_config.py::EffectDefinitionConfig::::description:CALL003
 src/townlet/config/effects_config.py::EffectsConfig::::max_active_effects:CALL003
+src/townlet/config/effects_config.py::EffectsConfig::::execution_limits:CALL003
 
 # Descriptions are metadata. The compiler builds when_ast from the required
 # when field and replaces the internal slot before running a spawn.
@@ -31,9 +33,7 @@ src/townlet/effects/collections.py::::resolve_collection:DEF001
 # Convert literals and tensor rows, choose live worlds, apply write masks,
 # shape a sample and route delayed work by scope. An isolated expression
 # context without a registry uses the CPU.
-src/townlet/effects/compiler.py::CommandCompiler::_compile_command::expr:ASG002
 src/townlet/effects/context.py::ExecutionContext::set_path::write_value:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_execute_spawn_effect::worlds:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
@@ -52,6 +52,14 @@ src/townlet/effects/manager.py::EffectManager::_lifecycle_context:DEF001
 src/townlet/effects/manager.py::EffectManager::tick:DEF001
 src/townlet/effects/manager.py::EffectManager::tick::item_manager:ASG001
 src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
+
+# Lowering fills addresses for stochastic operands. Each unsampled command
+# starts with its own empty table, rebuilt on load from the checked program.
+# Only a delay has an authored site to report, rebuilt the same way.
+src/townlet/effects/schema.py::CommandNode::::draw_sites:CALL003
+src/townlet/effects/schema.py::CommandNode::::delay_site:CALL003
+# Derived sibling snapshot paths use no storage on commands outside a parallel group.
+src/townlet/effects/schema.py::CommandNode::::parallel_reads:CALL003
 
 # Empty scheduler queues and context, optional owner and effect identifiers,
 # and the current tick for relative scheduling. Delay itself is required.
@@ -94,7 +102,9 @@ src/townlet/universe/dto/action_metadata.py::RuntimeAction::::writes:CALL003
 # Optional source context, diagnostic codes and locations, absent item
 # catalogs and conditional reward gates folded at compile time.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_catalog::suffix:ASG002
-src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions::item_catalog:ASG002
+# Standalone interaction compilation has no effect catalog. A parallel
+# reference to a missing hook is an error, never an assumed empty hook.
+src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::refuse:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::term::gate:ASG002
 
@@ -145,7 +155,6 @@ src/townlet/exploration/rnd.py::RNDExploration::compute_intrinsic_rewards:DEF001
 # Engine action metadata, grouping by affordance and display labels.
 # Custom actions must declare their own writes.
 src/townlet/environment/action_config.py::ActionConfig::::writes:CALL003
-src/townlet/environment/action_executor.py::ActionExecutor::_resolve_interactions:CALL001
 
 # Optional subsystem handles, device conversion, grouping and lookup of
 # active publishers, level resources, scheduled work and observation slots.
@@ -159,8 +168,6 @@ src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::compil
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::effect_manager:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::slot_refs:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_initialize_item_subsystem::token_capacity:ASG002
-src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch:CALL001
-src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch::scope:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_advance_physics::delayed_ran:ASG001
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_profiles::marks:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_profiles:CALL001
@@ -185,7 +192,6 @@ src/townlet/items/manager.py::ItemManager::_index_position:CALL001
 src/townlet/items/manager.py::ItemManager::find_spawn_location:DEF001
 src/townlet/items/manager.py::ItemManager::spawn_item:DEF001
 src/townlet/items/manager.py::ItemManager::_fire_script::cursor:CALL001
-src/townlet/items/manager.py::ItemManager::_process_world_respawns::current_total:CALL001
 
 # Accumulate history and dependency lists, choose the checked scope and
 # shape, and retain the expression text as compiled metadata.
@@ -245,6 +251,15 @@ src/townlet/vfs/vtc.py::::lower_vtc_transition_rules::label:ASG002
 # Source locations and conversion of scalar or tensor noise arguments.
 src/townlet/world/expression/ast_nodes.py::ASTNode::::line:CALL003
 src/townlet/world/expression/ast_nodes.py::ASTNode::::column:CALL003
+# Synthetic nodes have no file or authored spelling. Checking binds both
+# diagnostic fields to real expressions, including substituted arithmetic.
+src/townlet/world/expression/ast_nodes.py::ASTNode::::origin:CALL003
+src/townlet/world/expression/ast_nodes.py::ASTNode::::source_text:CALL003
+# Type checking derives the receiving width only for indexed functions.
+src/townlet/world/expression/ast_nodes.py::FunctionCall::::index_width:CALL003
+# A parsed expression starts unshared. Lowering derives extra incoming
+# edges within this consumer and rebuilds that count on artifact load.
+src/townlet/world/expression/ast_nodes.py::ASTNode::::reuse_count:CALL003
 src/townlet/world/expression/functions.py::::_eval_perlin_noise::y:ASG002
 src/townlet/world/expression/functions.py::::_eval_perlin_noise::seed:ASG002
 
@@ -259,6 +274,21 @@ src/townlet/population/vectorized.py::VectorizedPopulation::_validate_optimizer_
 src/townlet/training/checkpoint_utils.py::::_require_family_matches::description:ASG002
 src/townlet/training/checkpoint_utils.py::::verify_checkpoint_digest:DEF001
 src/townlet/training/checkpoint_utils.py::::safe_torch_load:DEF001
+# Standalone tensor buffers have no compiled reward program. A population
+# always binds one and refuses a missing layout or evidence on push/load.
+src/townlet/training/replay_buffer.py::ReplayBuffer::__init__:DEF001
+src/townlet/training/replay_buffer.py::ReplayBuffer::push_recorded:DEF001
+src/townlet/training/prioritized_replay_buffer.py::PrioritizedReplayBuffer::__init__:DEF001
+src/townlet/training/prioritized_replay_buffer.py::PrioritizedReplayBuffer::push_recorded:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::__init__:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::for_replay:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::for_prioritized_replay:DEF001
+# Direct checkpoint consumers need materialised tensors. Only the runner
+# defers assembling the same physical ring until a save is published.
+src/townlet/population/vectorized.py::VectorizedPopulation::capture_native_checkpoint_data:DEF001
+# A standalone token schema uses the base spatial width. Compilation passes
+# the actual level rank, checked again against every persisted spatial row.
+src/townlet/universe/dto/token_spec.py::::build_token_type:DEF001
 src/townlet/training/replay_buffer.py::ReplayBuffer::stats::occupancy_ratio:ASG002
 src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::stats::occupancy_ratio:ASG002
 src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::sample_sequences::max_length:ASG002
@@ -273,14 +303,6 @@ src/townlet/demo/live_inference.py::::_recording_filters::filters:CALL001
 src/townlet/demo/live_inference.py::::_recording_filters::limit:CALL001
 src/townlet/demo/live_inference.py::::build_agent_telemetry_payload:DEF001
 src/townlet/demo/live_inference.py::LiveInferenceServer::__init__:DEF001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_handle_command::status:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_begin_served_episode::agent_snapshot:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::successful_interactions:CALL001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::score:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::metric_total:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::final_agent_snapshot:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_frame_state::axes:CALL001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_frame_state::agent_color:ASG002
 src/townlet/demo/live_inference.py::::run_server:DEF001
 src/townlet/demo/live_inference.py::::main:CALL003
 src/townlet/demo/live_inference.py::::main:ARGP001
@@ -304,4 +326,3 @@ src/townlet/recording/video_export.py::::export_episode_video:DEF001
 src/townlet/recording/video_export.py::::_encode_video_ffmpeg::effective_fps:ASG002
 src/townlet/recording/video_export.py::::batch_export_videos:DEF001
 src/townlet/recording/video_renderer.py::EpisodeVideoRenderer::__init__:DEF001
-src/townlet/recording/video_renderer.py::EpisodeVideoRenderer::_render_grid::color:CALL001

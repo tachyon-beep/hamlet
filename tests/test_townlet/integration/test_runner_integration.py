@@ -8,6 +8,7 @@ This module tests the runner's integration with core components:
 """
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -182,7 +183,7 @@ class TestRunnerOrchestration:
         """Verify runner logs episode metrics to database after each episode.
 
         Critical integration test: After each episode, runner should write
-        episode record to database with survival_time, rewards, stage, epsilon.
+        episode record to database with live_transitions, rewards, stage, epsilon.
         """
         from townlet.demo.runner import DemoRunner
 
@@ -216,15 +217,15 @@ class TestRunnerOrchestration:
         episode_count = cursor.fetchone()[0]
         assert episode_count == 5, f"Should have 5 episode records, got {episode_count}"
 
-        # Check required fields exist (database schema uses survival_time not survival_steps)
-        cursor.execute("SELECT survival_time, total_reward, curriculum_stage, epsilon, observation_schema_hash FROM episodes LIMIT 1")
+        # Check required fields exist (database schema uses live_transitions not survival_steps)
+        cursor.execute("SELECT live_transitions, total_reward, curriculum_stage, epsilon, observation_schema_hash FROM episodes LIMIT 1")
         record = cursor.fetchone()
         assert record is not None, "Episode record should exist"
 
-        survival_time, total_reward, curriculum_stage, epsilon, observation_schema_hash = record
+        live_transitions, total_reward, curriculum_stage, epsilon, observation_schema_hash = record
 
         # Verify all fields are populated (not NULL)
-        assert survival_time is not None, "survival_time should be populated"
+        assert live_transitions is not None, "live_transitions should be populated"
         assert total_reward is not None, "total_reward should be populated"
         assert curriculum_stage is not None, "curriculum_stage should be populated"
         assert epsilon is not None, "epsilon should be populated"
@@ -232,7 +233,7 @@ class TestRunnerOrchestration:
         assert observation_schema_hash == level.observation_schema_hash
 
         # Verify types are reasonable
-        assert isinstance(survival_time, int), "survival_time should be integer"
+        assert isinstance(live_transitions, int), "live_transitions should be integer"
         assert isinstance(total_reward, float) or isinstance(total_reward, int), "total_reward should be numeric"
         assert isinstance(curriculum_stage, int), "curriculum_stage should be integer"
         assert isinstance(epsilon, float) or isinstance(epsilon, int), "epsilon should be numeric"
@@ -291,7 +292,7 @@ class TestRunnerAffordanceTransitions:
             assert len(selected) == horizon
             interactions = selected.count(runner.env.action_ids["INTERACT"])
             assert interactions >= 2
-            with sqlite3.connect(runner.db_path) as db:
+            with closing(sqlite3.connect(runner.db_path)) as db:
                 rows = db.execute(
                     "SELECT episode_id, from_affordance, to_affordance, visit_count "
                     "FROM affordance_visits JOIN episodes USING (episode_id)"
@@ -462,7 +463,7 @@ class TestDatabaseDefensiveChecks:
             db.insert_episode(
                 episode_id=1,
                 timestamp=1234567890.0,
-                survival_time=100,
+                live_transitions=100,
                 total_reward=50.0,
                 extrinsic_reward=45.0,
                 intrinsic_reward=5.0,
@@ -473,9 +474,9 @@ class TestDatabaseDefensiveChecks:
                 batch_episode_steps=100,
                 live_agent_transitions=100,
                 terminal_id=None,
-                terminal_outcome=None,
                 completion_reason="cap",
                 shaping_reward=0.0,
+                adjustment_reward=0.0,
                 composition_reward=0.0,
             )
 

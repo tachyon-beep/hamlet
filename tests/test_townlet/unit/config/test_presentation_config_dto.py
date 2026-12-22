@@ -28,7 +28,7 @@ def _minimal(**overrides):
                 "critical_above": None,
             }
         },
-        "affordances": {"EAT": {"label": "Eat", "icon": "\U0001f37d️"}},
+        "affordances": {"EAT": {"label": "Eat", "icon": "\U0001f37d️", "color": None}},
     }
     data.update(overrides)
     return data
@@ -120,9 +120,9 @@ def test_a_declared_meter_entry_declares_every_field(missing: str) -> None:
         PresentationConfig.model_validate(_minimal(meters={"m": entry}))
 
 
-@pytest.mark.parametrize("missing", ["label", "icon"])
+@pytest.mark.parametrize("missing", ["label", "icon", "color"])
 def test_a_declared_affordance_entry_declares_every_field(missing: str) -> None:
-    entry = {"label": "Eat", "icon": "x"}
+    entry = {"label": "Eat", "icon": "x", "color": None}
     del entry[missing]
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(_minimal(affordances={"EAT": entry}))
@@ -204,3 +204,10 @@ def test_critical_thresholds_are_finite_numbers_or_null() -> None:
         for bad in (float("nan"), float("inf"), "low"):
             with pytest.raises(ValidationError):
                 _meter(**{field: bad})
+
+
+def test_an_affordance_colour_follows_the_same_css_rule_as_a_meter_colour() -> None:
+    entry = {"label": "Eat", "icon": "x", "color": "#336699"}
+    assert PresentationConfig.model_validate(_minimal(affordances={"EAT": entry})).affordances["EAT"].color == "#336699"
+    with pytest.raises(ValidationError, match="is not a CSS colour"):
+        PresentationConfig.model_validate(_minimal(affordances={"EAT": entry | {"color": "bed-purple"}}))

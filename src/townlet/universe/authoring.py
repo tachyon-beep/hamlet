@@ -24,11 +24,17 @@ from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
+    CANDIDATE_RULE,
     EFFECT_DURATION,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
     INTERACTION_PIPELINE,
+    PRACTICE_TRANSITION,
+    RECORD_CONTEXTS,
+    REPLAY_ELIGIBILITY,
+    REPLAY_PRIORITY,
     REWARD_POTENTIAL,
+    REWARD_SCALE_RULE,
     REWARD_TERM,
     SPAWN_PREDICATE,
     TERMINAL_PREDICATE,
@@ -67,11 +73,24 @@ def family_schema(family: str) -> dict[str, Any]:
     merge = selected.merge
     catalog = None
     if merge is not None:
+        ordered = sorted(selected.ordered_lists)
         catalog = {
             "headers": sorted(merge.headers),
             "lists": sorted(merge.identity),
             "mappings": sorted(merge.keyed),
+            "ordered": ordered,
         }
+        if ordered:
+            payload["properties"]["fragment_order"] = {
+                "type": "object",
+                "properties": {field: {"type": "integer"} for field in ordered},
+                "additionalProperties": False,
+                "minProperties": 1,
+                "description": (
+                    "For each nonempty list split across fragments in this scope, supply a distinct integer per contributor. "
+                    "Lower positions come first. Omit entries for lists with a single contributor."
+                ),
+            }
     return {
         "wrapper": selected.key,
         "scope": selected.scope.name.lower(),
@@ -94,6 +113,11 @@ _CONTEXTS = {
     "terminal": TERMINAL_PREDICATE,
     "reward_term": REWARD_TERM,
     "reward_potential": REWARD_POTENTIAL,
+    "practice_transition": PRACTICE_TRANSITION,
+    "replay_eligible": REPLAY_ELIGIBILITY,
+    "replay_priority": REPLAY_PRIORITY,
+    "replay_keep_reward_scale": REWARD_SCALE_RULE,
+    "candidate_replace": CANDIDATE_RULE,
 }
 EXPRESSION_CONTEXTS = (*_CONTEXTS, "item_hook", "effect_hook", "effect_duration")
 
@@ -182,6 +206,8 @@ def expression_symbols(experiment_dir: Path, *, level: str, context: str, owner:
     if level not in raw.levels:
         raise ValueError(f"Unknown level {level!r} in {directory}")
     reads = _read_context(raw, context, owner)
+    if reads in RECORD_CONTEXTS:
+        return dict(reads.locals)  # A training record has no clock and no variables.
     namespace = level_namespace(raw, level)
     symbols = namespace.schema(reads)
     if context in _INLINE_CONTEXTS:
@@ -219,7 +245,13 @@ def compile_result(experiment_dir: Path, *, cache: Literal["off", "read", "read_
         compiled = universe
     diagnostics = tuple(
         Diagnostic(
-            stage=stage, code=message.code, message=message.message, location=message.location, suggested_edit=message.suggested_edit
+            stage=stage,
+            code=message.code,
+            message=message.message,
+            location=message.location,
+            suggested_edit=message.suggested_edit,
+            field_path=message.field_path,
+            column=message.column,
         )
         for message in messages
     )

@@ -26,7 +26,6 @@ def outcome(*, lane=0, batch=1, steps=10, horizon=10, entropy=0.1, reason="cap",
         outcome=EpisodeCompletion(
             agent_idx=lane,
             terminal="test_terminal" if reason == "authored_terminal" else None,
-            terminal_outcome="failure" if reason == "authored_terminal" else None,
             reason=reason,
             survival_time=steps,
             final_observation=torch.tensor([0.25, 0.75]),
@@ -41,6 +40,7 @@ def outcome(*, lane=0, batch=1, steps=10, horizon=10, entropy=0.1, reason="cap",
         reward_extrinsic=extrinsic,
         reward_intrinsic=intrinsic,
         reward_shaping=shaping,
+        reward_adjustment=0.0,
         reward_composition=0.0,
         policy_entropy=entropy,
         world_id=f"town-world-{lane}",
@@ -90,7 +90,7 @@ def test_unselected_measure_records_terminal_without_clock_progress():
     event = replace(outcome(reason="authored_terminal"), progress_measure=None, progress_better=None, progress_value=None)
     commit(manager, event)
     info = manager.get_stage_info(0)
-    assert info["terminal_outcome"] == "failure" and info["success"] == 0.0
+    assert info["terminal_id"] == "test_terminal" and "success" not in info
     assert info["measure_value"] is None and info["measure_name"] is None
     assert info["measure_total"] == 0.0 and info["episodes_at_stage"] == 0
     manager.validate_checkpoint_state(manager.checkpoint_state())
@@ -112,36 +112,35 @@ def test_clock_refuses_mixed_measure_histories_in_preflight(change):
     assert_same(snapshot(manager, 2), before)
 
 
-def test_success_score_distinguishes_equal_durations_and_survives_restore():
+def test_declared_win_score_distinguishes_equal_durations_and_survives_restore():
     manager = curriculum(lanes=2)
     lost = outcome(lane=1, steps=4, reason="authored_terminal")
     won = outcome(lane=0, steps=4, reason="authored_terminal")
-    won = replace(won, outcome=replace(won.outcome, terminal="goal", terminal_outcome="success"))
+    won = replace(won, outcome=replace(won.outcome, terminal="goal"))
     won = replace(won, progress_measure="wins", progress_value=1.0)
     lost = replace(lost, progress_measure="wins", progress_value=0.0)
     commit(manager, won, lost)
-    assert lane_values(manager, "survival_time") == [4, 4]
+    assert lane_values(manager, "live_transitions") == [4, 4]
     assert lane_values(manager, "measure_value") == [1.0, 0.0]
     assert lane_values(manager, "measure_total") == [1.0, 0.0]
     assert lane_values(manager, "terminal_id") == ["goal", "test_terminal"]
-    assert lane_values(manager, "terminal_outcome") == ["success", "failure"]
-    assert lane_values(manager, "success") == [1.0, 0.0]
+    assert all("success" not in manager.get_stage_info(i) for i in range(2))
     restored = curriculum(lanes=2)
     restored.load_state(manager.checkpoint_state())
     assert [restored.get_stage_info(i) for i in range(2)] == [manager.get_stage_info(i) for i in range(2)]
 
 
 @pytest.mark.parametrize("cut", ["budget", "shutdown"])
-def test_success_includes_caps_and_excludes_external_cuts(cut):
+def test_directed_measure_includes_caps_and_excludes_external_cuts(cut):
     manager = curriculum()
-    assert manager.get_stage_info(0)["success"] is None
+    assert manager.get_stage_info(0)["measure_value"] is None
     commit(manager, replace(outcome(), progress_measure="wins", progress_value=0.0))
     capped = manager.get_stage_info(0)
-    assert capped["success"] == 0.0 and capped["terminal_id"] is capped["terminal_outcome"] is None
+    assert capped["measure_value"] == 0.0 and capped["terminal_id"] is None
     commit(manager, replace(outcome(batch=2, steps=3, reason=cut), progress_measure="wins"))
     info = manager.get_stage_info(0)
-    assert info["completion_reason"] == cut and info["survival_time"] == 3
-    assert info["terminal_id"] is info["terminal_outcome"] is info["success"] is None
+    assert info["completion_reason"] == cut and info["live_transitions"] == 3
+    assert info["terminal_id"] is None and "success" not in info
     assert info["measure_value"] == capped["measure_value"] == 0.0
     assert info["episodes_at_stage"] == capped["episodes_at_stage"] == 1
     assert info["measure_total"] == capped["measure_total"]
@@ -169,11 +168,9 @@ def test_duplicate_completion_does_not_mutate_metrics_total_or_stage():
     event = outcome()
     commit(manager, event)
     before = deepcopy(manager.get_stage_info(0))
-    transitions = deepcopy(manager.transition_events)
     dwell = lane_values(manager, "measure_total")
     commit(manager, event, event)
     assert manager.get_stage_info(0) == before
-    assert manager.transition_events == transitions
     assert lane_values(manager, "measure_total") == dwell
     assert lane_values(manager, "current_stage") == [0]
 
@@ -239,7 +236,6 @@ def test_telemetry_reads_do_not_commit_clocks():
         manager.get_stage_info(0)
     assert manager.get_stage_info(0) == before
     assert lane_values(manager, "measure_total") == dwell
-    assert manager.transition_events == []
 
 
 def assert_same(actual, expected):
@@ -265,7 +261,6 @@ def snapshot(manager, lanes=1):
     return deepcopy(
         {
             "state": manager.checkpoint_state(),
-            "events": manager.transition_events,
             "info": [manager.get_stage_info(i) for i in range(lanes)],
             "rng": torch.random.get_rng_state(),
         }
@@ -297,7 +292,6 @@ def test_checkpoint_contradiction_or_impossible_progress_refuses_atomically(fiel
 def test_native_restore_preserves_equal_measure_across_horizon_change():
     manager = curriculum()
     commit(manager, outcome(steps=8))
-    manager.transition_events.clear()  # Model the boundary telemetry drain before save.
     restored = curriculum()
     restored.load_state(deepcopy(manager.checkpoint_state()))
     assert restored.get_stage_info(0)["measure_value"] == pytest.approx(8.0)
@@ -337,6 +331,7 @@ def test_malformed_later_completion_refuses_whole_batch(change):
         "reward_extrinsic",
         "reward_intrinsic",
         "reward_shaping",
+        "reward_adjustment",
         "policy_entropy",
         "progress_value",
         "world_id",
@@ -371,7 +366,7 @@ def test_changed_content_duplicate_refuses_without_any_effect(change):
         )
     elif change == "reward_total":
         changed = replace(event, reward_total=0.5, reward_composition=event.reward_composition + 0.5 - event.reward_total)
-    elif change in ("reward_extrinsic", "reward_intrinsic", "reward_shaping"):
+    elif change in ("reward_extrinsic", "reward_intrinsic", "reward_shaping", "reward_adjustment"):
         changed = replace(event, reward_composition=event.reward_composition + getattr(event, change) - 0.5, **{change: 0.5})
     else:
         value = {"world_id": "other-declared-town", "world_episode_seq": 2, "planned_horizon": 20}.get(change, 0.5)
@@ -502,7 +497,6 @@ def test_current_checkpoint_schema_refuses_obsolete_or_malformed_state(change):
 def test_resume_matches_uninterrupted_future_and_duplicate_retry():
     manager = curriculum()
     commit(manager, outcome())
-    manager.transition_events.clear()  # Compare newly emitted future telemetry only.
     restored = curriculum()
     restored.load_state(deepcopy(manager.checkpoint_state()))
     commit(restored, outcome())

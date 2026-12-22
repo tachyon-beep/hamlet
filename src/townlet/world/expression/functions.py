@@ -29,26 +29,44 @@ from __future__ import annotations
 
 import math
 import operator
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from dataclasses import fields as dataclass_fields
-from functools import reduce
+from fractions import Fraction
+from functools import lru_cache, partial, reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
-from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
-from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
+from townlet.world.expression.ast_nodes import (
+    ASTNode,
+    Constant,
+    FunctionCall,
+    OperatorType,
+    PathAccess,
+    UnaryOp,
+    Variable,
+    WindowBound,
+    walk_nodes,
+)
+from townlet.world.expression.domain import KernelResult, Typed, operand_traces, select_poison, selected_traces, union_poison
 from townlet.world.expression.references import COLLECTION_OPERANDS, REFERENCE_TYPES
-from townlet.world.expression.types import IndexRangeError, Numeric, branch_type, common_width, static_vector_width
+from townlet.world.expression.types import (
+    IndexRangeError,
+    Numeric,
+    VectorTypes,
+    branch_type,
+    common_width,
+    element_type,
+    static_vector_width,
+    vector_type,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.namespace import Symbol
     from townlet.world.expression.context import ExecutionContext, InteractionSlots
     from townlet.world.expression.history import TemporalHistory
-
-VectorTypes = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf"})
 
 FAMILY_MATH = "Math"
 FAMILY_STATISTICS = "Statistics"
@@ -164,6 +182,9 @@ class FunctionSpec:
     width_rule: WidthRule | None = None
     #: The two value operands of a conditional selection, used by reference and width proofs.
     selection: tuple[int, int] | None = None
+    #: The arguments after the first are one fixed set of integers. The evaluator receives them as a single
+    #: sorted tensor made at launch, so a call costs no work for each member.
+    fixed_set: bool = False
 
 
 def number_literal(node: ASTNode) -> int | float | None:
@@ -187,6 +208,24 @@ def _literal_int_at(index: int, label: str) -> LiteralRule:
         return []
 
     return check
+
+
+def _fixed_members(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    members = [number_literal(arg) for arg in args[1:]]
+    if any(type(member) is not int for member in members):
+        return [(None, f"Function '{name}' takes the members of its set as integer literals. Compare a value that can change with ==.")]
+    counts = Counter(cast(list[int], members))
+    return [(None, f"Function '{name}' lists {member} more than once.") for member, times in counts.items() if times > 1]
+
+
+def in_member_order(name: str, args: tuple[ASTNode, ...]) -> tuple[ASTNode, ...]:
+    """Put a fixed set's literal members in one order, so that the order they were written in means nothing."""
+    spec = FUNCTION_SPECS.get(name)
+    if spec is None or not spec.fixed_set or any(type(number_literal(arg)) is not int for arg in args[1:]):
+        return args
+    return (args[0], *sorted(args[1:], key=lambda arg: cast(int, number_literal(arg))))
 
 
 def _active_clock(
@@ -218,7 +257,7 @@ def _one_hot_classes(
     return []
 
 
-def _check_index(name: str, node: ASTNode, width: int | None) -> None:
+def check_index(name: str, node: ASTNode, width: int | None) -> None:
     index = number_literal(node)
     if width is not None and type(index) is int and not 0 <= index < width:
         raise IndexRangeError(f"Function '{name}' uses index {index} into width {width}. An index is 0 to {width - 1}.")
@@ -226,12 +265,12 @@ def _check_index(name: str, node: ASTNode, width: int | None) -> None:
 
 def _one_hot_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
     width = _class_count(args[1])
-    _check_index(name, args[0], width)
+    check_index(name, args[0], width)
     return width
 
 
 def _scatter_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
-    _check_index(name, args[1], widths[0])
+    check_index(name, args[1], widths[0])
     return widths[0]
 
 
@@ -303,7 +342,8 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
                     f"Declared affordances: {sorted(facts.affordances)}.",
                 )
             ]
-        if not measurement or len(args) == 2:
+        metric = len(args) > 1 and isinstance(args[1], Constant) and isinstance(args[1].value, str)
+        if not measurement or len(args) == (3 if metric else 2):
             return []
         remedy = "Deploy it in every level"
         if len(facts.deployed) == 1:
@@ -313,7 +353,7 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
                 f"(level.enabled_affordances), so it has no position there and the call has no value. "
-                f"{remedy} or supply a fallback as the second argument.",
+                f"{remedy} or supply a fallback as the {'third' if metric else 'second'} argument.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -325,6 +365,15 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
 _measured_affordance = _affordance_reference(positional=True, measurement=True)
 _in_range_affordance = _affordance_reference(positional=True, measurement=False)
 _interacted_affordance = _affordance_reference(positional=False, measurement=False)
+
+
+def _affordance_metric(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) > 1 and isinstance(args[1], Constant) and isinstance(args[1].value, str):
+        if args[1].value not in {"manhattan", "euclidean", "chebyshev"}:
+            return [(None, f"Function '{name}' metric must be 'manhattan', 'euclidean' or 'chebyshev'.")]
+    return []
 
 
 def _read_spelling(node: ASTNode) -> str | None:
@@ -415,15 +464,13 @@ def _history_window(label: str) -> LiteralRule:
     def check(
         name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
     ) -> list[tuple[str | None, str]]:
-        from townlet.world.expression.history import MAX_WINDOW_SIZE
-
         if len(args) >= 2:
             argument = args[1]
             if not isinstance(argument, Constant) or type(argument.value) is not int:
                 return [(None, f"Function '{name}' takes its {label} as an integer literal; got a computed value")]
             value = argument.value
-            if not 1 <= value <= MAX_WINDOW_SIZE:
-                return [(None, f"Function '{name}' {label} must be in 1..{MAX_WINDOW_SIZE}; got {value}")]
+            if value < 1:
+                return [(None, f"Function '{name}' {label} must be positive; got {value}")]
         return []
 
     return check
@@ -465,6 +512,11 @@ def _ensure_all_numeric(name: str, args: list[str]) -> None:
         raise ValueError(f"Function '{name}' requires numeric args, got {args}")
 
 
+def _ensure_number_or_vector(name: str, arg: str) -> None:
+    if arg not in Numeric and arg not in VectorTypes:
+        raise ValueError(f"Function '{name}' requires numeric args or a vector, got {arg}")
+
+
 def _ensure_all_bool(name: str, args: list[str]) -> None:
     if not all(arg == "bool" for arg in args):
         raise ValueError(f"Function '{name}' requires bool args, got {args}")
@@ -484,23 +536,27 @@ def _reject_metric(name: str, args: list[str], index: int) -> None:
 
 
 def _ensure_measurement_args(name: str, args: list[str], *, vector: bool) -> None:
-    _reject_metric(name, args, 1)
-    _ensure_arg_count(name, args, 1, 2)
+    if vector:
+        _reject_metric(name, args, 1)
+    _ensure_arg_count(name, args, 1, 2 if vector else 3)
     _ensure_string_arg(name, args[0], 1)
     if len(args) == 1:
         return
     if vector:
         if args[1] not in VectorTypes:
             raise ValueError(f"Function '{name}' fallback must be a vector of the substrate's position width, got {args[1]}")
-    elif args[1] not in Numeric:
-        raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[1]}")
+    else:
+        if len(args) == 3:
+            _ensure_string_arg(name, args[1], 2)
+        if args[-1] not in Numeric and not (len(args) == 2 and args[1] == "str"):
+            raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[-1]}")
 
 
 def _ensure_int(name: str, arg: str) -> None:
     if arg != "int":
         raise ValueError(
             f"Function '{name}' requires integer argument, got {arg}. Use a literal, argmax/argmin/count_where/nearest, "
-            "an int variable, agent_id, or an element of an int vector."
+            "an int variable, or an element of an int vector."
         )
 
 
@@ -536,15 +592,10 @@ def _ensure_element_vector_arg(name: str, arg: str, position: int) -> None:
     )
 
 
-def _element_type(vector_type: str) -> str:
-    """The element type of an element-vector type: int for the integer vectors, float otherwise."""
-    return "int" if vector_type in {"vec2i", "vec3i", "vecNi"} else "float"
-
-
 def _ensure_element_update(name: str, base: str, update: str) -> None:
     """A scatter update is one element of `base`: an int into an integer vector, any number into a float one."""
-    if update not in Numeric or (_element_type(base) == "int" and update != "int"):
-        raise ValueError(f"Function '{name}' writes one {_element_type(base)} element of {base}, got {update}")
+    if update not in Numeric or (element_type(base) == "int" and update != "int"):
+        raise ValueError(f"Function '{name}' writes one {element_type(base)} element of {base}, got {update}")
 
 
 def _ensure_candidates_arg(name: str, arg: str, position: int) -> None:
@@ -617,7 +668,7 @@ def _return_first(args: list[str]) -> str:
 
 
 def _return_element(args: list[str]) -> str:
-    return _element_type(args[0])
+    return element_type(args[0])
 
 
 def _return_vecnf(_: list[str]) -> str:
@@ -640,8 +691,11 @@ def _return_masked_numeric(args: list[str]) -> str:
 
 def _return_float_vector(args: list[str]) -> str:
     """The float vector type of the same width as the (vector) first argument."""
-    width = static_vector_width(args[0])
-    return "vecNf" if width is None else f"vec{width}f"
+    return vector_type(static_vector_width(args[0]), "float")
+
+
+def _return_vector(args: list[str]) -> str:
+    return vector_type(len(args), "float")
 
 
 # --- Shared evaluation helpers -------------------------------------------------------
@@ -730,23 +784,27 @@ def require_context(spec: FunctionSpec, context: ExecutionContext) -> None:
 class _Spatial:
     """A position-reading call's inputs, present by ``require_context``."""
 
-    agent_positions: torch.Tensor
-    target: torch.Tensor
+    displacement: torch.Tensor
     substrate: SpatialSubstrate
 
 
 def _spatial(operands: list[Typed], context: ExecutionContext) -> _Spatial | None:
     positions, layout, substrate = context.agent_positions, context.affordance_layout, context.substrate
     assert positions is not None and layout is not None and substrate is not None, "require_context runs first"
-    target = layout.get(_string_arg(operands[0].value))
-    return None if target is None else _Spatial(positions, target, substrate)
+    name = _string_arg(operands[0].value)
+    if name not in context.displacements:
+        target = layout.get(name)
+        if target is None:
+            return None
+        context.displacements[name] = substrate.displacement(positions, target)
+    return _Spatial(context.displacements[name], substrate)
 
 
 def _missing_position(function: str, operands: list[Typed]) -> KernelResult:
     """Deployment is level-wide. Only an undeployed target selects the already evaluated fallback."""
-    if len(operands) == 2:
-        fallback = operands[1]
-        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison)
+    if len(operands) >= 2 and isinstance(operands[-1].value, torch.Tensor):
+        fallback = operands[-1]
+        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison, operand_traces((fallback,)))
     raise RuntimeError(
         f"Engine defect: '{function}' names affordance '{operands[0].value}', which is not in the level's affordance layout "
         "(the compiler refuses this read without a fallback)"
@@ -859,7 +917,7 @@ def _eval_abs(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     if x.is_floating_point():
         return torch.abs(x)
     negated, invalid = checked_int_negation(x)
-    return _domain(torch.where(x < 0, negated, x), operands, _element_rows(invalid, operands[0].rank))
+    return _domain(torch.where(x < 0, negated, x), operands, element_rows(invalid, operands[0].rank))
 
 
 def _eval_clamp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1008,7 +1066,7 @@ def checked_int_negation(value: torch.Tensor) -> tuple[torch.Tensor, torch.Tenso
     return torch.where(invalid, 0, -value), invalid
 
 
-def _element_rows(invalid: torch.Tensor, rank: int) -> torch.Tensor:
+def element_rows(invalid: torch.Tensor, rank: int) -> torch.Tensor:
     """Per-element marks reduced to one mark per row over ``rank`` trailing element axes."""
     return invalid.flatten(start_dim=invalid.ndim - rank).any(dim=-1) if rank else invalid
 
@@ -1062,10 +1120,14 @@ def _eval_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     return torch.cos(_float32(operands[0]))
 
 
+def _eval_vector(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _stack_args([_float32(operand) for operand in operands])
+
+
 def _rounding(
     kernel: Callable[[torch.Tensor], torch.Tensor],
 ) -> Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor]:
-    """A rounding function: an integer argument is already whole and returns unchanged."""
+    """A rounding function, per element: integers are already whole and return unchanged."""
 
     def evaluate(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
         x = cast(torch.Tensor, operands[0].value)
@@ -1093,6 +1155,15 @@ def _eval_step(operands: list[Typed], context: ExecutionContext, arg_nodes: tupl
 
 def _eval_xor(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return torch.logical_xor(cast(torch.Tensor, operands[0].value), cast(torch.Tensor, operands[1].value))
+
+
+def _eval_one_of(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    query, members = (cast(torch.Tensor, operand.value) for operand in operands)
+    if not len(members):
+        return torch.zeros_like(query, dtype=torch.bool)
+    # Halving a sorted set compares int64 values exactly. A query above every member lands past the end.
+    at = torch.searchsorted(members, query.contiguous()).clamp(max=len(members) - 1)
+    return members[at] == query
 
 
 def _eval_mean(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1172,6 +1243,7 @@ def _select(condition: Typed, if_true: Typed, if_false: Typed) -> KernelResult:
     return KernelResult(
         torch.where(mask, cast(torch.Tensor, if_true.value), cast(torch.Tensor, if_false.value)),
         select_poison(condition, if_true.poison, if_false.poison),
+        selected_traces(condition, if_true, if_false),
     )
 
 
@@ -1180,12 +1252,13 @@ def _eval_masked_add(operands: list[Typed], context: ExecutionContext, arg_nodes
     value, delta, mask = _promote_pair(args[0], args[1]) + (args[2],)
     selected = _broadcast_bool_mask(mask, operands[0].rank)
     poison = union_poison((operands[0].poison, select_poison(operands[2], operands[1].poison, None)))
+    traces = operand_traces(operands[:1]) + selected_traces(operands[2], operands[1], None)
     if value.is_floating_point():
-        return KernelResult(torch.where(selected, value + delta, value), poison)
+        return KernelResult(torch.where(selected, value + delta, value), poison, traces)
     # An int sum that leaves the int range marks its row only where the mask selects it.
     added, invalid = checked_int_arithmetic(OperatorType.ADD, value, delta)
-    overflow = _element_rows(invalid & selected, operands[0].rank)
-    return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)))
+    overflow = element_rows(invalid & selected, operands[0].rank)
+    return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)), traces)
 
 
 def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1194,11 +1267,12 @@ def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes
     return KernelResult(
         torch.where(_broadcast_bool_mask(mask, operands[0].rank), replacement, value),
         select_poison(operands[2], operands[1].poison, operands[0].poison),
+        selected_traces(operands[2], operands[1], operands[0]),
     )
 
 
 def _domain(value: torch.Tensor, operands: list[Typed], invalid: torch.Tensor) -> KernelResult:
-    return KernelResult(value, union_poison((union_poison(arg.poison for arg in operands), invalid)))
+    return KernelResult(value, union_poison((union_poison(arg.poison for arg in operands), invalid)), operand_traces(operands))
 
 
 def _element_broadcast(values: torch.Tensor, indices: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -1218,7 +1292,8 @@ def _element_broadcast(values: torch.Tensor, indices: torch.Tensor) -> tuple[tor
 def _eval_gather(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     values, indices, invalid = _element_broadcast(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
-    return _domain(torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1), operands, invalid)
+    gathered = torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1)
+    return _domain(gathered, operands, invalid)._replace(indexed_read=(args[1], values.shape[-1], operands[1].poison))
 
 
 def _eval_scatter(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1228,7 +1303,8 @@ def _eval_scatter(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     leading = torch.broadcast_shapes(base.shape[:-1], cast(torch.Tensor, args[1]).shape, update.shape)
     values, indices, invalid = _element_broadcast(base.expand(*leading, base.shape[-1]), cast(torch.Tensor, args[1]))
     mask = torch.nn.functional.one_hot(indices, num_classes=int(values.shape[-1])).bool()
-    return _domain(torch.where(mask, update.expand(leading).unsqueeze(-1), values), operands, invalid)
+    updated = torch.where(mask, update.expand(leading).unsqueeze(-1), values)
+    return _domain(updated, operands, invalid)._replace(indexed_read=(args[1], values.shape[-1], operands[1].poison))
 
 
 def _eval_one_hot(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1239,7 +1315,8 @@ def _eval_one_hot(operands: list[Typed], context: ExecutionContext, arg_nodes: t
         raise ValueError("Function 'one_hot' requires at least 2 classes")
     invalid = (indices < 0) | (indices >= classes)
     safe = indices.to(dtype=torch.long).clamp(0, classes - 1)
-    return _domain(torch.nn.functional.one_hot(safe, num_classes=classes).to(torch.float32), operands, invalid)
+    encoded = torch.nn.functional.one_hot(safe, num_classes=classes).to(torch.float32)
+    return _domain(encoded, operands, invalid)._replace(indexed_read=(indices, classes, operands[0].poison))
 
 
 def _eval_normalize(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1365,38 +1442,94 @@ def _clock_before(left: tuple[torch.Tensor, torch.Tensor | None], right: tuple[t
     return before | ((first == second) & (first_offset < second_offset))
 
 
+@lru_cache
+def _literal_window(start: str | int, end: str | int, period: int) -> tuple[int, int, bool]:
+    """Compile decimal endpoints to the first included tick and the number of open ticks."""
+    lower = Fraction(start) % period
+    length = (Fraction(end) - lower) % period
+    first = math.ceil(lower)
+    if not length:
+        return first, period, True
+    return first, math.ceil(lower + length) - first, False
+
+
+@lru_cache
+def _literal_point(exact: str, period: int) -> tuple[int, float]:
+    """Reduce before rounding, including the offset of a literal near an integer."""
+    value = Fraction(exact)
+    whole = math.floor(value + Fraction(1, 2))
+    return whole % period, float(value - whole)
+
+
+def _window_point(value: torch.Tensor, node: ASTNode, period: int) -> tuple[torch.Tensor, torch.Tensor | None]:
+    if isinstance(node, WindowBound):
+        whole, offset = _literal_point(node.exact, period)
+        return torch.full_like(value, whole, dtype=torch.long), torch.full_like(value, offset, dtype=torch.float64)
+    return _clock_point(value, period)
+
+
+def _exact_endpoint(node: ASTNode) -> str | int | None:
+    if isinstance(node, WindowBound):
+        return node.exact
+    value = number_literal(node)
+    return value if type(value) is int else None
+
+
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     period = context.day_length
     assert period is not None  # require_context checks the resolved period before evaluation.
     time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
-    # An authored decimal pair such as 0.1 and 24.1 spans a full 24-tick
-    # day. Computed bounds use their actual stored values, even after inlining.
-    for bound in arg_nodes[1:]:
-        if isinstance(bound, WindowBound) and int(bound.span_ticks) % period == 0:
+    left, right = _exact_endpoint(arg_nodes[1]), _exact_endpoint(arg_nodes[2])
+    if left is not None and right is not None:
+        first, count, full = _literal_window(left, right, period)
+        if full:
             return torch.ones_like(time, dtype=torch.bool)
-    hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
+        if not time.is_floating_point():
+            # Reduce before shifting so neither a negative input nor a long day
+            # overflows int64. Both endpoints remain exact decimal rationals.
+            return torch.remainder(torch.remainder(time, period) - first, period) < count
+    hour = _clock_point(time, period)
+    start = _window_point(start_raw, arg_nodes[1], period)
+    end = _window_point(end_raw, arg_nodes[2], period)
     after_start = ~_clock_before(hour, start)
     before_end = _clock_before(hour, end)
     # Equal endpoints use the wrapping case, which covers the whole day.
     return torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
 
 
+def integer_remainder_float(value: torch.Tensor, divisor: torch.Tensor) -> torch.Tensor:
+    """Reduce both exact parts of a signed integer before producing a fractional result."""
+    # The low bits would be lost by converting a value beyond 2**53 to
+    # binary64 before reduction. Both parts are exactly representable.
+    low = value % (1 << 32)
+    high = (value - low).double()
+    modulus = divisor.double()
+    return torch.remainder(torch.fmod(high, modulus) + torch.fmod(low.double(), modulus), modulus)
+
+
 def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    period = period.to(device=value.device, dtype=torch.float32)
     invalid = period <= 0
-    return value.to(dtype=torch.float32) * (2.0 * math.pi) / torch.where(invalid, 1.0, period), invalid
+    divisor = torch.where(invalid, 1, period)
+    if not value.is_floating_point() and not divisor.is_floating_point():
+        reduced = torch.remainder(value, divisor).double()
+    elif not value.is_floating_point():
+        reduced = integer_remainder_float(value, divisor)
+    else:
+        divisor = divisor.double()
+        reduced = torch.remainder(value.double(), divisor)
+    return reduced * math.tau / divisor, invalid
 
 
 def _eval_phase_sin(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     radians, invalid = _phase_radians(args[0], args[1])
-    return _domain(torch.sin(radians), operands, invalid)
+    return _domain(torch.sin(radians).float(), operands, invalid)
 
 
 def _eval_phase_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     radians, invalid = _phase_radians(args[0], args[1])
-    return _domain(torch.cos(radians), operands, invalid)
+    return _domain(torch.cos(radians).float(), operands, invalid)
 
 
 def _eval_lag(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1411,19 +1544,14 @@ def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
     if current.is_floating_point():
         return current - previous
     difference, invalid = checked_int_arithmetic(OperatorType.SUB, current, previous)
-    return _domain(difference, operands, _element_rows(invalid, operands[0].rank))
+    return _domain(difference, operands, element_rows(invalid, operands[0].rank))
 
 
 def _eval_moving_average(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
-    current = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
+    current = cast(torch.Tensor, args[0])
     key = _history_key("moving_average", arg_nodes)
-    window = _scalar_int(args[1], "moving_average")
-    history = _get_history(context)
-    total = current
-    for offset in range(1, window):
-        total = total + history.lag(key, offset).to(torch.float32)
-    return total / float(window)
+    return _get_history(context).moving_average(key, current, _scalar_int(args[1], "moving_average"))
 
 
 def _eval_ema(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1435,7 +1563,14 @@ def _eval_rate_of_change(operands: list[Typed], context: ExecutionContext, arg_n
     args: list[Any] = [operand.value for operand in operands]
     window = _scalar_int(args[1], "rate_of_change")
     lagged = _get_history(context).lag(_history_key("rate_of_change", arg_nodes), window)
-    return (cast(torch.Tensor, args[0]).to(torch.float32) - lagged.to(torch.float32)) / float(window)
+    current = cast(torch.Tensor, args[0])
+    difference = current.double() - lagged.double()
+    if not current.is_floating_point():
+        # Subtract before conversion when a large common part cancels. Opposite
+        # signs can overflow int64 and lose no leading bits to cancellation.
+        same_sign = (current < 0) == (lagged < 0)
+        difference = torch.where(same_sign, (current - lagged).double(), difference)
+    return (difference / window).float()
 
 
 def _eval_rising_edge(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1484,7 +1619,9 @@ def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContex
     if spatial is None:
         return _missing_position("distance_to_affordance", operands)
     # Grid Manhattan and Chebyshev distances can be integral. Both branches return float32.
-    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    distance = spatial.substrate.measure_displacement(
+        spatial.displacement, operands[1].value if len(operands) > 1 and isinstance(operands[1].value, str) else None
+    )
     return KernelResult(distance.to(dtype=torch.float32), None)
 
 
@@ -1496,7 +1633,7 @@ def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: 
         # The compiler admits only declared names, so this level does not deploy it: nothing is in range.
         undeployed = torch.zeros(context.frame.shape, dtype=torch.bool, device=context.device)
         return _domain(undeployed, operands, invalid)
-    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    distance = spatial.substrate.measure_displacement(spatial.displacement, None)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
@@ -1507,9 +1644,9 @@ def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionConte
     spatial = _spatial(operands, context)
     if spatial is None:
         return _missing_position("direction_to_affordance", operands)
-    vector = spatial.substrate.displacement(spatial.agent_positions, spatial.target)
-    norm = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target).unsqueeze(-1)
-    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)), None)
+    vector = spatial.displacement
+    norm = spatial.substrate.measure_displacement(vector, None).unsqueeze(-1)
+    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)).float(), None)
 
 
 def _interactions(context: ExecutionContext) -> InteractionSlots:
@@ -1531,6 +1668,10 @@ def _eval_completed(operands: list[Typed], context: ExecutionContext, arg_nodes:
 
 def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
+
+
+def _eval_interrupted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _slot_hits(context, _interactions(context).interrupted, _string_arg(operands[0].value))
 
 
 def _eval_interaction_progress(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1584,12 +1725,9 @@ def _per_world_free_argument(
 ) -> list[tuple[str | None, str]]:
     """Refuse a draw or ``agent_id`` anywhere in a reduction's argument. Each is one value per world
     that coincides with one per agent while a world has one agent, and would diverge when it has more."""
-    from townlet.world.expression.ast_nodes import FunctionCall
     from townlet.world.expression.references import ENGINE_AGENT_ID
 
-    pending: list[Any] = list(args)
-    while pending:
-        node = pending.pop()
+    for node in walk_nodes(args):
         if isinstance(node, FunctionCall):
             spec = FUNCTION_SPECS.get(node.function_name)
             if spec is not None and spec.shape == SHAPE_DRAW:
@@ -1610,10 +1748,6 @@ def _per_world_free_argument(
                     "has several agents.",
                 )
             ]
-        if isinstance(node, ASTNode):
-            pending.extend(getattr(node, ast_field.name) for ast_field in dataclass_fields(node))
-        elif isinstance(node, list | tuple):
-            pending.extend(node)
     return []
 
 
@@ -1630,7 +1764,7 @@ def _eval_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tupl
 def _eval_mean_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     """A mean always returns float32, whichever branch the filter selects."""
     selected = _eval_over(operands, context, arg_nodes)
-    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison)
+    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison, selected.traces)
 
 
 # --- Registry -----------------------------------------------------------------------------
@@ -1840,7 +1974,7 @@ _register(
         literal_rules=(),
     )
 )
-ROUNDING_RETURNS = "int for an int argument (returned unchanged), else float"
+ROUNDING_RETURNS = "the type of `x` (an int or an integer vector returns unchanged)"
 
 
 def _unary_math(
@@ -1864,6 +1998,29 @@ def _unary_math(
     )
 
 
+def _rounding_spec(name: str, summary: str, kernel: Callable[[torch.Tensor], torch.Tensor]) -> FunctionSpec:
+    """A rounding function over a number or each element of a vector."""
+    return FunctionSpec(
+        name=name,
+        signature=f"{name}(x)",
+        summary=summary,
+        returns=ROUNDING_RETURNS,
+        family=FAMILY_MATH,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=1,
+        return_type=_return_first,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count(name, args, 1, 1),
+            lambda: _ensure_number_or_vector(name, args[0]),
+        ),
+        eval_fn=_rounding(kernel),
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: widths[0],
+    )
+
+
 _register(
     _unary_math(
         "exp",
@@ -1879,17 +2036,17 @@ _register(
 _register(_unary_math("sqrt", "Square root in float32. Outside its domain where `x < 0` (or NaN).", "float", _return_float, _eval_sqrt))
 _register(_unary_math("sin", "Sine of `x` radians, in float32.", "float", _return_float, _eval_sin))
 _register(_unary_math("cos", "Cosine of `x` radians, in float32.", "float", _return_float, _eval_cos))
-_register(_unary_math("floor", "The largest whole number `<= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.floor)))
-_register(_unary_math("ceil", "The smallest whole number `>= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.ceil)))
-_register(
-    _unary_math(
+for _name, _summary, _kernel in (
+    ("floor", "The largest whole number `<= x`, for each element of a vector.", torch.floor),
+    ("ceil", "The smallest whole number `>= x`, for each element of a vector.", torch.ceil),
+    (
         "round",
-        "The nearest whole number; a half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2).",
-        ROUNDING_RETURNS,
-        _return_numeric,
-        _rounding(torch.round),
-    )
-)
+        "The nearest whole number, for each element of a vector. "
+        "A half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2).",
+        torch.round,
+    ),
+):
+    _register(_rounding_spec(_name, _summary, _kernel))
 _register(
     _unary_math(
         "sign", "-1, 0 or 1 by the sign of `x`; both zeros give 0.", "int for an int argument, else float", _return_numeric, _eval_sign
@@ -2193,6 +2350,27 @@ _register(
 )
 _register(
     FunctionSpec(
+        name="one_of",
+        signature="one_of(code, 2, 5, ...)",
+        summary="True when the integer `code` equals one of the integer literals after it. The order means nothing. "
+        "With no literals the set is empty and the result is false.",
+        returns="bool",
+        family=FAMILY_LOGIC,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=None,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("one_of", args, 1, None), *(partial(_ensure_int, "one_of", arg) for arg in args)
+        ),
+        eval_fn=_eval_one_of,
+        literal_rules=(_fixed_members,),
+        fixed_set=True,
+    )
+)
+_register(
+    FunctionSpec(
         name="where",
         signature="where(condition, if_true, if_false)",
         summary="Select `if_true` where `condition` holds and `if_false` elsewhere.",
@@ -2275,7 +2453,7 @@ _register(
         ),
         eval_fn=_eval_gather,
         literal_rules=(),
-        width_rule=lambda name, args, widths, facts: _check_index(name, args[1], widths[0]),
+        width_rule=lambda name, args, widths, facts: check_index(name, args[1], widths[0]),
     )
 )
 _register(
@@ -2437,7 +2615,7 @@ _register(
         name="lag",
         signature="lag(x, n)",
         summary=(
-            "The value `x` held `n` ticks ago (`n` a literal, 1 to 256); before `n` ticks of the episode exist, "
+            "The value `x` held `n` ticks ago (`n` a positive integer literal); before `n` ticks of the episode exist, "
             "the value `x` held when the episode began."
         ),
         returns=NUMERIC_RETURNS,
@@ -2477,7 +2655,7 @@ _register(
     FunctionSpec(
         name="moving_average",
         signature="moving_average(x, window)",
-        summary="Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a literal, 1 to 256).",
+        summary="Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a positive integer literal).",
         returns="float",
         family=FAMILY_TEMPORAL,
         requires=(REQUIRES_HISTORY,),
@@ -2519,7 +2697,7 @@ _register(
     FunctionSpec(
         name="rate_of_change",
         signature="rate_of_change(x, window)",
-        summary="`(x - lag(x, window)) / window` (`window` a literal, 1 to 256).",
+        summary="`(x - lag(x, window)) / window` (`window` a positive integer literal).",
         returns="float",
         family=FAMILY_TEMPORAL,
         requires=(REQUIRES_HISTORY,),
@@ -2689,6 +2867,27 @@ _register(
         width_rule=lambda name, args, widths, facts: widths[0],
     )
 )
+_register(
+    FunctionSpec(
+        name="vector",
+        signature="vector(a, b, ...)",
+        summary="A vector with one element per number, in order. Each is stored as a float32.",
+        returns="vec2f for two numbers, vec3f for three, else vecNf of that width",
+        family=FAMILY_SPATIAL,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=None,
+        return_type=_return_vector,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("vector", args, 1, None),
+            lambda: _ensure_all_numeric("vector", args),
+        ),
+        eval_fn=_eval_vector,
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: len(args),
+    )
+)
 
 
 # --- Collections -------------------------------------------------------------------------
@@ -2752,10 +2951,11 @@ _register(_collection_spec("placed", "placed(item)", "Whether the bound item sta
 _register(
     FunctionSpec(
         name="distance_to_affordance",
-        signature='distance_to_affordance("NAME"[, fallback])',
+        signature='distance_to_affordance("NAME"[, "metric"][, fallback])',
         summary=(
-            "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
-            "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
+            "Distance in world units along the shortest displacement around each `wrap` axis. "
+            "The metric is the stratum's unless the reading specifies `manhattan`, `euclidean` or `chebyshev`. "
+            "Selecting a metric leaves reach and visibility unchanged. "
             "An undeployed affordance requires a numeric scalar fallback."
         ),
         returns="float",
@@ -2763,11 +2963,11 @@ _register(
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=2,
+        max_args=3,
         return_type=_return_float,
         validate_args=lambda args: _ensure_measurement_args("distance_to_affordance", args, vector=False),
         eval_fn=_eval_distance_to_affordance,
-        literal_rules=(_measured_affordance,),
+        literal_rules=(_measured_affordance, _affordance_metric),
     )
 )
 _register(
@@ -2867,6 +3067,29 @@ _register(
 )
 _register(
     FunctionSpec(
+        name="interrupted",
+        signature='interrupted("NAME")',
+        summary=(
+            "True when unfinished work at this affordance ended without completion on this step. "
+            "The same step can start another offer. False at reset or without an unfinished commitment."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("interrupted", args, 1, 1),
+            lambda: _ensure_string_arg("interrupted", args[0], 1),
+        ),
+        eval_fn=_eval_interrupted,
+        literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
         name="interaction_progress",
         signature='interaction_progress("NAME")',
         summary=(
@@ -2952,28 +3175,10 @@ def unserved_requirement(node: ASTNode, carried: frozenset[str]) -> str | None:
     rule carries a random stream; an effect or interaction pipeline carries positions and
     a random stream; a spawn predicate carries none (``townlet.vfs.namespace``).
     """
-    from dataclasses import fields
-
-    from townlet.world.expression.ast_nodes import ASTNode as _ASTNode
-    from townlet.world.expression.ast_nodes import FunctionCall
-
-    found: list[str] = []
-
-    def visit(value: Any) -> None:
-        if found:
-            return
+    for value in walk_nodes((node,)):
         if isinstance(value, FunctionCall):
             spec = FUNCTION_SPECS.get(value.function_name)
             missing = [requirement for requirement in (spec.requires if spec is not None else ()) if requirement not in carried]
             if missing:
-                found.append(f"'{value.function_name}', which needs {' and '.join(missing)}")
-                return
-        if isinstance(value, _ASTNode):
-            for ast_field in fields(value):
-                visit(getattr(value, ast_field.name))
-        elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(node)
-    return found[0] if found else None
+                return f"'{value.function_name}', which needs {' and '.join(missing)}"
+    return None
