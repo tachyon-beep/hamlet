@@ -2,15 +2,17 @@
 
 import hashlib
 import json
+import logging
 import os
+import shlex
 import shutil
 import sqlite3
 import stat
 import tempfile
 import threading
 import uuid
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import closing, contextmanager
+from collections.abc import Callable, Collection, Iterator, Mapping
+from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from functools import wraps
 from pathlib import Path
@@ -25,6 +27,8 @@ from townlet.recording.receipts import RecordingPublicationError
 from townlet.training.accounting import TrainingResult
 from townlet.training.episode import NativeCompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
+
+logger = logging.getLogger(__name__)
 
 # v12: the attempts table is added, and each batch receipt carries its practice and candidate decisions.
 # v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
@@ -163,8 +167,10 @@ def inspect_recording_index(path, binding):
 def _inspect_recording_index(path: Path, binding: dict[str, str], *, require_current_metadata: bool) -> None:
     before = demo_family_snapshot(path)
     try:
-        if before[0] is None or before[0][2] == 0 or any(member is not None for member in before[1:]):
-            raise ValueError("A nonempty stopped companion-free recording index is required")
+        if before[0] is None or before[0][2] == 0:
+            raise ValueError(f"A nonempty recording index is required: {path}")
+        if any(member is not None for member in before[1:]):
+            raise ValueError(_open_family(path))
         data, signature = _read_regular(path)
         if signature != before[0] or len(data) < 100 or data[:16] != b"SQLite format 3\x00":
             raise ValueError("Malformed or changing recording-index family")
@@ -338,6 +344,14 @@ def _unsupported_schema(version: int) -> str:
     )
 
 
+def _open_family(path: Path) -> str:
+    return (
+        f"{path} has a write-ahead log or journal beside it, and this reader needs a closed database. A trainer still has it open, was "
+        "killed, or finished while another process was reading. Nothing is lost. Once no process uses the database, close it with: "
+        f"python -m sqlite3 {shlex.quote(str(path))} 'PRAGMA wal_checkpoint(TRUNCATE)'"
+    )
+
+
 def _read_regular(path: Path) -> tuple[bytes, Signature]:
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
@@ -434,7 +448,7 @@ def read_recording_roots(path: Path) -> frozenset[Path]:
     if not family or (family == [path] and path.stat().st_size == 0):
         return frozenset()
     try:
-        with _private_frontier_connection(path, family) as connection:
+        with _observing_reader(path, family) as connection:
             if _demo_schema_is_empty(connection):
                 return frozenset()
             row = connection.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
@@ -619,7 +633,7 @@ def inspect_existing_demo_schema(
     before = demo_family_snapshot(path)
     try:
         if any(reading is not None for reading in before[1:]):
-            raise ValueError("Existing WAL/SHM/journal family is unsupported; preserve it unchanged")
+            raise ValueError(_open_family(path))
         if before[0] is None or before[0][2] == 0:
             return
         data, signature = _read_regular(path)
@@ -721,18 +735,21 @@ def _live_reader(path: Path) -> Iterator[sqlite3.Connection]:
             raise ValueError("Live WAL family changed identity during observation")
 
 
+def _observing_reader(path: Path, family: list[Path]) -> AbstractContextManager[sqlite3.Connection]:
+    """Read a family that a trainer may have open, or may have left with its write-ahead log."""
+    if Path(str(path) + "-wal") in family:
+        return _live_reader(path)
+    return _private_frontier_connection(path, family)
+
+
 def read_system_state(metrics_path: Path, key: str) -> str | None:
     """Read one recorded setting without opening a writer or recovering the source."""
     path = metrics_path.absolute()
     family = _regular_family(path)
     if not family:
         return None
-    if Path(str(path) + "-wal") in family:
-        reader = _live_reader(path)
-    else:
-        reader = _private_frontier_connection(path, family)
     try:
-        with reader as connection:
+        with _observing_reader(path, family) as connection:
             if _demo_schema_is_empty(connection):
                 return None
             row = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()
@@ -743,21 +760,32 @@ def read_system_state(metrics_path: Path, key: str) -> str | None:
         raise ValueError(f"Cannot read {key} in {path}: {error}") from error
 
 
-def read_attempt_history(metrics_path: Path, *, limit: int | None) -> tuple[attempts.AttemptRecord, ...]:
+def _read_attempts[Result](metrics_path: Path, select: Callable[[sqlite3.Connection], Result], *, absent: Result) -> Result:
     """Read the run's attempts while its trainer may still be writing, without recovering the source."""
     path = metrics_path.absolute()
     family = _regular_family(path)
     if not family:
-        return ()
-    if Path(str(path) + "-wal") in family:
-        reader = _live_reader(path)
-    else:
-        reader = _private_frontier_connection(path, family)
+        return absent
     try:
-        with reader as connection:
-            return () if _demo_schema_is_empty(connection) else attempts.read_attempts(connection, limit=limit)
+        with _observing_reader(path, family) as connection:
+            return absent if _demo_schema_is_empty(connection) else select(connection)
     except sqlite3.DatabaseError as error:
         raise ValueError(f"Cannot read the attempt history in {path}: {error}") from error
+
+
+def read_attempt_history(metrics_path: Path, *, limit: int | None) -> tuple[attempts.AttemptRecord, ...]:
+    """The run's latest ``limit`` attempts, or all of them for ``None``."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_attempts(connection, limit=limit), absent=())
+
+
+def read_withdrawn_attempts(metrics_path: Path, *, limit: int) -> tuple[attempts.AttemptRecord, ...]:
+    """The run's latest ``limit`` withdrawn attempts."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_withdrawn(connection, limit=limit), absent=())
+
+
+def read_named_attempts(metrics_path: Path, attempt_ids: Collection[str]) -> dict[str, attempts.AttemptRecord]:
+    """These attempts of the run, by identity."""
+    return _read_attempts(metrics_path, lambda connection: attempts.read_named(connection, attempt_ids), absent={})
 
 
 def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None) -> list[dict[str, Any]]:
@@ -765,8 +793,8 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
 
     ``lane=None`` reads every lane the run recorded.
 
-    Stopped families are copied and fingerprinted. Live observation requires
-    existing SQLite WAL families and pins read transactions while validating ownership.
+    A closed family is copied and fingerprinted. One with a write-ahead log, whether
+    its trainer is running or left the log behind, is read in a pinned transaction.
     The artifact, not the SQLite row, carries the recording format version.
     Consumers validate format-specific metadata after checking that version.
     """
@@ -777,6 +805,26 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
     def selected(connection: sqlite3.Connection, binding: dict[str, str]) -> list[dict[str, Any]]:
         _inspect_recording_connection(connection, binding, require_current_metadata=False)
         return [dict(row) for row in connection.execute(query, (run_id, lane))]
+
+    def recorded(binding: dict[str, str]) -> list[dict[str, Any]]:
+        # Each family was closed or left open on its own, whatever became of the other.
+        path = metrics.with_name(binding["index_name"])
+        if Path(str(path) + "-wal").exists():
+            with _live_reader(path) as index:
+                return selected(index, binding)
+        before = demo_family_snapshot(path)
+        _inspect_recording_index(path, binding, require_current_metadata=False)
+        data, signature = _read_regular(path)
+        if signature != before[0]:
+            raise ValueError("Recording index changed before observation")
+        with tempfile.TemporaryDirectory(prefix="recording-index-read-") as directory:
+            copy_path = Path(directory) / "read.sqlite3"
+            copy_path.write_bytes(data)
+            with closing(sqlite3.connect(copy_path.as_uri() + "?mode=ro", uri=True)) as connection:
+                result = selected(connection, binding)
+        if demo_family_snapshot(path) != before:
+            raise ValueError("Recording index changed during observation")
+        return result
 
     if live:
         with _live_reader(metrics) as connection:
@@ -794,8 +842,7 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
             binding = _recording_binding_from(connection)
             if binding is None:
                 return []
-            with _live_reader(metrics.with_name(binding["index_name"])) as index:
-                return selected(index, binding)
+            return recorded(binding)
 
     baseline = demo_family_snapshot(metrics)
     if any(member is not None for member in baseline[1:]):
@@ -807,20 +854,7 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
             if any(member is not None for member in demo_family_snapshot(candidate)):
                 raise ValueError("Unassociated recording-index family")
             return []
-        path = metrics.with_name(binding["index_name"])
-        before = demo_family_snapshot(path)
-        _inspect_recording_index(path, binding, require_current_metadata=False)
-        data, signature = _read_regular(path)
-        if signature != before[0]:
-            raise ValueError("Recording index changed before observation")
-        with tempfile.TemporaryDirectory(prefix="recording-index-read-") as directory:
-            copy_path = Path(directory) / "read.sqlite3"
-            copy_path.write_bytes(data)
-            with closing(sqlite3.connect(copy_path.as_uri() + "?mode=ro", uri=True)) as connection:
-                result = selected(connection, binding)
-        if demo_family_snapshot(path) != before:
-            raise ValueError("Recording index changed during observation")
-        return result
+        return recorded(binding)
     finally:
         if demo_family_snapshot(metrics) != baseline:
             raise ValueError("Metric family changed during observation")
@@ -1423,11 +1457,16 @@ class DemoDatabase:
         self._close(training_status=cast(TrainingStatus, status))
 
     @staticmethod
-    def _checkpoint_for_close(connection: sqlite3.Connection) -> None:
+    def _checkpoint_for_close(connection: sqlite3.Connection, path: Path) -> None:
+        """Fold the write-ahead log into the file. The log already holds every commit, so a reader cannot fail the run."""
         if connection.in_transaction:
             connection.rollback()
         if connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] != 0:
-            raise RuntimeError("Owned SQLite family remained busy during close")
+            logger.warning(
+                "%s keeps its write-ahead log, because another process was still reading it when it closed. "
+                "Its contents are complete, and the next launch recovers them.",
+                path,
+            )
 
     def _metrics_file_identity(self) -> tuple[int, int]:
         info = self._metrics_path.stat(follow_symlinks=False)
@@ -1514,11 +1553,11 @@ class DemoDatabase:
             self._release_connection(self._episode_conn, errors, committed_status=None)
             self._episode_conn = None
         # Close the recording index first so its outcome informs the training status.
-        for connection in (self._index_conn, self.conn):
+        for connection, path in ((self._index_conn, self._index_path), (self.conn, self._metrics_path)):
             if connection is None:
                 continue
             try:
-                self._checkpoint_for_close(connection)
+                self._checkpoint_for_close(connection, path)
             except BaseException as error:
                 errors.append(error)
             finally:

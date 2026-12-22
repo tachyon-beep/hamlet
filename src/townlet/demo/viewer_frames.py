@@ -268,17 +268,22 @@ class ParticipantView:
                 shown["action_discretization"] = _only(steps, "num_directions", "num_magnitudes")
         return shown
 
-    def _walls(self, blocked: Sequence[Sequence[int]]) -> list[Sequence[int]]:
-        return list(blocked) if self._level.walls_observed else []
+    def _walls(self, blocked: Sequence[Sequence[int]]) -> list[Sequence[int]] | None:
+        """Every wall, or ``None`` where the agent does not observe them all. An empty list says that there are none."""
+        return list(blocked) if self._level.walls_observed else None
 
-    def _grid(self, grid: Mapping[str, Any] | None, offers: set[str]) -> Message | None:
+    def _grid(self, grid: Mapping[str, Any] | None, offers: set[str] | None) -> Message | None:
+        """The map with these offers, or with ``None`` where nothing says which of them the agent saw."""
         if grid is None:
             return None
+        seen = None
+        if offers is not None:
+            seen = _rows((offer for offer in grid["affordances"] if offer["type"] in offers), "type", "icon", "x", "y")
         return {
             **_only(grid, "width", "height"),
             "blocked": self._walls(grid["blocked"]),
             "agents": _rows(grid["agents"], "id", "x", "y", "color", "last_action"),
-            "affordances": _rows((offer for offer in grid["affordances"] if offer["type"] in offers), "type", "icon", "x", "y"),
+            "affordances": seen,
         }
 
     def _meters(self, values: Mapping[str, Any]) -> Message:
@@ -293,20 +298,29 @@ class ParticipantView:
             "view": "participant",
             "withheld": True,
             "worlds": [self._world_id],
-            "offers": _rows(message["offers"], "name", "label", "coordinates") if self._level.offers_observed else [],
-            "dependencies": [],
+            "offers": _rows(message["offers"], "name", "label", "coordinates") if self._level.offers_observed else None,
+            "dependencies": None,
         }
 
     def _status(self, message: Message) -> Message:
         totals = message["totals"]
         return {
-            **_only(message, "source_id", "attempt", "status", "first_cursor", "last_cursor"),
+            **_only(message, "source_id", "attempt", "status", "world_episode", "first_cursor", "last_cursor"),
+            # Why the trainer stopped can follow from readings that the agent does not have.
+            "reason": None,
             "totals": None if totals is None else _only(totals, *_TOTAL_NAMES),
         }
 
     def _presentation(self, presentation: Mapping[str, Any] | None) -> Message | None:
         if presentation is None:
             return None
+        offers = None
+        if self._level.offers_observed:
+            offers = {
+                name: _only(entry, "label", "icon", "color")
+                for name, entry in presentation["affordances"].items()
+                if name in self._level.requirements
+            }
         return {
             "meters": {
                 name: {
@@ -315,11 +329,7 @@ class ParticipantView:
                 }
                 for name, entry in self._meters(presentation["meters"]).items()
             },
-            "affordances": {
-                name: _only(entry, "label", "icon", "color")
-                for name, entry in presentation["affordances"].items()
-                if self._level.offers_observed and name in self._level.requirements
-            },
+            "affordances": offers,
         }
 
     def _connected(self, message: Message) -> Message:
@@ -351,10 +361,12 @@ class ParticipantView:
     def _state_update(self, message: Message) -> Message:
         entry, successor, events = message["entry"], message["successor"], message["events"]
         ending, interaction = events["terminal_id"], message["interaction"]
-        here = self._seen(successor["observation"])
-        known = here | self._seen(entry["observation"])
+        known = self._seen(entry["observation"], successor["observation"])
+        here: set[str] | None = None
         if self._level.offers_observed:
             here = known = set(self._level.requirements)
+        elif successor["observation"] is not None:
+            here = self._seen(successor["observation"])
         used = {interaction[role] for role in ("resolved", "interrupted")}
         offers = [row for row in message["offers"] if row["name"] in known | used or row["interaction_ticks"]]
         counts = ("name", "occupied_ticks", "arrivals", "interaction_ticks", "interruptions", "completions")
@@ -381,7 +393,8 @@ class ParticipantView:
                 "agent_age": message["temporal"]["agent_age"],
                 "lifetime_progress": None,
             },
-            "events": {**_only(events, *_EVENT), "matched": [] if ending is None else [ending]},
+            # Events that did not end the episode are withheld, so without an ending there is nothing to say.
+            "events": {**_only(events, *_EVENT), "matched": None if ending is None else [ending]},
             "reward_metric": "total",
             "step_reward": message["reward"],
             "cumulative_reward": message["cumulative_total_reward"],
@@ -393,7 +406,7 @@ class ParticipantView:
             **_only(message, "source_id", "episode", "steps", "total_reward", "reason", "terminal_id"),
             "reward_metric": "total",
             "reward_metric_total": message["total_reward"],
-            "events": [{**_only(events, *_EVENT), "matched": [events["terminal_id"]]} for events in endings],
+            "events": [{**_only(events, *_EVENT), "matched": [events["terminal_id"]]} for events in endings] or None,
             "measurements": None,
             "final_meters": self._meters(message["final_meters"]),
             "affordance_stats": _rows((row for row in message["affordance_stats"] if row["count"]), "name", "count"),

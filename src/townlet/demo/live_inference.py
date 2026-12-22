@@ -25,7 +25,15 @@ from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
-from townlet.demo.database import read_attempt_history, read_recording_roots, read_scoped_recordings, read_system_state
+from townlet.demo.attempts import AttemptRecord
+from townlet.demo.database import (
+    read_attempt_history,
+    read_named_attempts,
+    read_recording_roots,
+    read_scoped_recordings,
+    read_system_state,
+    read_withdrawn_attempts,
+)
 from townlet.demo.decision_record import REWARD_COMPONENTS, DecisionCapture
 from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, recorded_episode_limit
 from townlet.demo.evaluation_view import (
@@ -39,7 +47,7 @@ from townlet.demo.evaluation_view import (
 )
 from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.demo.run_identity import read_training_run
-from townlet.demo.training_feed import FeedReader, cancel_request, feed_path, request_world
+from townlet.demo.training_feed import FeedReader, FeedWatch, cancel_request, feed_path, request_world
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
 from townlet.demo.viewer_frames import VIEWS, Message, ParticipantView, View, ViewedLevel, decision_status
 from townlet.demo.viewer_sessions import (
@@ -51,6 +59,8 @@ from townlet.demo.viewer_sessions import (
     Source,
     TrainingSource,
     ViewerSession,
+    attempt_status,
+    gap,
 )
 from townlet.device import process_device
 from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
@@ -118,14 +128,20 @@ def parse_command(text: str) -> dict[str, Any]:
 
 
 _RECORDING_FILTERS = ("stage", "reason", "min_reward", "max_reward", "limit")
+#: The filters on what a participant's rows show. Any other would tell it about a field that they leave out.
+_PARTICIPANT_FILTERS = ("min_reward", "max_reward", "limit")
+#: How many withdrawn attempts a connection that joins training is told of.
+_WITHDRAWN_TOLD = 20
 
 
-def _recording_filters(data: Mapping[str, Any]) -> dict[str, Any]:
+def _recording_filters(data: Mapping[str, Any], view: View) -> dict[str, Any]:
     """Validate ``list_recordings`` filters; every filter is optional, and ``limit`` lists 100 rows unless given."""
     command = "list_recordings"
     filters = data.get("filters", {})
     if not isinstance(filters, dict):
         raise CommandRefusedError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.", private=False)
+    if view != "operator" and not filters.keys() <= set(_PARTICIPANT_FILTERS):
+        raise CommandRefusedError(command, "A participant can filter only on what its rows show.", private=True)
     unknown = sorted(set(filters) - set(_RECORDING_FILTERS))
     if unknown:
         raise CommandRefusedError(
@@ -164,6 +180,29 @@ class _ServedEpisode:
     reasons: dict[int, CompletionReason]
     offers: dict[int, list[Any]]
     steps: int
+
+
+@dataclass(frozen=True, slots=True)
+class _RunHistory:
+    """What the run database says of attempts whose feed has ended (``viewer_sessions.RunHistory``)."""
+
+    db_path: Path
+    feed: FeedWatch
+
+    def mark(self) -> object:
+        # A trainer writes the database before its feed, so a new feed or a further save means that there is news.
+        try:
+            reader = self.feed.reader()
+        except OSError, ValueError:
+            return None
+        return reader.identity.feed_id, reader.refresh().saves
+
+    def attempts(self, attempt_ids: Collection[str]) -> Mapping[str, AttemptRecord] | None:
+        try:
+            return read_named_attempts(self.db_path, attempt_ids)
+        except (OSError, ValueError) as error:
+            logger.debug("Could not read what became of %d attempts: %s", len(attempt_ids), error)
+            return None
 
 
 def build_agent_telemetry_payload(
@@ -247,11 +286,13 @@ class LiveInferenceServer:
         self.checkpoint_sequence: int | None = None
         self.current_checkpoint_sha256: str | None = None
         self.source_db_path: Path | None = None
+        self._feed: FeedWatch | None = None
         if source_db_path is not None:
             self.source_db_path = Path(source_db_path)
             run = read_training_run(self.source_db_path)
             if run.run_id != self.source_run_id or run.world_roster != self.world_roster:
                 raise ValueError("Logical model source disagrees with the requested run or roster")
+            self._feed = FeedWatch(self.source_db_path)
         self.checkpoint_dir = Path(checkpoint_dir)
         if level_name is None:
             raise ValueError("level_name is required for live inference; implicit default level selection is not supported.")
@@ -367,6 +408,8 @@ class LiveInferenceServer:
     async def shutdown(self):
         """Cleanup on shutdown."""
         self._abandon_served_episode()
+        if self._feed is not None:
+            self._feed.close()
         logger.info("Live inference server shut down")
 
     def select_run_seed(self, seed: int) -> None:
@@ -844,33 +887,42 @@ class LiveInferenceServer:
             return None
         return self._running_training() or (self._play_log(self.watch_world), [])
 
-    def _running_training(self) -> tuple[Source, list[Message]] | None:
+    def _running_training(self) -> tuple[TrainingSource, list[Message]] | None:
+        """A new reader of the running trainer's feed, if this view may follow it. Asking again costs no new reader."""
+        if self._feed is None:
+            return None
         try:
-            source, history = self._open_training()
+            feed = self._feed.reader()
+        except OSError, ValueError:
+            return None
+        if feed.end() is not None or (feed.identity.run_id, feed.identity.level) != (self.source_run_id, self.level_name):
+            return None
+        if self.view != "operator" and feed.identity.world_id != self.watch_world:
+            return None
+        try:
+            return self._open_training()
         except CommandRefusedError:
             return None
-        if source.ended() is not None or (self.view != "operator" and source.world_id != self.watch_world):
-            source.close()
-            return None
-        return source, history
 
     def _renew(self, session: ViewerSession) -> tuple[Source, list[Message]] | None:
         """The source that has taken the place of this connection's one, if any."""
         source = session.source
         if isinstance(source, PlayLog):
-            if not session.chosen and self.source_db_path is not None and feed_path(self.source_db_path).exists():
-                training = self._running_training()
-                if training is not None:
-                    return training
+            if not session.chosen and (training := self._running_training()) is not None:
+                return training
             return (self._play_log(source.world_id), []) if source.superseded else None
         if isinstance(source, TrainingSource) and source.succeeded():
-            return self._running_training()
+            renewed = self._running_training()
+            if renewed is not None:
+                follower, history = renewed
+                follower.carry(source, settled=[message["attempt"] for message in history if message["type"] == "status"])
+            return renewed
         return None
 
     def _open_training(self) -> tuple[TrainingSource, list[Message]]:
         """This connection's own reader of the training feed, and the withdrawn attempts from the run's history."""
         assert self.viewed is not None
-        if self.source_db_path is None:
+        if self.source_db_path is None or self._feed is None:
             raise CommandRefusedError(
                 "follow", "Training cannot be followed: this viewer was launched without the run's metrics database.", private=True
             )
@@ -886,27 +938,28 @@ class LiveInferenceServer:
         if (identity.run_id, identity.level) != (self.source_run_id, self.level_name):
             reader.close()
             raise CommandRefusedError("follow", "Training cannot be followed: the feed belongs to another run or level.", private=True)
-        source = TrainingSource(reader, self.viewed)
-        history: list[Message] = []
+        source = TrainingSource(reader, self.viewed, _RunHistory(self.source_db_path, self._feed))
         try:
-            attempts = read_attempt_history(self.source_db_path, limit=20)
+            withdrawn = read_withdrawn_attempts(self.source_db_path, limit=_WITHDRAWN_TOLD + 1)
         except (OSError, ValueError) as error:
             logger.warning("Could not read the attempt history: %s", error)
-            attempts = ()
-        for attempt in attempts:
-            if attempt.status == "withdrawn":
-                # Null cursors: this source may never have held the attempt's decisions.
-                history.append(
-                    {
-                        "type": "status",
-                        "source_id": source.source_id,
-                        "attempt": attempt.attempt_id,
-                        "status": "withdrawn",
-                        "first_cursor": None,
-                        "last_cursor": None,
-                        "totals": None,
-                    }
+            withdrawn = ()
+        history = []
+        if len(withdrawn) > _WITHDRAWN_TOLD:
+            history.append(gap(source, None, None, "earlier withdrawn attempts are not listed"))
+        for attempt in withdrawn[-_WITHDRAWN_TOLD:]:
+            # Without cursors: this source may never have held the attempt's decisions.
+            history.append(
+                attempt_status(
+                    source.source_id,
+                    attempt.attempt_id,
+                    "withdrawn",
+                    world_episode=attempt.world_episodes[source.lane],
+                    reason=attempt.reason,
+                    cursors=None,
+                    totals=None,
                 )
+            )
         return source, history
 
     async def _follow(self, session: ViewerSession, data: Mapping[str, Any]) -> None:
@@ -952,8 +1005,12 @@ class LiveInferenceServer:
                 return source, history
             if self.view != "operator":
                 raise CommandRefusedError("follow", f"Training does not show world {world_id!r} now.", private=False)
-            if source.ended() is not None:
-                raise CommandRefusedError("follow", f"Training has ended. Its feed shows world {current!r}.", private=False)
+            ended = source.ended()
+            if ended is not None:
+                state = "Training has ended"
+                if ended == "unrecorded":
+                    state = "Training is no longer recorded"
+                raise CommandRefusedError("follow", f"{state}. Its feed shows world {current!r}.", private=False)
             others = (client for client in self.clients if client is not session)
             if any(isinstance(client.source, TrainingSource) and client.source.source_id == source.source_id for client in others):
                 raise CommandRefusedError(
@@ -1333,7 +1390,7 @@ class LiveInferenceServer:
     def _recordings_message(self, data: Mapping[str, Any]) -> Message:
         """The served run's recordings of every world it recorded, newest episode first."""
         command = "list_recordings"
-        filters = _recording_filters(data)
+        filters = _recording_filters(data, self.view)
         source = self._require_replay_source(command)
         try:
             lanes = self._recorded_lanes(source)

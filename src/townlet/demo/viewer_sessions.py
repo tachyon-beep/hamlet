@@ -11,11 +11,11 @@ import asyncio
 import json
 import logging
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
-from townlet.demo.attempts import AttemptStatus
+from townlet.demo.attempts import AttemptRecord, AttemptStatus, WithdrawalReason
 from townlet.demo.decision_record import REWARD_COMPONENTS
 from townlet.demo.training_feed import FeedReader, SourceEnd
 from townlet.demo.viewer_frames import (
@@ -103,18 +103,75 @@ class Source(Protocol):
     def close(self) -> None: ...
 
 
+class RunHistory(Protocol):
+    """The run database, for what became of attempts that a feed can no longer tell about."""
+
+    def mark(self) -> object:
+        """A value that differs once a save or a launch may have changed the standing of earlier attempts."""
+
+    def attempts(self, attempt_ids: Collection[str]) -> Mapping[str, AttemptRecord] | None:
+        """These attempts as they stand now, or ``None`` if the database could not be read."""
+
+
+@dataclass(slots=True)
+class _Told:
+    """An attempt whose decisions this connection was sent, and the standing it was last told."""
+
+    attempt: str
+    world_episode: int
+    first_cursor: int
+    standing: AttemptStatus
+
+
+_SETTLED: tuple[AttemptStatus, ...] = ("retained", "withdrawn")
+
+
+def attempt_status(
+    source_id: str,
+    attempt: str,
+    status: DecisionStatus,
+    *,
+    world_episode: int,
+    reason: WithdrawalReason | None,
+    cursors: tuple[int, int] | None,
+    totals: dict[str, float] | None,
+) -> Message:
+    """An attempt's standing. ``cursors`` is ``None`` for an attempt whose decisions this source does not hold."""
+    first = last = None
+    if cursors is not None:
+        first, last = cursors
+    return {
+        "type": "status",
+        "source_id": source_id,
+        "attempt": attempt,
+        "status": status,
+        "world_episode": world_episode,
+        "reason": reason,
+        "first_cursor": first,
+        "last_cursor": last,
+        "totals": totals,
+    }
+
+
 class TrainingSource:
     """The trainer's feed, through this connection's own reader."""
 
     kind: SourceKind = "training"
 
-    def __init__(self, reader: FeedReader, level: ViewedLevel) -> None:
+    def __init__(self, reader: FeedReader, level: ViewedLevel, history: RunHistory) -> None:
         identity = reader.identity
         self.reader = reader
         self.source_id, self.world_id, self.lane = identity.feed_id, identity.world_id, identity.lane
         self._level = level
-        #: By attempt number: its identity, first cursor and the standing last sent.
-        self._told: dict[int, tuple[str, int, AttemptStatus]] = {}
+        self._history = history
+        #: By attempt number, until the attempt is settled.
+        self._told: dict[int, _Told] = {}
+        #: Attempts of an earlier feed that were not settled when this connection left it, and what it was told.
+        self._carried: dict[str, AttemptStatus] = {}
+        #: What the run database said about this feed's attempts after the feed ended.
+        self._settled: dict[int, AttemptRecord] = {}
+        self._mark: object = None
+        self._asked: set[str] = set()
         self._shown: tuple[int, float] | None = None
 
     def range(self) -> tuple[int, int]:
@@ -134,8 +191,9 @@ class TrainingSource:
         if isinstance(found, str):
             return found
         slot, entry = found
-        standing = self.reader.refresh().standing(slot.attempt)
-        self._told[slot.attempt] = slot.attempt_id, slot.attempt_first, standing
+        self.reader.refresh()
+        standing = self._standing(slot.attempt)
+        self._told[slot.attempt] = _Told(slot.attempt_id, entry["events"]["world_episode_seq"], slot.attempt_first, standing)
         self._shown = slot.attempt, entry["episode_reward"]
         message = self._level.decision(
             entry,
@@ -162,33 +220,90 @@ class TrainingSource:
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         return seen, []
 
+    def _standing(self, number: int) -> AttemptStatus:
+        if number in self._settled:
+            return self._settled[number].status
+        return self.reader.state.standing(number)
+
+    def carry(self, earlier: TrainingSource, *, settled: Collection[str]) -> None:
+        """Go on telling what becomes of the attempts that ``earlier`` had not settled, apart from these."""
+        unsettled = {**earlier._carried, **{told.attempt: told.standing for told in earlier._told.values()}}
+        self._carried = {attempt: standing for attempt, standing in unsettled.items() if attempt not in settled}
+
+    def _ask(self, attempt_ids: Collection[str]) -> Mapping[str, AttemptRecord]:
+        """The database's word on these attempts, asked for once after each time that it may have changed."""
+        if not attempt_ids:
+            return {}
+        mark = self._history.mark()
+        if mark != self._mark:
+            self._mark, self._asked = mark, set()
+        waiting = set(attempt_ids) - self._asked
+        if not waiting:
+            return {}
+        records = self._history.attempts(waiting)
+        if records is None:
+            return {}
+        self._asked |= waiting
+        return records
+
     def changes(self) -> list[Message]:
-        state = self.reader.refresh()
+        self.reader.refresh()
+        unsettled = {told.attempt: number for number, told in self._told.items() if self._standing(number) not in _SETTLED}
+        if unsettled and self.reader.end() is None:
+            # The feed itself will tell.
+            unsettled = {}
+        records = self._ask({*self._carried, *unsettled})
+        self._settled.update({number: records[attempt] for attempt, number in unsettled.items() if attempt in records})
         messages = []
-        starts = {number: first for number, (_, first, _) in self._told.items()}
-        for number, (attempt, first, told) in list(self._told.items()):
-            standing = state.standing(number)
-            if standing in ("retained", "withdrawn"):
-                # Nothing in this launch changes it again.
+        for attempt, record in records.items():
+            told = self._carried.get(attempt)
+            if told is None:
+                continue
+            self._carried[attempt] = record.status
+            if record.status in _SETTLED:
+                del self._carried[attempt]
+            if record.status != told:
+                messages.append(
+                    attempt_status(
+                        self.source_id,
+                        attempt,
+                        decision_status(record.status),
+                        world_episode=record.world_episodes[self.lane],
+                        reason=record.reason,
+                        cursors=None,
+                        totals=None,
+                    )
+                )
+        starts = {number: told.first_cursor for number, told in self._told.items()}
+        for number, known in list(self._told.items()):
+            standing, before = self._standing(number), known.standing
+            known.standing = standing
+            if standing in _SETTLED:
                 del self._told[number]
-            else:
-                self._told[number] = attempt, first, standing
-            if standing != told and self._shown is not None:
+            if standing != before and self._shown is not None:
                 shown, reward = self._shown
                 # The feed cannot tell where an attempt ended once it has overwritten the place.
                 later = [start - 1 for other, start in starts.items() if other > number]
+                last = min([self.reader.last_cursor(number, since=known.first_cursor), *later])
                 messages.append(
-                    {
-                        "type": "status",
-                        "source_id": self.source_id,
-                        "attempt": attempt,
-                        "status": decision_status(standing),
-                        "first_cursor": first,
-                        "last_cursor": min([self.reader.last_cursor(number, since=first), *later]),
-                        "totals": totals_by_standing(decision_status(state.standing(shown)), reward),
-                    }
+                    attempt_status(
+                        self.source_id,
+                        known.attempt,
+                        decision_status(standing),
+                        world_episode=known.world_episode,
+                        reason=self._reason(number, standing),
+                        cursors=(known.first_cursor, last),
+                        totals=totals_by_standing(decision_status(self._standing(shown)), reward),
+                    )
                 )
         return messages
+
+    def _reason(self, number: int, standing: AttemptStatus) -> WithdrawalReason | None:
+        if standing != "withdrawn":
+            return None
+        if number in self._settled:
+            return self._settled[number].reason
+        return self.reader.state.withdrawn_reason
 
     def close(self) -> None:
         self.reader.close()
@@ -491,14 +606,24 @@ class ViewerSession:
             self._position.source.close()
 
     def follow(self, source: Source, *messages: Message) -> None:
-        """Move to a source, telling of any decisions of the old one that this connection was still to be sent."""
+        """Join a source at the place it gives a new connection. Following the present source again moves nothing."""
+        previous = self.source
+        if previous is not None and previous.source_id == source.source_id:
+            if previous is not source:
+                source.close()
+            self._post_source()
+            return
+        self._move(source, source.start(), source.joined(), messages)
+
+    def _move(self, source: Source, cursor: int, notices: int, messages: Sequence[Message]) -> None:
+        """Change sources, telling of any decisions of the old one that this connection was still to be sent."""
         previous = self._position
         if previous is not None:
-            first, latest = previous.source.range()
-            if previous.cursor <= latest and previous.source.source_id != source.source_id:
-                self.post(_gap(previous.source, previous.cursor, latest, "the source changed"))
+            latest = previous.source.range()[1]
+            if previous.cursor <= latest:
+                self.post(gap(previous.source, previous.cursor, latest, "the source changed"))
             previous.source.close()
-        self._position = _Position(source, source.start(), source.joined())
+        self._position = _Position(source, cursor, notices)
         # A recording waits on its first frame. Live play goes on.
         self.paused = source.kind == "recording"
         self._steps = int(self.paused)
@@ -586,7 +711,7 @@ class ViewerSession:
             return
         source = position.source
         patience = min(deadline, loop.time() + END_SECONDS)
-        while source.ended() is None and loop.time() < patience:
+        while not source.reader.released() and loop.time() < patience:
             await asyncio.sleep(0.01)
         # The standing of what the client has seen matters most, so it goes first.
         for message in source.changes():
@@ -596,7 +721,7 @@ class ViewerSession:
             await asyncio.sleep(0)
         latest = source.range()[1]
         if not self.paused and self._position is position and position.cursor <= latest:
-            self.post(_gap(source, position.cursor, latest, "the viewer stopped"))
+            self.post(gap(source, position.cursor, latest, "the viewer stopped"))
         if source.ended() != position.ended:
             self._post_source()
         await self._flush()
@@ -615,10 +740,15 @@ class ViewerSession:
     async def _turn(self) -> float:
         """Send what is due now and return how long to wait before looking again."""
         await self._flush()
+        if self._position is not None:
+            # Before any change of source, so that what is known of the present one is told.
+            for message in self._position.source.changes():
+                await self._send(message)
         if self._moving() and (renewed := self._renew(self)) is not None:
             source, messages = renewed
             paused = self.paused
-            self.follow(source, *messages)
+            # Nobody asked for this change, so it leaves nothing out: whatever the new source has lost is a gap.
+            self._move(source, 0, 0, messages)
             if paused:
                 self.paused, self._steps = True, 1
                 self._post_source()
@@ -626,8 +756,6 @@ class ViewerSession:
         position = self._position
         if position is None:
             return POLL_SECONDS
-        for message in position.source.changes():
-            await self._send(message)
         if position.source.ended() != position.ended:
             self._post_source()
             await self._flush()
@@ -670,18 +798,18 @@ class ViewerSession:
                 target = first
                 if not self._steps:
                     target = max(source.resume(), first)
-                gap = _gap(source, position.cursor, target - 1, "overwritten")
+                missed = gap(source, position.cursor, target - 1, "overwritten")
                 position.cursor = target
-                await self._send(gap)
+                await self._send(missed)
                 continue
             frame = source.read(position.cursor)
             if isinstance(frame, str):
                 last = position.cursor
                 while last < latest and source.read(last + 1) == frame:
                     last += 1
-                gap = _gap(source, position.cursor, last, frame)
+                missed = gap(source, position.cursor, last, frame)
                 position.cursor = last + 1
-                await self._send(gap)
+                await self._send(missed)
                 continue
             position.cursor += 1
             self._steps = max(self._steps - 1, 0)
@@ -696,5 +824,5 @@ class ViewerSession:
         return False
 
 
-def _gap(source: Source, first: int, last: int, reason: str) -> Message:
+def gap(source: Source, first: int | None, last: int | None, reason: str) -> Message:
     return {"type": "gap", "source_id": source.source_id, "first_cursor": first, "last_cursor": last, "reason": reason}

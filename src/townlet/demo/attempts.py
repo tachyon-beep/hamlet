@@ -13,6 +13,7 @@ the operating system. It never reaches a seed, a draw key, a resume check or a l
 import json
 import os
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal, cast, get_args
 
@@ -110,6 +111,17 @@ def read_attempts(connection: sqlite3.Connection, *, limit: int | None) -> tuple
     """The latest ``limit`` attempts (all of them for ``None``), in the order they were opened."""
     rows = connection.execute(f"{_SELECT} ORDER BY ordinal DESC LIMIT ?", (-1 if limit is None else limit,)).fetchall()
     return tuple(_record(tuple(row)) for row in reversed(rows))
+
+
+def read_withdrawn(connection: sqlite3.Connection, *, limit: int) -> tuple[AttemptRecord, ...]:
+    """The latest ``limit`` withdrawn attempts, in the order they were opened, however many others came after them."""
+    rows = connection.execute(f"{_SELECT} WHERE status='withdrawn' ORDER BY ordinal DESC LIMIT ?", (limit,)).fetchall()
+    return tuple(_record(tuple(row)) for row in reversed(rows))
+
+
+def read_named(connection: sqlite3.Connection, attempt_ids: Collection[str]) -> dict[str, AttemptRecord]:
+    """These attempts, by identity."""
+    return {attempt_id: _read_one(connection, attempt_id) for attempt_id in attempt_ids}
 
 
 def open_attempt(connection: sqlite3.Connection, *, attempt_id: str, batch_episode: int, world_episodes: tuple[int, ...]) -> None:

@@ -202,10 +202,10 @@ class DecisionCapture:
             "reward_components": lane_of("components."),
             "intrinsic_weight": host["intrinsic_weight"],
         }
-        self._episode_reward += delivered
+        episode_reward = self._episode_reward + delivered
         self.done = bool(host["done"][0])
         self._count(facts, self._occupancy(host["entry.position"]), self._occupancy(host["position"]))
-        return {
+        record: DecisionRecord = {
             "tick": interaction["entry_tick"],
             "entry": {
                 "observation": host["entry.observation"][0].tolist(),
@@ -228,7 +228,7 @@ class DecisionCapture:
             "reward": delivered,
             "components": ledger,
             "reward_inputs": reward_inputs_for_lane(inputs, env.level.reward_program, 0),
-            "episode_reward": self._episode_reward,
+            "episode_reward": episode_reward,
             "successor": {"observation": host["successor"][0].tolist(), "action_masks": host["successor_masks"][0].tolist()},
             "position": host["position"][0].tolist(),
             "state": host["state"][0].tolist(),
@@ -245,6 +245,9 @@ class DecisionCapture:
             ),
             "done": self.done,
         }
+        # Only now. ``miss`` accounts for a decision that could not be described.
+        self._episode_reward = episode_reward
+        return record
 
     def miss(self, *, reward: float, done: bool) -> None:
         """Account for a decision that could not be described, so that later totals stay right."""

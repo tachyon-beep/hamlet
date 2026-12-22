@@ -127,12 +127,40 @@ def test_every_decision_counts_once_in_the_standing_of_its_attempt(tmp_path: Pat
         # The episode's payment so far. An episode starts from nothing.
         assert entry["episode_reward"] == pytest.approx(sum(payments[index - entry["tick"] : index + 1]))
     state = reader.state
-    assert (state.attempt, state.accepted, state.retained, state.withdrawn, state.closed) == (3, 3, 3, 0, True)
+    assert (state.attempt, state.accepted, state.retained, state.withdrawn, state.ended) == (3, 3, 3, 0, "complete")
     assert (state.latest, state.dropped) == (3 * TICKS - 1, 0)
     recorded = [record.attempt_id for record in read_attempt_history(tmp_path / "metrics.db", limit=None)]
     assert [entry["attempt"] for entry in entries] == [attempt for attempt in recorded for _ in range(TICKS)]
     assert [reader.slot(entry["cursor"]).attempt for entry in entries] == [entry["batch_episode"] + 1 for entry in entries]
     assert [entry["attempt_first"] for entry in entries] == [entry["cursor"] - entry["tick"] for entry in entries]
+
+
+def test_a_payment_that_could_not_be_recorded_counts_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The capture fails after it has read the payment, on the first tick that pays."""
+    delivered: list[float] = []
+    leave, effects = DecisionCapture.leave, VectorizedHamletEnv.effect_records_for_lane
+    paying = [False]
+
+    def watch(capture: DecisionCapture, **state: Any) -> Any:
+        delivered.append(float(state["rewards"][capture.lane]))
+        paying[0] = delivered[-1] != 0.0 and len([payment for payment in delivered if payment]) == 1
+        return leave(capture, **state)
+
+    def fail(env: VectorizedHamletEnv, lane: int) -> Any:
+        if paying[0]:
+            raise RuntimeError("no reading")
+        return effects(env, lane)
+
+    monkeypatch.setattr(DecisionCapture, "leave", watch)
+    monkeypatch.setattr(VectorizedHamletEnv, "effect_records_for_lane", fail)
+    train(transaction_pack(tmp_path / "pack", worlds=2), tmp_path, level="L0", follow="w1", max_episodes=1)
+    reader = FeedReader(feed_path(tmp_path / "metrics.db"))
+    missed = next(cursor for cursor, payment in enumerate(delivered) if payment)
+    assert reader.read(missed) == "not recorded" and missed < TICKS - 1
+    for cursor in range(missed + 1, TICKS):
+        _, entry = reader.read(cursor)
+        assert entry["episode_reward"] == pytest.approx(sum(delivered[: cursor + 1]))
+    reader.close()
 
 
 def test_a_retried_tick_has_the_same_name_and_another_attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -182,7 +210,7 @@ def test_another_world_is_followed_from_the_next_batch_in_a_new_feed(tmp_path: P
     monkeypatch.setattr(VectorizedPopulation, "step_population", switch)
     train(pack, tmp_path, level="L0", follow="w1")
     old, (new, entries) = readers[0], read_feed(tmp_path)
-    assert old.refresh().closed and old.replaced() and old.state.latest == TICKS - 1
+    assert old.refresh().ended == "complete" and old.replaced() and old.state.latest == TICKS - 1
     assert (old.identity.world_id, new.identity.world_id) == ("w1", "w0")
     assert old.identity.feed_id != new.identity.feed_id
     assert [(entry["batch_episode"], entry["events"]["world_id"]) for entry in entries] == [(1, "w0")] * TICKS + [(2, "w0")] * TICKS

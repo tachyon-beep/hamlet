@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import shutil
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -172,6 +173,8 @@ async def test_a_displayed_payment_moves_between_totals_and_is_never_in_two(offe
                 "source_id": source["source_id"],
                 "attempt": paid["decision"]["attempt"],
                 "status": "accepted",
+                "world_episode": 1,
+                "reason": None,
                 "first_cursor": 0,
                 "last_cursor": 8,
                 "totals": {"provisional": 0.0, "accepted": total, "retained": 0.0},
@@ -188,7 +191,7 @@ async def test_a_displayed_payment_moves_between_totals_and_is_never_in_two(offe
             await asyncio.to_thread(training.allow, 1)
             withdrawn = (await client.until("status"))[-1]
             assert withdrawn["status"] == "withdrawn" and set(withdrawn["totals"].values()) == {0.0}
-            assert withdrawn["first_cursor"] == 9
+            assert (withdrawn["first_cursor"], withdrawn["world_episode"], withdrawn["reason"]) == (9, 2, "shutdown")
             await client.close()
 
 
@@ -204,6 +207,8 @@ async def test_a_relaunch_names_the_discarded_attempt_before_the_retry(offers: P
             status = await client.receive_json()
             assert (status["type"], status["attempt"], status["status"]) == ("status", lost.attempt_id, "withdrawn")
             assert (status["source_id"], status["first_cursor"], status["totals"]) == (source["source_id"], None, None)
+            # Without cursors, the episode and the reason are what tells a returning spectator what was discarded.
+            assert (status["world_episode"], status["reason"]) == (1, "shutdown")
             retry = (await client.until("state_update"))[-1]["decision"]
             assert (retry["world_episode"], retry["tick"], retry["status"]) == (1, 0, "observed")
             assert retry["attempt"] != lost.attempt_id
@@ -400,6 +405,10 @@ async def test_a_field_nobody_allowed_reaches_no_participant(tmp_path: Path, req
     events = next(message for message in seen if message["type"] == "state_update")["events"]
     seen.append({**end, "terminal_id": "paid", "events": [{**events, "terminal_id": "paid", "matched": ["paid", "unselected"]}]})
     assert view(seen[-1])["events"] == [{**events, "terminal_id": "paid", "matched": ["paid"]}]
+    # Other events are withheld, so a decision or an episode without an ending does not claim that none matched.
+    update = next(message for message in seen if message["type"] == "state_update")
+    assert view({**update, "events": {**events, "matched": ["unselected"]}})["events"]["matched"] is None
+    assert view({**end, "terminal_id": None, "events": [{**events, "matched": ["unselected"]}]})["events"] is None
     planted = [_plant(message) for message in seen]
     for message, tampered in zip(seen, planted, strict=True):
         shown = json.dumps(view(tampered))
@@ -411,6 +420,64 @@ async def test_a_field_nobody_allowed_reaches_no_participant(tmp_path: Path, req
         assert path in objects, path
     assert (".grid.affordances[]" in objects and ".grid.agents[]" in objects) == spatial
     assert (".presentation.meters.energy.format" in objects) != spatial
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("vision", ["partial", "global"])
+async def test_what_the_agent_cannot_see_is_withheld_and_not_shown_as_absent(tmp_path: Path, vision: str) -> None:
+    """Two rooms with walls between them. The agent starts in one and sees one cell around it, and Job is in the other."""
+    pack = offer_pack(tmp_path / "run", spatial=True)
+    level = pack / "levels" / OFFER_LEVEL
+    shutil.copy(Path("configs/test/two_rooms/levels") / OFFER_LEVEL / "arena.yaml", level / "arena.yaml")
+    edit_yaml(
+        level / "level.yaml", lambda doc: doc["level"].update(active_vision=vision, vision_range=0.1 if vision == "partial" else None)
+    )
+    recording = {
+        "output_dir": "recordings",
+        "max_queue_size": 100,
+        "compression": "lz4",
+        "criteria": {"periodic": {"interval": 1}},
+        "lane": 0,
+    }
+    edit_yaml(level / "run.yaml", lambda doc: doc["run"]["envelope"].update(checkpoint_interval=1, recording=recording))
+    walls, job = [[3, 0], [3, 2]], {"name": "Job", "label": "Job", "coordinates": [5, 1]}
+    with SteppedTraining(pack, tmp_path, level=OFFER_LEVEL, follow="w0", max_episodes=1) as training:
+        training.allow(1)
+        async with _server(tmp_path, pack) as operator, _server(tmp_path, pack, view="participant") as limited:
+            shown = {}
+            for name, server in (("operator", operator), ("participant", limited)):
+                client, _ = await _join(server)
+                messages = await client.until("state_update")
+                source = [message for message in messages if message["type"] == "source"][-1]
+                (connected,) = [message for message in messages if message["type"] == "connected"]
+                shown[name] = source, connected, messages[-1]
+                await client.close()
+        await asyncio.to_thread(training.finish)
+    source, connected, frame = shown["operator"]
+    assert job in source["offers"] and len(source["offers"]) == 2
+    assert connected["substrate"]["blocked"] == frame["substrate"]["blocked"] == frame["grid"]["blocked"] == walls
+    assert {offer["type"] for offer in frame["grid"]["affordances"]} == {"Job", "Bed"}
+
+    async with _server(tmp_path, pack, view="participant") as server:
+        client, _ = await _join(server)
+        client.command("follow", kind="recording", world_id="w0", episode=0)
+        messages = await client.until(lambda message: message["type"] == "state_update" and message["source_id"].startswith("recording"))
+        replayed = messages[-1]
+        await client.close()
+    source, connected, frame = shown["participant"]
+    places = [source["offers"], connected["substrate"]["blocked"], frame["substrate"]["blocked"], frame["grid"]["blocked"]]
+    if vision == "global":
+        assert places == [shown["operator"][0]["offers"], walls, walls, walls]
+        assert frame["grid"]["affordances"] == shown["operator"][2]["grid"]["affordances"]
+        assert replayed["grid"]["affordances"] is not None and replayed["grid"]["blocked"] == walls
+    else:
+        assert places == [None] * 4
+        seen = {row["name"]: row["value"] for row in frame["successor"]["observation"]}
+        expected = {name for name in ("Bed", "Job") if seen[f"affordance[{name}].presence"]}
+        assert "Job" not in expected and {offer["type"] for offer in frame["grid"]["affordances"]} == expected
+        assert "Job" not in {offer["name"] for offer in frame["offers"]}
+        # The recording does not say what the agent saw.
+        assert replayed["grid"]["affordances"] is None and replayed["grid"]["blocked"] is None
 
 
 def test_a_continuous_space_is_described_by_named_fields_only(offers: Path) -> None:
@@ -427,7 +494,7 @@ async def test_the_operator_reads_the_declared_writers_and_the_participant_does_
     train(offers, tmp_path, level=OFFER_LEVEL, follow=None, max_episodes=1)
     declared = possible_writers(UniverseCompiler().compile(offers, write_cache=False), OFFER_LEVEL)
     assert {"variable": "shift", "writer": "Job", "kind": "affordance"} in declared
-    for view, expected in (("operator", declared), ("participant", [])):
+    for view, expected in (("operator", declared), ("participant", None)):
         async with _server(tmp_path, offers, view=view) as server:
             client, source = await _join(server)
             assert source["dependencies"] == expected and source["withheld"] is (view == "participant")

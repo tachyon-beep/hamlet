@@ -16,8 +16,10 @@ from townlet.demo.training_feed import (
     FeedReader,
     FeedRequest,
     FeedState,
+    FeedWatch,
     FeedWriter,
     _encode,
+    feed_path,
 )
 from townlet.demo.viewer_sessions import TrainingSource
 
@@ -123,7 +125,7 @@ def test_a_reader_tells_a_living_writer_from_one_that_closed_and_one_that_vanish
     assert reader.end() == "unknown"
     follower = FeedReader(path)
     assert follower.end() is None
-    successor.publish(closed=True)
+    successor.publish(ended="complete")
     assert follower.end() == "complete"
     successor.close()
     assert follower.end() == "complete"
@@ -136,7 +138,7 @@ def test_a_late_save_does_not_claim_the_next_attempts_decisions(tmp_path: Path) 
 
     def append(first: int, numbers) -> None:
         for number in numbers:
-            entry = {**_entry(number), "episode_reward": 1.0, "stage": 0, "layout": {}}
+            entry = {**_entry(number), "episode_reward": 1.0, "stage": 0, "layout": {}, "events": {"world_episode_seq": 1}}
             writer.append(_encode(entry), attempt_id=ATTEMPT, attempt_first=first)
 
     def standing() -> list[tuple]:
@@ -145,7 +147,7 @@ def test_a_late_save_does_not_claim_the_next_attempts_decisions(tmp_path: Path) 
     writer = _writer(tmp_path / "feed")
     writer.publish(attempt=1)
     append(0, range(3))
-    source = TrainingSource(FeedReader(tmp_path / "feed"), SimpleNamespace(decision=lambda entry, **identity: {}))
+    source = TrainingSource(FeedReader(tmp_path / "feed"), SimpleNamespace(decision=lambda entry, **identity: {}), None)  # type: ignore[arg-type]
     source.read(0)
     writer.publish(accepted=1)
     assert standing() == [("accepted", 0, 2)]
@@ -157,6 +159,31 @@ def test_a_late_save_does_not_claim_the_next_attempts_decisions(tmp_path: Path) 
     writer.publish(retained=1)
     assert standing() == [("retained", 0, 2)]
     source.close()
+
+
+def test_the_current_feed_is_opened_once_and_again_only_when_another_takes_its_place(tmp_path: Path, monkeypatch) -> None:
+    opened: list[Path] = []
+    initialise = FeedReader.__init__
+    monkeypatch.setattr(FeedReader, "__init__", lambda self, path: (opened.append(path), initialise(self, path))[1])
+    path = feed_path(tmp_path / "metrics.db")
+    watch = FeedWatch(tmp_path / "metrics.db")
+    with pytest.raises(FileNotFoundError):
+        watch.reader()
+    first = _writer(path)
+    readers = {watch.reader() for _ in range(5)}
+    assert len(readers) == len(opened) == 1
+    first.publish(attempt=3)
+    assert watch.reader().refresh().attempt == 3 and len(opened) == 1
+    _writer(path)
+    assert watch.reader() not in readers and watch.reader().state.attempt == 0 and len(opened) == 2
+    # A file that cannot be read is refused again without being opened again.
+    (tmp_path / "other").write_bytes(b"another format" * 1000)
+    os.replace(tmp_path / "other", path)
+    for _ in range(5):
+        with pytest.raises(ValueError, match="not a training feed"):
+            watch.reader()
+    assert len(opened) == 3
+    watch.close()
 
 
 def test_standing_follows_the_order_of_acceptance() -> None:
