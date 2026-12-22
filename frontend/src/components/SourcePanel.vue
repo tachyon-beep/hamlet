@@ -8,6 +8,10 @@
         <span class="run" :title="source.run_id">run {{ source.run_id }}</span>
       </p>
       <p v-if="source.ended !== null" data-ended>{{ SOURCE_ENDINGS[source.ended] ?? source.ended }}</p>
+      <div v-if="discards.length || unlistedDiscards" role="status" data-discards>
+        <p v-for="row in discards" :key="row.attempt" class="gap" data-discard>{{ discardText(row) }}</p>
+        <p v-if="unlistedDiscards" class="gap" data-unlisted>Training discarded more work that is not listed here.</p>
+      </div>
       <p v-if="source.withheld" data-withheld>Some readings are withheld from this {{ source.view }} view.</p>
       <template v-if="frame">
         <p data-decision-identity>
@@ -66,7 +70,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { SOURCE_ENDINGS, SOURCE_KINDS, STANDINGS } from '../stores/protocol'
+import { DISCARD_REASONS, SOURCE_ENDINGS, SOURCE_KINDS, STANDINGS } from '../stores/protocol'
 import { formatNumber } from '../utils/formatting'
 
 const LIVE_KINDS = ['training', 'checkpoint', 'fresh_policy']
@@ -79,6 +83,10 @@ const props = defineProps({
   // The displayed attempt's present standing, which a later status message can change.
   standing: { type: [String, null], required: true },
   gaps: { type: Array, required: true },
+  // Discarded attempts: { attempt, episode, reason, replay }.
+  discards: { type: Array, required: true },
+  // Whether there are more of them than the server lists.
+  unlistedDiscards: { type: Boolean, required: true },
   // As the server reports it. Null before the first source.
   paused: { type: [Boolean, null], required: true },
   totals: { type: [Object, null], required: true },
@@ -90,6 +98,15 @@ const kind = ref('training')
 const world = ref('')
 const cursor = ref(0)
 const behind = computed(() => props.frame.latest_cursor - props.frame.cursor)
+
+function discardText({ episode, reason, replay }) {
+  const why = DISCARD_REASONS[reason]
+  let then = ''
+  if (replay === 'passed') then = ', and has been played again'
+  // Nobody can say what became of the new attempt once the source has ended.
+  if (replay === 'open') then = props.source.ended === null ? ', and is being played again' : ', and was being played again'
+  return `Episode ${episode} was discarded${why ? ` ${why}` : ''}${then}.`
+}
 
 // A source is described again whenever its range or playback changes. Only a new one resets the forms.
 watch(() => props.source?.source_id, () => {

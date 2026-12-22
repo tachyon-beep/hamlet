@@ -41,7 +41,8 @@ The port is fixed in `src/stores/simulation.js`; there is no proxy. If no server
 viewer shows a connection error and retries every 3 seconds, up to 10 times.
 
 A server that stops after its source has ended is not an error. The page says that the server has
-stopped, keeps the last evidence on screen without its controls and waits for **Connect again**.
+stopped, keeps the last evidence on screen without its controls and waits for **Connect again**. If the
+source was not complete, it also says that there may be decisions it never showed.
 
 There are two ways to start a backend on port 8766. Run either from the repository root.
 
@@ -107,7 +108,13 @@ panel reports decisions the page missed and says when a view withholds readings.
 
 The panel also says when a source has ended. **Complete** means no further decision will come, which
 is always true of a recording. If the trainer stopped without saying how its work ended, the last
-decisions keep their standing. The next launch settles whether that work is kept.
+decisions keep their standing. The next launch settles whether that work is kept. Training can also go
+on while its decisions are no longer recorded. The panel says so, and the standing of the decisions
+already shown can still change.
+
+Training discards an episode when it crashes, fails, is stopped or goes back to an earlier save. The
+panel names each discarded episode and says whether it is being played again. This includes episodes
+discarded before you connected. A participant is not told the reason.
 
 An operator also sees the practice stage each decision was collected in. It can change between batches.
 
@@ -129,7 +136,8 @@ record refusals, and the panel says that too.
 
 The offers table keeps five counts apart: ticks occupied, arrivals, interaction ticks,
 interruptions and completions. A dash means the source supplied no reading. Zero means none.
-A participant who cannot observe every offer sees only those it has observed or used.
+A participant who cannot observe every offer sees only those it has observed or used, with a note that
+the full list is not supplied. The map says the same of walls and offers that the view withholds.
 
 **Possible causes** under a meter lists what the pack declares could change it. It records nothing
 that happened.

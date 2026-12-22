@@ -41,7 +41,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-for (const [code, ended] of [[1001, 'complete'], [1012, 'complete'], [1001, 'unknown'], [1012, 'unknown']]) {
+for (const [code, ended] of [[1001, 'complete'], [1012, 'complete'], [1001, 'unknown'], [1012, 'unknown'], [1001, 'unrecorded']]) {
   it(`rests on the last evidence when a server closes with ${code} after a source ended as ${ended}`, async () => {
     sockets[0].open(source())
     store.handleMessage(frame(3))
@@ -52,6 +52,9 @@ for (const [code, ended] of [[1001, 'complete'], [1012, 'complete'], [1001, 'unk
     expect(store.connectionError).toBeNull()
     expect(app.find('[role="alert"]').exists()).toBe(false)
     expect(app.get('[data-stopped]').text()).toContain("The viewer's server has stopped.")
+    // Only a complete source is known to hold no decision that went unseen.
+    const claims = [/This is the last it sent/, /There may be decisions that it never showed/].map(text => text.test(app.text()))
+    expect(claims).toEqual([ended === 'complete', ended !== 'complete'])
     expect(app.get('[data-ended]').exists()).toBe(true)
     expect(app.get('[data-decision="3"]').text()).toContain('WAIT')
     expect(app.find('.source button').exists()).toBe(false)

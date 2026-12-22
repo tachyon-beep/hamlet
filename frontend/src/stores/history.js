@@ -51,6 +51,13 @@ export function restate(records, { attempt, status, first_cursor: first, last_cu
   )
 }
 
+/** Whether another attempt at a discarded episode is among the records: null, 'open' or 'passed' by a later episode. */
+export function replayOf(records, { attempt, episode }) {
+  const others = records.filter(row => row.attempt !== attempt && row.status !== 'withdrawn' && row.episode >= episode)
+  if (!others.length) return null
+  return others.some(row => row.episode > episode) ? 'passed' : 'open'
+}
+
 export function clearAlerts(records) {
   return records.map(row => ({ ...row, alertsCleared: true }))
 }

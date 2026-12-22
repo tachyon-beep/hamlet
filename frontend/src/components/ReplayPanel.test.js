@@ -33,7 +33,7 @@ describe('ReplayPanel', () => {
   })
 
   it('says when the run has no recordings', () => {
-    expect(mountPanel({ listed: true }).text()).toContain('no recordings')
+    expect(mountPanel({ listed: true }).text()).toContain('The server lists no recordings for this view.')
     expect(mountPanel().text()).not.toContain('no recordings')
   })
 

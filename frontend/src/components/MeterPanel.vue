@@ -10,6 +10,7 @@
       from the meter's declared bounds or the pack's declared presentation — never from
       the meter's name.
     -->
+    <p v-if="meters && !rows.length" data-unsupplied>No meter is supplied.</p>
     <div v-if="meters" class="meters" role="list">
       <template v-for="row in rows" :key="row.name">
         <div
@@ -56,7 +57,7 @@
         <div class="meter-header">
           <span class="meter-name">Elapsed</span>
           <span class="meter-value" aria-live="polite" aria-atomic="true" role="status">
-            {{ props.agentAge }} {{ props.agentAge === 1 ? 'tick' : 'ticks' }}
+            {{ props.agentAge ?? '—' }} {{ props.agentAge === 1 ? 'tick' : 'ticks' }}
           </span>
         </div>
         <div v-if="props.capProgress !== null" class="meter-notes" data-cap>Progress to the step cap</div>
@@ -82,7 +83,7 @@
       v-else
       icon="📊"
       title="No Agent Data"
-      message="Connect to the simulation to see agent meters."
+      message="Agent meters appear with the first decision."
     />
   </section>
 </template>
@@ -125,9 +126,10 @@ const props = defineProps({
     type: [Number, null],
     required: true
   },
+  // Null when the source does not supply it.
   agentAge: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   }
 })
 

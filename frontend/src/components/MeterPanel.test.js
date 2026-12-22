@@ -29,6 +29,16 @@ describe('MeterPanel', () => {
     expect(row.text()).not.toContain('cap')
   })
 
+  it('says that elapsed ticks or meters are not supplied instead of showing none', async () => {
+    const wrapper = mountPanel(null, { agent_0: { meters: {} } })
+    expect(wrapper.get('[data-unsupplied]').text()).toBe('No meter is supplied.')
+    await wrapper.setProps({ agentAge: null, agentMeters })
+    expect(wrapper.get('[data-meter="age"] .meter-value').text()).toBe('— ticks')
+    expect(wrapper.find('[data-unsupplied]').exists()).toBe(false)
+    await wrapper.setProps({ agentMeters: {} })
+    expect(wrapper.text()).toContain('Agent meters appear with the first decision.')
+  })
+
   it('labels steps against the cap as progress to the cap', () => {
     const row = mountPanel().get('[data-meter="age"]')
     expect(row.text()).toContain('Progress to the step cap')

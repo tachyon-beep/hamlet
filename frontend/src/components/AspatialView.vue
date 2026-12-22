@@ -4,6 +4,7 @@
     <!-- Large meters display -->
     <div class="large-meters-panel">
       <h2>Agent Status</h2>
+      <p v-if="meters.agent_0 && !meterRows.length" data-unsupplied>No meter is supplied.</p>
       <div
         v-for="row in meterRows"
         :key="row.name"

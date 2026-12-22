@@ -9,7 +9,7 @@
         {{ events.length ? `${events.length} logged alert${events.length === 1 ? '' : 's'}` : 'No logged alerts' }}
       </strong>
       <span v-if="events.length > 10">Showing the latest 10.</span>
-      <span>One entry for each meter past a declared threshold at each decision. See Agent Meters for current readings.</span>
+      <span>One entry for each supplied meter past a declared threshold at each decision. See Agent Meters for current readings.</span>
     </div>
 
     <!-- Event log (below status indicator) -->

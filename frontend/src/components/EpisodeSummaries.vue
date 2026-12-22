@@ -27,8 +27,9 @@
       <details>
         <summary>Ledger and events</summary>
         <RewardLedger :ledger="row.ledger" />
-        <p v-for="event in row.events" :key="event.tick">
-          {{ event.world_id }} · actor {{ event.actor }} · tick {{ event.tick }} · {{ event.matched.join(', ') }}
+        <p v-if="!row.events">Events are not supplied.</p>
+        <p v-for="event in row.events ?? []" :key="event.tick">
+          {{ event.world_id }} · actor {{ event.actor }} · tick {{ event.tick }} · {{ event.matched?.join(', ') ?? 'not supplied' }}
         </p>
       </details>
       <div v-if="row.criticalMeters.length" class="chips" aria-label="Meters near declared thresholds">

@@ -155,11 +155,19 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   reading or count.
 * **Sources.** A change of source clears every history. Messages still arriving
   from the source that was left are ignored.
-* **Endings.** An ended source is called complete, or says that the trainer stopped
-  without saying how its work ended. Neither changes the standing of a decision. If the
-  server then closes with code 1001 or 1012, the page keeps the last evidence, removes
-  its controls and does not reconnect. Any other close is retried ten times and then
-  reported.
+* **Discarded work.** The source panel names each episode that training discarded, with
+  the reason where the view has one, and says whether the page has seen it played again.
+  This includes work discarded before the page connected, which leaves the current totals
+  alone. The list stays until the source changes.
+* **Withheld readings.** Null means that a view withholds a reading and an empty list
+  means that there is none. The panels, the map and its label say "not supplied" for the
+  first and give no count.
+* **Endings.** An ended source is called complete, says that the trainer stopped
+  without saying how its work ended, or says that training goes on unrecorded. None
+  changes the standing of a decision. If the server then closes with code 1001 or 1012,
+  the page keeps the last evidence, removes its controls and does not reconnect. Unless
+  the source was complete, it says that there may be decisions it never showed. Any other
+  close is retried ten times and then reported.
 * **Stages.** An operator sees the name of the practice stage each decision was collected
   in, on the decision and in the log. Levels without practice show none. A participant's page never mentions a stage.
 * **Colours.** The viewer and the [video renderer](../../src/townlet/recording/video_renderer.py)

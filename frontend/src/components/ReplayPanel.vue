@@ -30,7 +30,7 @@
     <!-- Live: the recordings list -->
     <template v-else>
       <button data-action="list" @click="emit('list')">{{ listed ? 'Refresh list' : 'List recordings' }}</button>
-      <p v-if="listed && recordings.length === 0" class="empty">This run has no recordings.</p>
+      <p v-if="listed && recordings.length === 0" class="empty">The server lists no recordings for this view.</p>
       <div v-if="recordings.length > 0" class="recordings-scroll">
       <table class="recordings">
         <thead>

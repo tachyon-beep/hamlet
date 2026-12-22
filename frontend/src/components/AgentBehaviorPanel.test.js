@@ -69,6 +69,25 @@ it('says a reading was not supplied instead of assuming one', () => {
   expect(wrapper.get('[data-section="choice"]').text()).toContain('does not supply how the choice resolved')
 })
 
+it('keeps what was not supplied apart from what did not happen', async () => {
+  const bare = { observation: null, action_masks: null, q_values: null, epsilon: null, position: null }
+  const wrapper = panel({ action: null, entry: bare, resolution: {} })
+  expect(wrapper.get('.chosen').text()).toBe('Not supplied')
+  expect(wrapper.get('[data-resolved]').text()).toBe('It is not reported whether an offer was used.')
+  expect(wrapper.find('[data-unrecorded]').exists()).toBe(true)
+  expect(wrapper.get('[data-section="scores"]').text()).toContain('Scores and legal actions are not supplied.')
+  await wrapper.setProps({ entry: null, resolution: null })
+  expect(wrapper.get('.chosen').text()).toBe('Waiting for a decision')
+  expect(wrapper.get('[data-section="scores"]').text()).toContain('No decision received.')
+})
+
+it('says the limit of a run is not supplied, which differs from having no checkpoint yet', async () => {
+  const wrapper = panel({ progress: { kind: 'checkpoint', current: 7, total: null } })
+  expect(wrapper.get('.learning-section').text()).toContain("Episode 7. The run's limit is not supplied.")
+  await wrapper.setProps({ progress: { kind: 'checkpoint', current: null, total: null } })
+  expect(wrapper.get('.learning-section').text()).toContain('Waiting for checkpoint')
+})
+
 it('names each observed value and keeps the choice apart from what it led to', () => {
   const wrapper = panel({ successor: { observation: [{ name: 'energy', value: 0.75 }], action_masks: [], position: [9, 9, 9] } })
   const readings = which => wrapper.get(`[data-observation="${which}"]`).findAll('div').map(row => [row.get('dt').text(), row.get('dd').text()])

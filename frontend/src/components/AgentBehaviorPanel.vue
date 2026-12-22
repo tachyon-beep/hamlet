@@ -7,7 +7,7 @@
       <p class="chosen">{{ actionName }}</p>
       <!-- A map already shows where the agent is. -->
       <p v-if="entry && !mapped" data-position>
-        Chosen at: {{ entry.position ? formatCoordinates(entry.position) : 'no position reported' }}
+        Chosen at: {{ formatCoordinates(entry.position) }}
       </p>
       <template v-if="resolution">
         <p v-for="(failure, index) in resolution.fell_through" :key="index" data-fell-through>
@@ -15,12 +15,13 @@
           <span v-if="failure.reason !== null">Reason: {{ failure.reason }}</span>
           <span v-else>The reason is withheld from this view.</span>
         </p>
-        <p v-if="resolution.fell_through === null" class="note" data-unrecorded>
+        <p v-if="!resolution.fell_through" class="note" data-unrecorded>
           It is not reported which offers refused.
         </p>
         <p data-resolved>
           <template v-if="resolution.resolved">Target used: {{ label(resolution.resolved) }}</template>
-          <template v-else>No offer was used.</template>
+          <template v-else-if="resolution.resolved === null">No offer was used.</template>
+          <template v-else>It is not reported whether an offer was used.</template>
         </p>
       </template>
       <p v-else-if="action !== null" class="note">This view does not supply how the choice resolved.</p>
@@ -34,7 +35,7 @@
 
     <section class="section" data-section="scores">
       <h4>Actions at the decision</h4>
-      <p v-if="!rows.length" class="note">No decision received.</p>
+      <p v-if="!rows.length" class="note">{{ entry ? 'Scores and legal actions are not supplied.' : 'No decision received.' }}</p>
       <table v-else>
         <thead><tr><th>Action</th><th>Q-value</th><th>Legal then</th><th>Legal next</th></tr></thead>
         <tbody>
@@ -54,10 +55,11 @@
       <h4>{{ progress.kind === 'recording' ? 'REPLAY' : 'TRAINING CHECKPOINT' }}</h4>
       <div class="bar-track"><div class="bar-fill" :style="{ width: `${progressPercent}%` }"></div></div>
       <p v-if="progress.kind === 'recording'">Frame {{ progress.current ?? '…' }} of {{ progress.total ?? '…' }}</p>
-      <p v-else-if="progress.total && progress.current != null">
+      <p v-else-if="progress.current === null">Waiting for checkpoint</p>
+      <p v-else-if="progress.total">
         {{ progress.current }} / {{ progress.total }} {{ progress.total === 1 ? 'episode' : 'episodes' }}
       </p>
-      <p v-else>Waiting for checkpoint</p>
+      <p v-else>Episode {{ progress.current }}. The run's limit is not supplied.</p>
     </section>
 
     <details v-if="entry?.observation || successor?.observation" class="section">
@@ -104,7 +106,7 @@ const LEGAL = new Map([[true, 'legal'], [false, 'not legal']])
 const label = name => affordanceLabel(name, props.presentation)
 
 const actionName = computed(() => {
-  if (props.action === null) return 'Waiting for a decision'
+  if (props.action === null) return props.entry ? 'Not supplied' : 'Waiting for a decision'
   return props.actionLabels[props.action] ?? `Action ${props.action}`
 })
 

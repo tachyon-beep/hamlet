@@ -15,7 +15,8 @@
           {{ transition.events.world_id }} · actor {{ transition.events.actor }} ·
           tick {{ transition.events.decision_tick }} → {{ transition.events.tick }}
         </p>
-        <p v-if="transition.events.matched.length">Events · {{ transition.events.matched.join(', ') }}</p>
+        <p v-if="!transition.events.matched">Events · not supplied</p>
+        <p v-else-if="transition.events.matched.length">Events · {{ transition.events.matched.join(', ') }}</p>
         <p v-if="transition.events.terminal_id">Stop · {{ transition.events.terminal_id }}</p>
       </template>
       <p v-if="transition.interaction?.resolved">

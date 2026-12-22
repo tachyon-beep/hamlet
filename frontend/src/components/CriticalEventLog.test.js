@@ -13,5 +13,6 @@ it('counts log entries without inferring a health verdict from history or a clea
   expect(log.emitted('clear')).toHaveLength(1)
   await log.setProps({ events: [] })
   expect(log.get('[role="status"]').text()).toContain('No logged alerts')
+  expect(log.get('[role="status"]').text()).toContain('each supplied meter')
   expect(log.text()).not.toMatch(/healthy|inside its declared/)
 })

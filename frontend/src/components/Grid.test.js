@@ -24,6 +24,24 @@ describe('Grid', () => {
     wrapper.unmount()
   })
 
+  it('keeps withheld walls apart from none, in the label and on screen', () => {
+    const label = blocked => {
+      const wrapper = mountGrid({ width: 2, height: 3, blocked, agents: [], affordances: [{ type: 'Bed', x: 0, y: 0 }] })
+      return [wrapper.get('svg').attributes('aria-label'), wrapper.find('[data-walls]').exists()]
+    }
+    const rest = '0 agents visible. 1 offer shown: Bed.'
+    expect(label([])).toEqual([`2 by 3 simulation grid. 0 blocked cells. ${rest}`, false])
+    expect(label(null)).toEqual([`2 by 3 simulation grid. Blocked cells are not supplied. ${rest}`, true])
+  })
+
+  it('keeps withheld offers apart from a map that shows none', () => {
+    const map = affordances => mountGrid({ width: 1, height: 1, blocked: [], agents: [], affordances })
+    expect(map(null).get('svg').attributes('aria-label')).toContain('Offers are not supplied.')
+    expect(map(null).get('[data-unmapped-offers]').text()).toBe('Offers are not supplied on this map.')
+    expect(map([]).get('svg').attributes('aria-label')).toContain('0 offers shown.')
+    expect(map([]).find('[data-unmapped-offers]').exists()).toBe(false)
+  })
+
   it('shows an unrendered state when a spatial payload has no grid', () => {
     const wrapper = mountGrid(null, { kind: 'grid', rank: 3 })
     expect(wrapper.find('svg').exists()).toBe(false)

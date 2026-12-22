@@ -85,14 +85,42 @@ it('gives a participant the result of a recording from its final frame', async (
   store.handleMessage(participantFrame(0, last))
   await nextTick()
   expect(app.get('.summaries').text()).toContain('The result appears on the final frame.')
-  const events = { world_id: 'w0', actor: 0, tick: 2, matched: [] }
+  const events = { world_id: 'w0', actor: 0, tick: 2, matched: null }
   store.handleMessage(participantFrame(1, { ...last, completion_reason: 'cap', events }))
   await nextTick()
-  expect(app.get('[data-episode]').text()).not.toContain('actor') // A cap is no event.
+  expect(app.get('[data-episode]').text()).toContain('Events are not supplied.')
   expect(app.get('[data-episode]').text()).toMatch(/Episode 9\s*2 steps\s*cap\s*Delivered 2.5/)
   expect(app.html()).not.toMatch(/undefined|NaN/)
   store.handleMessage(recordingFrame(0, 2))
   await nextTick()
   expect(app.find('[data-episode]').exists()).toBe(false)
+  app.unmount()
+})
+
+it('tells a participant with partial vision what is withheld, and claims nothing about it', async () => {
+  const substrate = { kind: 'grid', rank: 2, blocked: null }
+  const { store, app } = opened(source({ view: 'participant', withheld: true, offers: null, dependencies: null }))
+  store.handleMessage(connected({
+    presentation: { meters: {}, affordances: null }, meters: [{ name: 'heat', index: 0, bounds: { min: 0, max: 1 } }],
+  }))
+  const grid = affordances => ({ width: 2, height: 1, blocked: null, affordances, agents: [{ id: 'agent_0', x: 0, y: 0, color: 'blue' }] })
+  const events = { world_id: 'w0', actor: 0, decision_tick: 0, tick: 1, terminal_id: null, matched: null }
+  const seen = { substrate, events, offers: [offer('Gate', { available: null })], agent_meters: { agent_0: { meters: { heat: 0.5 } } } }
+  store.handleMessage(participantFrame(0, { ...seen, grid: grid(null) }))
+  await nextTick()
+  expect(app.get('.grid-svg').attributes('aria-label')).toContain('Offers are not supplied.')
+  expect(app.get('.payment').text()).toContain('Events · not supplied')
+  expect(app.get('[data-offer="Gate"]').text()).toContain('Gate')
+  expect(app.get('[data-meter="heat"]').text()).toContain('0.50')
+  store.handleMessage(participantFrame(1, { ...seen, grid: grid([]) }))
+  await nextTick()
+  expect(app.get('.offers').text()).toContain('The full list of offers is not supplied.')
+  expect(app.get('.grid-svg').attributes('aria-label')).toBe(
+    '2 by 1 simulation grid. Blocked cells are not supplied. 1 agent visible. 0 offers shown.'
+  )
+  expect(app.get('[data-meter="age"]').text()).toContain('— ticks')
+  expect(app.text()).not.toMatch(/no deployed|has no offers|0 blocked/i)
+  // Training sends no episode results, so none are awaited.
+  expect(app.find('.summaries').exists()).toBe(false)
   app.unmount()
 })

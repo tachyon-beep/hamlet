@@ -73,6 +73,8 @@ describe('episode facts and payment', () => {
       expect(panel.text()).toContain(item)
     }
     expect(panel.text()).not.toMatch(/excellent|critical|poor|%/i)
+    const quiet = { ...store.transition, events: { ...event, matched: [], terminal_id: null } }
+    expect(mount(RewardPanel, { props: { transition: quiet } }).text()).not.toContain('Events')
   })
 
   it('lists the latest ending first regardless of duration and distinguishes empty readings from zero', () => {
@@ -93,6 +95,13 @@ describe('episode facts and payment', () => {
       expect(latest.text()).toContain(item)
     }
     expect(earlier.text()).toContain('cap')
+    expect(earlier.text()).not.toContain('not supplied') // An empty list is a fact.
+    store.handleMessage({ ...ended, episode: 4, terminal_id: null, reason: 'cap', events: null, measurements: null })
+    store.handleMessage({ ...ended, episode: 5, events: [{ ...event, matched: null }] })
+    const later = mount(EpisodeSummaries, { props: { summaries: store.visibleSummaries, replay: false } })
+    const [unnamed, withheld] = later.findAll('[data-episode]')
+    expect(withheld.text()).toContain('Events are not supplied.')
+    expect(unnamed.text()).toContain('tick 10 · not supplied')
     expect(panel.text()).not.toMatch(/death|survival|failure|success|winner|best/i)
   })
 
@@ -105,11 +114,12 @@ describe('episode facts and payment', () => {
       offers: [protocol.offer('Desk', { interaction_ticks: 4, completions: 0 })],
       replay_metadata: {
         ...payments, adjustment_reward: -3, current_step: index, total_steps: 10, total_reward: 2, measurements,
-        completion_reason: 'authored_terminal', terminal_id: 'saved', live_transitions: 10, events: [event],
+        completion_reason: 'authored_terminal', terminal_id: 'saved', live_transitions: 10, events: [{ ...event, tick: 3 }, event],
       },
     })
     store.handleMessage(at(9))
     expect(store.visibleSummaries[0].measurements).toEqual(measurements)
+    expect(store.visibleSummaries[0].events.map(row => row.tick)).toEqual([3, 10]) // The whole episode's.
     expect(store.visibleSummaries[0].ledger.adjustment).toBe(-3) // The episode's, not the last step's.
     expect(store.visibleSummaries[0].interactionTicks).toEqual([{ name: 'Desk', count: 4 }])
     expect(store.episodeHistory).toHaveLength(0)
@@ -139,6 +149,9 @@ describe('episode facts and payment', () => {
     const { ended, ...endless } = protocol.source()
     store.handleMessage(endless)
     expect(store.connectionError.message).toContain('lacks ended')
+    const { world_episode, reason, ...unexplained } = protocol.status('first', 'withdrawn')
+    store.handleMessage(unexplained)
+    expect(store.connectionError.message).toContain('lacks world_episode, reason')
     store.handleMessage(protocol.source({ playback: { paused: false } }))
     expect(store.connectionError.message).toContain('playback.speed')
   })

@@ -2,8 +2,9 @@
   <!-- Every deployed offer, visited or not. Each count is its own column. -->
   <section class="offers" aria-labelledby="offers-heading">
     <h3 id="offers-heading">Offers</h3>
-    <p v-if="!rows.length" class="note">No offer reported.</p>
-    <div v-else class="scroll">
+    <p v-if="offers === null" class="note" data-unlisted>The full list of offers is not supplied.</p>
+    <p v-else-if="!rows.length" class="note">This level has no offers.</p>
+    <div v-if="rows.length" class="scroll">
       <table>
         <thead>
           <tr>
@@ -35,8 +36,8 @@ import { affordanceColor, affordanceGlyph, affordanceLabel, formatCoordinates } 
 const COUNTS = ['occupied_ticks', 'arrivals', 'interaction_ticks', 'interruptions', 'completions']
 
 const props = defineProps({
-  // The deployed offers, from `source`. A restricted view can leave them out and still report some readings.
-  offers: { type: Array, required: true },
+  // The deployed offers, from `source`. Null when they are not supplied. Some can still have readings.
+  offers: { type: [Array, null], required: true },
   // Their readings at the displayed decision, from `state_update`.
   readings: { type: Array, required: true },
   // The offer the displayed decision resolved to, as recorded. Null when none did.
@@ -48,16 +49,17 @@ const AVAILABLE = new Map([[true, 'Open'], [false, 'Closed']])
 
 const rows = computed(() => {
   const byName = new Map(props.readings.map(reading => [reading.name, reading]))
-  const listed = new Set(props.offers.map(offer => offer.name))
+  const offers = props.offers ?? []
+  const listed = new Set(offers.map(offer => offer.name))
   const unlisted = props.readings.filter(reading => !listed.has(reading.name)).map(({ name }) => ({ name }))
-  return [...props.offers, ...unlisted].map(offer => {
+  return [...offers, ...unlisted].map(offer => {
     const reading = byName.get(offer.name)
     return {
       name: offer.name,
       label: offer.label ?? affordanceLabel(offer.name, props.presentation),
       glyph: affordanceGlyph(offer.name, props.presentation, null),
       color: affordanceColor(offer.name, props.presentation),
-      position: listed.has(offer.name) ? formatCoordinates(offer.coordinates) : 'Not supplied',
+      position: formatCoordinates(offer.coordinates),
       available: AVAILABLE.get(reading?.available) ?? 'Not supplied',
       counts: reading ?? {},
       target: offer.name === props.resolved,
