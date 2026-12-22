@@ -6,6 +6,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
+## [0.3.0] - not released yet
+
 You can now decide what every move does, move one learner between lessons, keep its best model
 and watch a world while it trains. We also did a lot of repair work. Renaming a file or
 naming a calculation no longer changes an experiment, and one world no longer affects another.
