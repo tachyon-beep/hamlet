@@ -37,6 +37,7 @@ from townlet.effects.streams import COMMAND_DRAW_DOMAIN
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.accounting import validate_training_evidence
+from townlet.training.candidate import CandidateState
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
     CHECKPOINT_STAGING_PREFIX,
@@ -93,7 +94,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 38: command draws are scoped by event. The accepted VFS context restores their episode binding.
 # 39: bind training work, launch limits and interruptions to the saved clocks and replay.
 # 40: the expression semantics are recorded, so a refusal can name the ones that changed.
-CHECKPOINT_FORMAT_VERSION = 40
+# 41: the position in the practice plan and the selected candidates with their weights. A save and its candidate cannot disagree.
+CHECKPOINT_FORMAT_VERSION = 41
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -128,6 +130,8 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "epsilon",
         "completed_live_agent_steps",
         "declared_horizon_verdict",
+        "practice_state",
+        "candidate_state",
         "training_evidence",
         "transfer_report_digest",
         "run_identity",
@@ -309,6 +313,8 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires a nonempty diagnosis.")
     elif verdict.keys() != {"status"}:
         raise ValueError("Demo checkpoint declared_horizon_verdict only allows a diagnosis with status failed.")
+    if (checkpoint["practice_state"] is None) != (checkpoint["practice_hash"] is None):
+        raise ValueError("Demo checkpoint practice_state must be present exactly when the level declares practice")
     boundary = CheckpointBoundary.validate(checkpoint)
     world = checkpoint["native_boundary"]["world_state"]
     digest_identity(world.get("execution_identity"), "native world execution identity")
@@ -376,6 +382,7 @@ def validate_demo_continuation_fields(checkpoint: Mapping[str, Any]) -> None:
         raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires zero optimizer updates.")
     if status == "passed" and updates < 1:
         raise ValueError("Demo checkpoint declared_horizon_verdict with status passed requires at least one optimizer update.")
+    CandidateState.from_state(checkpoint["candidate_state"], completed_batches=completed, optimizer_updates=updates)
 
 
 def _validate_current_vfs_random_state(state: Any) -> None:

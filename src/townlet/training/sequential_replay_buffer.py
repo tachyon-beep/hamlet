@@ -943,7 +943,7 @@ class SequentialReplayBuffer(StagedReplay):
             eligible = [episode for episode in self._eligible_episodes() if len(episode["observations"]) >= length]
             if not eligible:
                 return None, ()
-            return self.device, tuple(episode[key] for episode in eligible for key in SEQUENTIAL_EPISODE_KEYS)
+            return self.device, tuple(episode[key] for episode in eligible for key in sorted(SEQUENTIAL_EPISODE_KEYS))
 
         request = cast(SequentialReplayRequest, self._replay_argument(args, kwargs, 0, "request"))
         try:
@@ -1549,7 +1549,7 @@ class SequentialReplayBuffer(StagedReplay):
         if expected_obs_dim is not None and width != expected_obs_dim:
             raise ValueError("captured observation width differs from configured/current replay geometry")
         rows: Episode = {}
-        for name in SEQUENTIAL_EPISODE_KEYS:
+        for name in sorted(SEQUENTIAL_EPISODE_KEYS):
             shape: tuple[int, ...] = (count,)
             dtype = torch.float32
             if name in ("observations", "next_observations"):
@@ -1773,7 +1773,7 @@ class SequentialReplayBuffer(StagedReplay):
         batch, length = request.batch_size, request.sequence_length
         width = selected[0][0]["observations"].shape[1]
         tensors: dict[str, Any] = {}
-        for name in SEQUENTIAL_EPISODE_KEYS:
+        for name in sorted(SEQUENTIAL_EPISODE_KEYS):
             shape: tuple[int, ...] = (batch, length)
             dtype = torch.float32
             if name in ("observations", "next_observations"):

@@ -73,6 +73,8 @@ def _owned_batch(batch_episode, endings, clocks):
         loaded_model_age_optimizer_updates=1,
         mean_absolute_td_error=5e38 if clocks.optimizer_updates else None,
         td_optimizer_update=clocks.optimizer_updates if clocks.optimizer_updates else None,
+        practice=None,
+        candidate=None,
     )
 
 

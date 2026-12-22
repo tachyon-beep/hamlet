@@ -25,6 +25,7 @@ from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration, can
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.completion import CompletionCurriculum
 from townlet.curriculum.factory import build_curriculum
+from townlet.curriculum.practice_state import PracticeDecision, PracticeState
 from townlet.demo import sink_truncation
 from townlet.demo.attempts import new_attempt_id
 from townlet.demo.database import (
@@ -68,6 +69,7 @@ from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
 from townlet.recording.receipts import RecordingDrainError
 from townlet.training.accounting import StopReason, TrainingResult, WorkBoundary, checkpoint_description, delta, record_budget_cut
+from townlet.training.candidate import CandidateDecision, CandidateState, Weights
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DeclaredHorizonVerdict,
@@ -393,6 +395,11 @@ class DemoRunner:
         self._terminal_status: str | None = None
         self._repair_terminal_event = False
         self._declared_horizon_verdict: DeclaredHorizonVerdict = {"status": "pending"}
+        #: Where the learner stands in its practice plan, None on a level without one.
+        self._practice: PracticeState | None = None
+        if self._level.practice_program is not None:
+            self._practice = PracticeState.initial(self._level.practice_program)
+        self._candidates = CandidateState.initial(self._candidate_rule())
         self._last_owned_batch_episode: int | None = None
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
@@ -1012,23 +1019,131 @@ class DemoRunner:
                             f"{population.zero_update_diagnosis()}. Declared at {self.run_config_origin}."
                         ),
                     }
-            work["stage"] = "decide_acceptance"
-        if work["stage"] == "decide_acceptance":
-            self._decide_batch_acceptance(work)
+            work["stage"] = "candidate"
+        # Score the practice that just finished before choosing the next one. One save then holds the batch and both answers.
+        if work["stage"] == "candidate":
+            self._select_candidate(work)
+            work["stage"] = "practice"
+        if work["stage"] == "practice":
+            self._advance_practice(work)
             work["stage"] = "capture"
         if work["stage"] == "capture":
             self._capture_native_boundary()
             if work["stage"] != "completed":
                 raise RuntimeError("Runner boundary capture remains pending")
 
-    def _decide_batch_acceptance(self, work: Mapping[str, Any]) -> None:
-        """Take the decisions that belong to accepting this batch, such as its practice stage and best candidate.
+    def _candidate_rule(self) -> str | None:
+        """Identify the rule and the measure it compares. Scores of two different measures have no order."""
+        program = self._level.candidate_program
+        if program is None:
+            return None
+        assert self._level.measures is not None
+        measure = self._level.measures.measures[program.measure]
+        return canonical_hash({"candidate": self._level.candidate_hash, "measure": measure.model_dump(mode="json")})
 
-        This runs once the learner, curriculum and world effects are installed and before the boundary is
-        captured, so one save holds the batch and everything decided here. A failed completion is retried from
-        this stage, so a decision made here must give the same answer when it is asked again.
-        No decision is defined yet.
-        """
+    def _select_candidate(self, work: dict[str, Any]) -> None:
+        """Compare this batch's score with the kept model's. A retry installs the first answer again."""
+        program, population = self._level.candidate_program, self.population
+        if program is None:
+            return
+        assert population is not None
+        if "candidate" not in work:
+            reading = next(row for row in work["measurements"].readings if row.name == program.measure)
+            score: float | None = None
+            if reading.samples:
+                score = float(reading.value)
+
+            def capture() -> Weights:
+                return {name: value.detach().to("cpu", copy=True) for name, value in population.q_network.state_dict().items()}
+
+            work["candidate"] = self._candidates.accept(
+                program,
+                batch_episode=work["batch_episode"],
+                stage=population.practice_stage,
+                score=score,
+                samples=reading.samples,
+                optimizer_updates=population.clock_ledger.optimizer_updates,
+                capture=capture,
+            )
+        self._candidates = work["candidate"][0]
+
+    def _advance_practice(self, work: dict[str, Any]) -> None:
+        """Add this batch's evidence and install the stage the next batch practises. A retry repeats neither."""
+        program, population = self._level.practice_program, self.population
+        if program is None:
+            return
+        assert population is not None and self._practice is not None
+        if "practice" not in work:
+            samples = tuple(event.progress_value for event in work["events"])
+            work["practice"] = self._practice.accept(program, batch_episode=work["batch_episode"], samples=samples)
+        state: PracticeState = work["practice"][0]
+        previous, active = population.practice_stage, state.stage
+        if active != previous:
+
+            def remap(priority: torch.Tensor, collected_stage: torch.Tensor, max_priority: float) -> torch.Tensor:
+                return program.remap_priorities(priority, collected_stage, max_priority=max_priority, active_stage=active)
+
+            keep_reward_scale: bool | None = None
+            if program.kept_scales is not None:
+                keep_reward_scale = program.keeps_reward_scale(previous, active)
+            population.apply_practice_change(
+                active_stage=active,
+                eligible=program.eligible_stages(active),
+                priority_rule=None if program.priority_rule is None else remap,
+                keep_reward_scale=keep_reward_scale,
+            )
+        self._practice = state
+
+    def _install_practice(self) -> None:
+        """Give the learner the stage this launch starts from."""
+        if self._practice is not None:
+            assert self.population is not None and self._level.practice_program is not None
+            stage = self._practice.stage
+            self.population.restore_practice(active_stage=stage, eligible=self._level.practice_program.eligible_stages(stage))
+
+    def _practice_record(self, decision: PracticeDecision) -> dict[str, Any]:
+        """The decision as the author can read it: what was practised, the evidence, the rule and what comes next."""
+        program = self._level.practice_program
+        assert program is not None
+        outcome, rule = "hold", None
+        if decision.transition is not None:
+            outcome = "changed"
+            rule = {"order": decision.transition.order, "when": decision.transition.when, "location": decision.transition.location}
+        elif not decision.samples_added:
+            outcome = "no_samples"
+        return {
+            "learner": self.level_name,
+            "stage": program.stage_names[decision.stage],
+            "next_stage": program.stage_names[decision.next_stage],
+            "outcome": outcome,
+            "rule": rule,
+            "measure": self._level.settings.progress_measure,
+            "samples_added": decision.samples_added,
+            "window_count": decision.window_count,
+            "window_sum": decision.window_sum,
+            "batches_at_stage": decision.batches_at_stage,
+            "samples_at_stage": decision.samples_at_stage,
+        }
+
+    def _candidate_record(self, state: CandidateState, decision: CandidateDecision) -> dict[str, Any]:
+        """What this batch meant for the kept models. The scores come from episodes the learner trained on."""
+        program = self._level.candidate_program
+        assert program is not None
+
+        def stage_name(stage: int) -> str | None:
+            practice = self._level.practice_program
+            return None if practice is None else practice.stage_names[stage]
+
+        return {
+            "learner": self.level_name,
+            "evidence": "in_sample",
+            "measure": program.measure,
+            "stage": stage_name(decision.stage),
+            "score": decision.score,
+            "samples": decision.samples,
+            "outcome": decision.outcome,
+            "held": [{**entry.summary(), "stage": stage_name(entry.stage)} for entry in state.held],
+        }
 
     @property
     def _last_native_checkpoint(self) -> dict[str, Any] | None:
@@ -1077,6 +1192,8 @@ class DemoRunner:
             "epsilon": population._get_current_epsilon_value(),
             "completed_live_agent_steps": self.completed_live_agent_steps,
             "declared_horizon_verdict": dict(self._declared_horizon_verdict),
+            "practice_state": None if self._practice is None else self._practice.to_state(),
+            "candidate_state": self._candidates.to_state(),
             "transfer_report_digest": self._transfer_report_digest,
         }
 
@@ -1280,6 +1397,16 @@ class DemoRunner:
             )
         validate_demo_native_boundary(checkpoint, cuda_devices=self.native_cuda_devices)
         validate_demo_continuation_fields(checkpoint)
+        practice: PracticeState | None = None
+        if self._level.practice_program is not None:
+            practice = PracticeState.from_state(
+                self._level.practice_program, checkpoint["practice_state"], completed_batches=checkpoint["episode"]
+            )
+        candidates = CandidateState.from_state(
+            checkpoint["candidate_state"],
+            completed_batches=checkpoint["episode"],
+            optimizer_updates=checkpoint["population_state"]["clock_ledger"]["optimizer_updates"],
+        ).continued_under(self._candidate_rule())
         self.boundary_release = _restore_training_boundary(
             checkpoint,
             population=population,
@@ -1293,6 +1420,8 @@ class DemoRunner:
         self.current_episode = latest.next_episode
         self.completed_live_agent_steps = completed_live_agent_steps
         self._declared_horizon_verdict = checkpoint["declared_horizon_verdict"]
+        self._practice, self._candidates = practice, candidates
+        self._install_practice()
         self._transfer_report_digest = transfer_digest
         if self.max_environment_steps is not None:
             self.environment_step_budget_shortfall = self.max_environment_steps - completed_live_agent_steps
@@ -1396,6 +1525,8 @@ class DemoRunner:
                 problems.append("unpublished work discarded")
             if boundary.replay_rows < learner.replay.min_size:
                 problems.append(f"replay warmup {boundary.replay_rows}/{learner.replay.min_size}")
+                if self.population.replay_buffer.eligible_stages is not None:
+                    problems.append("the replay eligibility rule may admit fewer of them")
             if (
                 boundary.clocks.vector_ticks // learner.update.train_frequency
                 == self._starting.vector_ticks // learner.update.train_frequency
@@ -1605,6 +1736,12 @@ class DemoRunner:
         if self.boundary_work["batch_episode"] != self.current_episode:
             raise ValueError("Measurement snapshot belongs to a different batch episode")
         measurements = self.boundary_work["measurements"]
+        practice_record: dict[str, Any] | None = None
+        if "practice" in self.boundary_work:
+            practice_record = self._practice_record(self.boundary_work["practice"][1])
+        candidate_record: dict[str, Any] | None = None
+        if "candidate" in self.boundary_work:
+            candidate_record = self._candidate_record(*self.boundary_work["candidate"])
         batch = OwnedSinkBatch(
             batch_episode=self.current_episode,
             measurements=measurements,
@@ -1617,6 +1754,8 @@ class DemoRunner:
             loaded_model_age_optimizer_updates=loaded_model_age,
             td_optimizer_update=td_update,
             mean_absolute_td_error=td_error,
+            practice=practice_record,
+            candidate=candidate_record,
         )
 
         # Each recipient gets one attempt, even if an earlier one raises after publishing.
@@ -2048,6 +2187,7 @@ class DemoRunner:
             self._prepare_recording_binding(recording_cfg)
         transfer_report = None
         if loaded_episode is None:
+            self._install_practice()
             # Receiving checkpoint controllers must remain fresh-bound during
             # restore. Bootstrap only after establishing this is a fresh run.
             self.boundary_release = self.boundary_authority.bootstrap()
@@ -2157,7 +2297,9 @@ class DemoRunner:
                 if self.boundary_release is None or self.boundary_release.next_batch_episode != self.current_episode:
                     raise RuntimeError("Episode entry requires its installed controller boundary release")
                 step = 0
-                reservation = self.env.prepare_episode(batch_episode=self.current_episode, release=self.boundary_release)
+                reservation = self.env.prepare_episode(
+                    batch_episode=self.current_episode, release=self.boundary_release, practice_stage=self.population.practice_stage
+                )
                 self._open_attempt = _OpenAttempt(new_attempt_id(), self.current_episode, self.population.clock_ledger.vector_ticks)
                 self.db.open_attempt(
                     attempt_id=self._open_attempt.attempt_id,
@@ -2182,14 +2324,13 @@ class DemoRunner:
                 num_agents = self.population.num_agents
                 max_steps = episode_time_limit
                 # Every sink records the stage and epsilon this episode was played at, not what its commit leaves behind.
-                initial_stages = tuple(int(self.curriculum.get_stage_info(lane)["current_stage"]) for lane in range(num_agents))
+                initial_stages = (reservation.practice_stage,) * num_agents
                 entry_epsilon = self.population._get_current_epsilon_value()
                 if self._feed is not None:
                     self._feed.begin_batch(
                         self.env,
                         attempt_id=self._open_attempt.attempt_id,
                         batch_episode=self.current_episode,
-                        # The feed shows the curriculum's stage until training has a practice stage of its own.
                         stages=initial_stages,
                     )
                 affordance_layout = {}
@@ -2494,15 +2635,17 @@ class DemoRunner:
                             count,
                             group,
                         )
-                transitions = self.curriculum.transition_events
-                if transitions:
-                    self.tb_logger.log_curriculum_transitions(episode=self.current_episode, events=list(transitions))
-                    for event in transitions:
-                        logger.info(
-                            f"🎓 Curriculum {event['reason'].upper()}: Stage {event['from_stage']} → {event['to_stage']} "
-                            f"({event['measure_name']}={event['measure_value']:.6g}, entropy={event['entropy']:.3f})"
-                        )
-                    transitions.clear()
+                if "practice" in self.boundary_work and self.boundary_work["practice"][1].changed:
+                    change = self._practice_record(self.boundary_work["practice"][1])
+                    logger.info(
+                        "Practice moves from %s to %s after episode %d: %s (window %d samples, sum %.6g)",
+                        change["stage"],
+                        change["next_stage"],
+                        self.current_episode,
+                        change["rule"]["when"],
+                        change["window_count"],
+                        change["window_sum"],
+                    )
 
                 intrinsic_scales = episode_intrinsic_scales.detach().cpu()
                 intrinsic_weight_value = float(intrinsic_scales[0].item())

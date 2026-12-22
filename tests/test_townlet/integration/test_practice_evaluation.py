@@ -13,7 +13,6 @@ from tests.test_townlet.helpers.practice import LEVEL, LEVEL_FILES, compile_pack
 from townlet.demo.evaluation_view import held_out_world_identity
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
-from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.training.load_modes import select_latest_checkpoint
 
 PRACTICE = f"{LEVEL_FILES}/practice.yaml"
@@ -55,12 +54,6 @@ class _Settings:
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
     """Trained runs of the two-way plan, a plan that stays near, one whose stage near opens the far counter, and no plan."""
-    prepare = VectorizedHamletEnv.prepare_episode
-
-    def prepare_first_stage(env, **given):
-        # The training runner does not choose a stage yet.
-        stage = None if env.level.practice_program is None else 0
-        return prepare(env, **{"practice_stage": stage} | given)
 
     def swap(pack):
         edit(pack, PRACTICE, "{name: near, set: {open_counter: 0}}", "{name: near, set: {open_counter: 1}}")
@@ -75,7 +68,6 @@ def runs(tmp_path_factory):
     found = SimpleNamespace()
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("CUDA_VISIBLE_DEVICES", "")
-        patch.setattr(VectorizedHamletEnv, "prepare_episode", prepare_first_stage)
         for name, change in changes.items():
             root = tmp_path_factory.mktemp(name)
             pack = copy_counters(root)

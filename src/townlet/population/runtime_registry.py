@@ -108,6 +108,9 @@ class OwnedSinkBatch:
     loaded_model_age_optimizer_updates: int | None
     mean_absolute_td_error: float | None
     td_optimizer_update: int | None
+    #: What the batch decided about the next practice stage and the kept model, None without such a declaration.
+    practice: dict[str, Any] | None
+    candidate: dict[str, Any] | None
 
     def __post_init__(self) -> None:
         loaded = (self.loaded_model_run_id, self.loaded_checkpoint_sequence, self.loaded_model_age_optimizer_updates)

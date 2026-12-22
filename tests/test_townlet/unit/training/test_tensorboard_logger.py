@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from unittest.mock import Mock, patch
 
 import pytest
-from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE
 from tensorboard.util.tensor_util import make_ndarray
 
 
@@ -126,47 +126,6 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
         )
         writer.flush.assert_called_once()
         logger.close()
-
-
-@pytest.mark.parametrize("has_add_text", [True, False], ids=["with_text", "without_text"])
-def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text):
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        if has_add_text:
-            writer.add_text = Mock()
-        elif hasattr(writer, "add_text"):
-            del writer.add_text
-
-        logger.log_curriculum_transitions(
-            episode=42,
-            events=[
-                {
-                    "agent_idx": 0,
-                    "world_id": "town-world-0",
-                    "world_episode_seq": 3,
-                    "batch_episode": 42,
-                    "from_stage": 1,
-                    "to_stage": 2,
-                    "measure_name": "effort",
-                    "measure_better": "lower",
-                    "measure_value": 0.8,
-                    "learning_progress": 0.9,
-                    "entropy": 0.5,
-                    "reason": "advance",
-                    "steps_at_stage": 100,
-                }
-            ],
-        )
-
-    assert _chart_writes(writer) == [
-        ("town-world-0/Curriculum/Stage", 42, DT_INT64, 2),
-        ("town-world-0/Curriculum/Measures/effort", 42, DT_DOUBLE, 0.8),
-        ("town-world-0/Curriculum/Learning_Progress", 42, DT_DOUBLE, 0.9),
-        ("town-world-0/Curriculum/Entropy", 42, DT_DOUBLE, 0.5),
-    ]
-    if has_add_text:
-        writer.add_text.assert_called_once()
-    else:
-        assert not any("Transition" in call[0][0] for call in writer.add_scalar.call_args_list if len(call[0]) > 0)
 
 
 def test_log_multi_agent_episode_counts_agents(temp_test_dir):

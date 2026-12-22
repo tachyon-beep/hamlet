@@ -11,7 +11,6 @@ Integration:
 
 import json
 import math
-import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -24,7 +23,6 @@ from tensorboard.plugins.scalar.metadata import create_summary_metadata  # type:
 from torch.utils.tensorboard import SummaryWriter
 from torch.utils.tensorboard.summary import hparams as hparams_summaries
 
-from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.training.episode import CompletionReason
@@ -359,48 +357,6 @@ class TensorBoardLogger:
         if type(status) is not str or status not in get_args(TrainingStatus):
             raise ValueError("Unknown terminal training status")
         self.writer.add_text("Owned/Terminal_Status", status, batch_episode)
-
-    def log_curriculum_transitions(self, episode: int, events: list[dict[str, Any]]) -> None:
-        """Publish each completed world's transition at its actual batch episode."""
-        _owned_event_step(episode)
-        rows: list[tuple[str, dict[str, int | float], str]] = []
-        for event in events:
-            world = event["world_id"]
-            if not isinstance(world, str) or not world.strip():
-                raise ValueError("Curriculum transition requires a world_id")
-            try:
-                world.encode("utf-8")
-            except UnicodeEncodeError as exc:
-                raise ValueError("Curriculum transition world_id must encode as UTF-8") from exc
-            if _episode_count(event["batch_episode"], "batch_episode", 0) != episode:
-                raise ValueError("Curriculum transition batch_episode disagrees with the completed batch")
-            lane = _episode_count(event["agent_idx"], "agent_idx", 0)
-            sequence = _episode_count(event["world_episode_seq"], "world_episode_seq", 0)
-            previous = _episode_count(event["from_stage"], "from_stage", 1)
-            stage = _episode_count(event["to_stage"], "to_stage", 1)
-            dwell = _episode_count(event["steps_at_stage"], "steps_at_stage", 0)
-            name, better = event["measure_name"], event["measure_better"]
-            if not isinstance(name, str) or re.fullmatch(TERMINAL_ID_PATTERN, name) is None:
-                raise ValueError("Curriculum transition requires a valid measure_name")
-            if better not in ("higher", "lower"):
-                raise ValueError("Curriculum transition measure_better must be higher or lower")
-            score = _finite_episode_metric(event["measure_value"], "measure_value")
-            progress = _finite_episode_metric(event["learning_progress"], "learning_progress")
-            entropy = _finite_episode_metric(event["entropy"], "entropy")
-            reason = event["reason"]
-            if reason not in ("advance", "retreat"):
-                raise ValueError("Unknown curriculum transition reason")
-            metrics: dict[str, int | float] = {"Stage": stage, f"Measures/{name}": score, "Learning_Progress": progress, "Entropy": entropy}
-            summary = (
-                f"{reason.upper()} {previous}→{stage} | {name}={score:.6g} ({better} is better), learning={progress:.3f}, "
-                f"entropy={entropy:.3f}, steps_at_stage={dwell}, lane={lane}, world_episode_seq={sequence}"
-            )
-            rows.append((f"{world}/Curriculum/", metrics, summary))
-
-        for prefix, metrics, summary in rows:
-            self._write_exact_scalars(episode, {prefix + label: value for label, value in metrics.items()})
-            if hasattr(self.writer, "add_text"):
-                self.writer.add_text(prefix + "Transition", summary, episode)
 
     def log_episode_telemetry(self, *, scalars: EpisodeScalars, episode: int, optimizer_updates: int, predictor_minibatches: int) -> None:
         """Publish one batch episode's BAC telemetry, each family on its own step axis.

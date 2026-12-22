@@ -543,6 +543,8 @@ class VectorizedPopulation(PopulationManager):
         self._replay_setup = replay_setup
         self._last_readiness: ReplayReadiness | None = None
         self._practice_stage = 0
+        #: A level with a practice plan has no stage until its launch installs one.
+        self._practice_installed = env.level.practice_program is None
         self._replay_was_loaded = False
         self._constructor_replay: ReplayStorage | None
         self._constructor_replay_state: dict[str, Any] | None
@@ -951,6 +953,7 @@ class VectorizedPopulation(PopulationManager):
         self._bind_training()
         self.replay_buffer.set_eligible_stages(eligible)
         self._practice_stage = active_stage
+        self._practice_installed = True
         self._checkpoint_revision += 1
 
     @staticmethod
@@ -1985,10 +1988,9 @@ class VectorizedPopulation(PopulationManager):
         return self.exploration.epsilon
 
     def _sync_curriculum_metrics(self) -> None:
-        """Publish each lane's committed curriculum stage at reset and step."""
+        """Publish the practice stage every world plays at reset and step."""
         for idx in range(self.num_agents):
-            stage = self.curriculum.get_stage_info(idx)["current_stage"]
-            self.runtime_registry.set_curriculum_stage(agent_idx=idx, stage=stage)
+            self.runtime_registry.set_curriculum_stage(agent_idx=idx, stage=self.env.practice_stage)
 
     def sync_exploration_metrics(self) -> None:
         """
@@ -2197,6 +2199,11 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("Step requires this population's bound current ENV and complete clocks")
         if self._vector_steps:
             raise RuntimeError("Resolve the pending vector step before another population step")
+        if not self._practice_installed or envs.practice_stage != self._practice_stage:
+            raise RuntimeError(
+                "The learner has no practice stage, or not the one its worlds play. Call restore_practice() before the first episode "
+                "of a launch and give prepare_episode() the learner's stage"
+            )
         self._step_active = True
         try:
             self._validate_owned_training()

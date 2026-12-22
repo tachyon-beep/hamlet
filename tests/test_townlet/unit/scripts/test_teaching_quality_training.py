@@ -160,6 +160,7 @@ def complete_long_report(monkeypatch):
             "view_identity": "view1",
             "curiosity": {},
             "epsilon": 0.01,
+            "comparison_contract": {"practice": None},
             "overrides": {},
             "policy": {
                 "checkpoint": {"sha256": "sha42", "training_epsilon": 0.15, "next_episode": 1},
