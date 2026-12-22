@@ -582,8 +582,8 @@ records the rule, software, source and checkpoint digests. The
 [held-out table](../../scripts/teaching_quality_213/results/training__heldout_episodes.csv)
 contains 1,400 rows, including the shared baselines. The
 [pack diffs](../../scripts/teaching_quality_213/results/training__pack_diffs.txt)
-and [six training CSVs](../../scripts/teaching_quality_213/results/)
-accompany them.
+and [six training CSVs](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results)
+accompany them. The CSVs are kept at an earlier revision, not in the current tree.
 
 **Measured.** A second report built from the same training and evaluation
 evidence reproduced all ten files byte for byte. Independent checks covered

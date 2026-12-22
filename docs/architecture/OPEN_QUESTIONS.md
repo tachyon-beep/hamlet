@@ -1,6 +1,6 @@
 # Hamlet design decisions
 
-Start with the [recovery decisions](#later-amendments) for the amendments
+Start with the [later amendments](#later-amendments)
 to q1–q66 and the [eight decisions from the audits](#decisions-from-the-three-audits)
 for the latest authoring rules. [CHANGES](CHANGES.md) retains the original
 numbering and reasoning. The original entries below are dated. Later rulings
@@ -67,7 +67,7 @@ it. "Now" marks the ones step B needs before design starts.
 | 16 | Drive, terminals, measures | Drive and terminals are define; measures are user settings | Changing reward or ending makes a new experiment, changing a measure doesn't | Accept, read as "drive's term list is define; weights per q15" |
 | 18 | Compiler enforces no hidden defaults | Yes, in the compiler, not a lint | How strict Hamlet is with beginners: every omitted field is an error unless a starter fills it | Accept, but land it with starters (q17) so beginners aren't walled off |
 | 19 | Clock and curiosity annealing read what? | A declared measure, not survival time | A run that declares no measure can't anneal or advance at all | Accept; refuse at compile any annealing that names no measure |
-| 22 | Reference experiments as yardstick, compiled in CI | Yes | These three become the remediation's definition of done, so they set what gets worked on first | Accept, and add the A-against-B pair, since comparing is half the kit's purpose |
+| 22 | Reference experiments as yardstick, compiled in CI | Yes | These three become the definition of done, so they set what gets worked on first | Accept, and add the A-against-B pair, since comparing is half the kit's purpose |
 | 23 | Front-end schema from the family DTOs | Generate it | The DTOs become a public contract; changing one becomes a breaking change | Accept |
 | 24 | `writable_by` binds the engine's own dynamics | Yes | Declarations are law for the world's physics too, not only for agents | Accept |
 | 25 | Surface that parses but never runs | Refuse or cut it | Withdraws features the docs and README advertise | Accept: refuse with a clear message now; build `rank_scaled` after step B, since it's the one with a real use |
@@ -85,7 +85,7 @@ Leftover parts not covered by the accepted defaults (all accepted since):
 - **Accepted 12 Dec 2026.** q15: may operator config live outside the pack? (Lean: yes, since it describes the machine rather than the experiment, with every value recorded in the run record.)
 - **Accepted 12 Dec 2026.** q18: remove the affordance and item hidden defaults before the hash move, or with it? (Lean: with it, so packs break once.)
 - **Accepted 12 Dec 2026.** q22: add an A-against-B pair and an items-and-effects experiment to the yardstick? (Lean: yes to the pair.)
-- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.) **Timing revised on 20 December.** See [q25 during recovery](#later-amendments).
+- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.) **Timing revised on 20 December.** See the [diagnostics amendment](#later-amendments).
 - **Accepted 12 Dec 2026.** RUNTIME.md §14 q1: should the world roster stay a separate file from `run.identity.worlds`? (Lean: no, keep it in the run.)
 
 ---
@@ -106,7 +106,7 @@ Leftover parts not covered by the accepted defaults (all accepted since):
 | # | Question | Default today | My lean and why |
 | --- | --- | --- | --- |
 | 10 | Is the primitive test right (own semantics, can't be composed)? | Proposed in PRIMITIVES.md | Yes |
-| 11 | Object array: a member of a group (an agent's `bag`), its own group with an owner, or either? | [Named collection members in 0.2.1](VFS.md#91-capacity-and-storage) | A member of a group first. Ownership as its own group is a later template. |
+| 11 | Object array: a member of a group (an agent's `bag`), its own group with an owner, or either? | [Named collection members](VFS.md#91-capacity-and-storage) | A member of a group first. Ownership as its own group is a later template. |
 | 13 | Affordance: primitive, or template with multi-tick progress as the primitive? | Core entity today | Template, with multi-tick progress as the primitive part |
 | 14 | Where templates live; may a pack define local ones? | No template stage | A versioned `std/` library in the repo, and yes to pack-local templates, namespaced and hashed as expanded |
 | 17 | Starters: named fragments expanded at compile, files written into the pack, or both? (with UAC q2: a shorter on-ramp for the high-school example) | None | Both: `learner: {starter: small_dqn_v1}` expanded and shown by `inspect`, plus a command that writes the files out when a student wants to edit them. This is the on-ramp |
@@ -358,16 +358,14 @@ language, examples and any future libraries. The author needs no Python.
 ## Later amendments
 
 **20–21 December 2026.** These entries index the decisions in the
-[OpenSpec recovery reviews](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md). The linked
+[design reviews](../design/capability-map.md). The linked
 decisions supply the wording and qualifications. A numbered ruling and
-a recovery review can both apply. The review examples, suggested syntax,
+a design review can both apply. The review examples, suggested syntax,
 benchmarks and alternative implementations are illustrative.
-Recovery closed on 23 December 2026. "Before exit" below records the
-deadline set at the time.
 
 | Earlier ruling or topic | Decision to carry forward |
 | --- | --- |
-| Scope and timing · q1, q22, q54 | [Restore lost outcomes and fix current defects](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends). Recover automatic advance and retreat for one learner before exit. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
+| Scope and timing · q1, q22, q54 | [Fix current defects and restore proven losses](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends). Where a replacement will overtake the work, preserve the outcome through that replacement. Unwired plans and new capabilities can follow unless a current experiment needs them. Automatic advance and retreat for one learner came first and is built as [practice](../config-schemas/practice.md). The [next milestone](../roadmap.md#two-workers-in-one-world) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
 | Composition · q10–14, q60–61 | Apply the [authorship amendment](#authorship-and-collections) to effort and repeated cost. Prefer VFS definitions, preserve permissions, seeded draws, timing, masking and validity, and require [explicit enablement](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement) by the experiment even for bundled libraries. |
 | Diagnostics · q25 | [Warn as soon as the facts permit](../design/brains.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
 | World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../design/worlds.md#decisions-from-the-walkthrough). [BAC owns reward](../design/brains.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
@@ -376,12 +374,12 @@ deadline set at the time.
 | Sharing · q17, q35, q49 | [A standalone experiment](../design/compiler.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
 | Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../design/variables.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
 | Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../design/execution-and-training.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
-| Visualisation | [Six decisions](../design/visualisation.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. [Recovery scope](../roadmap.md) identifies the subset due before exit. |
+| Visualisation | [Six decisions](../design/visualisation.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. Following real training is built, one world at a time. The other five are [later work](VISUALISATION.md). |
 
 ### Independent branches and bounded allocation
 
 **Accepted after the implementation review, 21 December 2026.** John
-approved [all five repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
+approved [all five changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs). They are built.
 An ordinary list expresses sequence. Every branch of `parallel` starts
 from the same entry state, including reads in immediate hooks. Siblings
 cannot implicitly settle conflicts by executing first. Require disjoint
@@ -488,7 +486,7 @@ John then accepted four [OBVIOUS] defaults.
 around movement costs". The first half stands. Strata owns position, no
 rule or function can set a coordinate, and walls and edges still block.
 The cost half is superseded for move functions. A long move is free unless
-the author charges for it. [q24](VFS.md#43-engine-dynamics-that-write-around-the-check)
+the author charges for it. [q24](VFS.md#43-engine-dynamics-and-the-write-check)
 had already made movement costs ordinary authored rules.
 
 Built. See the [`functions`](../config-schemas/functions.md) and [`movement`](../config-schemas/movement.md)
@@ -518,7 +516,7 @@ restrictions still apply. In particular, q29 keeps [exposure](VFS.md#44-experime
 at experiment scope even when a level specialises a related capacity.
 
 See [constant resolution](COMPILER.md#constants-and-level-overrides)
-and the [OpenSpec examples](../design/compiler.md#level-overrides).
+and the [design examples](../design/compiler.md#level-overrides).
 The [compiler quality pass](COMPILER.md#compiler-quality) describes how
 to support this design. Declaration syntax and the choice of optimisation
 algorithms remain engineering work.
@@ -528,9 +526,9 @@ algorithms remain engineering work.
 ## Decisions from the three audits
 
 **John approved all eight recommendations on 21 December 2026.**
-Of these eight, the first applies to repair 7. The [delivery order](../roadmap.md)
-still applies. Approval settles intent. Each chapter records the
-implementation status separately.
+The first is built with [practice](../config-schemas/practice.md). Approval
+settles intent for the rest. Each chapter records its implementation status,
+and the [roadmap](../roadmap.md) covers later work.
 
 **Authors must ultimately be able to define experiment behaviour in VFS.**
 That includes the rules that decide who acts, which examples teach a
@@ -538,13 +536,13 @@ learner, what passes to a replacement and how evidence is selected.
 Provide typed inputs and operations at the relevant boundary. An author
 can change a policy without adding Python or choosing from a fixed list
 of scenarios. The engine enforces permissions, compatible state, reliable
-evidence and reproducible execution. The [OpenSpec design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
+evidence and reproducible execution. The [design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
 shows how to distinguish a rule the author controls from a guarantee
 the engine must enforce.
 
 ### Changing lessons
 
-**1. Replay after a lesson change · repair 7.** Require an explicit
+**1. Replay after a lesson change.** Require an explicit
 VFS eligibility rule over permitted evidence. Keep the collection
 task, original payment and realised draws with each retained example.
 Define in VFS what happens to applicable priorities and scaling history.

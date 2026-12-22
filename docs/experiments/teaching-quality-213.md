@@ -23,7 +23,7 @@ The scripts, exact commands and runtimes are in
 [`scripts/teaching_quality_213`](../../scripts/teaching_quality_213/README.md).
 Every table here comes from the files in
 [`results`](../../scripts/teaching_quality_213/results). The per-episode records for every
-policy are in the `__episodes.csv` files there.
+policy are in the `__episodes.csv` files among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
 
 ## What was run
 

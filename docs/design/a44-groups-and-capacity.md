@@ -1,6 +1,6 @@
 # A44 groups and capacity: design and implementation plan
 
-**Implementation update, 20 December 2026.** The [authorship decision](../architecture/OPEN_QUESTIONS.md#authorship-and-collections)
+**Built, with one agent in each world.** The [authorship decision](../architecture/OPEN_QUESTIONS.md#authorship-and-collections)
 supersedes the fixed `bag`, automatic inventory verbs and derived arena size in
 the original proposal. The [current group contract](../architecture/VFS.md#91-capacity-and-storage)
 and [editable pack examples](../../examples/collections/README.md) describe the implementation. Schema 5 declares the agent, items and affordances in one
@@ -32,7 +32,7 @@ reset observations, with five seeds unless stated. The subsequent M1 and P3
 measurements have their own protocol and source revisions.
 
 Rulings are quoted from `docs/architecture/OPEN_QUESTIONS.md`, `docs/architecture/CHANGES.md`,
-`planning/release-0.2.1/ACTIVITIES.md` and section 12 of
+the [activity list](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md) and section 12 of
 [the selector design](item-identity-selector.md). Where this plan recommends something that a
 recorded ruling words differently, it says which ruling and what the change costs.
 
@@ -167,7 +167,7 @@ changed here, and what it checked and found correct. The probes this plan now re
 > #108). Done-check added 16 Dec (#135, review): an instance token carries a selector for its
 > group where the author declares the group's identity observed; item traits compile; the
 > item-state join is re-measured on a set brain and its encoding decided. [read:
-> `planning/release-0.2.1/ACTIVITIES.md:164-165`]
+> [`ACTIVITIES.md:164-165`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md#L164-L165)]
 
 The rulings behind it [read: `docs/architecture/OPEN_QUESTIONS.md:57-58, 104`]:
 
@@ -195,12 +195,12 @@ The rulings behind it [read: `docs/architecture/OPEN_QUESTIONS.md:57-58, 104`]:
 
 | Left out | Goes to | Why |
 | --- | --- | --- |
-| More than one agent per world: the agent axis in storage, stepping, reward and the 76 `S1` sites | A45 | ACTIVITIES gives A45 "Agent axis inside every world". A44 refuses an agent group with capacity above 1. |
+| More than one agent per world: the agent axis in storage, stepping, reward and the 76 `S1` sites | A45 | [A45](../roadmap.md) is the agent axis inside every world. A44 refuses an agent group with capacity above 1. |
 | Presence and "leaves"; location keyed by instance; the `group` argument to `*_over` | A45 | q7, q31, q27 |
 | What an agent observes of other agents; vision filtering; which agent holds an item; how an `agent` row is told apart by group | A46 | q8, q39 |
 | Cell capacity, blocking, spawn rules on the group, tie-breaks, the typed self reference (#145) | A46 | q33, q38, q66 |
 | An affordance authored as a template | A48 | q13 |
-| An affordance group with capacity above 1 | no activity | ACTIVITIES gives A48 "affordance as a template over a brainless group" and no instance count [read: `planning/release-0.2.1/ACTIVITIES.md:172`]. A44 refuses it as not built. |
+| An affordance group with capacity above 1 | no activity | [A48](../roadmap.md) covers an affordance as a template over a brainless group and gives no instance count. A44 refuses it as not built. |
 | An object array as its own group with an owner reference | later template | q11 |
 | One `instance` token type replacing `agent`, `item` and `affordance` | not planned | It would move the transfer hash on every pack for no behaviour (section 4.4). |
 | `per_agent: separate` | step A | q54 |
@@ -795,8 +795,7 @@ q30, the item slot field and the leftover hidden defaults). It is not a rule abo
 - Whether a required field with one accepted value and no behaviour is acceptable. q54 is a
   precedent: `per_agent` is required and `separate` is refused as not built
   [read: `docs/architecture/CHANGES.md:86`]. Against it, A48 is to make the compiler refuse a
-  required field with no behavioural consumer [read:
-  `planning/release-0.2.1/ACTIVITIES.md:172`].
+  required field with no behavioural consumer ([roadmap](../roadmap.md)).
 - If A45 or A46 then chooses another spelling, the packs are rewritten anyway.
 
 [judgement] **A is recommended.** The reasons are no longer "break once".
@@ -917,7 +916,7 @@ recommendation. "Table" means "read the compiled group table".
 | `effects/admission.py:119-191` | The rollback covers spawns: active items, free rows, the position index, live items, the id counter, the item streams. It does not cover pickup or despawn (`:3-8`) | Unchanged for the count limit, which is derived. Extended for the remove command (section 8) |
 
 The 76 `S1` comments in 32 files [measured: `grep -rn 'S1' src/townlet --include=*.py`;
-ACTIVITIES says 77] mark the one-agent assumption. A44 touches none of them except the callers
+the activity list says 77] mark the one-agent assumption. A44 touches none of them except the callers
 that pass `None`.
 
 ## 4. Schema, hash, format and transfer impact
@@ -1029,7 +1028,7 @@ schema 5 group roster against the compiler.
 
 [measured: `scripts/a44_encoder_join/pack_census.py`, a scan of every YAML file under `configs/`
 by top-level family key, recorded in `results/pack_census.txt`; and the compiler CLI census in
-`planning/release-0.2.1/WORKPLAN.md:180`]
+[`WORKPLAN.md:180`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/WORKPLAN.md#L180)]
 
 - 61 packs. 58 are valid and cover 83 levels. 3 are negative fixtures that must keep failing.
 - 6 packs declare item types:
@@ -1381,8 +1380,8 @@ not hide correlations between slot order and item behaviour.
 
 The following checklist was written for separate step PRs. The implementation
 combined the steps in an integration branch. This checklist records the plan,
-including its historical counts. Release verification is recorded separately
-in the [release work plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/WORKPLAN.md).
+including its historical counts. For the checks that apply today, see
+[the local gate](../../CONTRIBUTING.md#the-local-gate).
 
 - `uv run ruff check .`
 - `uv run black --check src tests scripts`

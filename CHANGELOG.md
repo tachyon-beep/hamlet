@@ -9,8 +9,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 ## [0.3.0] - not released yet
 
 You can now decide what every move does, move one learner between lessons, keep its best model
-and watch a world while it trains. We also did a lot of repair work. Renaming a file or
-naming a calculation no longer changes an experiment, and one world no longer affects another.
+and watch a world while it trains.
 
 ### Breaking changes
 
@@ -84,6 +83,11 @@ The tool does not check expressions. `validate` does, and each refusal names the
   [`RESOURCE_WARNING`](docs/config-schemas/declarations.md#resource-estimates) starts above eight axes.
 - The `recording` extra no longer installs the unused `ffmpeg-python` package.
   [Video export](docs/manual/VIDEO_EXPORT_USAGE.md) still needs the `ffmpeg` program.
+
+### Fixed
+
+- Renaming a file or naming a calculation no longer changes an experiment.
+- One world no longer affects another.
 
 ## [0.2.1] - 2026-12-20
 

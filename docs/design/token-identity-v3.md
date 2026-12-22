@@ -1,15 +1,15 @@
 # Token identity: build spec (v3)
 
-**A44 update, 19 December 2026.** The original v3 specification and its
+**This is the build spec for token identity, and it is built.** The original v3 specification and its
 measurements describe the pin below. [Section 2.4](#24-items-and-agents) records
 the current group keys, selector and member join. It supersedes P4, the old
 `item_profile` and `affordance` key vocabulary in §2.1 and the original
 dynamic-table and trait assumptions elsewhere. See [VFS §9](../architecture/VFS.md#9-variable-groups-and-instancing)
 for the storage and observation contracts.
 
-**Status, 13 Dec 2026.** Built in PR #121 (12 Dec): learned identity keyed by declaration, the
-per-level twin rule and its stamps, effect tables, traits and keyed transfer. Kept here as the
-build spec. Rulings made after it was written supersede it where they differ (decisions log:
+**What PR #121 built (12 Dec 2026).** It added learned identity keyed by declaration, the
+per-level twin rule and its stamps, effect tables, traits and keyed transfer.
+Rulings made after it was written supersede it where they differ (decisions log:
 [OPEN_QUESTIONS](../architecture/OPEN_QUESTIONS.md), group G and 13 Dec):
 
 - **A:** a recurrent set brain with `slot_identity: none` compiles twins, with warning R6 and a
@@ -745,7 +745,7 @@ no behaviour, so its capture must be EQUAL.
 What the steps meet in the tests [measured by grep and read at the pin]:
 
 - The parse refusal step 2 deletes is asserted at `test_slot_identity.py:532` and
-  `test_f12_s3_wp5_token_identity.py:470`; two parametrized tests in `test_slot_identity.py` use
+  `test_token_identity.py:470`; two parametrized tests in `test_slot_identity.py` use
   the same predicate.
 - The transfer packs are used by 8 test files. `test_artifact_transfer.py` (16 tests) already
   expects `a` ↔ `c` to refuse under `strict_complete`, on the `structure` roster.

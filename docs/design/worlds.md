@@ -1,7 +1,10 @@
 # Designing a world
 
-**20 December 2026** · [Capability map](capability-map.md#world) · [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-audience-matrix.md)
-· [What runs in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md)
+[Capability map](capability-map.md#world) · [What is built](../architecture/UAC.md#status-at-a-glance)
+
+This page covers the design of rewards, endings, stopping rules, actions,
+objects and effects. A world holds one agent today. Several agents in
+one world are design.
 
 **Can an experiment run without anyone winning?** Yes. An agent can
 have VFS state and a BAC reward calculated from that state through VFS.
@@ -48,8 +51,9 @@ expressing reward through VFS primitives. An earlier design grouped
 reward with world rules. [UAC now supplies committed facts](../architecture/UAC.md#48-payment-at-the-brain-boundary).
 BAC binds each brain’s reward function to those facts through VFS.
 The [runnable example](../../examples/schoolyard/learning.yaml)
-uses the `drive` declaration accepted by 0.2.1. Grouping declarations in
-one file cannot confer per-brain control on that release.
+names its [`drive`](../config-schemas/drive.md) in `brain.reward`. Each
+level runs one brain with one reward. Separate rewards for several
+brains in one world are not built.
 
 **Try the same work shift three ways.** A shift adds 10 to the worker's
 money in every experiment. For this illustration, the brain gets 2 for
@@ -62,18 +66,18 @@ work and 1 for novelty. Use a one-step learning target with no future term.
 | Deliver the sum and limit only the learner's target to 2 | 3 | 2 |
 
 Limiting the work term alone to 2 still gives 3 after novelty. The
-[historical comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#what-was-removed-from-reward)
-explains why a replacement must have access to the combined value.
-Record the inputs, calculation and delivered result separately from
-the training transformation. Show the warning at compilation when
-possible and during trainer pre-run when the relevant settings are known.
+[`delivery` expression](../config-schemas/drive.md#2-semantics) therefore
+reads the combined value. Replay and reports keep the inputs, calculation
+and delivered result separate from the training transformation. The
+compiler and the trainer's pre-run report [warn](../config-schemas/drive.md#66-potential-based-shaping)
+when `delivery` transforms a reward with potential shaping.
 
 **Carry forward the existing choices.** Q3 and q40 allow individual and
 team credit. Q4 gives each trainable brain its discount. Q59 keeps
 curiosity with the learner. Q16 and q55 govern which terms are fixed
 and how a curriculum may change weights. Moving reward to BAC changes
 who owns the definition. It leaves those controls and the
-[replay requirement](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) intact.
+[replay requirement](execution-and-training.md#a-reward-change-without-an-episode-ending) intact.
 
 ### 2. Name the ending and let the author judge it
 
@@ -156,14 +160,16 @@ Report an empty population according to the declared rule.
 A measure can describe that state. A consumer that ranks runs or advances
 a curriculum needs an explicit criterion. A trainer can report how much
 reward a brain received. Calling the amount good or bad requires a
-comparison the author chose. See [what the compiler and viewer currently
-assume](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#can-i-just-observe-the-world).
+comparison the author chose. [Named endings](../config-schemas/terminals.md)
+carry no verdict, and a [measure](../config-schemas/measures.md#choose-what-to-count)
+with `better: null` is reported without a ranking.
 
 The example in [Schoolyard](schoolyard.md#one-worker-then-two) uses
 `saved_up` and `collapsed`. An author studying exhaustion might count
-collapses without changing the endings or pay. In the [release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#can-i-just-observe-the-world),
-I went further and reversed the reward for collapse. The evaluator
-reported 100% failure with either reward.
+collapses without changing the endings or pay. [Reversing the reward
+for collapse](../../examples/schoolyard/README.md#change-one-thing)
+changes what the brain is paid. The same walk still records the same
+ending and the same measures.
 
 ### 3. Define stopping conditions through VFS
 
@@ -208,8 +214,8 @@ can fire every time it empties. “When asked to stop, finish the queue”
 also needs a pending request. Both are ordinary predicates. The
 [examples](experiment-questions.md#what-makes-an-experiment-stop) illustrate how
 to count turns, handle a sampling cutoff and preserve the reason for
-stopping. The [bank trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#who-decides-when-to-stop)
-reached 500 or 503 turns depending on the predicate.
+stopping. The [bank example](../../examples/transaction-alerts/README.md#record-response-500-and-choose-when-to-stop)
+ends on turn 500 or 503 depending on the predicate.
 
 ## Working through the original design
 
@@ -219,8 +225,8 @@ reached 500 or 503 turns depending on the predicate.
 asks for one worker, three bounded values, a job and a bed. Start with the
 [editable pack](../../examples/schoolyard) and change one number. The author
 should be able to see the consequences without writing a learner from scratch.
-The first [two-worker milestone](../roadmap.md#two-workers-in-one-world)
-adds a participant to the same world.
+The next [milestone](../roadmap.md#two-workers-in-one-world)
+adds a second worker to the same world.
 
 Q17 requires both a named versioned starter expanded visibly by the
 compiler and a way to write its full files for editing. Q10, q14 and
@@ -260,9 +266,10 @@ one choice per slot, including a mapless world.
 
 Q13 treats a named interaction such as a bed as a composition of a
 passive group, available actions and conditions. The reusable need is
-tracking a commitment across ticks. [The interrupted shift](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#an-interrupted-shift)
-shows that a deposit and refund can already be authored. The recipe
-also works for a machine reserving an input while processing a batch.
+tracking a commitment across ticks. An author can already write
+[a deposit and refund](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
+for an interrupted shift. The recipe also works for a machine reserving
+an input while processing a batch.
 
 **Keep time and choice distinct.** A three-tick task can exist in a
 world with no day or night. Charging once at the start, continuing while
@@ -307,9 +314,8 @@ Ask what happens when a container expires. Does the author want its
 contents released, retained elsewhere or destroyed? A second reference
 can keep an item accessible. A surviving object without any remaining
 path to it can still consume capacity. Check each outcome independently.
-[Collection and placement evidence](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#creating-and-carrying-objects)
-also tests whether a printer can create a ticket for an inbox when
-there is no space on the floor.
+Today every new object [needs a free ground place](../config-schemas/items.md#three-capacity-checks),
+so a printer cannot create a ticket for an inbox while the floor is full.
 
 The design separates identity allocation from placement. Give the author
 the new subject or an explicit refusal, including capacity exhaustion.
@@ -330,10 +336,10 @@ write access and a competing reservation. Preserve the declared draw
 order and leave unrelated worlds unchanged.
 
 **Exercise reuse.** Remove the object while it has an attached effect
-and a pending write. [Live memberships and pending work](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+and a pending write. [Live memberships and pending work](../../openspec/specs/object-references/spec.md)
 must not follow the next occupant. An ordinary [`item_ref`](../architecture/VFS.md#33-scopes-and-the-s1-world-axis)
 is only a row coordinate. Check unplaced objects too. Today's
-[despawn](../../src/townlet/items/manager.py#L561-L602) detaches children
+[despawn](../../src/townlet/items/manager.py#L646-L694) detaches children
 and discards attached effects. A general replacement needs a point
 where the author can still dispose of contents safely.
 
@@ -345,11 +351,12 @@ and order within the world. The engine may index pending work by deadline.
 
 ### Authoring retries and placement candidates
 
-**Owner decision · 21 December 2026 · WO6.** The [repair built on 22 December](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
-keeps periodic retries on their declared interval and requests one random
-placement candidate for a single scheduled replacement. The target VFS
-design must let authors write both rules themselves, vary either one
-independently and supply alternatives without changing Python.
+**Owner decision · 21 December 2026 · WO6.** Periodic retries
+[keep their declared interval](../../openspec/specs/spawn-attempts/spec.md)
+and a single scheduled replacement requests one random placement
+candidate. Both rules are fixed today. The target VFS design must let
+authors write both rules themselves, vary either one independently and
+supply alternatives without changing Python.
 
 #### When to retry
 
@@ -384,7 +391,7 @@ The refusal of three candidates schedules one retry for the request.
 If the first candidate succeeds instead, admit one object, draw no
 unused candidates and leave no retry. Require the same results for
 handwritten VFS and an expanded VFS library. Check the next draw,
-the recorded counts, the restored deadline at a supported save boundary
+the recorded counts, the deadline after resuming from a supported save
 and the unchanged state and draws of an unrelated world. Keep geometry,
 authority, capacity and draw isolation under engine control.
 
@@ -415,18 +422,19 @@ it again at delivery. Preserve cancellation, order and the intended
 instance across supported saves. Slot reuse must never redirect it.
 See the [current command limits](../architecture/UAC.md#55-values-at-request-and-delivery).
 
-**Approved semantics.** With x initially zero, the parallel pair
+**Branches and order.** With x initially zero, the parallel pair
 x ← 1 and y ← x leaves y at zero in either order. The same ordered list
-leaves y at one. Include reads in synchronous hooks. Reject two writes
-to x even if one is an immediate hook. Let authors compute independent
-values then explicitly combine them in a single later VFS write.
-A zero-delay assignment to x follows the immediate assignment, whatever
-their declaration order. Two live assignments due together execute in
-enqueue order. Changing a delay expression's input in a sibling cannot
-change its due tick. See [the approved repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
+leaves y at one. The rule [covers reads in synchronous hooks](../config-schemas/effects.md#independent-branches).
+The compiler refuses two writes to x even if one is an immediate hook.
+Authors can compute independent values then explicitly combine them in a
+single later VFS write. A zero-delay assignment to x follows the immediate
+assignment, whatever their declaration order. Two live assignments due
+together execute in [enqueue order](../../openspec/specs/command-delivery-order/spec.md).
+Changing a delay expression's input in a sibling cannot change its due tick.
+John [approved these semantics](../architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+on 21 December 2026.
 
-**Regression cases.** At `027b471b57b`, reversing the branches changed
-the copy. Only direct collisions were checked. Repeat the comparison
+**What to test.** Reverse the branches and compare the results. Repeat
 through a spawn hook, a replacement's interrupt hook, a nested branch
 and a scheduled command. Check the [linked mutations](../../src/townlet/effects/parallel.py)
 on fresh compilation and reload. Preserve explicit sequential commands
@@ -438,18 +446,16 @@ declares its [cascade depth, longest delay, pending entries and work per
 tick](../config-schemas/effects.md#execution-limits). A delay
 carries its spawn depth. A pending count alone does not bound total
 work as [draining](../../src/townlet/effects/delayed.py#L143-L165)
-frees queue space. Charge the declared [work limit](../config-schemas/effects.md#delayed-work)
-across both drains, including reapplication hooks and delivered blocks
-whose subjects were cancelled. Diagnose exhaustion with the world,
-tick and command chain.
-Do not publish a partial step as complete.
+frees queue space. The declared [work limit](../config-schemas/effects.md#delayed-work)
+covers both drains, including reapplication hooks and delivered blocks
+whose subjects were cancelled. [Exhaustion](../../openspec/specs/command-execution-bounds/spec.md)
+fails the step and names the world, tick and command chain. No partial
+step is published.
 
-## What belongs in the recovery decision
+## What comes next
 
-The [first comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md) identifies working slices,
-losses and unverified cases. The decisions above establish target
-behaviour. They do not assign every missing feature to recovery.
-Keep the independent-world fix. Preserve one-worker authoring and
-check each historical loss against a working alternative before retiring
-its old spelling. The earlier [architecture review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md)
-remains a record of the documents at the original review commit.
+The decisions above establish target behaviour. They do not schedule
+every missing feature. The [roadmap](../roadmap.md) lists planned work. Keep
+independent worlds isolated and one-worker authoring working as the
+design grows. Check that a working alternative exists before retiring
+any old spelling.

@@ -1,6 +1,6 @@
 # Strata: the space subsystem
 
-**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#later-amendments)
+[Decisions](OPEN_QUESTIONS.md#later-amendments)
 · [Declaration contract](../config-schemas/declarations.md#level-arenas)
 
 Strata defines space, resolves movement and supplies the geometry used by
@@ -11,8 +11,8 @@ geometry. Moving a label in the viewer cannot change a distance or a legal move.
 
 The [four Strata decisions](../design/space.md#what-belongs-in-the-design)
 distinguish the core design from extensions. The table separates both from
-the current implementation. Older file and line citations refer to the
-December design reviews at `07b865072` or `00f971ec`.
+the current implementation. File and line citations refer to the source
+at `07b865072` or `00f971ec`.
 
 ---
 
@@ -65,7 +65,7 @@ sight. Read the compiled level before transferring a policy.
 geometry. A [move function](#61-move-functions) can change a requested
 movement within that geometry from live VFS readings.
 
-**Built in 0.2.1 (q46, q62).** The four space-and-time facts in
+**Built (q46, q62).** The four space-and-time facts in
 [`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
 `active_vision` and `vision_range` determine visibility. `active_temporal` and `day_length`
 control the level period used by `time_in_window` (§9). The authored settings
@@ -176,8 +176,9 @@ A plain unrestricted spawn can still draw once per axis.
 The sparse draw domain is part of `arena_hash`. World identity, seed and
 layout lifetime determine the stream. A permanent layout keeps its draw
 across resets. A fresh spawn uses the new episode's stream. An avoiding
-spawn shares the ordering of a resampled layout. See the
-[allocation measurements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#space-and-placement).
+spawn shares the ordering of a resampled layout. In the
+[allocation measurements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#space-and-placement)
+the CPU peak stayed near 12 KB from a 32 × 32 grid to 1,048,576 × 1,048,576.
 
 **Target.** Strata supplies typed membership, crossing,
 occupancy and obstruction queries. VFS defines eligible starts and their

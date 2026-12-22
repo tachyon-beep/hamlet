@@ -13,7 +13,7 @@ uv run python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
 ```
 
 The first command checks the declarations. The second samples play and
-reports suspicious results. In the review sample, the worker never saved
+reports suspicious results. In our 200-tick sample, the worker never saved
 100. A directed walk reached the job in two moves and ten shifts paid
 100. A short sample can miss a reachable ending.
 
@@ -47,8 +47,8 @@ are factual labels. For a descriptive reading with no ranking, set
 See the [design decisions](../../docs/design/worlds.md) and the
 [observed runs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-worker-from-declarations-to-training).
 This draft has no balance or teaching claim. Increasing `worlds` creates
-independent copies. The [second worker](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#the-second-worker)
-needs a different capability.
+independent copies. A second worker in the same world is the
+[next milestone](../../docs/roadmap.md#two-workers-in-one-world) and is not built.
 
 ## Turn in place
 

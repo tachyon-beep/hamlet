@@ -1,12 +1,12 @@
 # Primitives and templates: the language and its standard library
 
-**21 December 2026 · source at `2ce7dbc0e27`.** Start with the
+Start with the
 [primitive test](#2-what-a-primitive-is) and the worked examples of
 [inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
-discussion. The [recovery decisions](OPEN_QUESTIONS.md#later-amendments)
+discussion. The [later amendments](OPEN_QUESTIONS.md#later-amendments)
 extend q10 and q11. The [experiment values decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
 applies throughout the catalogue. The versioned template mechanism in §4
-remains a design. Earlier file references describe `07b865072` or the
+remains a design. File references describe `07b865072` or the
 revision named in the note.
 
 ## 1. What John has ruled
@@ -62,7 +62,7 @@ a possible but impractical composition still warrants investigation.
    smallest reusable operation that removes it. A convenient domain
    name alone adds no capability.
 
-[Exact membership in a sparse fixed set](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
+[Exact membership in a sparse fixed set](../design/variables.md#exact-membership-in-a-sparse-set)
 illustrates the cost test. A fog rule and a transaction alert can both
 check the same codes. A dense table grows with the largest code. The
 [`one_of` function](../config-schemas/expressions.md#logic-and-masks) prepares the
@@ -213,7 +213,7 @@ wear, ownership and visibility.
 [Existing collections](../../examples/collections/README.md) hold
 item references. They support occupancy, counts and ordered iteration.
 Summing an arbitrary member field currently takes an accumulator and
-commands. The [OpenSpec inventory example](../design/authoring-from-primitives.md#inventory-from-vfs-primitives)
+commands. The [inventory example](../design/authoring-from-primitives.md#inventory-from-vfs-primitives)
 asks whether transfers can avoid enumerating every pair of slots.
 An impractical answer identifies a general selection or write problem.
 A built-in stack command would hide that problem from the next author.
@@ -234,7 +234,7 @@ needed to implement it remains open.
 | State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive (John's ruling)** |
 | State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS. |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
-| Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built in 0.2.1 for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
+| Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
 | Change | action writes, legality (`when` and `available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
 | Change | [Timed effects](UAC.md#55-values-at-request-and-delivery) | Scoped effects with fixed reapplication modes and budgets | General scheduling, identity, cancellation and capacity enforcement support authored VFS policies. |
 | Change | [Affordance](UAC.md#46-affordances) on a brainless group | Instant or fixed-duration interaction with commands | A template uses general commitment and exactly-once settlement. The author defines progress, interruption and refunds in VFS (q13). |
@@ -242,7 +242,7 @@ needed to implement it remains open.
 | Reward | [BAC](BAC.md) binds the drive. VFS defines delivery and the learner configures novelty | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
 | Mind | bindings of brains to agents (AGENTS.md §4) | Target | Primitive |
-| Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built in 0.2.1 | Primitive |
+| Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built | Primitive |
 | Experiment | Evolution operators ([Experiments](EXPERIMENTS.md), q21) | Decided for after per-brain learners | Tournament or truncation selection, elites, weight-noise mutation and declared-measure fitness. CAC can schedule the generation boundary (q50). |
 
 These examples show which parts of each concept an author can already compose.

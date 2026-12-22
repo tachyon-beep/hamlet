@@ -1,12 +1,12 @@
 # Item identity in observations: design review for #135
 
-**Historical review, 16 December 2026.** The owner accepted this recommendation
-on 16 December and confirmed it on 17 December, including the change to v3's
+**This is a historical review, written on 16 December 2026.** The owner accepted
+this recommendation on 16 December and confirmed it on 17 December, including the change to v3's
 P4 and the choice of type as the key. Sections 2–4 describe `release-0.2.1`
 at `4ce88bea`, before report R9 (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`).
 
-**A44 update, 19 December 2026.** See the [implemented selector](item-identity-selector.md#implemented-choices-19-december-2026)
+**The design is built.** See the [implemented selector](item-identity-selector.md#implemented-choices-19-december-2026)
 for the group declaration and the [M1 and P3 measurements](../experiments/a44-encoder-join.md)
 for the production join. The experiments below are the earlier controls.
 
@@ -299,10 +299,9 @@ is byte-for-byte what it was, apart from the source digest every source edit mov
 
 ### The strongest argument against deferring
 
-The gap is real and measured, 0.2.1 is unreleased, and the cost is narrower than "break
+The gap is real and measured, 0.2.1 was unreleased at the time of review, and the cost is narrower than "break
 everything again": the transfer hash does not move and five shipped packs declare item types.
-A44 covers item groups ("One group mechanism for agents, items and affordances",
-`planning/release-0.2.1/ACTIVITIES.md`) but has no acceptance criterion for observations and no
+A44 covers item groups (["One group mechanism for agents, items and affordances"](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md#L164)) but has no acceptance criterion for observations and no
 date, so deferring could leave #135 open indefinitely.
 
 Why the recommendation still defers: the key is the open question step B answers. Built now, the

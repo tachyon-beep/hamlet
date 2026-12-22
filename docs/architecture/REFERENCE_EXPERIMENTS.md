@@ -2,7 +2,7 @@
 
 ## What can I run?
 
-**21 December 2026 · source at `2ce7dbc0e27`.** q22 uses small experiments
+q22 uses small experiments
 to ask whether authors can build, run and compare worlds without code.
 Start from the [reference packs](../../configs/reference/README.md) or
 the drafts linked here. The [original audit](#original-audit) below
@@ -12,7 +12,7 @@ preserves the demands that motivated these examples.
 | --- | --- | --- |
 | [Zyjkl](../../configs/reference/zyjkl/) | One meter and one legal action in a mapless world | Exercises reaching and measuring a target. With no alternative action, there is no evidence of learning a preference. |
 | [Dispatch A and B](../config-schemas/comparison.md#try-the-dispatch-experiment) | Same world and measure, two reward designs | Supplies the paired experiment required by q22. Keep the declared measure fixed even if the learner’s return changes. |
-| [Schoolyard](../../examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world) adds a second worker in that same world by changing the active count. The shipped reference is still due. |
+| [Schoolyard](../../examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [next milestone](../roadmap.md#two-workers-in-one-world) adds a second worker in that same world by changing the active count. It is not yet a reference pack under `configs/`. |
 | [Orbital Foundry](../../configs/reference/orbital_foundry/) | Solitaire economy | Running independent galaxies demonstrates isolation. The competing-empires reference needs rivals in the same world. |
 | [Lunchbox](../../configs/reference/lunchbox/) and [Workshop](../../configs/reference/workshop/) | Collections, effects and other mechanics | Use these to examine both the desired behaviour and the conditions that block it. |
 | [Transaction alerts](../../examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
@@ -52,7 +52,7 @@ The sketches preserve earlier grammar for historical context.
 >   replacement (`config/affordances_v2_config.py:36-40` at 00f971ec): a price is a `requires`
 >   conjunct (`m >= c`) plus a leading command (`modify: m, value: m - c`) in `on_start` or
 >   `per_tick`, on any bounded variable; opening hours are an `available_when` conjunct
->   `time_in_window(tick, start, end)` on the level clock in 0.2.1.
+>   `time_in_window(tick, start, end)` on the level clock.
 > - **Affordance `modulations` is deleted** (`config/affordances_v2_config.py:172-180` at
 >   00f971ec): a scaling is a `let` in the affordance's command list, read by the commands it
 >   scales, and it scales a benefit, never a cost.
@@ -111,10 +111,10 @@ for what ships.
 | Authored success and failure terminals | Built | `config/terminals_config.py`; `configs/test/terminal_goal` |
 | Rewards as drive terms, paid on terminals | Built | `config/drive_config.py:35-79` |
 | Per-tick rules (`rules` family) | Built, in no shipped pack. *Landed since (#121, 00f971ec):* every survival pack authors its depletion, costs and cascades as rules | `config/rules_config.py`; 00f971ec: `configs/default_curriculum/rules.yaml`, `configs/simple/levels/L0_simple/rules.yaml` |
-| A declared measure separate from reward | Built for terminal and outcome rates and final scalar values (q16) | [Measures](../config-schemas/measures.md) |
+| A declared measure separate from reward | Built for terminal rates, final values, expressions and episode length (q16) | [Measures](../config-schemas/measures.md) |
 | Success-based curriculum clock and curiosity annealing | Built (q19) | [Select a measure](../config-schemas/measures.md#measure-progress) |
-| Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
-| Filtered reductions (`*_over`, q27) | Built in 0.2.1 for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
+| Several agents per world | Target (not built): S1 ruling | `CONTRIBUTING.md:120-123` at 00f971ec; `vfs/schema.py:51-53` |
+| Filtered reductions (`*_over`, q27) | Built for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
 | Comparing two experiments | Built for two published checkpoints and one declared measure (q20) | [Run comparison](../config-schemas/comparison.md) |
 | A starter tier for brain, learner, evaluation and run | Target (not built) | every field of all four is required with no default |
@@ -154,7 +154,7 @@ accepting.
 > needed for a rate of zero), `opening_hours: {enabled: false}` on both affordances (drop it; hours
 > would be an `available_when` conjunct) and `modulations: []` (drop it; a scaling is a `let`).
 > The `variables` and `affordances` wrappers also need `traits: {}`. The level settings below
-> use the 0.2.1 `level:` declaration (q46).
+> use the current `level:` declaration (q46).
 
 `level` and `run` must be declared under `levels/L0/`. Other declarations in the sketch can
 sit at pack scope. Declarations can share a file within their scope, separated by `---`
@@ -437,7 +437,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 | A cascade or modulation from money, threshold 20 | Blocked: thresholds are capped at 1.0 though compared with the raw value. | `config/bars_v2_config.py:131`; `config/affordances_v2_config.py:216`; `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* both are gone; a rule condition or a `let` factor reads the raw value (q26) |
 | "Food that goes off" as an item | Friction to blocked: expressions cannot read an inventory (no `has_item`, `count_items`). | read-up §3, Items and Expressions |
 | The same world without a map (aspatial) | Friction: the job and the bed must become custom actions. | see above |
-| Two students' agents in the same town | Blocked: one agent per world (S1). | `docs/remediation/STATUS.md` §3 (deleted in #125; `CONTRIBUTING.md:120-123` at 00f971ec) |
+| Two students' agents in the same town | Blocked: one agent per world (S1). | `CONTRIBUTING.md:120-123` at 00f971ec |
 | Watch it in the viewer | Expressible: the live viewer draws 2-D grids and aspatial worlds. | README, "Live viewer" row |
 
 ### Verdict
@@ -456,14 +456,14 @@ These are the edits a student makes in the second hour. Each is checked against 
 | Aspatial town with a job and a bed as places | Blocked as places (first eligible affordance wins) | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` |
 | Train with no Python | Yes, from the command line (`scripts/run_demo.py`) | README, "Quick start" |
 | Without understanding DQN | No: 44 required machinery values | tables above |
-| Report the success rate | Yes in 0.2.1. Evaluation and TensorBoard count a cap as zero. | [Episode results](../config-schemas/evaluation.md#episode-results) |
+| Report the success rate | Yes, by declaring the terminal rate as a measure. A cap counts as zero. | [Measures](../config-schemas/measures.md#choose-what-to-count) |
 
 **Overall: expressible today, with friction.** The world fits in about 40 values; the pack
 takes about 200. The gap is not missing physics. It is required machinery with no starter tier,
 a meter vocabulary built for embodied needs ("depletion", "recovery", "lethal", cascades that
 fire when a level is low), and no way to read back the outcome the student declared.
-*Landed since (#121, 00f971ec):* the meter vocabulary is gone (rules and terminals instead); the machinery and
-the missing read-back remain.
+*Landed since (#121, 00f971ec):* the meter vocabulary is gone (rules and terminals instead).
+[Measures](../config-schemas/measures.md) now report the declared outcome. The machinery remains.
 
 ---
 
@@ -609,7 +609,7 @@ The sketch selects the `reached` measure. Duration remains a diagnostic.
 | --- | --- | --- | --- |
 | Curriculum clock | `level.progress_measure` | Reaching ten gives 1, a cap gives 0 and a cut has no score. | [Progress](../config-schemas/measures.md#measure-progress) |
 | Adaptive RND if enabled | The same per-world samples | Sustained success can lower curiosity even if each run ends after ten steps. | [Annealing](../config-schemas/learner.md#annealing) |
-| Evaluation on the experiment's held-out worlds (q56) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
+| Evaluation on the experiment's held-out worlds (q56) | Episode length, matched events and selected stop per world | The report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 ### Verdict
 
@@ -621,8 +621,8 @@ The sketch selects the `reached` measure. Duration remains a diagnostic.
 | zyjkl hidden from the agent | Not as a meter. As a plain variable it can be hidden, but then the level has zero meters, which no pack does (unverified) | `config/variables_config.py:126-127`; `universe/families.py:389-397`. *Landed since (#121, 00f971ec):* yes: `exposed_to: []` with `normalization: null` (q28; `config/variables_config.py:129-130`) |
 | One action that changes zyjkl | Yes | `config/actions_config.py:42-45`; `vfs/schema.py:284-365` |
 | A declared "done" with no survival | Yes | `config/terminals_config.py`; `configs/test/terminal_goal` |
-| A declared measure | Yes for the rate of reaching ten. A time-to-terminal statistic needs a clock variable. | [Measures](../config-schemas/measures.md) |
-| Success rate in the evaluation report | Yes in 0.2.1 | `summary.success_rate` |
+| A declared measure | Yes for the rate of reaching ten. The time to reach it can use `live_transitions` with a filter. | [Measures](../config-schemas/measures.md) |
+| Success rate in the evaluation report | Yes, as a declared measure. The report has no success field of its own. | [Declared measures](../config-schemas/evaluation.md#declared-measures) |
 | Curriculum and curiosity free of survival | Yes | Select the goal measure above. |
 | Watch it | Yes: the live viewer draws aspatial worlds | README, "Live viewer" row |
 
@@ -631,7 +631,7 @@ survival. The engine ends the episode on the declared condition, and the
 training clock measures the chosen goal.
 The remaining embodied vocabulary in the declaration itself is `bars` (movement and interaction
 rates, lethal flags) and the level's vision fields. *Landed since (#121, 00f971ec):* `bars` is gone, so
-only the vision fields remain (defines in `level.yaml` since 0.2.1, q62).
+only the vision fields remain (defines in `level.yaml`, q62).
 
 ---
 
@@ -657,7 +657,7 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > conjunct plus a leading command, on any bounded variable, so `galaxy_credit` is no longer
 > refused for not being a meter), `modulations: []`, and the `bars:` block with its cascade (now a
 > rule such as `condition: "alloys > 50.0"` writing `influence`, with a raw threshold, q26).
-> #125 removed `for_each ... as:`. In 0.2.1 `galaxy_alloys` can use the filtered
+> #125 removed `for_each ... as:`. `galaxy_alloys` can now use the filtered
 > `sum_over` in a global expression. The terminal reads that global by name. Under S1
 > the sum only sees the world's one empire. The comparison below still requires
 > multiple empires per world and aggregation by brain.
@@ -779,7 +779,7 @@ the interaction between empires.
 | --- | --- | --- | --- |
 | Empire resources as variables | Yes | | |
 | Planets with per-planet state | Yes (affordance scope) | | `VFS.md` |
-| Several empires in one world | No | S1: the batch is N independent single-agent worlds (`docs/remediation/STATUS.md` §3, deleted in #125, now `CONTRIBUTING.md:120-123`; `vfs/schema.py:51-53`); `configs/L5_multi_agent/experiment.yaml` says so of itself | `AGENTS.md` (agent model, path from S1), `RUNTIME.md` (batch layout, population), `STRATA.md` (placement of several agents) |
+| Several empires in one world | No | S1: the batch is N independent single-agent worlds (`CONTRIBUTING.md:120-123` at 00f971ec; `vfs/schema.py:51-53`); `configs/L5_multi_agent/experiment.yaml` says so of itself | `AGENTS.md` (agent model, path from S1), `RUNTIME.md` (batch layout, population), `STRATA.md` (placement of several agents) |
 | Different kinds of agent (empires, fleets) with their own variables and actions | No | `scope: agent` gives every agent every agent variable; one action set per pack (`universe/families.py:330-339`) | `AGENTS.md` (agent = instanced variable group + brain + action set) |
 | A planet owned by an empire | No | `agent_ref` is world-local (`config/variables_config.py:230-235`) | `AGENTS.md`, `VFS.md` |
 | Galaxy totals and group fitness | No | The filter works, but only one empire lives in a world (S1). | `EXPERIMENTS.md`, `VFS.md` |
@@ -811,23 +811,23 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Declaring a measure independently of reward | 3 (all) | Built for episode scores | [Measures](../config-schemas/measures.md) | `EXPERIMENTS.md` |
 | Compare two experiments of similar design | 3 (all) | Built for shared held-out worlds | [Dispatch A and B](../config-schemas/comparison.md) | [Experiments](EXPERIMENTS.md) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
-| One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `docs/remediation/STATUS.md` §3 (deleted in #125; `CONTRIBUTING.md:120-123` at 00f971ec) | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
+| One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `CONTRIBUTING.md:120-123` at 00f971ec | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
 | Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Step B supplies the other agents. | `EXPERIMENTS.md`, `VFS.md` |
 | No brain scoping or pairings; one learner | 1 | Blocks | `universe/families.py:340-349, 420`; `population/vectorized.py:404` | `AGENTS.md`, `BAC.md` |
 | Binary access control | 1 | Blocks | `vfs/access_policy.py:16-21` | `VFS.md` |
 | Costs name only meters | 1 (2 if a Schoolyard student declares money as a plain variable) | Blocks. *Landed since (#121, 00f971ec):* closed (q26) | `universe/validation/semantics.py:840-843` | `UAC.md` |
 | No evolution primitives | 1 | Blocks (operator set ruled in q21, not built) | `population/base.py:4-5` | `EXPERIMENTS.md` |
 | Aspatial `INTERACT` takes the first eligible affordance | 1 (Schoolyard aspatial variant) | Friction | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` | `STRATA.md`, `UAC.md` |
-| Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period in 0.2.1. | `STRATA.md`, `UAC.md` |
+| Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period. | `STRATA.md`, `UAC.md` |
 
 All three experiments benefit from separate measurements, comparisons and a starter
-tier. Episode measures and two-run comparisons are built in 0.2.1. The world half of the kit is
+tier. Episode measures and two-run comparisons are built. The world half of the kit is
 broadly able to say what a student or a zyjkl author means. The Stellaris case is
 dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
 
 ### Hidden defaults met along the way
 
-In 0.2.1, a custom action declares `source_affordance` and `writes` even
+A custom action declares `source_affordance` and `writes` even
 when they are `null` and `[]`. A rule write declares `phase`, `priority`
 and `telemetry_label`. A null requests the [documented derivation](../config-schemas/rules.md).
 Multi-tick affordances still require a duration. Costs and opening hours
@@ -866,7 +866,7 @@ now use commands and expressions.
 > audit is re-run on every landing? Zyjkl and Schoolyard could be added today; Stellaris would
 > be a list of expected refusals until `AGENTS.md` lands.
 
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q22):** The three reference experiments become packs compiled in CI, as the remediation's yardstick. The yardstick also gains an A-against-B pair (decided 12 Dec 2026).
+> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q22):** The three reference experiments become packs compiled in CI, as the yardstick. The yardstick also gains an A-against-B pair (decided 12 Dec 2026).
 > *Not built yet: no reference pack exists beyond `configs/reference/model_pack` at 00f971ec.*
 
 That status is specific to the historical revision. See [current packs

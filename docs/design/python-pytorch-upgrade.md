@@ -1,13 +1,11 @@
 # Hamlet’s Python and PyTorch upgrade
 
-**Engineering report · 20 December 2026 · For the work after 0.2.1**
-
-**Proposal, not adopted.** Hamlet still runs on [Python 3.14](../../.python-version)
-and [PyTorch 2.15](../../uv.lock). Links to source lines refer to the
+**Proposal, not adopted.** This engineering report was written on
+20 December 2026. Hamlet runs on [Python 3.14](../../.python-version) and [PyTorch 2.15](../../uv.lock). Links to source lines refer to the
 investigated commit `84cee601d48`. The current files may have moved on.
 
 **The proposal is to target standard CPython 3.15.3 and PyTorch 2.16.0.**
-Start from the current `main`, which now includes 0.2.1 and the recovery work. First qualify
+Start from the current `main`. First qualify
 the new runtime with Hamlet’s existing execution order. Then give the
 compiler responsibility for grouping repeated work. The most promising
 first change is to evaluate independent VFS expressions from a single
@@ -16,30 +14,28 @@ the work submitted to PyTorch. Installing a newer wheel alone gave
 much smaller differences.
 
 **Owner decision on compatibility.** Hamlet is still defining its scope.
-The post-0.2.1 upgrade can make a clean break. Start fresh experiments
+The upgrade can make a clean break. Start fresh experiments
 on the new stack. There is no requirement to maintain the old runtime,
-migrate old artifacts or reproduce 0.2.1 training trajectories. Exact
+migrate old artifacts or reproduce earlier training trajectories. Exact
 replay and resume still matter within the new execution conditions.
 
 | Decision | Recommendation | Reason |
 | --- | --- | --- |
-| Python | Move development, CI and the minimum Python version directly to 3.15. | Use one language target and the new profiling tools throughout recovery. |
+| Python | Move development, CI and the minimum Python version directly to 3.15. | Use one language target and the new profiling tools throughout development. |
 | PyTorch | Move the minimum to 2.16 and refresh the lock with the Python upgrade. | The combined stack passed the focused CPU and CUDA checks. |
 | First optimisation | Group pure VFS work in ordinary PyTorch. Preserve the current write path. | The four-rule probe was about 6.4 times faster before introducing a graph compiler and matched all tested writes. |
 | Where to compile | Prepare specific, frequently used tensor functions. Keep ordinary batched execution for shared policies unless measurement favours another method. | The compiled rules were fastest. The shared model was fastest in ordinary batched execution. |
 | Checkpoints | Start a new checkpoint version and reject obsolete inputs clearly. | A successful load across versions can silently change training. All four same-stack cases on the candidate matched their uninterrupted references. |
 
 The investigation used `release-0.2.1` at `84cee601d48` and disposable
-copies on Linux x86-64. This report makes recommendations for the
-[recovery work](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md). The [comparison with the
-integrated release](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/GAP_ANALYSIS.md) has since been made. The [batching design](compiler-directed-batching.md)
+copies on Linux x86-64. The [batching design](compiler-directed-batching.md)
 works through the compiler, Schoolyard examples, numerical checks and
 learning rules in detail.
 
 Jump to [test coverage](#what-the-trial-established),
 [checkpoint results](#can-a-run-continue-across-the-upgrade),
 [GPU timings](#results-on-the-proposed-runtime),
-[recovery examples](#what-the-requirements-imply)
+[worked requirements](#what-the-requirements-imply)
 or [delivery sequence](#recommended-delivery-sequence).
 
 ## What changes in the toolchain
@@ -58,7 +54,7 @@ shows 3.15.3 as the latest stable release and 3.14.11 as the latest
 3.15 and October 2030 for 3.14. [PyTorch’s release](https://github.com/pytorch/pytorch/releases/tag/v2.16.0)
 and [wheel inventory](https://pypi.org/project/torch/2.16.0/#files)
 include 2.16.0 for standard CPython 3.15 on this host. Check the patch
-releases and platform wheels again when the integrated release lands.
+releases and platform wheels again before the upgrade.
 
 ### Python 3.15 in Hamlet
 
@@ -158,7 +154,7 @@ ran the full locked editable install, imported Townlet 0.2.1 without
   and 3.15 targets on C, with notes about untyped bodies. The defaults
   lint reported an existing `ASG002` at [token_spec.py line 956](../../src/townlet/universe/dto/token_spec.py#L954-L957)
   on **all three** stacks. The expression chooses the position of a
-  derived token field. Recheck it on the merge before attributing
+  derived token field. Recheck it on current source before attributing
   anything to the upgrade. No whitelist or ratchet was changed.
 - **Focused CPU tests.** 328 passed and four skipped on C with CUDA
   hidden. The selection covered phase commits and expression errors,
@@ -265,7 +261,7 @@ This is separate from the checkpoint decision. PyTorch documents the
 
 ## How the upgrade supports compiler-directed batching
 
-The [recovery design](authoring-from-primitives.md#standing-guidance-for-new-capabilities)
+The [authoring design](authoring-from-primitives.md#standing-guidance-for-new-capabilities)
 lets an author change an experiment with ordinary VFS definitions.
 It also favours spending more time compiling to save work at every tick.
 That division fits PyTorch 2.16 well. Hamlet can decide **which calls
@@ -344,7 +340,7 @@ middle of a long experiment can introduce cost and numerical changes.
 
 ### What the requirements imply
 
-| Requirement being rebuilt | What the compiler can prepare | What must survive |
+| Requirement | What the compiler can prepare | What must survive |
 | --- | --- | --- |
 | [Four input views and memory controls](brains.md#which-evidence-reaches-each-part-of-the-brain) | Compile the conditions and per-recipient transformations. Batch compatible model inputs. | A hidden observation, a cleared record, a reader’s masked view and an unused storage row have different meanings. Reject invalid outputs before launch where possible. Preserve a source-level stack trace on runtime failure. |
 | [Two copies with different reset rules](schoolyard.md#two-rivals-return-for-another-episode) | Gather recurrent state by continuing worker and brain copy. Apply a separate reset choice per row. | Retain only the declared history across episodes and restore it on resume. Reused slots confer no identity. Held-out runs start clean. The choice of [earlier context for replay](brains.md#can-an-earlier-episode-supply-learning-context) is separate. |

@@ -1,7 +1,7 @@
 # Universe as Code (UAC)
 
-**Implementation at `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#later-amendments)
-· [Authoring reference](../config-schemas/declarations.md) · [Release scope](../../README.md)
+[Decisions](OPEN_QUESTIONS.md#later-amendments)
+· [Authoring reference](../config-schemas/declarations.md) · [Project status](../../README.md#project-status)
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
 episode running. An observer can count successful shifts without judging
@@ -21,7 +21,7 @@ reward. [Experiments](EXPERIMENTS.md) owns measurement and comparison.
 | Reward and measures | Effective brain binds a drive, level can select a progress measure | [Drive](../config-schemas/drive.md), [measures](../config-schemas/measures.md) |
 | Effects and items | Effect duration expressions, fixed item timers, subject disclosure, selection and collections | [Effects](../config-schemas/effects.md), [items](../config-schemas/items.md) |
 | Author feedback | Static warnings at compile and trainer preflight, sampled behaviour in `check` | [Compiler](COMPILER.md), §10 |
-| Multiple agents in one world | First milestone after recovery, pending | [Agent design](AGENTS.md), §7 |
+| Multiple agents in one world | Not built. This is the [next milestone](../roadmap.md#two-workers-in-one-world). | [Agent design](AGENTS.md), §7 |
 | General templates, starters and dynamic observation gates | Design work | [Primitives](PRIMITIVES.md), §11.1 |
 
 ---
@@ -190,7 +190,7 @@ configs/<pack>/
     └── ...             # any level family this level replaces (arena, drive, rules, terminals, ...)
 ```
 
-**Built in 0.2.1 (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
+**Built (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
 Its vision and clock fields are defines. The compiler refuses the old `curriculum:` wrapper.
 What changes during training is declared separately, in an optional [`practice`](../config-schemas/practice.md)
 plan. A pack plan applies to every level without its own.
@@ -458,7 +458,7 @@ author explicitly resolves them in VFS. For example, compute two bids
 in independent branches and use one authored selection and write after
 the group. No implicit winner may depend on branch traversal. A delay
 reads its ticks at enqueue. Its body runs separately at delivery, even
-for zero ticks. See [the five repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
+for zero ticks. See the [command reference](../config-schemas/effects.md#independent-branches).
 
 The [branch analysis](../../src/townlet/effects/parallel.py) follows
 immediate lifecycle calls, including possible reapplication hooks. It
@@ -469,7 +469,7 @@ value on first write only where another branch can read it. Nested
 hooks inherit these reads. Ordered delivery starts a new read context.
 See [the original failure cases](../design/worlds.md#follow-a-temporary-effect).
 
-In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
+[Effect duration](../config-schemas/effects.md#duration) accepts a positive
 integer tick count or an expression. An admitted spawn evaluates the expression once in
 the target's world, using the incoming intensity, before any hook runs. A renewal samples
 again and resets both total and remaining ticks. A merge keeps the running timer.
@@ -502,7 +502,7 @@ allows larger experiments within the actual batched publication budget.
 
 ### 5.3 Meter writes and bounds (rechecked after #119)
 
-Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-that-write-around-the-check)
+Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-and-the-write-check)
 as other state changes. Sequential commands may read earlier changes
 within a list. The [effects commit](../../src/townlet/environment/vectorized_env.py)
 applies bounds to [registry and item rows](../../src/townlet/vfs/registry.py)
@@ -646,10 +646,10 @@ candidate. Fixed-position search retains its declared order. A spent
 [Poisson schedule](../config-schemas/items.md#spawning) admits an attempt
 with probability `1 − exp(−rate)` and always spends one draw.
 
-These repairs preserve one set of behaviours. The
+The engine fixes this one set of behaviours. The
 [authored alternatives](../design/worlds.md#authoring-retries-and-placement-candidates)
 also allow a computed retry deadline and multiple candidates for a
-single request. They are still to be built.
+single request. They are not built.
 
 **Target.** Allocate a live identity independently of placement.
 Give VFS the admission result, any new instance, lifecycle events and
@@ -745,9 +745,8 @@ item's projected collection position remains separate from its identity.
 
 The current format is token 2.2. An effect can identify its
 visible subject, and high ranks can expand the spatial payload. See
-[VFS §5](VFS.md#5-the-observation-abi) for representation and binding
-checks and the [format changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
-for the measured hash changes. Use each compiled level's current schema,
+[VFS §5](VFS.md#5-the-observation-abi) for representation, binding
+checks and the recorded hash changes. Use each compiled level's current schema,
 layout and semantic bindings when checking transfer.
 
 ---
@@ -823,4 +822,4 @@ policies in VFS, directly or through [libraries](PRIMITIVES.md).
 - Agents, brain binding and scoping: `AGENTS.md`. Measures, done, comparison, settings tiers:
   `EXPERIMENTS.md`. Environment, effects and items runtime, custody: `RUNTIME.md`. Worked
   experiments: `REFERENCE_EXPERIMENTS.md`.
-- [Release scope](../../README.md) and [design decisions](OPEN_QUESTIONS.md#later-amendments)
+- [Project status](../../README.md#project-status) and [design decisions](OPEN_QUESTIONS.md#later-amendments)

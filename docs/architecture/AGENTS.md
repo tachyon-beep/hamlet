@@ -1,11 +1,12 @@
 # Agents: instanced variable groups, bound brains and action sets
 
-**Current boundary.** Named groups and fixed capacity are built. Each
-world has one agent. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
+This page covers what an agent is, how brains bind to agents and how a
+world comes to hold several of them. Named groups and fixed capacity are
+built. Each world has one agent. The [next milestone](../roadmap.md#two-workers-in-one-world)
 adds a second worker in the same world with the same brain. Several
 brains, arbitrary bindings and the communication designs below come later.
 Read the [amended rulings](OPEN_QUESTIONS.md#later-amendments) alongside
-q1–q66. Older line references identify `07b865072` or `00f971ec`.
+q1–q66.
 
 This document owns the agent model. VFS.md owns the storage and reductions underneath it,
 BAC.md owns what a brain declaration carries, RUNTIME.md owns how the runtime executes it, and
@@ -18,12 +19,12 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | One agent per world, N worlds per batch (S1) | Built | [Agent capacity](../../src/townlet/config/groups_config.py) and [world isolation](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure) |
-| Agent state as `agent`-scope variables, one row per world | Built | `vfs/registry.py:188`; RUNTIME.md §3 table |
-| Agent position | Built, but as substrate state, not an agent variable | `environment/vectorized_env.py:578-589`; STRATA.md §8 |
-| One brain (network, learner, replay) shared across all worlds of the level | Built | `population/vectorized.py:399-470` |
-| Named groups and compile-time capacity for agents, items and affordances | Built in A44 | [VFS §9](VFS.md#9-variable-groups-and-instancing) |
-| Several agents per world | First after recovery | [One worker, then two](../design/schoolyard.md#one-worker-then-two) |
-| Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level, `universe/families.py:340-346, 420` |
+| Agent state as `agent`-scope variables, one row per world | Built | [Registry](../../src/townlet/vfs/registry.py) and [Runtime §3](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure) |
+| Agent position | Built, but as substrate state, not an agent variable | [Environment](../../src/townlet/environment/vectorized_env.py) and [Strata §8](STRATA.md#8-position-is-substrate-state-not-an-agent-variable) |
+| One brain (network, learner, replay) shared across all worlds of the level | Built | [Population](../../src/townlet/population/vectorized.py) |
+| Named groups and compile-time capacity for agents, items and affordances | Built | [VFS §9](VFS.md#9-variable-groups-and-instancing) |
+| Several agents per world | Next, not built | [One worker, then two](../design/schoolyard.md#one-worker-then-two) |
+| Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level in the [registry](../../src/townlet/universe/families.py) |
 | Brain selectors and explicit pairings | Agreed, pending | [Assignment rules](#4-binding-brains-to-agents-target-not-built) cover both random cadences (q2) |
 | Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
 
@@ -68,8 +69,8 @@ John chose one group mechanism for agents, items and affordances (q5).
 
 ## 2. What exists today
 
-A44 shares the declaration and capacity mechanism (q5, q6). Its
-[item-specific restrictions](VFS.md#9-variable-groups-and-instancing)
+Agents, items and affordances share one declaration and capacity
+mechanism (q5, q6). Its [item-specific restrictions](VFS.md#9-variable-groups-and-instancing)
 remain a gap in the general design. The pack declares one named agent group, any item
 groups and one group per affordance in the required [groups family](../config-schemas/groups.md).
 These groups describe state. A level supplies a single brain, learner and
@@ -256,11 +257,10 @@ Competing brains across agents (the selectors above) stay on the list too.
 > agents get no key while each world holds one agent. Step B adds the agent key; VFS.md §9.2
 > lists the four things the token lane must not build so it can.)
 
-*Status of this gate at main 00f971ec:* the token type schema change landed in #121 and the
-learning check in #125 (results in README "Learning check": `L0_0_minimal` beats random and
-wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). In 0.2.1 the
-item token's `item_slot` matches `owner_slot` on its exposed state rows in that world
-(q53a, [VFS §9.2](VFS.md)). The projected collection slot remains separate. The four
+All three are done. The token type schema change landed in #121 and the learning check in
+#125. In that check `L0_0_minimal` beat random and wait-only, while `L0_5_dual_resource` and
+`L1_full_observability` tied wait-only. The item token's `item_slot` matches `owner_slot` on
+its exposed state rows in that world (q53a, [VFS §9.2](VFS.md)). The projected collection slot remains separate. The four
 constraints in v3 still hold.
 
 **16 December 2026.** The [held-out study](../experiments/learning-0.2.1.md)

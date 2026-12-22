@@ -8,7 +8,7 @@
 > transfer schema. Delete the old full-payload transition ABI; do not support both. This amendment
 > supersedes contrary transport and unit-sequencing text below.
 
-> **Current shape (2026-12):** the code differs from this design in four places, and the code
+> **What is built:** the code differs from this design in four places, and the code
 > is right.
 > - **Token types.** The roster is `self`, `affordance`, `agent`, `item`, `effect`,
 >   `variable_element` and `structure` (`universe/dto/token_spec.py`). There is no `meter` token.
@@ -23,9 +23,8 @@
 >   row width. Σ N × (1 + payload) is `fixed_total_dims`, the network-boundary width
 >   ([STRATA §6.3](../architecture/STRATA.md)).
 
-**Status:** Design notes. The compact replay layout above supersedes the older
-transport details below. Fix reachable defects in the surface being changed rather
-than adding workarounds that preserve them.
+**Status:** Built, as the two notes above describe. The compact replay layout supersedes the
+older transport details below.
 
 ## What this supersedes
 

@@ -1,6 +1,6 @@
 # Curriculum as Code (CAC): the drift plan
 
-**22 December 2026.** CAC controls how an experiment changes during a run.
+CAC controls how an experiment changes during a run.
 [UAC](UAC.md) defines the world. [BAC](BAC.md) defines how a brain acts
 and learns. [Experiments](EXPERIMENTS.md) supplies the measures by which
 an author can judge progress. CAC gives a learner different practice when
@@ -14,8 +14,8 @@ the declared evidence warrants it.
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
 The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
-The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) specify
-the first increment and extend the design. The full plan structure
+The [later amendments](OPEN_QUESTIONS.md#later-amendments) cover automatic
+advance and retreat for one learner, which is built, and extend the design. The full plan structure
 below goes further than the [`practice`](../config-schemas/practice.md) declaration.
 
 ## 1. Why a subsystem
@@ -135,7 +135,7 @@ layout. No policy transfer occurs. A future plan spanning levels must
 identify the governing run and compatible effective products for every
 stage before the compiler can admit it.
 
-The [worked recovery example](../design/execution-and-training.md#one-decision-through-a-restart)
+The [worked example](../design/execution-and-training.md#one-decision-through-a-restart)
 follows this worker through a retry, both lesson changes and a save
 selected on an earlier task.
 
@@ -311,7 +311,7 @@ Keep a separate record for candidate selection. A measure used only for
 display can change without affecting practice. Reclassify it when the
 author makes a decision depend on it.
 
-**[Approved replay policy](OPEN_QUESTIONS.md#changing-lessons) · repair 7.**
+**[Approved replay policy](OPEN_QUESTIONS.md#changing-lessons), built as [`replay` rules](../config-schemas/practice.md#replay-after-a-change).**
 A plan that changes tasks defines in VFS which examples can be sampled
 and how applicable replay priorities and scaling history respond. Keep the
 collection task, original payment and realised draws with each retained
@@ -387,6 +387,6 @@ must define how to combine them or the compiler must refuse the conflict
 
 ## 10. Related
 
-- [Recovery scope and first milestone](../roadmap.md#two-workers-in-one-world)
+- [Next milestone](../roadmap.md#two-workers-in-one-world)
 - [Manual curricula](../design/authoring-from-primitives.md#manual-curricula)
 - [Reward and learner transforms](../config-schemas/learner.md#reward-transforms)

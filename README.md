@@ -48,7 +48,7 @@ makes every step cheaper during training.
 
 ## Project status
 
-**Pre-release alpha · 23 December 2026.** The design is changing quickly, and packs and
+**Hamlet is a pre-release alpha.** The design is changing quickly, and packs and
 saved runs can break between versions. Check the [changelog](CHANGELOG.md) before upgrading.
 
 **What works today.** You write an experiment as a folder of YAML files and run it from
@@ -65,17 +65,16 @@ you where. You can
 - [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows),
   replay recorded episodes and [export them as video](docs/manual/VIDEO_EXPORT_USAGE.md).
 
-**What is still a goal.** Most of the vision is ahead of us.
+**What is next.** Each world holds one agent today. The next milestone puts
+[two workers in one world](docs/roadmap.md#two-workers-in-one-world). The [roadmap](docs/roadmap.md) lists later work.
 
-- Each world holds one agent. Two workers in one world is the [next milestone](docs/roadmap.md#two-workers-in-one-world).
+**What isn't there yet.** Most of the vision is ahead of us.
+
 - You need a text editor and a command line. There is no visual editor.
 - There are no template libraries yet, so you write each construction yourself.
 - You can't yet export a trained brain and keep training it in your own game.
 - We don't claim that agents learn well in the example worlds. See
   [what we've measured](#held-out-learning-check).
-
-The [gap analysis](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/GAP_ANALYSIS.md) compares the 0.2.1 design with what was built, and records
-the recovery work that ended on 23 December 2026.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name
 Townlet in commands and documentation.

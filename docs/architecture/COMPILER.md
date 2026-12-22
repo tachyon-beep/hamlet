@@ -6,8 +6,9 @@ artifact. Each consumer checks the contract relevant to its operation.
 A reusable [local cache](#82-cache) and a [published experiment](#sharing-an-experiment)
 answer different questions.
 
-This chapter includes the [recovery decisions](OPEN_QUESTIONS.md#later-amendments)
-and the source at `2ce7dbc0e27`. Historical line references below identify
+This chapter describes the current compiler and marks what is not built.
+The [later amendments](OPEN_QUESTIONS.md#later-amendments) hold the decisions
+behind it. File and line references below identify
 `07b865072` or, where indicated, `00f971ec`. Follow the linked source and
 current configuration references for implementation details.
 
@@ -22,7 +23,7 @@ current configuration references for implementation details.
 
 ---
 
-## Parsing a pack in 0.2.1
+## Parsing a pack
 
 [`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
 parses each declaration against its schema (stage 1 only) and returns one
@@ -34,12 +35,11 @@ retains its stored hash tag so changing the Python name preserves resume
 and transfer identity. The older source locations below refer to the
 historical commits named at the top of this document.
 
-**A44 release baseline, 19 December 2026.** Declaration schema 5 introduced a pack-level
-[groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
+A pack declares its [groups](../config-schemas/groups.md) once. `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
-are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
-targets that release. For current packs use [declaration 8.0.0](#81-the-artifact)
-and the [format changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes).
+are projections of the authored families (§3). Current packs use
+[declaration 8.0.0](#81-the-artifact). The [migration tool](../../scripts/migration_0_2_1/README.md)
+converts 0.2.0 and 0.2.1 packs, and the [changelog](../../CHANGELOG.md) lists the format changes.
 Compiler and artifact versions have separate numbers.
 
 ## Status at a glance
@@ -271,7 +271,7 @@ declaration names the affected levels together. The CLI prints `[CODE] file:line
 and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
 the structured messages, including hints, without parsing terminal text.
 
-The recovery decision on early warnings revises the timing in q25. The compiler
+The [diagnostics amendment](OPEN_QUESTIONS.md#later-amendments) revises the timing in q25. The compiler
 can determine clipping, item ambiguity, token census, binding degradation and
 storage estimates without sampling. `universe/advisories.py` derives these
 from the selected level and its marked declarations. Validation, compilation,
@@ -443,9 +443,9 @@ declarations and their origins. Keep the published original fixed and
 explain changes in a [separate editable fork](../design/compiler.md#what-a-fork-changes).
 A relabelled display is a changed publication even when the run can resume.
 
-[Detached engine use](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
-demonstrates part of that path. A complete distribution and launch
-workflow remains a target. [Exporting a brain](EXPORT.md) has different
+Part of that path works. The engine [ran both levels of a compiled file](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
+with its source directory moved away. The normal launch still needs a pack
+directory. A complete distribution and launch workflow remains a target. [Exporting a brain](EXPORT.md) has different
 requirements.
 
 A [new demonstration](../design/compiler.md#a-new-lesson-during-training)
@@ -546,7 +546,7 @@ level.group_table.catalog("item") # selector entries in order
 ```
 
 Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's environment
-(`uv sync`), which this pass did not do.
+(`uv sync`).
 
 ---
 
@@ -554,7 +554,7 @@ Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's env
 
 ### 11.1 How "no hidden defaults" is enforced today
 
-The compiler rejects unknown keys and validates each declaration. In 0.2.1 actions require a binding
+The compiler rejects unknown keys and validates each declaration. Actions require a binding
 and writes, items require lifetimes, interaction lists and appearance choices,
 and stored variables declare `expression: null`. [Rules](../config-schemas/rules.md)
 require priority, phase and label choices. A null value explicitly selects the
@@ -586,7 +586,7 @@ same physical problem. Trace the dependencies of a [lesson input](CAC.md#two-tas
 through expansion and expressions. It may change the availability of a
 declared counter. It cannot redefine the action that uses it.
 
-**Built in 0.2.1 (q46, q62).** The compiler requires one `level:` declaration per level.
+**Built (q46, q62).** The compiler requires one `level:` declaration per level.
 Its `active_vision`, `vision_range`, `active_temporal` and `day_length` are defines. The
 registry hashes the authored payload as `level_hash` for resume. An authored clock link
 stays in the artifact and `universe/clocks.py` resolves it against the variable declaration
@@ -788,14 +788,14 @@ both kinds of product.
 | The author supplies the current number of workers for the width. | Explain that the count first exists after allocation. An author could choose a fixed maximum and vary occupancy. Never choose a replacement on their behalf. |
 
 The numbers illustrate one pack. See
-[OpenSpec](../design/compiler.md#level-overrides)
+[compiler design](../design/compiler.md#level-overrides)
 for the editing and compatibility consequences.
 
 ### Compiler quality
 
 **Design requirements.** The following extend the working pipeline.
 The internal format and choice of algorithms remain open. See the
-[OpenSpec walkthrough](../design/compiler.md#compiler-quality)
+[design walkthrough](../design/compiler.md#compiler-quality)
 for what an author should experience.
 
 #### Preserve types and effects through lowering

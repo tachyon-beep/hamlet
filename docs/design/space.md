@@ -1,7 +1,12 @@
 # Designing a space
 
-**20 December 2026** · [Capability map](capability-map.md#world)
-· [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md)
+[Capability map](capability-map.md#world) · [What is built](../architecture/STRATA.md#status)
+
+This page covers places, movement, distance and sight. Grids, continuous
+spaces, worlds without space, selectable moves and authored
+[move functions](../config-schemas/movement.md) are built. A discrete
+line, direct continuous control, rules along a path, authored networks
+and an aspatial participant in a spatial world are not.
 
 **Can a tired worker still reach the job before it closes?** Let the
 worker choose a direction, how long to move and how hard to push.
@@ -10,9 +15,8 @@ the way and whether a late arrival matters. These are separate choices.
 
 ## What belongs in the design
 
-John settled four questions in this review. The numbers identify those
-decisions here and in the [audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-audience-matrix.md).
-They do not renumber the [earlier rulings](../architecture/OPEN_QUESTIONS.md).
+John settled four questions on 20 December 2026. The numbers identify
+those decisions on this page. They do not renumber the [earlier rulings](../architecture/OPEN_QUESTIONS.md).
 
 | Decision | What the author can rely on | Map |
 | --- | --- | --- |
@@ -43,9 +47,8 @@ adds a 3D camera and selectable slices. The rendering technology remains open.
 mixing discrete and continuous axes within a single space. A rule
 responding to a crossing, two kinds of control and the presence of
 an aspatial agent do not require either feature. Core describes
-intended functionality. [Recovery exit](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)
-and [the first milestone after it](../roadmap.md#two-workers-in-one-world)
-are separate decisions.
+intended functionality. The [roadmap](../roadmap.md) says what is
+planned next.
 
 ## What the compiler can settle before movement
 
@@ -125,8 +128,8 @@ learner needs a located diagnostic. This decision selects no algorithm.
 **Decision 3.** A worker travels from zero to four. Job is at two.
 Neither endpoint is in reach. A world can count a crossing, stop the
 worker at two or allow the worker to pass straight through.
-[Today’s endpoint example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#passing-the-job)
-misses the opportunity entirely.
+Today reach is judged [where the worker ends up](../config-schemas/movement.md#order-in-a-tick),
+so the worker misses the opportunity entirely.
 
 An author who stops the worker at two can offer work at the next
 decision tick. If Job closes before then, a stop alone earns nothing.
@@ -162,7 +165,7 @@ A separate plan proposed varying exits, directed edges and shortest
 paths (`2f213223d81:docs/plans/task-002a-phase10-graph-substrate.md:1136–1179`).
 Earlier sketches also considered complete, seeded and proximity-based
 connections (`495538c035a:docs/TASK-000-CONFIGURABLE-SPATIAL-SUBSTRATES.md:83–96,461–471`).
-Recover the ability to describe the network. Treat individual generators,
+The goal is the ability to describe the network. Treat individual generators,
 editing tools and route algorithms as design candidates.
 
 **Walk the example.** Place the same worker at B. Open or close the
@@ -187,9 +190,12 @@ traverses. Use Strata when the network supplies spatial meaning. Ask
 whether a sparse network can serve local exits without materialising
 every possible pair or recomputing every route on every turn.
 
-**A useful warning.** [The compiler rejects one-way trips](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#a-one-way-course).
-Warn when a place may strand a worker. Reject a violation of a declared
-round-trip requirement. Preserve the [failure for no legal action](schoolyard.md#when-the-worker-cannot-choose).
+**A useful warning.** The compiler accepts a one-way course on a grid and
+[warns](../config-schemas/declarations.md#grid-travel) when restricted
+directions can prevent a return. A network needs the same warning for a
+place that may strand a worker. Reject a violation of a declared
+round-trip requirement, which an author cannot declare yet. Preserve the
+[failure for no legal action](schoolyard.md#when-the-worker-cannot-choose).
 A worker who can still act at a destination may have completed exactly
 the journey the author intended.
 
@@ -204,7 +210,7 @@ the journey the author intended.
 | Dispatcher | Participates without a location | Explicit aspatial or universal status, reports it can read and assignments it can issue |
 
 John allowed a warning or an error if the compiler finds an agent
-without a location in a spatial world. **This review recommends a
+without a location in a spatial world. **The recommendation is a
 compile error** when the compiler can establish that neither a valid
 placement nor an explicit opt-out exists. Show the declaration and
 both remedies. Random placement counts. A known position at compile
@@ -268,7 +274,7 @@ geometry, even when the worker cannot see the target itself.
 [Visualisation decision 6](visualisation.md#give-an-agent-eyes)
 lets the author place a sensor, bind it to a moving reference such as
 an agent’s face and publish structured readings, an image or both.
-[Turning in place](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#turn-in-place) tests
+[Turning in place](../../examples/schoolyard/README.md#turn-in-place) tests
 whether other inputs still reveal what should be out of sight.
 
 Keep spatial eligibility, VFS access and the report to each reader
@@ -286,9 +292,9 @@ layout and the reader’s permissions intact.
 
 - **Same view, different wall.** A region report can reveal that two
   ends belong to one wall. A strictly local report must avoid that clue.
-  [The two layouts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#two-visible-ends) differ
-  beyond sight and have the same observation width. Hiding one field
-  after grouping is insufficient.
+  Hiding one field after grouping is insufficient. The author chooses
+  with [`structure_disclosure`](../architecture/STRATA.md#74-walls-and-the-structure-token).
+  `local` filters cells before grouping them. `whole_region` groups first.
 - **Same wall, changing light.** In a row of three connected cells,
   a VFS rule hides the middle cell at night. Local grouping must now
   report two fragments without revealing the hidden connection. A
@@ -308,7 +314,7 @@ layout and the reader’s permissions intact.
   representation for transfer. Let the author separately expose scale,
   distance or a permitted estimate of travel time. A [larger town](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
   can look identical at reset.
-- **Same seed, different start.** [Adding five stores](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#where-the-worker-starts)
+- **Same seed, different start.** [Adding five stores](experiment-questions.md#schoolyard-with-two-workers)
   can displace an avoiding spawn. Show which starts changed alongside
   each layout. Fix shared starts when the intended comparison calls for it.
 
@@ -330,4 +336,4 @@ movement choices and rules. Give one the closing window and let the
 other see only whether Job is open. Preserve input compatibility and
 record what each actually saw. Whether either learned to save energy
 is an experimental result. Whether their journeys respected those
-declarations is a [design check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#which-tick-opens-the-job).
+declarations is a design check.

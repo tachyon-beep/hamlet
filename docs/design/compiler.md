@@ -1,7 +1,9 @@
 # Designing the compiler
 
-**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-audience-matrix.md)
-· [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md)
+[Capability map](capability-map.md) · [Compiler architecture](../architecture/COMPILER.md)
+
+This page covers what the compiler owes an author, a recipient and an
+operator. The [decisions](#decisions-from-this-review) say what is built.
 
 **A player sends you Schoolyard.** Can you see how the job works,
 run exactly what they sent and make a copy with five more burger
@@ -14,7 +16,9 @@ A player needs to know why the worker saw an open job. A studio needs
 to know what a trained brain expects. A researcher needs to know what
 was held fixed between trials.
 
-## Decisions from this review
+<a id="decisions-from-this-review"></a>
+
+## Decisions
 
 | John’s decision | Consequence | Map |
 | --- | --- | --- |
@@ -23,9 +27,12 @@ was held fixed between trials.
 | [3 · A fixed original and editable forks](#what-a-fork-changes) | Keep a published experiment inspectable and unchanged. Let the recipient edit a separate copy and identify it as changed. Recipients can always read the declarations in this sharing mode. | AU1–2, AU5, OB1, OB5 |
 | [Level overrides · 21 December](#level-overrides) | A level can override a pack constant for level products. Require explicit specialisation for any shared product that would vary. | AU1–3, AU5, WO1–2 |
 
-These are design commitments. The [release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md)
-separates working paths, gaps and earlier plans. The [recovery decision](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)
-remains separate. No experiment was distributed in this review.
+These are design commitments. **Built today:** one artifact covers every
+level, `inspect` can read it without the pack, and source errors and
+[static warnings](../compiler-diagnostics.md#inspect-a-successful-compilation)
+appear before training. **Not built:** launching from the artifact alone,
+saving an editable fork, admitting a new lesson during training,
+template expansion and level overrides of a constant.
 
 ## What the recipient gets
 
@@ -38,10 +45,12 @@ private filesystem paths.
 A 2025 plan sought offline compilation and reuse across runs
 (`2f213223d81:docs/tasks/completed/TASK-004A-COMPILER-IMPLEMENTATION.md:76–90,1873–1882`).
 [Q35](../architecture/OPEN_QUESTIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
-artifact covering all levels. The new ruling gives the recipient a
+artifact covering all levels. Decision 1 gives the recipient a
 supported way to use that artifact on its own. [Two detached levels
 and a bank stream](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
-already ran through the engine in the same installation.
+ran through the engine in the same installation. The
+[launcher](../../src/townlet/config/resolved_launch.py) still requires a
+pack directory.
 
 | What someone sends | What the recipient should be able to do |
 | --- | --- |
@@ -82,7 +91,7 @@ state, teaching material or the trained model.
 
 ## What a fork changes
 
-**Decision 3.** The [earlier showcase idea](capability-map.md#ideas-recovered-from-earlier-designs)
+**Decision 3.** The [earlier showcase idea](capability-map.md#ideas-from-earlier-designs)
 imagined a downloadable experiment with an authored display
 (`0d19e431fdc:docs/product/roadmap.md:466–474`). “Locked” now means
 the published original stays fixed. The recipient can inspect its rules
@@ -100,7 +109,7 @@ Try these edits in a fork of Schoolyard.
 
 A display-only fork can be a changed publication while preserving the
 experiment’s physics and resume compatibility. A recording of the old
-run still describes the original. [Presentation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-display-change-without-a-change-of-world)
+run still describes the original. [Presentation](../config-schemas/presentation.md)
 must never depend on an engine recognising the word `money`.
 
 ## A new lesson during training
@@ -133,7 +142,7 @@ brain interface beyond the compiled choices needs a new compilation.
 [Curriculum as Code](../architecture/CAC.md#5-the-compiler-checks-every-stage)
 keeps its own compilation step and record under q45. Q47–51 preserve
 the brain contract, population bounds, world definitions and record of
-intervention. Q55 still governs [changes to reward weights](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).
+intervention. Q55 still governs [changes to reward weights](../architecture/CAC.md#scheduled-reward-changes).
 A new teaching example cannot change those rules.
 
 **What travels if you share the experiment now?** The original still
@@ -148,7 +157,7 @@ student you were teaching, resume the run with its intervention record.
 The [current pipeline](../../src/townlet/universe/stages.py#L8-L24)
 already separates discovery, parsing, limits, cross-checks, symbols,
 reference resolution, shared work, level compilation and emission.
-The recovered requirements concern what those stages must preserve.
+The requirements below concern what those stages must preserve.
 
 ### Let the author organise the files
 
@@ -160,11 +169,12 @@ replacement and several fragments contributing to a catalogue.
 
 **A filename must not decide who gets paid.** PDR-0117 called for
 deterministic discovery and filenames free of behavioural meaning.
-[Renaming Job](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment)
-changed both placement and the first mapless interaction. For an
-ordered operation, preserve the author’s order explicitly across
-fragments. For an unordered operation, bind results to stable identities.
-Do not sort away an intentional priority or silently introduce one.
+Without a declared order, [renaming Job](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment)
+changed both placement and the first mapless interaction. An ordered
+list split across fragments now needs [`fragment_order`](../config-schemas/declarations.md#identity-fragments-and-order),
+and the compiler refuses a missing or tied position. For an unordered
+operation, bind results to stable identities. Do not sort away an
+intentional priority or silently introduce one.
 
 ### Resolve every effective value
 
@@ -181,7 +191,7 @@ value, where to edit it and what depends on it. A nested library
 must identify [every missing advanced opt-in](authoring-from-primitives.md#what-the-compiler-must-tell-the-author)
 and give the reason and repair. The author must enable it explicitly.
 
-[Settings belong to fields](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#starter-output-and-settings--au1-au3-au4).
+[Settings belong to fields](../architecture/COMPILER.md#112-the-three-tiers).
 Keep each value’s source separate from who may vary it.
 
 | Example | What follows from the earlier rulings |
@@ -219,7 +229,7 @@ partially or change a definition during training.
 Today [strict family parsing](../../src/townlet/universe/declarations.py)
 and [substrate construction](../../src/townlet/universe/compiler.py)
 precede ordinary expression resolution. The existing clock link and
-constant-expression proofs cover narrower cases. This amendment describes
+constant-expression proofs cover narrower cases. The cases above describe
 the [target compiler](../architecture/COMPILER.md#constants-and-level-overrides).
 
 ### Check the world and every participant together
@@ -254,17 +264,22 @@ calculation. Do not infer success from an ending or from positive pay.
 | An invalid value or an empty set of legal actions occurs during play | Halt with the source, stack, affected state, tick and participants. Only a declared, currently legal default can resolve an ordinary choice. |
 
 [Decision 12k](brains.md#when-should-the-author-see-a-warning)
-updates the earlier placement of advisories in `check`. The important
-distinction is the evidence behind a finding. [These three trials](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#what-the-compiler-could-have-told-me)
-separate an intentional mask, equivalent buttons and an invalid calculation.
+places advisories at compile time and in trainer pre-run. The important
+distinction is the evidence behind a finding. The compiler reports a
+[clipped reading](../compiler-diagnostics.md#observation-clipping) from
+the declarations alone. `check` finds two buttons equivalent only within
+its sample. An invalid calculation on live values
+[stops the run](../config-schemas/run.md#diagnosing-a-failed-decision).
 A learner that plays badly by design is still a valid experiment.
 
 ## What can be reused
 
 The [original compiler design](../architecture/COMPILER.md#9-identity-and-hashes)
 and q35 require one checked product covering the pack. It can contain
-several views of the same facts. The following is the review’s reading
-of content-based reuse.
+several views of the same facts. The following is a proposed reading
+of content-based reuse. Today the [local cache](../architecture/COMPILER.md#82-cache)
+also checks the pack root and file times, so moving or touching an
+unchanged pack forces a rebuild.
 
 | Question | What to compare |
 | --- | --- |
@@ -272,15 +287,16 @@ of content-based reuse.
 | Did two descriptions mean the same thing? | Effective typed declarations including meaningful order, identities, units, permissions, phases and draw bindings. Keep both source maps. |
 | May this installation reuse the compiled work? | Applicable compiler, format, dependency and execution compatibility. Rebind local diagnostics to the correct sources. |
 | Did I change a published copy? | Preserve the original and report the changed contents, including purely presentational edits. |
-| Can I resume, compare or transfer? | Check the [specific contract](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#which-edits-affect-resume) for that operation. A cache hit cannot answer these questions. |
+| Can I resume, compare or transfer? | Check the [specific contract](../architecture/COMPILER.md#9-identity-and-hashes) for that operation. A cache hit cannot answer these questions. |
 
 A 2025 design envisaged a reusable world and separately compiled brains
 (`a800da6a:internal/docs/architecture-archive/COMPILER_ARCHITECTURE.md:136–151,221–231`).
 Preserve independent reuse of unchanged work within a checked whole.
 Editing a brain may reuse the world calculations, yet still requires
 checking whether that brain can distinguish the available targets.
-The [frozen result](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#one-identity-two-views)
-must stay unchanged for every reader.
+The [compiled result](../architecture/COMPILER.md#81-the-artifact)
+stays unchanged for every reader. Each request for a level returns an
+independent view.
 
 **Spend compile time where it saves repeated work.** Resolve stable
 relationships and plan compatible operations once. Preserve the
@@ -299,11 +315,11 @@ and no knowledge of the chosen tensor kernels.
 
 ## Compiler quality
 
-**Design amendment · 21 December 2026.** The goal is for an author to
+**Added 21 December 2026.** The goal is for an author to
 extend a pack using ordinary VFS declarations, understand what will
 run and locate the cause when an edit fails. The [architecture](../architecture/COMPILER.md#compiler-quality)
 describes the compiler work. These scenarios describe what the author
-should experience. They add no release or recovery gate.
+should experience.
 
 **Suggested order.** First expose the existing diagnostic information
 consistently and align editor scopes with the compiler. Resolve fixed
@@ -379,6 +395,10 @@ brain hashes, resume admission and transfer. Refuse stale forms on
 reload. Preserve the separate dueling head contract.
 
 ### Reuse a library and inspect its work
+
+A pack can declare its own typed [functions](../config-schemas/functions.md).
+A call means the same as writing out the body. Importing a versioned
+library is not built.
 
 Also try two libraries that both import the same third one. Follow both
 version pins, identify incompatible requests at both uses, and expose

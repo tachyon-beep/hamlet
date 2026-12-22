@@ -13,7 +13,7 @@ readers, packs, schema references and pins in the same change as the writer.
 
 ## 2. Preserve ticks and the actual interaction
 
-- [x] 2.1 Carry exact ticks through publication, VFS operations, window reduction, masks and recorded reads. Extend `test_wp9_clock_truth.py` over ticks 16,777,215–218, a seven-tick wrap and fractional bounds. Compare entry readings and playback.
+- [x] 2.1 Carry exact ticks through publication, VFS operations, window reduction, masks and recorded reads. Extend `test_clock_truth.py` over ticks 16,777,215–218, a seven-tick wrap and fractional bounds. Compare entry readings and playback.
 - [x] 2.2 Separate elapsed progress from the calendar requirement. Exercise the three-tick interruption sequence in `test_affordance_interaction_gating_runtime.py` with and without a clock. Verify the [eight balances](specs/interaction-resolution/spec.md#scenario-a-shift-starts-again), the no-refund variant and refusal of a window without a period.
 - [x] 2.3 Carry attempted action, resolved subject and progress facts from resolution. Extend `test_ordered_sampling.py` and `test_affordance_requires_and_acted.py` for reversed priorities, failed requirements, no eligible offer, rename and restart. Check emitted facts against actual writes.
 - [x] 2.4 Update the affordance, action and clock guides. Run their examples and confirm inspection, cache reload and authorised records identify the same tick, offer and completion.

@@ -72,7 +72,7 @@ The repair keeps three quantities separate.
 | Quantity | Meaning |
 | --- | --- |
 | Initial batch | Zero starts no batch, checks no initial predicate and creates no free arrival. Scripts with zero initial count still process their events. A [deferred window](../../../../src/townlet/items/manager.py#L941) retains the full request while its predicate is false, until admission or closure. Once attempted, a partial placement does not requeue the batch. |
-| Scheduled replacement | A qualifying departure can arm one request even after an empty start. A [false predicate at reset](../../../../tests/test_townlet/unit/items/test_wp12_spawn_predicate_reads.py#L201) on a nonempty, immediately due batch can also arm a single replacement under the declared schedule. |
+| Scheduled replacement | A qualifying departure can arm one request even after an empty start. A [false predicate at reset](../../../../tests/test_townlet/unit/items/test_spawn_predicate_reads.py#L201) on a nonempty, immediately due batch can also arm a single replacement under the declared schedule. |
 | Successful appearances | Charge the rule for each successful initial, scripted or replacement spawn. A command-created object can later depart but its creation spends no appearance quota. Retire exhausted timers and check the cap before sampling even a [normal delay](../../../../src/townlet/items/manager.py#L631). |
 
 **Approved for the current random placement form.** A [current assertion](../../../../tests/test_townlet/unit/items/test_group_capacity.py#L49)

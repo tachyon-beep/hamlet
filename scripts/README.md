@@ -168,5 +168,6 @@ and result files cite their paths.
 | [`teaching_quality_213/`](teaching_quality_213/README.md) | [Scripted policies](../docs/experiments/teaching-quality-213.md), [representation](../docs/experiments/teaching-quality-213-representation.md) and [training](../docs/experiments/teaching-quality-213-training.md) |
 
 **The files under each `results/` are recorded evidence. Do not edit or overwrite them.** If you run a
-study again, write the output outside the checkout, then add it under new file names. Git ignores
-`*.csv` elsewhere but tracks `scripts/*/results/*.csv`.
+study again, write the output outside the checkout, then add its reports and summaries under new file names.
+Raw per-episode tables stay out of the repository. Git ignores `*.csv`. The held-out table
+of `teaching_quality_213/` is the exception, because tests read it. Its other tables are [at an earlier revision](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).

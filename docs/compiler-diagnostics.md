@@ -201,7 +201,8 @@ A short reach or a deliberate dash remains valid. A level is silent if it deploy
 `OBSERVATION_CLIPPED` points to the clipped endpoint. A balance bounded from
 0 to 100 and clipped at 50 publishes the same maximum for 50 and 90.
 The stored balance still distinguishes them. Widen the observation range if the
-brain needs that distinction. Intentional clipping remains valid.
+brain needs that distinction. Intentional clipping remains valid. A formula with no
+declared bounds gives no warning, because its range is unknown.
 
 ## Resource estimates
 

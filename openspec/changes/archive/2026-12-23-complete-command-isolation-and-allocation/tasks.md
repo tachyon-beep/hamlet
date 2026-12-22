@@ -18,7 +18,7 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 
 - [x] 2.1 In `test_per_agent_command_semantics.py`, give the stand-in scheduler a `charge` that records its calls, or use the real scheduler. Keep the mask assertions. Assert that scheduling and delivery each charged work in world 1.
 - [x] 2.2 In `test_vtc_affordance_occupancy.py`, declare a slot axis of width 2 for `slot_owner` and keep the expected fill. Add a companion case asserting that the scalar declaration is refused with a located diagnostic.
-- [x] 2.3 For the three action cases in `test_write_runtime_repair_r2.py`, find which line the diagnostic now names and which code produced it. If 1e418bd moved the anchor deliberately to the write's own entry, update the expected needle and note the change in [the actions reference](../../../../docs/config-schemas/enabled_actions.md). Otherwise restore the location to the target line.
+- [x] 2.3 For the three action cases in `test_write_target_edge_cases.py`, find which line the diagnostic now names and which code produced it. If 1e418bd moved the anchor deliberately to the write's own entry, update the expected needle and note the change in [the actions reference](../../../../docs/config-schemas/enabled_actions.md). Otherwise restore the location to the target line.
 - [x] 2.4 In `test_command_codec.py`, add `parallel_reads` to the fields rebuilt on load. Add a case in which a stored command supplies `parallel_reads` and decoding refuses it, as it refuses `draw_sites`.
 
 ## 3. Re-record identities and clear the gate

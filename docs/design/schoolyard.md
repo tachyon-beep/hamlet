@@ -1,6 +1,6 @@
 # Schoolyard, from one worker to two
 
-**Design walkthrough · 20 December 2026** · [Capability map](capability-map.md) · [Subsystem reviews](authoring-from-primitives.md)
+[Capability map](capability-map.md) · [Authoring from primitives](authoring-from-primitives.md)
 
 > Give a worker health, money, tiredness, a job and a bed. Can they save enough
 > before collapsing? What changes when another worker joins the same world?
@@ -10,25 +10,25 @@ the same world through a straightforward configuration change. All behaviour,
 including any rules about sharing, comes from general primitives. Authors write
 no code. Hamlet has no special knowledge of workers, jobs, beds or shifts.
 
-**What works in 0.2.1?** [Try the editable one-worker pack](../../examples/schoolyard/README.md).
-Compare the [directed walks and training run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-worker-from-declarations-to-training),
-[an interrupted shift](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#an-interrupted-shift),
-[what the worker sees before closing time](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#what-a-worker-can-know-about-closing-time)
-and [why adding a second worker fails](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#the-second-worker).
-John placed the second worker in the [first milestone after recovery](../roadmap.md#two-workers-in-one-world).
+**What runs today?** [Try the editable one-worker pack](../../examples/schoolyard/README.md).
+An author can also declare [a shift that refunds its deposit when interrupted](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
+and [opening hours the worker can see](../config-schemas/affordances.md#opening-hours).
+A second worker is not built. The compiler refuses an agent group with
+a capacity above one. [Two workers in one world](../roadmap.md#two-workers-in-one-world)
+is the next milestone.
 
 The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard)
 supplies the numbers below. They remain uncalibrated. The earlier
 [one-worker declaration](../architecture/AGENTS.md#6-what-an-author-writes)
 and the reference's later multi-agent aim describe successive steps here.
-The walkthrough describes design intent. Only the linked trials establish what ran.
+The rest of the walkthrough describes design intent unless it says that
+something runs or links to a trial.
 
 **Try changing movement.** Give the worker control of duration and intensity.
 A [burst that weakens as health falls](space.md#how-hard-to-push)
 can carry the worker past Job. A [rule can respond on the way](space.md#passing-the-job).
-The next brain decision waits for a tick. [Compare a full lap with standing
-still](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#passing-the-job) before using position alone
-to decide whether a worker moved.
+The next brain decision waits for a tick. A full lap of a wrapped board
+ends where it started, so position alone cannot show whether a worker moved.
 
 ## One worker, then two
 
@@ -44,8 +44,8 @@ to decide whether a worker moved.
 
 The [ordering rule](../architecture/UAC.md#47-facts-and-stopping)
 gives `saved_up` priority if both conditions hold in this sketch.
-Halving the wage in the draft changed the direct route from 12 to 22
-ticks. Both routes paid the brain +1. A separate [reading](worlds.md#a-question-with-no-preferred-answer)
+Halving the wage in the draft changed the [direct route](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-worker-from-declarations-to-training)
+from 12 to 22 ticks. Both routes paid the brain +1. A separate [reading](worlds.md#a-question-with-no-preferred-answer)
 can ask whether everybody is still alive and mobile. Define whom to
 count before excluding workers who have left. On a mapless version,
 a worker with no movement commands could still accept a job.
@@ -65,7 +65,7 @@ resting. This example says little about whether a learner can plan for recovery.
 An author interested in that question can change the consequences.
 
 **Prepare the level once.** The [editable draft](../../examples/schoolyard/groups.yaml)
-has capacity one. In the [first milestone after recovery](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending),
+has capacity one. For the [second worker](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending),
 reserve two places in the group with one worker active. Bind the
 level’s brain to all active workers with `per_agent: shared`. Declare
 placement, access, departure and [how requests interact](#two-requests-for-one-unit).
@@ -88,8 +88,9 @@ workaround gives the expected answer for two.
 
 **Add five burger stores.** Keep the original store, worker count
 and prices fixed. Can a player [rewind and explain a choice](experiment-questions.md#schoolyard-with-two-workers)
-without losing the original policy? [The one-worker trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-burger-store-or-six)
-changed the observation width even though the action list stayed fixed.
+without losing the original policy? In a [one-worker trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-burger-store-or-six)
+the extra stores widened the observation from 29 to 54 values while the
+action list stayed fixed.
 
 **Check the cost beyond two workers.** The compiler can bind a rule to the
 worker group once. Each worker still needs its own observation and decision.
@@ -273,8 +274,8 @@ for fog, shifts or code 9.
 
 **Check the result against the recipient.** The decision model accepts
 codes 0, 2, 5, 8 and 9. All ten results in the table are valid.
-[Two VFS expressions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#can-the-worker-see-a-coarser-report)
-produced the table from local values in 0.2.1. Delivery remains separate.
+A [VFS expression](../config-schemas/expressions.md#show-a-coarser-report)
+produces the table from local values. Delivery between workers is not built.
 To isolate the value of detail, [compare two experiments](variables.md#what-did-the-worker-learn)
 that publish different views under otherwise matched conditions.
 
@@ -760,12 +761,13 @@ unconditional. It does not establish how a general rule can use the result.
 Finding the first free slot also leaves the choice between simultaneous
 requests unexplained.
 
-**The [0.2.1 comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#who-gets-the-last-unit) distinguishes
-selecting a free slot from choosing a winner.** A repeated request by the
-current holder can leave the holder unchanged. Paying on ownership alone
-would pay twice. Can authors select once and efficiently reuse the result
-of this request? Try the same composition when two queues request the
-last free processor. If selection already works but the outcome cannot be
+**Selecting a free slot differs from choosing a winner.** A repeated request
+by the current holder can leave the holder unchanged. Paying on ownership
+alone would pay twice. With one worker per world, an author can
+[select a place once](../config-schemas/enabled_actions.md#selecting-a-place-once)
+and let later writes and rewards read that result. Choosing between
+simultaneous requesters in one world is not built. Try the same composition
+when two queues request the last free processor. If the outcome cannot be
 referenced, examine access to that result first. If only selection is missing,
 isolate that operation. Either way, leave stock, wages, queues and allocation
 policy in the declarations. No new primitive has been chosen.
@@ -774,9 +776,9 @@ policy in the declarations. No new primitive has been chosen.
 
 Put Job on the right, Bed on the left and the worker between them.
 [Try two turns in place](../../examples/schoolyard/README.md#turn-in-place).
-Watch the readings change without moving either target. Check the
-[other information the brain received](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#turn-in-place).
-The worker might still know exactly where both targets are.
+Watch the readings change without moving either target. The ordinary
+observation still includes both targets, so the worker might still know
+exactly where they are.
 
 For the design, attach [a camera](visualisation.md#give-an-agent-eyes)
 to the worker’s face. Give a second copy of the same brain the same
@@ -814,8 +816,8 @@ second will be open when the worker can next interact.
    tells us nothing about whether the worker saw it.
 
 These are author choices about what the experiment tests. Hamlet needs
-general ways to express and inspect them. See the [OpenSpec example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/openspec-guide.md#schoolyard-opening-hours)
-for how to write a requirement once the behaviour is agreed.
+general ways to express and inspect them. The [interaction specification](../../openspec/specs/interaction-resolution/spec.md)
+shows opening windows written as requirements.
 
 **Vary [foresight](brains.md#configurable-foresight).** Put two workers
 one move from the same job at tick 16. There is one unit of work left.

@@ -1,11 +1,10 @@
 # Runtime: how one training run executes
 
-**20 December 2026.** The current path below describes `2ce7dbc0e27`.
-The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) include
+This page follows one training run through launch, ticks, episodes,
+saves and evaluation. It describes what the code does. Passages marked
+target, proposed or later are not built. They include the
 [six execution commitments](../design/execution-and-training.md#decisions-from-this-review).
-[Recovery scope](../roadmap.md)
-sets their order. The [repair report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
-lists the formats and measurements used here.
+The [roadmap](../roadmap.md) covers planned work.
 
 A world reaches a stop while another keeps going. Which action earned
 the payment? Can the learner sample it? Which state will return after a
@@ -15,11 +14,11 @@ worlds, and a **published checkpoint** identifies recoverable work.
 
 ## 1. Status
 
-| Boundary | Current behaviour | Work still due |
+| Boundary | Built | Planned |
 | --- | --- | --- |
-| Simulation | One agent in each of N independent worlds, a per-episode layout, an entry decision and a committed successor | The first milestone after recovery adds a second worker to the same world with a shared brain (§13). |
+| Simulation | One agent in each of N independent worlds, a per-episode layout, an entry decision and a committed successor | The next milestone adds a second worker to the same world with a shared brain (§13). |
 | Training | One DQN or Double DQN learner, flat or sequential replay, optional curiosity, finite episodes and an optional [practice plan](../config-schemas/practice.md) that advances and retreats one learner (§7) | Continuing worlds and scheduled rescoring come later. |
-| Recovery | Resume the initial or a completed batch boundary with the original streams, or deliberately rewind. Each save can also hold a [candidate](../config-schemas/candidate.md) (§10) | Completed-tick saves come later (§8). |
+| Resume | Resume the initial or a completed batch boundary with the original streams, or deliberately rewind. Each save can also hold a [candidate](../config-schemas/candidate.md) (§10) | Completed-tick saves come later (§8). |
 | Evidence | Per-world outcomes, term payments, run receipts, periodic recordings, a [feed of one training world](VISUALISATION.md#the-training-feed), held-out evaluation and restricted paired comparisons | Validation trials and declared trial sets come later. |
 | Reuse | Transfer compatible trainable parameters to another run inside Hamlet | [External handoff](EXPORT.md#scope) and typed recorded inputs (§12) remain separate design commitments. |
 
@@ -51,7 +50,7 @@ details the entry points.
 Today row *i* is the sole agent in world *i*. To check isolation, hold
 the other actions fixed and change world 0's actions. The simulations and
 draws of worlds 1 through N−1 must remain bitwise identical, including
-global state, placement, items and effects. The [neighbour and world-order checks](../../tests/test_townlet/integration/test_recovery_shift.py)
+global state, placement, items and effects. The [neighbour and world-order checks](../../tests/test_townlet/integration/test_schoolyard_shift.py)
 exercise this boundary.
 
 Check [selection](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md#requirement-independent-policy-selection)
@@ -281,7 +280,7 @@ the [next lesson](../config-schemas/practice.md) or the
 [candidate](../config-schemas/candidate.md). On restart all three return to
 the admitted save, and the [feed](VISUALISATION.md#the-training-feed) reports
 the discarded attempts as withdrawn, including accepted work lost since
-publication. [One decision through recovery](../design/execution-and-training.md#one-decision-through-a-restart)
+publication. [One decision through a restart](../design/execution-and-training.md#one-decision-through-a-restart)
 follows a retry, promotion and rewind.
 
 **Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py) (`_handle_shutdown`)
@@ -372,7 +371,7 @@ mean does not turn that mean into a training sample.
 
 **The learning check.** The [protocol](../../scripts/learning_check/PROTOCOL.md)
 trains three seeds per level and evaluates the final checkpoint against the declared
-uniform and constant policies. In the [0.2.1 study](../experiments/learning-0.2.1.md)
+uniform and constant policies. In the [held-out study of 0.2.1](../experiments/learning-0.2.1.md)
 the primary measure is episode length on two held-out worlds (q19, q56). L0_0
 reached the cap, L0_5 gained 1.18 steps over WAIT and L1 lost 2.15. In a separate check
 with exploration turned off, L0_5 and L1 always chose WAIT. The earlier
@@ -438,10 +437,10 @@ each world's next episode sequence and process random state. An open
 trajectory or an active effect partway through an episode cannot be
 resumed in place.
 
-Format 39 records the command draw domain, verified work counters,
-transfer report digest where applicable and replay payment evidence. Keep
-older saves with the version that wrote them. The loader checks the
-episode binding, counters and generator state before installation. A
+Checkpoint format 42 records the command draw domain, verified work
+counters, transfer report digest where applicable, replay payment evidence,
+practice position and selected candidates. Keep older saves with the
+version that wrote them. The loader checks the episode binding, counters and generator state before installation. A
 recipient checks its own [transfer report](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
 before resuming. In one 96-decision run, shutdown after decision 62 meant
 62 attempted transitions and 15 updates but 32 retained transitions and
@@ -556,7 +555,7 @@ uses the checkpoint frontier in this database and checks only the rows it
 will keep.
 
 **Recording.** `run.envelope.recording` selects one lane and a
-periodic interval or is null. [Format 10](../manual/REPLAY_USAGE.md#storage-format)
+periodic interval or is null. [Format 11](../manual/REPLAY_USAGE.md#storage-format)
 carries state, action, both masks, Q-values, terms, realised novelty,
 delivery, interaction and event facts, active effects and, when enabled,
 the entry hour. A bounded background drain writes selected episodes and
@@ -634,13 +633,13 @@ Inspect those differences before
 attributing an effect to reward alone. Report both eligible
 counts and exclusions. Withhold the difference when the common problem
 cannot be established. Keep individually valid results. In the [transaction
-example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
+example](../../tests/test_townlet/integration/test_run_comparison.py)
 one worker sees an amount and the other a flag on the same 64 events.
 This pairing grants no permission to serve or resume either policy in
 the other experiment.
 
 **Built · retain candidates.** An authored [training criterion](../config-schemas/candidate.md)
-keeps a useful earlier model and its reason inside every recovery save.
+keeps a useful earlier model and its reason inside every save.
 Resume still follows §8 and continues the latest learner. The training
 result is in-sample evidence. It is labelled with the practice that earned
 it, even when the same boundary selects a different task for the next batch.
@@ -670,8 +669,9 @@ training seeds. Replaying the same model adds no training seed.
 **Serving.** The [unified server](../../src/townlet/demo/unified_server.py)
 isolates checkpoint play in a child process. The [viewer](VISUALISATION.md#1-know-which-run-you-are-watching)
 follows its first lane and can refresh manually or opt into checks
-between episodes. It can also play recorded training frames. Watching
-actual training as it happens remains an exit requirement.
+between episodes. It can also play recorded training frames. A launch with
+`--watch-world` lets it follow [one training world](VISUALISATION.md#the-training-feed)
+as the learner trains.
 
 ## 11. Effects and items at runtime
 
@@ -736,7 +736,7 @@ membership separate.
 
 **A job can outlive a turn.** Preserve progress and interruption
 evidence through the [declared observation](../config-schemas/variables.md#observe-an-unfinished-interaction),
-decision, resolution and recording. The [seven-turn example](../../tests/test_townlet/integration/test_recovery_shift.py)
+decision, resolution and recording. The [seven-turn example](../../tests/test_townlet/integration/test_schoolyard_shift.py)
 checks two targets on one square, a refund exactly once and a later
 completion. Distinguish the actor's published inputs from the richer
 operator record. No special meter, price or survival rule belongs in the
@@ -756,10 +756,11 @@ demonstration recorder exists.
 
 **What to measure next.** Compare recording costs (§9) and
 [playback costs](VISUALISATION.md#3-one-observer-contract-across-transports)
-against decision throughput. Include [collection storage](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#collection-storage)
-and [payment evidence in replay](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-retaining-the-payment-costs)
-when estimating many worlds or long histories. An optimisation must
-preserve exact values, chronology, errors and private draws. The cost
+against decision throughput. Include [collection storage](VFS.md#91-capacity-and-storage)
+and payment evidence in replay when estimating many worlds or long
+histories. At 1,024 retained rows that evidence adds [84 KiB for three
+ordinary terms and 548 KiB for 32](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-retaining-the-payment-costs).
+An optimisation must preserve exact values, chronology, errors and private draws. The cost
 of evaluating finished rows (§6) illustrates why fewer rows alone can
 be a misleading success criterion.
 
@@ -775,7 +776,7 @@ recording have separate permissions and meanings.
 
 ## 13. Several agents per world and several brains (target, not built)
 
-The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
+The [next milestone](../roadmap.md#two-workers-in-one-world)
 keeps world count fixed and changes the active count in a group with
 room for two. Both workers act under one shared brain. Q54 requires
 `per_agent: shared` for that first step and refuses `separate` until
@@ -880,9 +881,9 @@ authoring side.
 The second worker adds per-instance presence, memory, outcomes, joins
 and replay identities even with one network. Independent learners
 multiply model, optimiser, replay, random and schedule state. Include
-all of them in estimates and recovery. Check changes against the
+all of them in estimates and saves. Check changes against the
 world-isolation condition (§3), the next update after restore (§8)
-and the [first milestone](../roadmap.md#two-workers-in-one-world)
+and the [next milestone](../roadmap.md#two-workers-in-one-world)
 with simultaneous requests. One control world remains independent.
 
 <a id="14-open-questions-for-john-collected"></a>
@@ -904,9 +905,8 @@ exposure, constrained successor values and worlds with no actors.
 
 ## 15. References
 
-* [Training loop, publication and recovery](../../src/townlet/demo/runner.py)
+* [Training loop, publication and resume](../../src/townlet/demo/runner.py)
 * [Decisions, replay and lane outcomes](../../src/townlet/population/vectorized.py)
 * [Tick order and episode identity](../../src/townlet/environment/vectorized_env.py)
 * [Execution review and decisions](../design/execution-and-training.md)
-* [Recovery exit criteria](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md)
 * [Launch, failure diagnostics and recording settings](../config-schemas/run.md)

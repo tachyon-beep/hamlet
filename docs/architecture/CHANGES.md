@@ -2,16 +2,13 @@
 
 ## Amendments after 0.2.1
 
-Start with the [recovery decisions](OPEN_QUESTIONS.md#later-amendments),
+Start with the [later amendments](OPEN_QUESTIONS.md#later-amendments),
 which amend q1–q66. This page keeps the original numbering and reasoning,
 and records how each ruling was reached. Later rulings change only the
 points they address.
 
-The changes in this section, newest first, reconcile the architecture with
-those decisions and the implementation at `2ce7dbc0e27` (21 December).
-Entries dated 22 December came later. Recovery closed on 23 December 2026.
-The [recovery scope](../roadmap.md) separates
-what recovery had to restore from later capabilities.
+The entries in this section are newest first. The [roadmap](../roadmap.md)
+covers what is still to build.
 
 ### Agent rows in loops · 22 December 2026
 
@@ -34,7 +31,7 @@ declaration. Every spatial pack now attaches a function that returns its input.
 ### Lessons, useful models and live training · 22 December 2026
 
 Built from John's [ruling on lesson changes](OPEN_QUESTIONS.md#changing-lessons)
-and repairs 7 and 8.
+and his [decision to follow real training](../design/visualisation.md#follow-a-world-while-it-trains).
 
 - A level can declare [practice](../config-schemas/practice.md): stages that set
   world variables, VFS conditions to advance or retreat, and what a change does to
@@ -52,7 +49,7 @@ and repairs 7 and 8.
 
 ### Six corrected lifecycle outcomes · 22 December 2026
 
-Built from John's [ruling on retries and candidates](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+Built from John's [ruling on retries and candidates](../design/worlds.md#authoring-retries-and-placement-candidates)
 of 21 December and the review's four other findings.
 
 - A world consults an appearance rule's `when` only for its own attempt.
@@ -84,14 +81,14 @@ on work per tick. The fourth value, 100,000, was an engine constant added on
 Their `effects_hash` and resume identity move.
 `std/time` joins the [candidate templates](PRIMITIVES.md#41-the-standard-library-target-not-built).
 
-### Five repairs after tracing commands and claims · 21 December 2026
+### Five changes to commands and claims · 21 December 2026
 
 John [approved](OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
 bounded same-tick execution, destination and capacity checks, transitive
 conflict analysis, delivery ordering and a general VFS replacement for
 typed allocation. This changes the meaning of ordered reads between
 `parallel` siblings. Keep an ordinary list for deliberate sequencing.
-See [the implementation plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
+Built. See [the implementation plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
 
 Compiled format 1.99 requires a rebuild. Consumer snapshot v2 changes
 expression identity, resume gates and comparison inputs. Source bindings
@@ -106,9 +103,9 @@ This includes lesson replay, unattended worlds, case selection, successor
 values under a veto, shared updates and evolutionary inheritance. The
 next Q head schema will refuse inapplicable fields. The first external
 training profile uses a stateless token-set encoder, Q head and one-step
-DQN. The [OpenSpec design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
-distinguishes author choices from engine guarantees. These decisions
-preserve the recovery schedule and describe work still to implement.
+DQN. The [design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
+distinguishes author choices from engine guarantees. Lesson replay is
+built as [practice](../config-schemas/practice.md). The rest is still to implement.
 
 ### Cross-chapter clarifications · 21 December 2026
 
@@ -116,9 +113,9 @@ preserve the recovery schedule and describe work still to implement.
   names the state available to each reader. [Schoolyard](../design/schoolyard.md#two-requests-for-one-unit)
   extends the example to two requests and one delivery under an authored
   rule. [Two implementation questions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
-  about typed holders and indirect command writes led to the five repairs above.
-- The [recovery example](../design/execution-and-training.md#one-decision-through-a-restart)
-  links proposed training controls, candidate selection and observation.
+  about typed holders and indirect command writes led to the five changes above.
+- The [restart example](../design/execution-and-training.md#one-decision-through-a-restart)
+  links training controls, candidate selection and observation.
   The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
   settles how authors control reuse across the two lessons.
 
@@ -138,8 +135,8 @@ A level can change what lies in sight without granting access to private state.
 
 The [compiler quality requirements](../design/compiler.md#compiler-quality)
 cover type information, diagnostics, execution cost, libraries and reuse.
-These additions describe target behaviour. The recovery revision above
-still parses concrete settings before resolving general expressions.
+These additions describe target behaviour. The compiler still parses
+concrete settings before resolving general expressions.
 
 ### Earlier amendments
 
@@ -151,11 +148,10 @@ still parses concrete settings before resolving general expressions.
   authoring and repeated cost. The [clock clarification](OPEN_QUESTIONS.md#clocks-and-dates)
   applies it to time of day and dates. [Compiler diagnostics](COMPILER.md#6-diagnostics)
   update q25. Known warnings belong at compile and preflight.
-- The [first three repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md)
-  changed declaration order, expression reuse and draw isolation.
-  [Repairs 4–6](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md) changed spatial
-  capacity, interaction timing, payment evidence and reporting. These
-  supersede earlier implementation notes, including the old effect ceiling.
+- Changes of 20 and 21 December cover
+  [declaration order, expression reuse and draw isolation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md),
+  then [spatial capacity, interaction timing, payment evidence and reporting](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md).
+  These supersede earlier implementation notes, including the old effect ceiling.
 - [Visualisation](VISUALISATION.md) now owns the viewer’s account of
   training, checkpoint play, recordings and evaluation. The
   [reference experiments](REFERENCE_EXPERIMENTS.md) distinguish runnable
@@ -175,7 +171,7 @@ appearance of a switch, the loss of design text and changes in execution.
 | August 2026 | The [observation decision](../design/2026-08-22-token-observation-representation-design.md) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
 | 31 October 2026 | The [progress example was removed](https://github.com/tachyon-beep/hamlet/blob/dcf09db1d96c612d11da3a6fb1c6640659536797/docs/architecture/VFS.md#L1490-L1493) because packs lacked its inputs. The implementation generated the program. The design requirement itself remained. |
 | 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](OPEN_QUESTIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No ruling retiring the broader authoring requirement was found. |
-| 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [The recovery change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |
+| 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [A later change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |
 
 ### Items and inventory
 
@@ -228,10 +224,7 @@ questions and point here.
 **Update, later on 11 Dec:** John ruled that several agents per world comes first. AGENTS.md §5
 is reordered (step B, then step A) with a new §5.1 on which questions now come first; HLD.md §2.1
 and §6 record the ruling; the open questions below are marked to match, with two new ones.
-At John's ask the same ruling is now in RUNTIME.md §13 and §14, EXPERIMENTS.md §2, §4, §6 and §8,
-and in a copy of the repo's `docs/remediation/STATUS.md` with a new §3 entry under S1. That copy
-is in the project folder at `hamlet/remediation/STATUS.md`, mirroring its repo path; only §3, one
-line in §7 and the Updated line changed.
+At John's ask the same ruling is now in RUNTIME.md §13 and §14 and EXPERIMENTS.md §2, §4, §6 and §8.
 
 **Second update, 11 Dec (brains):** John ruled that cooperating and competing brains both stay on
 the list, in this order: one brain per agent; several brains cooperating inside one agent (four
@@ -365,9 +358,6 @@ here as his rulings:
   COMPILER.md §12.2.
 
 Text that now disagrees and was **not** changed:
-- `hamlet/remediation/STATUS.md` §2 ("Meters as variables, owner, 2026-12-08") still says `learned`
-  is refused on a linear row encoder under `mean`, and that declared twins among dynamic types stay
-  refused under `learned`. It mirrors the repo file, so it is left for the repo's own update.
 - VFS.md §5.1's `TOKEN-IDENTITY` refusal under `slot_identity: none` is unchanged; whether it still
   applies to brains other than the linear, mean-pooled one was not part of the relayed answers.
 - The agent and item join key (q53, G-1): entity keying names variables, affordances and effects,
@@ -526,7 +516,7 @@ written; what was recorded here was checked against them:
 19. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the completion clock and curiosity annealing read a declared measure, not survival time.** Was: Should the curriculum clock and curiosity annealing read a declared measure instead of survival time? Is the curriculum static by design? **[OBVIOUS]** Obvious default: yes, read a declared measure (the no-built-in-survival ruling already points there). Policy it hides: with no built-in idea of success, a run that declares no measure cannot anneal curiosity or advance at all.
 20. **Decided 12 Dec 2026 (John accepted the lean): a minimal run-against-run comparison (one declared measure, the experiment's held-out worlds from q56) is built right after the evaluator fix, not left for brain-against-brain.** Was: Build run-vs-run comparison alongside step B, or wait to ship it with brain-vs-brain? (Brain-vs-brain needs step A, which now comes after step B.)
 21. **Decided 12 Dec 2026 (John accepted the lean): the evolution set is right (tournament or truncation selection, an elitism count, weight-noise mutation, fitness = a declared measure), and it is built after per-brain learners.** Was: Is the proposed evolution set right (tournament/truncation, elitism, weight noise, fitness = measure), and before or after per-brain learners? **(later, step A)**
-22. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** Was: Are the three reference experiments the right yardstick (add an A-against-B pair?), and should they become packs compiled in CI? **[OBVIOUS]** Obvious default: yes, compile them in CI. Policy it hides: these three become the definition of done for the remediation, and so set what the project works on first.
+22. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the yardstick, and an A-against-B pair is added.** Was: Are the three reference experiments the right yardstick (add an A-against-B pair?), and should they become packs compiled in CI? **[OBVIOUS]** Obvious default: yes, compile them in CI. Policy it hides: these three become the definition of done for the remediation, and so set what the project works on first.
 23. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the front end's schema is generated from the family DTOs.** Was: Should the front end's schema be generated from the family DTOs? **[OBVIOUS]** Obvious default: yes, generate it from the DTOs. Policy it hides: the family DTOs become a public contract the front end depends on, so changing one becomes a breaking change.
 
 **World rules and VFS**
@@ -581,7 +571,7 @@ still open: the name of `default_curriculum`, and code that only tests call.
 
 *Status at 00f971ec (13 Dec):* the curriculum fold is still not started (80 `curriculum.yaml`,
 no `level.yaml`); `variables.md` now cites schema 1.93 and `rules.md` points at VFS §6.5 (fixed
-with this move); `docs/remediation/STATUS.md` was deleted in #125; the two VFS.md tests were run
+with this move); the two VFS.md tests were run
 and pass (three rule examples needed `clamp: null` after #121's write-order check). The code
 docstrings and orphans below are unchanged.
 
@@ -602,15 +592,12 @@ docstrings and orphans below are unchanged.
   **Resolved 23 December 2026.**
 - `vfs/registry.py:151-152` docstring still shows `position` as a `VariableDef`.
   **Resolved 23 December 2026.**
-- `docs/remediation/STATUS.md` §7.4 says effect and item generators draw from the global stream;
-  they are now keyed by seed, world id and episode.
-  **Resolved.** The file was deleted in #125.
 - New orphans: `EFFECT_OBS_SLOTS` (never read); the manual stepping path (`bind_manual_execution`,
   tests only); several `AgentRuntimeRegistry` getters with no caller in `src/`.
   **`EFFECT_OBS_SLOTS` resolved 23 December 2026:** the constant was removed. **The other two are
   still open.** Only tests call `bind_manual_execution`, `get_owned_batch`, `get_curriculum_stage`,
   `get_curriculum_stage_tensor`, `get_survival_time` and `get_survival_time_tensor`.
 - Two repo tests read VFS.md (`test_vfs_doc_transition_rule_examples.py` extracts its seven rule
-  examples; `tests/test_townlet/unit/universe/test_verify_r12_repairs.py` checks the "Illustrative names" lines). The revised
+  examples; `tests/test_townlet/unit/universe/test_compiled_reference_edge_cases.py` checks the "Illustrative names" lines). The revised
   VFS.md keeps those blocks byte-for-byte; the tests were not run.
   **Resolved.** Both pass on 23 December 2026. Run them after any edit to those blocks.

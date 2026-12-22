@@ -1,6 +1,14 @@
 # Can authors build the experiment they want?
 
-**Design review · 20 December 2026** · [Map](capability-map.md) · [Schoolyard](schoolyard.md)
+[Capability map](capability-map.md) · [Schoolyard](schoolyard.md)
+
+This page sets out how authors compose experiments and what Hamlet owes them
+in return. For one agent per world, authors can already use
+[expressions](../config-schemas/expressions.md), [functions](../config-schemas/functions.md),
+masks, seeded draws, worlds with no fixed limit on axes and [cost warnings](../config-schemas/declarations.md#resource-estimates).
+Explicit opt-ins, templates, several agents per world and the
+[brain pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
+are designed and not built.
 
 John's direction is to let people build experiments **entirely from generic
 primitives, without writing code**. This applies equally to a beginner, a studio
@@ -8,7 +16,7 @@ and the person writing a library. Hamlet supplies general operations. The author
 supplies the scenario. The same rule applies to the learner and the viewer.
 
 **Assume authors need configurability.** John confirmed this as a general
-VFS principle on 20 December. When a rule can vary, first look for a way
+VFS principle on 20 December 2026. When a rule can vary, first look for a way
 to express that variation with generic VFS primitives. Keep alternatives
 composable in the same world. If the existing rules let authors choose
 either behaviour, document the example under the decision it illustrates.
@@ -18,8 +26,8 @@ an illustrative setting from a default built into Hamlet.
 
 ## Standing guidance for new capabilities
 
-**John’s direction, 20 December.** Carry these choices into each review
-without asking for fresh approval for each feature.
+**John’s direction, 20 December.** Apply these choices to each feature
+without asking for fresh approval.
 
 - Use [VFS definitions](#prefer-vfs-for-definitions) and the same rules
   for [reproducible draws](#determinism-within-a-seed) across subsystems.
@@ -187,11 +195,12 @@ on opposite sides of a state change. Show authors when each read occurs.
 The compiler can share work for equivalent reads of the same state.
 Preserve scope, access, phase, history and the identity of seeded draws.
 A reusable name alone should never force a second draw, a new persistent
-value or disclosure of a hidden input to a policy. In 0.2.1, naming
-a pure [fraction of stock](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read)
-actually reversed a decision. Eight named doublings produced [255
-additions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#what-one-rule-costs) in one rule. Check
-both correctness and cost when resolving a compound primitive.
+value or disclosure of a hidden input to a policy. A rule that reads a
+named pure formula gets [the same answer](../config-schemas/variables.md#transition-phases-and-evaluation-order)
+as one that spells the formula out. Repeated reads in one expression
+share the work, so a chain of eight named doublings costs
+[at most eight additions](../../openspec/specs/vfs-expression-evaluation/spec.md).
+Check both correctness and cost when resolving a compound primitive.
 
 ## Masking values with ordinary VFS expressions
 
@@ -223,9 +232,9 @@ if obscured and one_of(code, 2, 5, 8) then 9 else code
 [function](../config-schemas/functions.md), edits it once and reuses
 the membership test. The [type reference](../config-schemas/expressions.md#type-system-reference)
 mentions limited list support and [future extensions](../config-schemas/expressions.md#future-extensions)
-include array types. An [immutable sparse set](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
-is prepared once, with no scan per actor per tick. Mutable memberships need
-live reads at the selected instant. Apply the [primitive test](#when-a-primitive-is-missing)
+include array types. The fixed set in `one_of` is prepared once, and each
+check is [one short search](variables.md#exact-membership-in-a-sparse-set).
+Mutable memberships need live reads at the selected instant. Apply the [primitive test](#when-a-primitive-is-missing)
 to both the representation and repeated work.
 
 ## A valid result or a clear failure
@@ -450,7 +459,7 @@ isolates the selection problem without using an inventory.
 ## What the runtime would pay
 
 These are consequences of *design choices* and illustrative calculations.
-They are neither measurements nor findings about the release.
+They are not measurements.
 
 | Vary one thing | What the design implies | What to examine before committing to it |
 | --- | --- | --- |
@@ -507,7 +516,7 @@ who has the resources can run the experiment as declared.
 | Declaration | Work to show the author | What a shortcut would change |
 | --- | --- | --- |
 | [Replay earlier observations](schoolyard.md#teaching-the-first-move-of-a-new-episode) for 32 examples | With one independent pass per example, 50 earlier steps each means 1,600 context steps per update. At 500 each it is 16,000. | Taking only the last 50 drops the only sighting of the bed. |
-| [Declare a grid with ten dimensions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#movement-commands-and-the-eight-axis-limit) | Two directions per axis give 20 movement commands. With one score per command, a batch of 32 decisions produces 640 movement scores. | Dropping a pair of commands removes travel along an axis. |
+| [Declare a grid with ten dimensions](#spatial-dimensions-without-a-fixed-ceiling) | Two directions per axis give 20 movement commands. With one score per command, a batch of 32 decisions produces 640 movement scores. | Dropping a pair of commands removes travel along an axis. |
 
 The movement count excludes interaction, item and custom actions.
 The [100D example](#spatial-dimensions-without-a-fixed-ceiling) scales
@@ -548,8 +557,9 @@ axes in another experiment should have no effect on this one.
 | 100 | 200 | 6,400 |
 | 101 | 202 | 6,464 |
 
-The [historical and current compiler comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#changing-the-size-of-the-world)
-distinguishes a working move on axis 100 from a runnable experiment.
+Grids and continuous worlds with 100 axes compile and run. The
+[resource estimates](../config-schemas/declarations.md#resource-estimates)
+show what they cost and which limits remain.
 
 **Try a sparse 100D grid.** Give each axis two positions. Put a worker
 at the origin and a bed one step away along the last axis. Use fixed
@@ -570,27 +580,28 @@ just to place two objects, measure distance or make that move.
   author inspect the remaining coordinates. A temporary view must
   leave the underlying state intact.
 - **Transfer.** Derive shapes and action meanings from the compiled
-  declarations. Preserve [feature reuse across ranks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#movement-commands-and-the-eight-axis-limit)
-  for compatible token types. A complete policy or a game plugin also
+  declarations. Preserve feature reuse across ranks for compatible
+  token types. Ranks above eight [widen the token schema](../config-schemas/declarations.md#level-arenas),
+  so check compatibility. A complete policy or a game plugin also
   needs compatible inputs and actions. Never silently drop axes or
   reinterpret an action index.
-- **Cost.** Repeat with 101 axes to catch a replacement ceiling at 100.
+- **Cost.** Repeat with 101 axes to catch a ceiling at 100.
   Recheck a small world for unnecessary padding. Distinguish the 200
   commands in the 100D grid from the subset legal at a particular cell.
 
 ## Five design subsystems
 
-The five reviews below cover VFS, UAC, Strata, BAC and the compiler.
+The five sections below cover VFS, UAC, Strata, BAC and the compiler.
 [Curriculum](#curriculum-and-the-three-layers) has a separate section
 and retains its own compilation and record under q45. The [architecture](../architecture/HLD.md#2-the-six-pillars-and-the-kit-around-them)
 counts all six pillars. Distinguish proposed designs, accepted decisions
-and dated accounts of delivery throughout.
+and what is built throughout.
 
 ### VFS · Variable & Feature System
 
 The [VFS walkthrough](variables.md) follows a job’s stock, a report,
-a tool and a debt. The [audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-audience-matrix.md) assesses
-each choice. John approved [paired comparisons across publication changes](variables.md#what-did-the-worker-learn)
+a tool and a debt. John approved
+[paired comparisons across publication changes](variables.md#what-did-the-worker-learn)
 on 20 December, subject to matching physical and evaluation conditions.
 
 Relate [typed state](../architecture/VFS.md#3-variables), references,
@@ -625,18 +636,16 @@ can describe a bed or cooling pad (q13). Distinguish permission to attempt,
 requirements at resolution and the consequences of completion. For a task
 lasting several ticks, q13 identifies general support for progress and
 interruption, including refunds. Authors set the amounts and conditions.
-The [refund example in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#an-interrupted-shift)
-needed a calendar for a job defined entirely by elapsed ticks. The
-[interaction repair](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md) removed that requirement.
-Author-defined rates, pauses and completion rules remain a wider
-[design requirement](worlds.md#follow-one-action-through-the-world).
+A [three-tick job with a refund](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
+runs on elapsed ticks and needs no calendar. Author-defined rates, pauses
+and completion rules remain a wider [design requirement](worlds.md#follow-one-action-through-the-world).
 For [timed effects](../architecture/UAC.md#5-effects),
 trace first application, overlap and expiry before deciding which operations
 must be primitive.
 
 ### Strata · Space and time
 
-The [Strata review](space.md) covers worlds without space,
+The [Strata design](space.md) covers worlds without space,
 discrete and continuous spaces from one dimension up, and extended
 [network space](space.md#which-places-connect). Selectable
 moves and direct continuous control are core. A [VFS movement profile](space.md#how-hard-to-push)
@@ -647,8 +656,8 @@ A [dispatcher can be explicitly aspatial](space.md#who-is-in-the-yard)
 in a spatial world. Diagnose an omitted location when there is no
 such declaration. Access and targeting still need their own rules.
 
-Both GridND and ContinuousND have [no fixed upper limit on axes](#spatial-dimensions-without-a-fixed-ceiling)
-in the recovered design. The [paired movements](../architecture/STRATA.md#5-topology-boundaries-distance)
+Both GridND and ContinuousND have [no fixed upper limit on axes](#spatial-dimensions-without-a-fixed-ceiling).
+The [paired movements](../architecture/STRATA.md#5-topology-boundaries-distance)
 add two commands per axis. Count them separately from the number
 of possible positions.
 
@@ -664,8 +673,9 @@ Scale an empty town from 5 × 5 to 50 × 50 with the same entities and global
 vision. Travel takes longer. The [coordinate representation](../architecture/STRATA.md#71-canonical-bounded-position-encoding)
 can keep its width. Finding two known entities need not scan 2,500 cells per
 actor per tick. Similar normalised offsets can still represent very different
-travel times. [Both initial observations matched exactly](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
-when I placed Job and Bed at the far ends of the two axes. Try the same exchange
+travel times. With Job and Bed at the far ends of the two axes,
+[both initial observations matched exactly](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#four-steps-or-49).
+Walking to Job took four turns on one board and 49 on the other. Try the same exchange
 [without space](../architecture/STRATA.md#4-the-0-d-stratum-aspatial-is-a-first-class-case).
 
 ### BAC · Brain as Code
@@ -676,9 +686,8 @@ total. Warn if it compromises the guarantee of potential shaping.
 A learner can separately transform a training target. A match result,
 a reward and a measure of teaching quality can all disagree.
 
-The [BAC history](brains.md) records which parts of a brain can change
-while the trained model stays the same. The [architecture review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md)
-tracks conflicting readings across the other subsystems.
+The [brain design](brains.md) records which parts of a brain can change
+while the trained model stays the same.
 
 **[Belief estimation](brains.md#what-does-the-worker-believe-is-happening-now)**
 uses permitted evidence to estimate the present. In
@@ -914,8 +923,8 @@ which part of the teacher’s behaviour caused the improvement.
 optimiser step would trace how changing the lesson could change what
 West learned. This can require retaining or recomputing intermediate
 training state. Decision 17 covers the live calculation in the current
-lesson. The earlier BAC designs reviewed here do not establish a recovery
-requirement for differentiation through optimiser steps.
+lesson. The earlier BAC designs do not establish a requirement for
+differentiation through optimiser steps.
 
 In [the random weight experiment](schoolyard.md#a-random-weight-each-turn),
 `uniform(0.0, 1.0)` has constant arguments but a fresh draw each turn.
@@ -1065,13 +1074,13 @@ workers to isolated worlds would change the experiment.
 
 ### Compiler
 
-The [Compiler review](compiler.md) follows an experiment from the
+The [compiler design](compiler.md) follows an experiment from the
 author’s files to a [standalone compiled experiment](compiler.md#what-the-recipient-gets).
-A recipient with a compatible installation can inspect the expanded
-declarations, choose a level and run it without the original pack.
+In that design a recipient with a compatible installation can inspect the
+expanded declarations, choose a level and run it without the original pack.
 A [published original stays fixed](compiler.md#what-a-fork-changes).
-Remix it in an identifiable fork. Compare [the release paths](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
-and [what this costs each audience](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-audience-matrix.md).
+Remix it in an identifiable fork. Today a compiled file loads without its
+pack, but [a launch still needs the pack directory](../architecture/COMPILER.md#sharing-an-experiment).
 
 [Templates](../architecture/PRIMITIVES.md#4-templates-target-not-built)
 are optional content. Resolve explicit versions, nested dependencies and
@@ -1095,7 +1104,7 @@ The compiler must have no special path for a particular library or scenario.
 
 ## Curriculum and the three layers
 
-This review uses John's five design subsystems. [Curriculum as Code](../architecture/CAC.md#1-why-a-subsystem)
+This page groups the design into John's five subsystems. [Curriculum as Code](../architecture/CAC.md#1-why-a-subsystem)
 also has an earlier ruling (q45) calling it a sixth pillar. Keep its own
 compilation step and record. The grouping here leaves that decision intact.
 
@@ -1128,13 +1137,12 @@ when an author revises a lesson.
 
 ### Scheduling and comparison
 
-The [execution and training review](execution-and-training.md) separates
+The [execution and training design](execution-and-training.md) separates
 [continuing worlds](execution-and-training.md#learn-without-resetting-the-world),
 saves after complete ticks, [recorded world inputs](execution-and-training.md#give-the-world-a-recording)
 and recorded lessons. A [trial plan](execution-and-training.md#run-a-set-of-trials)
 can vary training seeds and incentives. [Validation](execution-and-training.md#choose-which-save-to-test)
 can select a checkpoint without using the final comparison worlds.
-See [the findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md) and [three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-audience-matrix.md).
 
 For [decision 3d](brains.md#changing-the-balance-during-training),
 check how a VFS weight function uses progress within a stage and how
@@ -1144,10 +1152,11 @@ Dispatch. The author supplies the measure. Can the compiler resolve the
 affected learner, source, objectives and components once? Record which
 stage applied and which values the weight functions returned.
 
-When a stage changes the reward for work itself, [the same two recorded
-moves](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) can be worth
-different amounts in replay. Preserve the separate reward terms required
-by q55 as well as the weights on the learner's objectives. In a continuing
+When a stage changes the reward for work itself, two recorded moves that
+once paid the same can be worth different amounts. [Replay keeps each
+reward term](../config-schemas/learner.md#replay), as q55 requires, but
+[rescoring old experience](../architecture/CAC.md#scheduled-reward-changes)
+is not built. Preserve the weights on the learner's objectives too. In a continuing
 world the author can [advance that change on ticks or VFS events](execution-and-training.md#a-reward-change-without-an-episode-ending).
 Counting completed shifts lets two workers reach different incentives in
 the same number of turns.

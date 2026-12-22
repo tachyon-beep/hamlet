@@ -1,6 +1,6 @@
 # Item type identity: selector design for #135
 
-**Built in A44, 19 December 2026.** Use the [implemented choices](#implemented-choices-19-december-2026)
+**This design is built.** Use the [implemented choices](#implemented-choices-19-december-2026)
 and [schema 5 groups](../config-schemas/groups.md). Sections 0–12 preserve the
 proposal accepted on 16–17 December and its measurements. The type-id spelling,
 hash forecasts and ordinal-only flat input there are historical.
@@ -251,8 +251,8 @@ Steps, each leaving the tree green:
 6. Transfer tests. T8, T9.
 7. Documentation.
 
-Step 1 is built: the report is in `check` and the notes are in the items reference. Steps 2 to
-7 wait for A44, or for the owner's word to build on the type id.
+All the steps are built. The report is in `check`, the notes are in the items reference, and A44
+built steps 2 to 7 with the [implemented choices](#implemented-choices-19-december-2026).
 
 ## 11. Measurements [measured]
 

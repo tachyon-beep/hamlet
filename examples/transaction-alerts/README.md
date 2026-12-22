@@ -48,13 +48,17 @@ Try changing the cost of an interruption in the reward function and
 then changing how quickly fatigue dissipates in the world. Which edit
 changes what the next decision sees when the responses are fixed?
 
-To retrain both policies, [try the seed 43 pair](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#try-the-seed-43-pair).
-The [three-seed comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards)
-shows why another training seed can give a different answer. To vary
-the actions while holding incoming amounts fixed, see
-[the same events with different actions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-events-with-different-actions).
-Compare [large transactions with alerts on large transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-events-count).
-Both counts work in VFS. Using either count to schedule a gradual reward
+To retrain both policies, train each copy with the same seed and
+[compare the two runs](../../docs/config-schemas/comparison.md#use-your-own-runs).
+Another training seed can give a different answer. In a
+[three-seed comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards) of one fatigue
+charge with two, seed 42 never alerted under either reward. Seeds 43 and 44
+alerted only under the smaller charge.
+
+To vary the actions while holding the incoming amounts fixed, keep the seed.
+The amounts do not depend on the response. You can also count large
+transactions, or only alerts on large transactions. Both counts work in VFS.
+Using either count to schedule a gradual reward
 change and rescore past experience remains a [design target](../../docs/design/execution-and-training.md#a-reward-change-without-an-episode-ending).
 
 ## Record response 500 and choose when to stop
@@ -129,6 +133,6 @@ declare an agent Boolean `saved_ready` with `initial_value: false`,
 
 This uses the current phase's entry readings. The terminal phase reads
 `turns` after its successor expression has committed. See
-[why timing matters](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#the-rule-and-its-saved-answer).
+[transition phases](../../docs/config-schemas/variables.md#transition-phases-and-evaluation-order).
 
 The amounts and penalties are uncalibrated. All banking rules live in this pack.

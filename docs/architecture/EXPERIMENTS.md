@@ -1,6 +1,6 @@
 # Experiments: what you measure, what you call done, and how you compare
 
-**21 December 2026.** A world can record a fact, stop play, pay a brain
+A world can record a fact, stop play, pay a brain
 and supply evidence for a study. The author specifies each independently.
 A worker reaching a target can earn nothing. A study can value reaching
 it even when a learner has been paid to do something else.
@@ -15,7 +15,7 @@ it even when a learner has been paid to do something else.
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
 See the [owner rulings](OPEN_QUESTIONS.md) and
-[recovery amendments](OPEN_QUESTIONS.md#later-amendments) for decisions.
+[later amendments](OPEN_QUESTIONS.md#later-amendments) for decisions.
 A reference experiment illustrates a question. Its settings and predicted
 strategies need measurement before anyone treats them as evidence.
 
@@ -235,7 +235,7 @@ of an incentive when the brain or learner changed too.
 seeds, source runs, checkpoint identities, retained work, interruptions,
 updates and evaluation repeats. Two checkpoints from one run share
 history. Replaying one trained policy a hundred times supplies one
-trained policy. The [0.2.1 study](../experiments/learning-0.2.1.md)
+trained policy. The [held-out study](../experiments/learning-0.2.1.md)
 used three training seeds per arm and named baselines. Neither Delirium
 arm encountered a decision below the energy threshold, so that study
 could not establish the hypothesised behaviour in a crisis.
@@ -387,7 +387,7 @@ Q22 selects Schoolyard, Zyjkl, a competing-empires example and an
 A-against-B pair as the authoring and CI yardstick. Current
 [reference packs](../../configs/reference/README.md) include Zyjkl and
 the Dispatch pair. The [Schoolyard working example](../../examples/schoolyard/README.md)
-starts with one worker. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
+starts with one worker. The [next milestone](../roadmap.md#two-workers-in-one-world)
 adds a second worker to the same world by configuration. Independent
 worlds cannot demonstrate competition for the same job.
 

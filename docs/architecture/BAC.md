@@ -1,12 +1,12 @@
 # Brain as Code (BAC)
 
-**21 December 2026.** BAC declares how a brain makes decisions and,
+BAC declares how a brain makes decisions and,
 if trainable, how it learns. An author should be able to hold one trained
 model fixed, change a decision rule in one copy and have both workers
 compete for the same job. Seeing one decline work and another lose a
 contest calls for different explanations.
 
-The [owner rulings](OPEN_QUESTIONS.md), [recovery amendments](OPEN_QUESTIONS.md#later-amendments)
+The [owner rulings](OPEN_QUESTIONS.md), their [later amendments](OPEN_QUESTIONS.md#later-amendments)
 and [brain experiments](../design/brains.md) establish
 the design. Section 2 describes the current implementation. Sections
 3 and 4 describe capabilities still to build.
@@ -15,9 +15,9 @@ the design. Section 2 describes the current implementation. Sections
 
 | Scope | Capabilities |
 | --- | --- |
-| Current | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
-| [First milestone after recovery](../roadmap.md#two-workers-in-one-world) | Add a second worker to the same world by configuration, initially sharing one brain. |
-| Further design | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
+| Built | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
+| [Next, not built](../roadmap.md#two-workers-in-one-world) | Add a second worker to the same world by configuration, initially sharing one brain. |
+| Later, not built | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
 
 ## 1. What a brain is, today and in the target
 
@@ -260,7 +260,7 @@ requires the training device and a source mapping for private providers.
 Any local updates remain in the evaluation session. A live viewer
 [projects a verified checkpoint](VISUALISATION.md) on training worlds.
 Actual training observation, recorded playback and held-out evaluation
-answer different questions. See the [0.2.1 study](../experiments/learning-0.2.1.md)
+answer different questions. See the [held-out study of 0.2.1](../experiments/learning-0.2.1.md)
 for measured results and [comparisons](EXPERIMENTS.md#4-comparing-experiments)
 for the limits of repeated play and inherited experience.
 
@@ -343,7 +343,7 @@ the selected progress measure and its definition. See the
 [registry](../../src/townlet/universe/families.py) and
 [checkpoint admission](../../src/townlet/training/checkpoint_utils.py)
 for the complete resume checks. Evaluation protocol and roster are
-recorded separately. A learner should never recover a different
+recorded separately. A learner should never resume a different
 experiment merely because the network tensors fit.
 
 ## 3. Target: the brain pipeline (target, not built)
@@ -467,7 +467,7 @@ with actual settings. Identify private information that could change
 hands, older memory versions and storage or recomputation costs.
 Honour valid expensive choices within declared budgets and technical
 limits. For a cross-episode window, establish how long the permitted
-frames, resets and producer versions survive replay eviction and recovery.
+frames, resets and producer versions survive replay eviction and resume.
 Estimate storage and repeated unroll cost for the requested gradient span.
 If required context is unavailable, explain which examples or requested
 reconstruction cannot be used. Silently shortening a history changes the lesson.
@@ -475,7 +475,7 @@ reconstruction cannot be used. Silently shortening a history changes the lesson.
 ### 3.1 Superseded: the three-layer cognitive-topology design
 
 Q9 retires the earlier cognitive topology, module registry and free-form
-execution graph. The [recovered component choices](../roadmap.md)
+execution graph. The [component choices](../design/brains.md)
 describe experiments an author must be able to run within the fixed
 pipeline. Their declarations and efficient compilation remain design
 work.

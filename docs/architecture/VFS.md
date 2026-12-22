@@ -1,22 +1,19 @@
 # Variable & Feature System (VFS): the state, observation and transition ABI
 
-**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#later-amendments)
-· [Field reference](../config-schemas/variables.md) · [Release scope](../../README.md)
+[Later amendments](OPEN_QUESTIONS.md#later-amendments) · [Field reference](../config-schemas/variables.md)
+· [Project status](../../README.md)
 
 VFS supplies the common language for definitions, the typed state of
 the world, the observation contract and the transition schedule. This
 chapter distinguishes the current one-agent implementation from accepted
-extensions and open choices. Historical file and line references at
-`07b865072` and `00f971ec` describe earlier designs.
+extensions and open choices.
 
 The current formats are declaration contract 8.0.0, compiled artifact 1.105,
-token 2.2 and native checkpoint 42. Contract 7.0.0 added the declared
-[execution limits](../config-schemas/effects.md#execution-limits) and 8.0.0 the
-[functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md)
-declarations. The [earlier changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
-still hold. In particular, named formulas now read their
-[consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
-The semantics change affects `vfs_hash` and resume identity.
+token 2.2 and native checkpoint 42. The contract includes declared
+[execution limits](../config-schemas/effects.md#execution-limits),
+[functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md).
+Named formulas read their [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
+The version of these expression semantics is part of `vfs_hash` and resume identity.
 
 ## 0. What VFS is
 
@@ -343,8 +340,8 @@ invalid rows, and independent draws keep their order.
 
 The [expression reuse contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 also applies after cache reuse and reload. In the [measured doubling chain](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#vfs),
-eight named doublings in one rule took eight additions after repair,
-down from 255. This measures one evaluation. It leaves work in other
+eight named doublings in one rule took eight additions, against 255
+without sharing. This measures one evaluation. It leaves work in other
 consumers and training updates to be assessed separately.
 
 History operators (`lag`, `delta`, `ema`, ...) and random draws (`uniform`, `normal_dist`,
@@ -364,7 +361,7 @@ A proposed [experiment comparison](EXPERIMENTS.md#4-comparing-experiments)
 holds the relationships fixed, randomises variable and affordance names
 in training and tests on unseen names. Record which identity keys, traits
 and positional clues the policy can use. Hamlet has no dedicated support
-for this split today. VFS WP6 removed the earlier test-only checker.
+for this split today. An earlier test-only checker was removed.
 
 ---
 
@@ -443,9 +440,9 @@ to keep ground truth beside a perception of it.
 socially inferred state are the raw material for partial observability, misperception and
 deception. Only the first two are expressible until several agents share a world (§11).
 
-### 4.3 Engine dynamics that write around the check
+### 4.3 Engine dynamics and the write check
 
-**The earlier cost bypasses were removed under q24.** Movement costs,
+**No cost bypasses the check (q24).** Movement costs,
 prices, rates and cascades are ordinary rules or commands. They require
 engine write permission. A policy chooses an action and the engine
 applies its authorised writes.
@@ -514,7 +511,7 @@ An exposed variable's descriptor includes scope, semantic type, normalisation,
 bounds, dtype, lifetime, initial value and shape. Equal descriptors and equal traits
 leave a set encoder without learned identities unable to distinguish two otherwise
 identical declarations from a single frame. The compiler applies the following
-per-brain rules. A44 extends them to observed item groups (§9.2).
+per-brain rules, which also cover observed item groups (§9.2).
 
 > **John's ruling (12 Dec 2026, token identity, settled in his local Hamlet session):** learned slot identity is
 > re-keyed by the entity it binds (variable id, affordance name, effect id) instead of by static
@@ -566,7 +563,7 @@ linear mean pooling. Positions and group roles still enter separately.
 The compiler derives binding findings per level, including `sums_only`
 and `history_only`, and rechecks them on load.
 
-**A44.** Report R9 (`aliased_item_types` in `universe/compilers/observation.py`)
+**Aliased item types.** Report R9 (`aliased_item_types` in `universe/compilers/observation.py`)
 checks each pair of declared item behaviours, even if the level spawns neither.
 It compares program names, command lists, duration and cooldown. If the
 behaviours differ, the report checks whether the brain can distinguish the
@@ -583,7 +580,7 @@ nor tests whether a trained model can bind a visible value to its owner (§9.2).
 > vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
 > `profile:id` everywhere (in trait lists, identity keys and reports).
 
-**Introduced in schema 5 and retained in 6.0.0.** `groups.traits` names observed item groups. `groups.member_traits`
+**Traits on groups.** `groups.traits` names observed item groups. `groups.member_traits`
 names variable members as `group:member`, including on the agent. World variables
 remain under `variables.traits`. Both sets of variable traits feed the same
 `variable_element` vocabulary. Effects and affordances keep their family mappings.
@@ -594,8 +591,8 @@ transfer report also lists group changes and changes in published trait membersh
 ### 5.2 Normalisation
 
 Normalisation belongs to exposure: it is required exactly when a variable is exposed and
-refused on a hidden one. `require_exposure_normalization` (`token_spec.py:979-1033`) admits
-only bounded kinds, and `CompiledValueNormalizer` (`environment/token_publishers.py:181`)
+refused on a hidden one. `require_exposure_normalization` (`universe/dto/token_spec.py`) admits
+only bounded kinds, and `CompiledValueNormalizer` (`environment/token_publishers.py`)
 applies them. The declared kind and every parameter enter `variable_schema_hash`.
 
 | Kind | Status | Why |
@@ -630,15 +627,15 @@ command bindings too. A float observation need never replace the source.
 The #121 change removed the meter token, lethal lanes, opening-hour
 lanes and affordance command summary. Capped regions (q30) and item
 joins (q53a) later changed the ordinary-width schema to
-`5381c6505095d490`. The conditional A44 item selector changes the
+`5381c6505095d490`. The conditional item selector changes the
 compact layout when used.
 
 Token 2.2 changes the ordinary-width schema hash to `56125837a547f7aa`.
 The effect's subject coordinate identifies a visible entity in the same world.
 Wider coordinate blocks use rank-specific feature lists and hashes.
 
-Read the [format comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
-as evidence for the levels it covers. A matching compact width cannot
+The [format comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
+records both hashes and the levels it covers. A matching compact width cannot
 establish compatibility.
 
 ---
@@ -1101,7 +1098,7 @@ The kit relies on the following expression features.
   bind to world, episode, tick, site and element. [Command draws](../config-schemas/effects.md#command-draws)
   additionally distinguish operands, bound subjects and invocations.
   Reuse one stored sample to share a draw. A different operand has
-  its own identity. [Recovery](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md)
+  its own identity. The [world randomness contract](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md)
   preserves draw position across refused effect admissions and supported
   saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
   currently share a stream within each world.
@@ -1113,9 +1110,9 @@ For a failure that depends on live data, halt with the expression,
 origin, inputs, recipient, world, decision and stack. An intentional
 replacement is itself subject to these checks.
 
-An [editable sparse set](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
-uses [`one_of`](../config-schemas/expressions.md#logic-and-masks). For codes 2, 5 and 1,000,003
-a dense integer lookup used 8,000,032 bytes per world, and explicit
+An editable sparse set uses [`one_of`](../config-schemas/expressions.md#logic-and-masks).
+For codes 2, 5 and 1,000,003 a dense integer lookup [used 8,000,032 bytes
+per world](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes), and explicit
 comparisons repeated work per code. `one_of` stores each member once,
 shared by every world, and finds a code with one search. Name the set in
 a [function](../config-schemas/functions.md) to share it between signal
@@ -1157,7 +1154,7 @@ are restored and episode and tick state are freshly initialised.
 
 ## 9. Variable groups and instancing
 
-**Built in A44, 19 December 2026.** A group declares a named roster of state
+**Built.** A group declares a named roster of state
 and the maximum number of instances per world. The [group family](../config-schemas/groups.md)
 binds that state to an agent, an item type or an affordance. Behaviour is still
 declared separately. An agent combines its state with the level's brain and
@@ -1230,9 +1227,9 @@ describes the lifetime rules.
 
 **Separate storage and observation costs.** In the [four-world example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#collection-storage)
 one 256-place bag per world, a 512-row pool and three fixed reference
-slots needed 2,080 integer cells including owner indices, down from
-1,052,696. A queue of pending requests used the same layout. This gain
-concerns collection storage. Each exposed scalar item member still
+slots needed 2,080 integer cells including owner indices, against
+1,052,696 in an earlier layout. A queue of pending requests used the
+same layout. This gain concerns collection storage. Each exposed scalar item member still
 reserves one observation row per pool slot (§9.2). Adding a member
 to a rare group in that example would reserve 512 more rows per
 observation even if only one owner can be live.
@@ -1295,7 +1292,7 @@ apply. Dynamic slots get no per-slot embedding. No identity key includes a slot
 index. Presence and table construction use binding metadata. An agent member
 can have a group owner in the key model. Today the observer's own members have
 `owner_kind: none`. Multiple agents in one world, their lifecycle and their
-exposure to one another remain for A45 and A46.
+exposure to one another are not built.
 
 #### Earlier decisions
 
@@ -1361,8 +1358,8 @@ simultaneous edits or a full store. These details remain open.
 
 Take the average health of every living agent in one world (#117). Under S1 the
 [expression](../config-schemas/expressions.md) is `mean_over(health, where: alive, empty: 0.0)`.
-When the only agent is dead, the author has chosen to report zero. A44 declares
-named groups. Reductions over multiple agents in one world need A45.
+When the only agent is dead, the author has chosen to report zero.
+Reductions over multiple agents in one world are not built.
 
 ### 10.1 Two different reductions
 
@@ -1374,7 +1371,7 @@ There are two quantities that both get called "group fitness". They must stay se
 | Reader | A rule, reward or stop can use the result. An actor needs an exposed reading. | A report or an explicitly selected training control outside simulation |
 | Defined by | VFS expressions over world state (this section) | [Experiment measures](EXPERIMENTS.md) using VFS expressions over authorised evidence |
 | Leakage rule | must not cross worlds (variables.md's S1 non-goal stays) | may cross worlds by design |
-| Needs | A45 for several agents per world | Recorded variables |
+| Needs | Several agents per world, not built | Recorded variables |
 
 Under S1 an in-world mean over living agents returns the sole living
 agent’s health or the declared empty result. A batch-wide mean is an
@@ -1386,7 +1383,7 @@ measure in its own context outside the world.
 
 ### 10.2 Primitive and proposed group extension
 
-In 0.2.1 `sum_over`, `min_over`, `max_over`, `mean_over`, `any_over` and `all_over` take a value,
+`sum_over`, `min_over`, `max_over`, `mean_over`, `any_over` and `all_over` take a value,
 a Boolean `where:` filter and a required, typed `empty:` fallback. Use them in global
 expression variables and in rules targeting globals or affordances. The examples below
 extend that surface to groups and include a proposed `count_over`.
@@ -1428,7 +1425,7 @@ still need typed access to each selected instance and its fields.
 > **John's ruling (12 Dec 2026, CHANGES.md q27):** The general filtered reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`) come first; #117's narrow `sum_agents` is not built separately.
 
 The original unfiltered functions in #123 have been removed. The
-[migrator](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema) supplies
+[migrator](../../scripts/README.md#migrate-020-or-021-packs) supplies
 `where: true` to preserve their behavior under S1.
 
 
@@ -1450,7 +1447,7 @@ joining any exposed state to another agent's token. Swapping the
 controller must leave those rights unchanged. An absent actor is
 excluded from reductions even if its old storage still exists.
 
-An [addressed signal](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#a-message-needs-a-recipient--ag3-ag4-br5)
+An [addressed signal](../design/brains.md#choosing-who-receives-a-signal)
 additionally needs a sender, eligible recipients, delivery time and
 a rule for absence or expiry. A visible cue, a stored belief and
 an operator report each have different readers. A plain variable
@@ -1514,20 +1511,20 @@ ambiguous grant before it can widen or remove access.
 
 ## 12. Known gaps and open questions
 
-[Recovery decisions](OPEN_QUESTIONS.md#later-amendments) distinguish
-the implemented changes from the remaining work.
+The [later amendments](OPEN_QUESTIONS.md#later-amendments) record the
+decisions behind these points.
 
 - **Shared worlds.** Preserve isolation between worlds while adding
   per-instance presence, observer-specific publication, group
   reductions and one reusable outcome per contested request (§§6, 10–11).
 - **Definitions and masks.** Preserve an input's meaning when it is
   withheld or transformed. A fixed set of codes has exact membership
-  (§7). Current named expressions already share equivalent work.
+  (§7). Named expressions share equivalent work.
 - **Relations and collections.** Check filtered questions such as
   total carried mass before insertion with expiry and transfer in
   play. General filtered collection reductions remain pending. Assess
   the costs of sparse relations and dense member observations (§9)
-  separately from the repaired collection store.
+  separately from the collection store.
 - **Generality.** An ordinary library must have no privileged operations.
   Apply the [primitive test](PRIMITIVES.md#2-what-a-primitive-is) to
   inefficient compositions and specialised clock dependencies.

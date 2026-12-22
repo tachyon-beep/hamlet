@@ -1,15 +1,17 @@
 # Compiler-directed batching for Hamlet
 
-**Design exploration · 20 December 2026 · Groundwork after 0.2.1**
+**Design proposal · 20 December 2026**
 
-The Python and PyTorch upgrade follows 0.2.1. This proposal uses the
-[recovery decisions](brains.md#decisions-to-preserve) through 12f,
+This page proposes how the compiler could group compatible work into
+batches. The grouping is not built. The proposal uses the
+[brain decisions](brains.md#decisions-to-preserve) through 12f,
 the per-component training spans in 12i, the teaching sources in 12m
 and the training permissions in 15–17.
-The [integrated release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md) records current behaviour separately.
-Measurements below are isolated experiments on the working branch.
+[Runtime](../architecture/RUNTIME.md) and [BAC](../architecture/BAC.md#2-what-exists-today)
+describe current behaviour. The measurements below are isolated experiments.
 
-The separate upgrade plan proposes starting fresh experiments
+Hamlet runs on Python 3.14 and PyTorch 2.15. The separate
+[upgrade plan](python-pytorch-upgrade.md) proposes starting fresh experiments
 on Python 3.15 and PyTorch 2.16. Use that stack
 as the reference for batching, world isolation and exact resume.
 Reproducing pre-upgrade trajectories and loading obsolete checkpoints
@@ -122,15 +124,16 @@ publish         return four values and masks, fired flags and ordered faults
 The two energy deltas still reach the same commit. All rules read the
 same phase-entry snapshot, so the fourth rule's write cannot change the
 third rule's mood input. Preserve
-[the existing composition](../../src/townlet/vfs/vtc.py#L292-L357) including
+[the existing composition](../../src/townlet/vfs/vtc.py) (`commit_phase_writes`), including
 action writes, value-sorted additive folds, authored ordering where required,
 the write observer, access checks and the clamp on written cells at that
-phase commit. The [later general clamp](../../src/townlet/vfs/transition_schedule.py#L213-L226)
-remains separate.
+phase commit. The [later general clamp](../../src/townlet/vfs/transition_schedule.py)
+(`_run_bounds_clamps`) remains separate.
 
-The current [candidate loop](../../src/townlet/vfs/vtc.py#L1640-L1686)
-reads firing flags separately. The [expression evaluator](../../src/townlet/world/expression/evaluator.py#L140-L168)
-also checks live errors. A grouped kernel can return one small status
+The current [candidate loop](../../src/townlet/vfs/vtc.py)
+(`VTCTransitionRuleProgram.phase_writes`) reads firing flags separately.
+The [expression evaluator](../../src/townlet/world/expression/evaluator.py)
+(`check_live`) also checks live errors. A grouped kernel can return one small status
 tensor. Read it once on success. On an error, select the first failing site
 in original evaluation order and recover its full set of world IDs before
 any writes. A shared expression retains its value **and** its row-level
@@ -366,11 +369,12 @@ West/B in the same batch must never manufacture an East/B match.
 ### What can be reused on replay
 
 - Share immutable evidence where authorised. Keep sampling, priorities,
-  progress and updates with their owners. A [replay importance weight](../../src/townlet/training/replay_contract.py#L1055-L1071)
-  is a positive float64 per sampled unit. An objective weight can be
+  progress and updates with their owners. A [replay importance weight](../../src/townlet/training/replay_contract.py)
+  (`ReplayBatch.weights`) is a positive float64 per sampled unit. An objective weight can be
   zero and can vary inside that unit. Keep separate tensors. Preserve
-  [real recurrent prefixes, successor state and loss reduction](../../src/townlet/training/dqn_learner.py#L164-L252).
-- Follow the [existing VFS draw identity](../../src/townlet/vfs/random_draws.py#L1-L12).
+  [real recurrent prefixes, successor state and loss reduction](../../src/townlet/training/dqn_learner.py)
+  (`_recurrent_predictions`).
+- Follow the [existing VFS draw identity](../../src/townlet/vfs/random_draws.py).
   A decision-owned draw follows the recorded decision. A later update
   can recompute the error using new weights. Give update-owned and
   imagined draws separate event identities. Use logical owners, sites
@@ -383,7 +387,7 @@ West/B in the same batch must never manufacture an East/B match.
 
 ## What ran on the GPU
 
-These are local microbenchmarks on the 0.2.1 working tree at
+These are local microbenchmarks on Hamlet 0.2.1 at
 `84cee601d48` in a disposable copy, with Python 3.14.10, PyTorch
 2.16.0+cu132 and one GeForce RTX 4060 Ti. All three use the compiled
 `L1_full_observability` dimensions, FP32, one host thread and no gradients.
@@ -501,18 +505,18 @@ to the stateful trainer has many more guards, effects and failure paths.
   `functional_call(strict=True)` and `vmap` over the owner axis.
   Stack once and refresh changed versions on update, reset and restore.
   Stacked parameters are new leaves, independent of the original modules.
-  Name one authoritative owner for training. Keep [event receipts and clocks](../../src/townlet/exploration/scoped_curiosity.py#L735-L768)
-  and [running statistics](../../src/townlet/exploration/rnd.py#L493-L511)
+  Name one authoritative owner for training. Keep [event receipts and clocks](../../src/townlet/exploration/scoped_curiosity.py)
+  and [running statistics](../../src/townlet/exploration/rnd.py) (`RunningMeanStd`)
   per declared scope. Only eligible owners can advance. Include copying,
   validation and publication in the next benchmark.
 
 ### Keep the plan, code cache and experiment identities distinct
 
-Derive the groups from the validated schedule on [fresh compilation](../../src/townlet/universe/compiler.py#L553-L598)
-and [cache load](../../src/townlet/universe/compiled.py#L828-L840).
+Derive the groups from the validated schedule on [fresh compilation](../../src/townlet/universe/compiler.py)
+and [cache load](../../src/townlet/universe/compiled.py). Both call `lower_transition_schedule`.
 The schedule feeds `transition_graph_hash`. Keep machine scheduling data
-outside it. Existing [cache provenance](../../src/townlet/universe/compiler.py#L726-L752)
-already includes Python, PyTorch, source and dependencies.
+outside it. Existing [cache provenance](../../src/townlet/universe/compiler.py)
+(`_build_cache_fingerprint`) already includes Python, PyTorch, source and dependencies.
 
 Key local executable artifacts by the region and lowering version, input
 layout, shapes, mode, dtype, numerical switches, Python, backend and
@@ -529,10 +533,10 @@ state, sampling and live random streams. Rebuild scratch storage.
 Handle compatible parameter transfer separately. PyTorch [does not
 guarantee reproducibility across all platforms or releases](https://docs.pytorch.org/docs/2.16/notes/randomness.html).
 
-## Sequence after 0.2.1
+## Proposed sequence
 
 1. **Establish the new baseline.** Upgrade Python and PyTorch together
-   on the reviewed merge. Measure fresh runs with scheduling unchanged.
+   on `main`. Measure fresh runs with scheduling unchanged.
    Record startup, steady-state ticks and updates per second,
    peak host and device memory and one full run with recording. Separate
    the new runtime’s effects from any scheduling changes.
@@ -562,7 +566,7 @@ guarantee reproducibility across all platforms or releases](https://docs.pytorch
 5. **Expand to learning when the semantics are settled.** Compare
    component gradients with separate reference calculations, including
    frozen, inactive and shared parameters. Check replay priorities and
-   private reward statistics. Extend the [private isolation](../../tests/test_townlet/regressions/bac/test_pw_private_isolation.py),
+   private reward statistics. Extend the [private isolation](../../tests/test_townlet/regressions/bac/test_private_isolation.py),
    [learning](../../tests/test_townlet/regressions/bac/test_learning_path.py)
    and [CUDA training](../../tests/test_townlet/integration/test_cuda_training.py)
    checks. Keep an optimisation only when it preserves the experiment

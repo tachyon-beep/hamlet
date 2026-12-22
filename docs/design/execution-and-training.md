@@ -1,7 +1,9 @@
 # Designing execution and training
 
-**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-audience-matrix.md)
-· [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md)
+[Capability map](capability-map.md) · [Runtime architecture](../architecture/RUNTIME.md)
+
+This page covers saving, training, comparing runs and handing on a model.
+The [decisions](#decisions-from-this-review) say what is built.
 
 **The bank learner has seen 62 transactions.** You want to stop for
 lunch, come back and train on transaction 63. Another operator wants
@@ -12,10 +14,13 @@ look at the same instant. Only one intends to finish training.
 The execution layer runs the compiled rules, records what each
 participant could see and do, and delivers experience to the right
 learner. It must explain what changed between two decisions, including
-what the learner changed in itself. The [release trials](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62)
-show why a pause, a budget cut and a measurement need separate meanings.
+what the learner changed in itself. A shutdown and a budget cut after the
+same 62 transactions [keep different work](../config-schemas/run.md#diagnosing-a-failed-decision).
+A pause, a budget cut and a measurement need separate meanings.
 
-## Decisions from this review
+<a id="decisions-from-this-review"></a>
+
+## Decisions
 
 | John’s decision | Consequence | Map |
 | --- | --- | --- |
@@ -23,15 +28,20 @@ show why a pause, a budget cut and a measurement need separate meanings.
 | [2 · Run a declared set of trials](#run-a-set-of-trials) | Launch variations and training seeds together. Report each attempt and the variation across independent training runs. Primarily for studios and researchers. | EX8, OB4–5 |
 | [3 · Support continuing worlds](#learn-without-resetting-the-world) | Train and report over bounded windows while the world continues. A recurrent learner can use completed history before the world ends. | EX7, BR2, BR14–15 |
 | [4 · Admit recorded external events](#give-the-world-a-recording) | Declare a typed source. VFS uses the arriving events. Preserve their identity, timing and position. | WO7, EX3, TR1 |
-| [5 · Select a checkpoint on validation trials](#choose-which-save-to-test) | Authors can test candidates on practice worlds. Protect the latest recovery save and reserve the common held-out worlds for final comparison. | OB6, OB4–5, TR1 |
+| [5 · Select a checkpoint on validation trials](#choose-which-save-to-test) | Authors can test candidates on practice worlds. Protect the latest safe save and reserve the common held-out worlds for final comparison. | OB6, OB4–5, TR1 |
 | [6 · Define what counts as an event in VFS](#a-reward-change-without-an-episode-ending) | In a continuing world, advance a gradual reward change over a declared number of ticks or events. The author defines the event and whose activity counts. | EX2, EX5, EX7, TR1 |
 
 These are design commitments. The examples illustrate their consequences.
-The [exit review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md) identifies the parts required for recovery.
-The [second worker in one world](../roadmap.md#two-workers-in-one-world)
-still comes first after recovery.
+**Built today:** saves at completed batch boundaries,
+[practice](../config-schemas/practice.md) that advances and retreats one
+learner, a [candidate](../config-schemas/candidate.md) chosen on training
+evidence and [comparison](../config-schemas/comparison.md) of two runs.
+**Not built:** tick saves, declared sets of trials, continuing worlds,
+recorded external events, selection on validation worlds and scheduled
+reward changes. The next milestone is the
+[second worker in one world](../roadmap.md#two-workers-in-one-world).
 
-**21 December 2026 amendment.** The [approved choices](../architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+**Decided 21 December 2026.** The [approved choices](../architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
 below refine the design of training, comparison and handoff. Authors
 define experiment behaviour in VFS. Execution enforces ownership,
 permissions, compatibility and evidence requirements.
@@ -39,8 +49,9 @@ permissions, compatibility and evidence requirements.
 ## Save the turn you just finished
 
 **Decision 1.** A completed-tick save at transaction 62 must allow
-the next process to begin with transaction 63. The current clean
-shutdown [repeats 30 transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62)
+the next process to begin with transaction 63. Today a clean shutdown
+discards the open episode, and resuming
+[repeats 30 transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62)
 to reach the same state. For a long simulation the cost of that
 repetition can exceed the cost of a larger save.
 
@@ -65,10 +76,10 @@ random state. This decision extends **where a save can be taken**.
   before proceeding. Identify changes to the compiled design as a fork.
 
 **If transaction 63 fails**, halt with the failed expression, stack,
-world, tick and relevant values. Preserve the save at 62. A [failure
-report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#a-bad-reward-on-transaction-63)
-can explain what happened without crediting the failed turn to the
-learner or counting it as a valid result.
+world, tick and relevant values. Preserve the save at 62. The
+[failure diagnostic](../config-schemas/run.md#diagnosing-a-failed-decision)
+already reports these facts and names the last safe save. The failed
+turn earns the learner nothing and never counts as a valid result.
 
 **Acceptance example.** Save a yard with one worker partway through
 a shift and a second waiting for a delayed signal. Compare the next
@@ -197,7 +208,7 @@ In the [six-run example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6
 the two policies for seed 42 never alerted. The other pairs differed.
 A low fatigue score alone rewards silence. Show missed important
 transactions alongside fatigue if those are the operator’s concerns.
-[Try one pair in the current release](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#try-the-seed-43-pair).
+Today you can [compare one pair](../config-schemas/comparison.md#try-the-dispatch-experiment).
 A predeclared set of trials needs no automatic search or choice of winner.
 
 ## Choose which save to test
@@ -205,7 +216,7 @@ A predeclared set of trials needs no automatic search or choice of winner.
 **Decision 5.** A studio training a weak chess opponent might prefer
 a model that gives a child winnable positions over one that wins every
 game. Let the studio choose a measure, test candidate saves on declared
-validation worlds and keep the one that fits. The [older trainer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-checkpoint-was-best)
+validation worlds and keep the one that fits. The [2025 trainer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-checkpoint-was-best)
 ranked by total reward. That hard-coded preference can answer the
 wrong question.
 
@@ -227,8 +238,9 @@ measurement and selection criteria. State which population contributes,
 when each reading is taken, how to combine readings and what an empty
 sample means. Averaging every shift and giving each worker equal weight
 can select different candidates. Preserve counts, exclusions and the
-effective rule. A useful candidate and the latest safe recovery point
-can be different saves.
+effective rule. A useful candidate and the latest safe save can differ.
+The built [candidate rule](../config-schemas/candidate.md) scores training
+batches and keeps its model apart from the learner that resumes.
 
 If the operator turns a failed test into a new lesson, preserve that
 choice. The example is now practice for that student. Disclose the
@@ -291,8 +303,8 @@ distinguish batched ticks, eligible transitions, optimiser updates,
 completed batches and curiosity work. With four worlds, a single
 batched tick can supply four transitions. An update every four ticks
 therefore has a different meaning from an update every four examples.
-An [unused budget](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#a-completed-run-with-no-work)
-should be visible. Preserve the declared unit for exploration, target
+The launch receipt reports any [unused budget](../config-schemas/run.md#what-a-save-represents).
+Preserve the declared unit for exploration, target
 updates, scheduling, self-play and progress. A change in batch size
 can change learning.
 
@@ -306,28 +318,29 @@ families. [Direct continuous control](space.md#how-hard-to-push)
 needs a learner that can produce that action. No particular replacement
 algorithm follows from the requirement.
 
-Keep [world draws private](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#one-more-tick-in-another-world)
+Keep [world draws private](../../openspec/specs/world-randomness/spec.md)
 even with a shared policy. Change one world’s actions and hold the others
 fixed. Every other simulation and its draws must remain bitwise identical.
 [Check selection separately](../architecture/RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure).
 Decisions must also match with the same observations, masks, model,
 memory, mode, exploration settings, lesson and private draw streams.
-Name any influence through a [shared learner or novelty calculation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#conflicting-instructions),
+Name any influence through a [shared learner or novelty calculation](../architecture/BAC.md#25-exploration-and-curiosity),
 progress or lesson assignment. A declared training dependency gives
 simulation rules no direct access to another world.
 
 ### Change the lesson or the population
 
-[An earlier trainer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#what-the-old-curriculum-did)
-advanced and retreated within one episode. **John requires automatic
-progression and retreat for one learner [before recovery exit](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#7-restore-lost-training-controls).**
-Compile compatible stages, use general conditions and declared measures,
-and verify that the actual lesson changes and survives resume. Record
-who progressed and why. Make shared progression explicit. A student
-changing stage cannot quietly change everyone’s physics. Keep the [compiled curriculum and manual
-changes](authoring-from-primitives.md#manual-curricula) visible to replay and resume.
+**One learner advances and retreats automatically**, as John required on
+20 December 2026. A [practice plan](../config-schemas/practice.md) compiles
+the stages and applies VFS conditions to a declared measure. The lesson
+changes when a batch is accepted. The stage and its evidence survive
+resume, and each batch records the rule that applied. Several learners,
+several controls and manual changes are not built. Make shared progression
+explicit. A student changing stage cannot quietly change everyone’s
+physics. Keep the [compiled curriculum and manual changes](authoring-from-primitives.md#manual-curricula)
+visible to replay and resume.
 
-For example, a VFS predicate can use declared measures of worker
+In the wider design a VFS predicate can use declared measures of worker
 experience and recent completions to decide when to advance. A separate
 predicate can request retreat. Record the sample window, time in the
 lesson, decision and effective boundary, including sufficient state to resume.
@@ -357,10 +370,9 @@ that removes the cost.
 
 ### One decision through a restart
 
-**Example for [repairs 7 and 8](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
 This example connects the [curriculum](../architecture/CAC.md#two-tasks-in-one-run),
-the [useful candidate](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-candidates/spec.md)
-and the [training feed](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
+the [useful candidate](../../openspec/specs/training-candidates/spec.md)
+and the [training feed](../../openspec/specs/training-observation/spec.md).
 A small form of it runs as
 [`configs/test/practice_counters`](../../configs/test/practice_counters), and the
 [evidence](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
@@ -377,7 +389,9 @@ Such a ranking does not establish equal difficulty.
 
 **[Approved replay rule](../architecture/OPEN_QUESTIONS.md#changing-lessons).**
 The author specifies eligibility in VFS and declares what happens to
-priorities and scaling history. In this fixed-reward example, retain
+priorities and scaling history under
+[`practice.replay`](../config-schemas/practice.md#replay-after-a-change).
+In this fixed-reward example, retain
 compatible authorised examples from A and B with their original task,
 payment and draws. Keep priorities and the running scale across both
 changes. Clearing the progress window leaves this replay policy intact.
@@ -450,7 +464,7 @@ a lesson and leaves the payment alone.
 
 ## Hand the model to a developer
 
-A studio can [copy a trained network and update it inside Hamlet](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-weights-with-a-different-input).
+A studio can [copy a trained network and update it inside Hamlet](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet).
 To move from a miniature to a full game, the studio needs the actual
 observation meanings, normalisation, masks, timing, memory rules and
 action interface. Include [authored sensors and direct controls](../architecture/EXPORT.md#authored-sensors-and-direct-controls)
@@ -462,6 +476,7 @@ The original studio requirement named normalisation and cadence
 (`a800da6a:internal/docs/product/decisions/0119-the-exit-door-is-load-bearing-train-here-deploy-there.md:15–35`).
 The [developer owns the plugin](../architecture/EXPORT.md#scope).
 Hamlet owes the developer a trainable model, its contract and a guide.
+The portable package and guide are [not built](../architecture/EXPORT.md#status).
 The [approved first profile](../architecture/EXPORT.md#which-combinations-can-travel)
 uses a stateless token-set encoder, a finite menu, a Q head and one-step
 vanilla DQN. Trace the authored VFS inputs, legal mask, reward and

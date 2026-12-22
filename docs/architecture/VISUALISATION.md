@@ -1,11 +1,10 @@
 # Visualisation
 
-**22 December 2026.** The training feed, server and viewer described below use viewer
+The training feed, server and viewer described below use viewer
 protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
-The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) include
-[six commitments for visualisation](../design/visualisation.md#decisions-from-this-review).
-[Recovery scope](../roadmap.md)
-separates what recovery had to restore from the longer design.
+The wider design rests on
+[six commitments](../design/visualisation.md#decisions-from-this-review).
+Parts marked as later work are not built. The [roadmap](../roadmap.md) covers what comes next.
 
 Suppose a worker waits beside a job. Was the job visible? Was it open?
 Could the worker afford the deposit? Did the policy prefer waiting?
@@ -101,7 +100,7 @@ tell the two apart. Every change of standing names the world episode and, for th
 operator, why an attempt was withdrawn. A connection that joins training is told of the last 20
 withdrawn attempts, and a gap without cursors says if there were more. `totals` places the episode's delivered payment under one
 standing at a time and leaves withdrawn payment out. See
-[one decision through recovery](../design/execution-and-training.md#one-decision-through-a-restart).
+[one decision through a restart](../design/execution-and-training.md#one-decision-through-a-restart).
 
 ## 2. Follow one decision
 
@@ -109,7 +108,7 @@ Use the same [sequence of facts](../design/visualisation.md#follow-one-choice)
 in the viewer, recording and report. Labels may change. The underlying
 decision must remain identifiable.
 
-| Question | Producer and meaning | Evidence at this revision |
+| Question | Producer and meaning | Evidence today |
 | --- | --- | --- |
 | Who acted and when? | [Runtime](RUNTIME.md#5-one-tick-end-to-end) identifies the source, run, level, world, episode sequence, participant, decision tick and resulting tick. With several controllers retain the brain copy, policy version and memory owner at decision time. | The event record names world, actor and both ticks. A lane index is meaningful only with its roster. Every frame names its decision, and its cursor within the source starts at zero. |
 | What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds where the episode began, and the position and stored agent scalars after each step. That gives every entry position but cannot reconstruct the entry tokens. |
@@ -129,8 +128,7 @@ measure each describe a separate fact. These are results of that fixture.
 
 ### What the viewer shows
 
-The [viewer exit checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened)
-set these rules. Component tests with synthetic protocol messages cover them. The
+Component tests with synthetic protocol messages cover these rules. The
 [viewer guide](../../frontend/README.md#read-a-decision) explains the screen.
 
 * **Scores.** The [decision panel](../../frontend/src/components/AgentBehaviorPanel.vue)
