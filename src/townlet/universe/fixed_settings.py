@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from pyparsing import ParseBaseException
 
-from townlet.world.expression.ast_nodes import ASTNode, Constant, Variable, read_paths
+from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable, read_paths, walk_nodes
 from townlet.world.expression.parser import ExpressionParser
 
 if TYPE_CHECKING:
@@ -57,6 +57,31 @@ def _variables(store: DeclarationStore) -> dict[str, tuple[Any, Origin]]:
     return found
 
 
+def _functions(store: DeclarationStore) -> dict[str, tuple[ASTNode, ...]]:
+    """The expressions in each declared function's body. What they read is read by every formula that calls it."""
+    found: dict[str, tuple[ASTNode, ...]] = {}
+    for _, row in _members(store.raw_decl("functions", None), "functions"):
+        body = row.get("body")
+        if isinstance(name := row.get("name"), str) and isinstance(body, list):
+            texts = (text for statement in body if isinstance(statement, Mapping) for text in statement.values())
+            found[name] = tuple(ast for text in texts if (ast := _parse(text)) is not None)
+    return found
+
+
+def _reads(ast: ASTNode, functions: Mapping[str, tuple[ASTNode, ...]]) -> frozenset[str]:
+    """What ``ast`` reads, directly or in the functions it calls. A parameter's own name matches no variable."""
+    reads: set[str] = set()
+    pending, seen = [ast], set[str]()
+    while pending:
+        tree = pending.pop()
+        reads |= read_paths(tree)
+        for node in walk_nodes((tree,)):
+            if isinstance(node, FunctionCall) and node.function_name in functions and node.function_name not in seen:
+                seen.add(node.function_name)
+                pending.extend(functions[node.function_name])
+    return frozenset(reads)
+
+
 def _settings(store: DeclarationStore, scope: str | None) -> dict[str, Origin]:
     """The practice settings that can reach a declaration at ``scope``. A pack declaration serves every level."""
     found: dict[str, Origin] = {}
@@ -77,7 +102,7 @@ def _settings(store: DeclarationStore, scope: str | None) -> dict[str, Origin]:
 
 def practice_path(store: DeclarationStore, scope: str | None, names: frozenset[str]) -> str | None:
     """The shortest way from a practice setting, through each formula, to one of ``names``."""
-    variables, settings = _variables(store), _settings(store, scope)
+    variables, settings, functions = _variables(store), _settings(store, scope), _functions(store)
     pending: list[tuple[str, ...]] = [(name,) for name in sorted(names)]
     seen = set(names)
     while pending:
@@ -90,7 +115,7 @@ def practice_path(store: DeclarationStore, scope: str | None, names: frozenset[s
                 steps.append(f"'{formula}' = '{text}' ({origin.location})")
             return " → ".join(steps)
         if name in variables and (ast := _parse(variables[name][0])) is not None:
-            for inner in sorted(read_paths(ast) - seen):
+            for inner in sorted(_reads(ast, functions) - seen):
                 seen.add(inner)
                 pending.append((inner, *path))
     return None
@@ -101,7 +126,7 @@ def literal_advice(store: DeclarationStore, declaration: Decl[Mapping[str, Any]]
     ast = _parse(value)
     if ast is None or isinstance(ast, Constant):
         return ""
-    names = read_paths(ast)
+    names = _reads(ast, _functions(store))
     declared = names & _variables(store).keys()
     if not declared and (isinstance(ast, Variable) or _WORD.fullmatch(value.strip())):
         return ""

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,12 +14,13 @@ from townlet.world.expression.ast_nodes import (
     BinaryOp,
     Constant,
     FunctionCall,
-    IfThenElse,
     PathAccess,
     UnaryOp,
     Variable,
+    children,
     read_paths,
     rewrite,
+    walk_nodes,
 )
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
@@ -36,6 +38,7 @@ from townlet.world.expression.functions import (
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
 from townlet.world.expression.proofs import calls_requiring
 from townlet.world.expression.references import ITEM_PREDICATES
+from townlet.world.expression.sharing import written_out
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 from townlet.world.expression.types import VectorWidthError
 
@@ -69,6 +72,9 @@ class Expr:
     reads: frozenset[Symbol]
     context: ReadContext
     origin: Origin = field(metadata={"identity": False})
+    #: What an author would write in place of its calls to the pack's functions. None when it calls none.
+    #: The identity of a declaration that keeps its text takes this in place of the text.
+    written_as: str | None = field(metadata={"identity": False})
 
     def matches_context(self, context: ReadContext) -> bool:
         """Test a command's lowering context against the services its checked tree needed."""
@@ -100,43 +106,26 @@ class ExpressionCheckError(TypeCheckError):
 MAX_EXPRESSION_DEPTH = 128
 
 
-def _checked_calls(ast: ASTNode, origin: Origin, text: str) -> list[FunctionCall]:
-    pending: list[tuple[object, int]] = [(ast, 1)]
-    calls = []
+def _check_depth(ast: ASTNode, origin: Origin, text: str) -> None:
+    """Refuse a parsed tree that recursion could not follow. Nothing in it is shared yet."""
+    pending = [(ast, 1)]
     while pending:
         node, depth = pending.pop()
-        if isinstance(node, list | tuple):
-            pending.extend((child, depth) for child in reversed(node))
-            continue
-        if not isinstance(node, ASTNode):
-            continue
         if depth > MAX_EXPRESSION_DEPTH:
             raise ExpressionCheckError(
                 origin, text, [("EXPRESSION-DEPTH", f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH}")], refused=frozenset()
             )
-        if isinstance(node, FunctionCall):
-            calls.append(node)
-        pending.extend((getattr(node, field.name), depth + 1) for field in reversed(fields(node)))
-    return calls
+        pending.extend((child, depth + 1) for child in children(node))
 
 
 def reduction_calls(ast: ASTNode) -> list[FunctionCall]:
     """Every agent-reduction call in ``ast`` (``SHAPE_AGENT_REDUCTION``), outermost first."""
-    found: list[FunctionCall] = []
-    pending: list[object] = [ast]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, list | tuple):
-            pending.extend(reversed(node))
-            continue
-        if not isinstance(node, ASTNode):
-            continue
-        if isinstance(node, FunctionCall):
-            spec = FUNCTION_SPECS.get(node.function_name)
-            if spec is not None and spec.shape == SHAPE_AGENT_REDUCTION:
-                found.append(node)
-        pending.extend(getattr(node, ast_field.name) for ast_field in reversed(fields(node)))
-    return found
+    return [node for node in walk_nodes((ast,)) if isinstance(node, FunctionCall) and _is_reduction(node)]
+
+
+def _is_reduction(call: FunctionCall) -> bool:
+    spec = FUNCTION_SPECS.get(call.function_name)
+    return spec is not None and spec.shape == SHAPE_AGENT_REDUCTION
 
 
 def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
@@ -147,23 +136,18 @@ def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
     """
     inside: set[str] = set()
     outside: set[str] = set()
-    pending: list[object] = [ast]
+    pending = [ast]
+    seen: set[int] = set()
     while pending:
         node = pending.pop()
-        if isinstance(node, list | tuple):
-            pending.extend(node)
+        if id(node) in seen:
             continue
-        if not isinstance(node, ASTNode):
-            continue
+        seen.add(id(node))
         if isinstance(node, Variable):
             outside.add(node.name)
         elif isinstance(node, PathAccess):
             outside.add(".".join(node.segments))
-        elif (
-            isinstance(node, FunctionCall)
-            and node.function_name in FUNCTION_SPECS
-            and (FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION)
-        ):
+        elif isinstance(node, FunctionCall) and _is_reduction(node):
             # The value and filter run for each candidate. The fallback belongs to
             # the enclosing world and has no implicit agent binding.
             value, predicate, empty = node.arguments
@@ -171,7 +155,7 @@ def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
             inside.update(read_paths(predicate))
             pending.append(empty)
         else:
-            pending.extend(getattr(node, ast_field.name) for ast_field in fields(node))
+            pending.extend(children(node))
     return frozenset(outside), frozenset(inside)
 
 
@@ -196,13 +180,23 @@ def stale_reduction_reads(ast: ASTNode, agent_expressions: frozenset[str]) -> li
     return found
 
 
-def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
+def _rows(root: ASTNode, symbols: Mapping[str, Symbol], draw_rows: str) -> str:
     """Prove leading registry rows independently of the element type."""
+    proved: dict[int, str] = {}
+
+    def rows(node: ASTNode) -> str:
+        if id(node) not in proved:
+            proved[id(node)] = _node_rows(node, symbols, draw_rows, rows)
+        return proved[id(node)]
+
+    return rows(root)
+
+
+def _node_rows(node: ASTNode, symbols: Mapping[str, Symbol], draw_rows: str, rows: Callable[[ASTNode], str]) -> str:
     extra = "scalar"
-    children: tuple[ASTNode, ...]
-    if isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION:
+    if isinstance(node, FunctionCall) and _is_reduction(node):
         argument, predicate, empty = node.arguments
-        argument_rows = _rows(argument, symbols, draw_rows)
+        argument_rows = rows(argument)
         if argument_rows != "agent":
             raise TypeCheckError(
                 f"calls {node.function_name}() on a value that is {argument_rows}-shaped, not agent-shaped: it reduces nothing "
@@ -210,10 +204,10 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
                 f"A reduction's argument reads per-agent state (an agent variable, a position function); "
                 "a value with one row per world already is that world's value."
             )
-        predicate_rows = _rows(predicate, symbols, draw_rows)
+        predicate_rows = rows(predicate)
         if predicate_rows not in {"agent", "scalar"}:
             raise TypeCheckError(f"{node.function_name}() needs a where: filter per agent or world, got {predicate_rows}-shaped.")
-        empty_rows = _rows(empty, symbols, draw_rows)
+        empty_rows = rows(empty)
         if empty_rows != "scalar":
             raise TypeCheckError(f"{node.function_name}() needs one empty: fallback per world, got {empty_rows}-shaped.")
         return "scalar"
@@ -223,29 +217,20 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
         return symbols[node.name].shape
     if isinstance(node, PathAccess):
         return symbols[".".join(node.segments)].shape
-    if isinstance(node, UnaryOp):
-        return _rows(node.operand, symbols, draw_rows)
-    if isinstance(node, BinaryOp):
-        children = (node.left, node.right)
-    elif isinstance(node, IfThenElse):
-        children = (node.condition, node.true_branch, node.false_branch)
-    elif isinstance(node, FunctionCall):
-        children = tuple(node.arguments)
+    if isinstance(node, FunctionCall):
         shape = FUNCTION_SPECS[node.function_name].shape
         if shape == SHAPE_AGENT_ROWS:
             extra = "agent"
         elif shape == SHAPE_DRAW:
             extra = draw_rows
-    else:
-        raise AssertionError(f"No row rule for {type(node).__name__}")
-    axes = {_rows(child, symbols, draw_rows) for child in children} | {extra}
+    axes = {rows(child) for child in children(node)} | {extra}
     axes.discard("scalar")
     if len(axes) > 1:
         raise TypeCheckError(f"it combines values of different shapes {sorted(axes)}; their axes do not align")
     return next(iter(axes)) if axes else "scalar"
 
 
-def _history_advice(call: FunctionCall, symbols: dict[str, Symbol], *, valid_arguments: bool) -> str:
+def _history_advice(call: FunctionCall, symbols: Mapping[str, Symbol], *, valid_arguments: bool) -> str:
     """Suggest a profile only when the call can run there and its result survives until the read."""
     requirement = "Only global and agent variables and the clock 'tick' can supply history."
     if not valid_arguments or not call.arguments or not isinstance(call.arguments[0], Variable):
@@ -318,32 +303,101 @@ def _check_collection(call: FunctionCall, context: ReadContext, namespace: Names
         raise ValueError("contains requires a bound item")
 
 
-def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Namespace) -> Expr:
-    """Parse and prove the authored tree. Never inline or rewrite it here."""
+def parse_expr(text: str, origin: Origin) -> ASTNode:
+    """The authored tree, refused where it does not parse or passes the depth limit."""
     try:
         ast = _PARSER.parse(text)
     except BracketIndexError as exc:
         raise ExpressionCheckError(origin, text, [("EXPRESSION-INDEX", str(exc))], refused=frozenset()) from exc
     except (ParseBaseException, ValueError, RecursionError) as exc:
         raise ExpressionCheckError(origin, text, [("EXPRESSION-SYNTAX", f"does not parse: {exc}")], refused=frozenset()) from exc
+    _check_depth(ast, origin, text)
+    return ast
 
-    calls = _checked_calls(ast, origin, text)
+
+def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Namespace) -> Expr:
+    """Parse and prove the authored tree, with each call to a function of the pack replaced by what it means.
+
+    Expression variables stay as authored. Only a later consumer inlines them.
+    """
+    ast = parse_expr(text, origin)
+    unused: tuple[ASTNode, ...] = ()
+    functions = namespace.functions
+    calls_functions = functions is not None and functions.called_in(ast)
+    if functions is not None and calls_functions:
+        ast, unused = functions.expand(ast, text, origin, context, namespace)
+    proof = prove(ast, text, origin, context, namespace, unused=unused)
+    try:
+        rows = _rows(proof.ast, proof.symbols, context.draw_rows)
+    except TypeCheckError as exc:
+        raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")], refused=frozenset()) from exc
+    context = _proof_context(context, uses_collections=proof.uses_collections)
+    reads = frozenset(proof.symbols[path] for path in read_paths(proof.ast))
+    written_as = None
+    if calls_functions:
+        written_as = _meaning(proof.ast)
+    return Expr(proof.ast, proof.type, rows, reads, context, origin, written_as)
+
+
+def _meaning(ast: ASTNode) -> str:
+    """The expression an author would write in place of its calls, or its digest where no text can say it."""
+    from townlet.identity import identity
+
+    text = written_out(ast)
+    if text is not None:
+        try:
+            if identity(_PARSER.parse(text)) == identity(ast):
+                return text
+        except ParseBaseException, ValueError, RecursionError:
+            pass  # For example a decimal with more digits than a float holds.
+    return f"expression {identity(ast)}"
+
+
+@dataclass(frozen=True)
+class Proof:
+    """A checked tree with the facts a caller needs to use its value."""
+
+    ast: ASTNode
+    type: str
+    width: int | None
+    symbols: Mapping[str, Symbol]
+    uses_collections: bool
+
+
+def _elsewhere(node: ASTNode, origin: Origin, namespace: Namespace) -> str:
+    """Name the function whose body wrote ``node``, when it is not in the text being checked."""
+    if node.origin is None or node.origin == origin or namespace.functions is None:
+        return ""
+    return namespace.functions.place(node.origin)
+
+
+def prove(ast: ASTNode, text: str, origin: Origin, context: ReadContext, namespace: Namespace, *, unused: tuple[ASTNode, ...]) -> Proof:
+    """Check every read, call and type of ``ast``. ``unused`` holds arguments a call drops, which must still be valid."""
+    nodes = tuple(walk_nodes((ast, *unused)))
+    calls = [node for node in nodes if isinstance(node, FunctionCall)]
     uses_collections = False
+
+    def place(node: ASTNode) -> str:
+        return _elsewhere(node, origin, namespace)
+
     # A reduction's argument reads this world's agents: it is checked against the context's
     # reduction entries (its entries plus agent scope); every other read against its entries.
     outside_entries = namespace.entries(context)
     inside_context = namespace.reduction_context(context)
     symbols = namespace.entries(inside_context)
-    paths = read_paths(ast)
-    outside, inside = split_read_paths(ast)
+    split = [split_read_paths(root) for root in (ast, *unused)]
+    outside = frozenset[str]().union(*(reads for reads, _ in split))
+    inside = frozenset[str]().union(*(reads for _, reads in split))
     problems: list[tuple[str | None, str]] = []
     refused_outside = outside - outside_entries.keys()
     refused_inside = inside - symbols.keys()
     refused = refused_outside | refused_inside
-    for path in sorted(refused_outside):
-        problems.append((None, f"is refused: {namespace.refusal(path, context)}"))
-    for path in sorted(refused_inside - refused_outside):
-        problems.append((None, f"is refused: {namespace.refusal(path, inside_context)}"))
+    for path in sorted(refused):
+        reader = inside_context
+        if path in refused_outside:
+            reader = context
+        for where in dict.fromkeys(place(node) for node in nodes if path in _own_path(node)):
+            problems.append((None, f"is refused: {namespace.refusal(path, reader)}{where}"))
     facts = namespace.function_facts
     if facts is not None and context.item is not None:
         profiles = context.item.profiles
@@ -352,26 +406,31 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         facts = _with_item_bounds(facts, profiles)
     for call in calls:
         spec = FUNCTION_SPECS.get(call.function_name)
+        where = place(call)
         if spec is None:
-            problems.append((None, f"does not type-check: Unknown function '{call.function_name}'"))
+            problems.append((None, f"does not type-check: Unknown function '{call.function_name}'{where}"))
             continue
         arity_refusal = arity_problem(spec.name, len(call.arguments), spec.min_args, spec.max_args)
         if arity_refusal is not None:
-            problems.append((None, f"does not type-check: {arity_refusal}"))
+            problems.append((None, f"does not type-check: {arity_refusal}{where}"))
         literal_problems = [problem for rule in spec.literal_rules for problem in rule(spec.name, tuple(call.arguments), facts, symbols)]
+        if namespace.open_names and namespace.open_names & read_paths(call):
+            # Only a caller can say whether this parameter is a literal. An affordance name is one already.
+            literal_problems = [(code, reason) for code, reason in literal_problems if code == "EXPRESSION-AFFORDANCE-UNKNOWN"]
         if REQUIRES_COLLECTIONS in spec.requires:
             uses_collections = True
             if arity_refusal is None and REQUIRES_COLLECTIONS in context.carries:
                 try:
                     _check_collection(call, context, namespace)
                 except ValueError as exc:
-                    problems.append((None, str(exc)))
+                    problems.append((None, f"{exc}{where}"))
         missing = [requirement for requirement in spec.requires if requirement not in context.carries]
         if facts is not None and facts.aspatial and REQUIRES_POSITIONS in spec.requires:
             problems.append(
                 (
                     "EXPRESSION-POSITION-ASPATIAL",
-                    f"calls '{spec.name}', which needs agent and affordance positions, but the substrate is aspatial: it has no positions.",
+                    f"calls '{spec.name}', which needs agent and affordance positions, but the substrate is aspatial: "
+                    f"it has no positions.{where}",
                 )
             )
         elif missing:
@@ -383,13 +442,16 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
                 if any(path in symbols and symbols[path].shape == "agent" for path in read_paths(call)):
                     agent_rows = True
                 remedy = advice(missing, agent_rows=agent_rows)
-            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {remedy}"))
-        problems.extend(literal_problems)
+            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {remedy}{where}"))
+        problems.extend((code, f"{reason}{where}") for code, reason in literal_problems)
 
     checker = TypeChecker({spelling: symbol.type for spelling, symbol in symbols.items()})
-    result, width, type_problems = checker.check_all(
-        ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()}, namespace.widths, facts
-    )
+    checker.place = place
+    ranks = {name: symbol.element_rank for name, symbol in symbols.items()}
+    for root in unused:
+        _, _, type_problems = checker.check_all(root, refused, ranks, namespace.widths, facts)
+        problems.extend((code, f"does not type-check: {reason}") for code, reason in type_problems)
+    result, width, type_problems = checker.check_all(ast, refused, ranks, namespace.widths, facts)
     problems.extend((code, f"does not type-check: {reason}") for code, reason in type_problems)
     target = namespace.write_target
     if target is not None and result == target.type and width is not None:
@@ -399,18 +461,24 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     if problems:
         raise ExpressionCheckError(origin, text, list(dict.fromkeys(problems)), refused=frozenset(refused))
     assert result is not None
-    try:
-        rows = _rows(ast, symbols, context.draw_rows)
-    except TypeCheckError as exc:
-        raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")], refused=frozenset()) from exc
-    context = _proof_context(context, uses_collections=uses_collections)
+    located: dict[int, ASTNode] = {}
 
     def locate(node: ASTNode) -> ASTNode:
-        if isinstance(node, FunctionCall):
-            return rewrite(node, locate, origin=origin, source_text=text, index_width=checker.index_widths.get(id(node)))
-        if node is ast or isinstance(node, (UnaryOp, BinaryOp)):
-            return rewrite(node, locate, origin=origin, source_text=text)
-        return rewrite(node, locate)
+        if id(node) not in located:
+            marks: dict[str, object] = {}
+            if node.origin is None and (node is ast or isinstance(node, (FunctionCall, UnaryOp, BinaryOp))):
+                marks = {"origin": origin, "source_text": text}
+            if isinstance(node, FunctionCall):
+                marks["index_width"] = checker.index_widths.get(id(node))
+            located[id(node)] = rewrite(node, locate, **marks)
+        return located[id(node)]
 
-    ast = locate(ast)
-    return Expr(ast, result, rows, frozenset(symbols[path] for path in paths), context, origin)
+    return Proof(locate(ast), result, width, symbols, uses_collections)
+
+
+def _own_path(node: ASTNode) -> tuple[str, ...]:
+    if isinstance(node, Variable):
+        return (node.name,)
+    if isinstance(node, PathAccess):
+        return (".".join(node.segments),)
+    return ()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +19,6 @@ from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode, BinaryOp, Constant, OperatorType, UnaryOp, Variable, read_paths, rewrite
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.proofs import constant_value, is_constant
 
 
@@ -124,18 +123,10 @@ class SettingReader:
     location: str
 
 
-def _formulas(variables: VariablesConfig) -> dict[str, ASTNode]:
-    """Each computed world or agent variable's formula. Compilation has already checked every one."""
-    return {
-        variable.id: ExpressionParser().parse(variable.expression) for variable in variables.declarations if variable.expression is not None
-    }
-
-
 def setting_readers(
-    program: PracticeProgram, variables: VariablesConfig, sites: Mapping[str, Expr], sources: SourceMap
+    program: PracticeProgram, variables: VariablesConfig, formulas: Mapping[str, ASTNode], sites: Mapping[str, Expr], sources: SourceMap
 ) -> Iterator[SettingReader]:
     """Every reader of a setting, directly or through named formulas. ``sites`` holds every checked expression of the level's worlds."""
-    formulas = _formulas(variables)
     published = {variable.id for variable in variables.declarations if variable.exposed_to and variable.item_profile is None}
     for setting in program.settings:
         paths: dict[str, tuple[str, ...]] = {setting.variable: ()}
@@ -159,16 +150,33 @@ def setting_readers(
                 yield SettingReader(setting.variable, found[0], f"{family.rpartition('/')[2]}:{field}", expr.origin.location)
 
 
-def _decided(node: ASTNode, values: Mapping[str, bool | int | float], formulas: Mapping[str, ASTNode]) -> ASTNode:
+def _decided(root: ASTNode, values: Mapping[str, bool | int | float], formulas: Mapping[str, ASTNode]) -> ASTNode:
     """Replace settings and the formulas over them, and settle each logical operator one side decides."""
-    if isinstance(node, Variable):
-        if node.name in values:
-            return Constant(values[node.name])
-        if node.name in formulas:
-            inner = _decided(formulas[node.name], values, formulas)
-            return inner if is_constant(inner) else node
-        return node
-    node = rewrite(node, lambda child: _decided(child, values, formulas))
+    done: dict[int, ASTNode] = {}
+
+    def visit(node: ASTNode) -> ASTNode:
+        if id(node) not in done:
+            if isinstance(node, Variable):
+                done[id(node)] = _decided_name(node, values, formulas, visit)
+            else:
+                done[id(node)] = _decided_operator(rewrite(node, visit))
+        return done[id(node)]
+
+    return visit(root)
+
+
+def _decided_name(
+    node: Variable, values: Mapping[str, bool | int | float], formulas: Mapping[str, ASTNode], visit: Callable[[ASTNode], ASTNode]
+) -> ASTNode:
+    if node.name in values:
+        return Constant(values[node.name])
+    if node.name in formulas:
+        inner = visit(formulas[node.name])
+        return inner if is_constant(inner) else node
+    return node
+
+
+def _decided_operator(node: ASTNode) -> ASTNode:
     if isinstance(node, BinaryOp) and node.op in (OperatorType.AND, OperatorType.OR):
         deciding = node.op == OperatorType.OR
         sides = [(side, _truth(side)) for side in (node.left, node.right)]
@@ -191,12 +199,11 @@ def _truth(node: ASTNode) -> bool | None:
     return None if value is None else bool(value)
 
 
-def stage_openings(program: PracticeProgram, variables: VariablesConfig, gates: Mapping[str, Expr]) -> dict[str, list[bool | None]]:
+def stage_openings(program: PracticeProgram, formulas: Mapping[str, ASTNode], gates: Mapping[str, Expr]) -> dict[str, list[bool | None]]:
     """What each stage decides about each gate: open, closed, or left to the rest of its condition (None).
 
     Gates that no setting reaches are left out.
     """
-    formulas = _formulas(variables)
     openings: dict[str, list[bool | None]] = {}
     reached = {setting.variable for setting in program.settings}
     while grown := {name for name, ast in formulas.items() if name not in reached and reached & read_paths(ast)}:

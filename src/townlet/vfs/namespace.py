@@ -22,12 +22,12 @@ cannot be inlined is refused, because tick state is reset before any consumer ru
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import torch
 
@@ -47,6 +47,7 @@ from townlet.world.expression.ast_nodes import (
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
+    EVERY_REQUIREMENT,
     REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
     REQUIRES_COLLECTIONS,
@@ -62,6 +63,7 @@ from townlet.world.expression.functions import (
 from townlet.world.expression.references import (
     EFFECT_LOCALS,
     ENGINE_AGENT_ID,
+    ENGINE_STRIDE,
     ENGINE_TICK,
     ENTITY_NAMES,
     ENTITY_SELF,
@@ -75,12 +77,17 @@ from townlet.world.expression.references import (
 )
 from townlet.world.expression.types import element_rank
 
+if TYPE_CHECKING:
+    from townlet.vfs.functions import FunctionLibrary
+
 __all__ = [
+    "AFTER_MOVE_FUNCTION",
     "AGENT_EXPRESSION",
     "ANY_ITEM",
     "EFFECT_LOCALS",
     "EFFECT_DURATION",
     "ENGINE_AGENT_ID",
+    "ENGINE_STRIDE",
     "RESERVED_NAMES",
     "EFFECT_PIPELINE",
     "ENGINE_TICK",
@@ -88,6 +95,8 @@ __all__ = [
     "INTERACTION_PIPELINE",
     "AFFORDANCE_PIPELINE",
     "ItemBinding",
+    "MOVE_FUNCTION",
+    "PURE_FUNCTION",
     "SPAWN_PREDICATE",
     "SPELLING_RULE",
     "TRANSITION_WRITE",
@@ -368,6 +377,32 @@ EFFECT_PIPELINE = ReadContext(
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
 EFFECT_DURATION = replace(EFFECT_PIPELINE, label="an effect duration", locals={"intensity": "float"})
 """The incoming intensity is available before an instance has timers or any hook has run."""
+MOVE_FUNCTION = ReadContext(
+    label="a move function",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
+    item=None,
+    self_item=None,
+    engine={ENGINE_AGENT_ID: "int", ENGINE_STRIDE: "float"},
+    locals={},
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_ACTIONS},
+    draw_rows="agent",
+    affordance_row=False,
+)
+"""A function run on every live agent's move. It reads committed state, this step's actions and the
+position the agent starts from. Interactions have not resolved yet, and it keeps no history and draws nothing."""
+AFTER_MOVE_FUNCTION = replace(MOVE_FUNCTION, label="an after-move function")
+PURE_FUNCTION = ReadContext(
+    label="a function body",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
+    item=ANY_ITEM,
+    self_item=ANY_ITEM,
+    engine={ENGINE_AGENT_ID: "int", ENGINE_STRIDE: "float"},
+    locals={},
+    carries=EVERY_REQUIREMENT - {REQUIRES_RANDOM},
+    draw_rows="agent",
+    affordance_row=False,
+)
+"""Everything some caller of a pure function could serve. Each call is checked again in its own context."""
 
 
 def _record_context(label: str, locals: Mapping[str, str]) -> ReadContext:
@@ -449,6 +484,12 @@ class Namespace:
         self.item_groups: tuple[str, ...] = ()
         self.write_target: Symbol | None = None
         self.widths: dict[str, int] = {}
+        #: The pack's authored functions, expanded wherever this namespace checks an expression.
+        self.functions: FunctionLibrary | None = None
+        #: The names a function body or a lowered program adds, by spelling.
+        self.bindings: Mapping[str, Symbol] = {}
+        #: The bindings whose value only a caller knows. A rule about literals waits for the call.
+        self.open_names: frozenset[str] = frozenset()
         self._variables: dict[str, Symbol] = {}
         for name, scope, declared_type, shape in variables:
             if name == ENGINE_TICK:
@@ -474,6 +515,36 @@ class Namespace:
         namespace = copy(self)
         namespace.function_facts = facts
         return namespace
+
+    def with_functions(self, functions: FunctionLibrary | None) -> Namespace:
+        namespace = copy(self)
+        namespace.functions = functions
+        return namespace
+
+    def with_bindings(self, bindings: Mapping[str, Symbol], widths: Mapping[str, int], *, open_names: frozenset[str]) -> Namespace:
+        """Serve ``bindings`` beside the declared state, in whatever context reads it."""
+        namespace = copy(self)
+        namespace.bindings = bindings
+        namespace.widths = {**self.widths, **widths}
+        namespace.open_names = open_names
+        return namespace
+
+    def item_state_names(self) -> frozenset[str]:
+        return frozenset(name for state in self._item_profiles.values() for name in state)
+
+    def agreed_item_state(self) -> dict[str, Symbol]:
+        """Item state by spelling, where every group that declares a name gives it one type."""
+        kinds: defaultdict[str, set[str]] = defaultdict(set)
+        for state in self._item_profiles.values():
+            for name, kind in state.items():
+                kinds[name].add(kind)
+        found = {}
+        for name, declared in kinds.items():
+            if len(declared) == 1:
+                (kind,) = declared
+                symbol = Symbol(SymbolKind.ITEM_STATE, name, kind, None, True, element_rank(kind, ()), False)
+                found[symbol.spelling] = symbol
+        return found
 
     def with_collections(self, *, collections: tuple[CollectionSpec, ...], item_groups: tuple[str, ...]) -> Namespace:
         """Bind all possible owners, including groups that have no variable members."""
@@ -586,6 +657,7 @@ class Namespace:
             found[name] = Symbol(SymbolKind.LOCAL, name, local_type, None, False, 0, False)
         if context.item is not None:
             found.update({symbol.spelling: symbol for symbol in self.item_state(context.item).values()})
+        found.update(self.bindings)
         return found
 
     @staticmethod
@@ -894,32 +966,34 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
 
 
 def _expand_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, enclosing_depth: int) -> _Expansion:
-    """Only visit authored nodes. Reuse each substituted tree and its measured depth."""
-    deepest = 0
+    """Visit each authored node once, however many calls share it. Reuse each substituted tree and its measured depth."""
+    expanded: dict[int, _Expansion] = {}
 
-    def account(depth: int) -> None:
-        nonlocal deepest
-        if depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
-            raise ExpansionDepthError()
-        deepest = max(deepest, depth)
+    def visit(node: ASTNode) -> _Expansion:
+        key = id(node)
+        if key not in expanded:
+            expanded[key] = replaced(node)
+        return expanded[key]
 
-    def visit(node: ASTNode, depth: int) -> ASTNode:
-        account(depth)
+    def replaced(node: ASTNode) -> _Expansion:
         source = None
         if isinstance(node, Variable):
             source = sources.get(node.name)
         elif isinstance(node, PathAccess):
             source = sources.get(".".join(node.segments))
         if source is not None and source.stored_because is None:
-            expansion = source.expansion
-            if expansion is None:
+            if source.expansion is None:
                 raise ExpansionDepthError()
-            account(depth - 1 + expansion.depth)
-            return expansion.ast
-        return rewrite(node, lambda operand: visit(operand, depth + 1))
+            return source.expansion
+        depth = 1 + max((0, *(visit(operand).depth for operand in children(node))))
+        if depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
+            raise ExpansionDepthError()
+        return _Expansion(rewrite(node, lambda operand: visit(operand).ast), depth)
 
-    result = visit(ast, 1)
-    return _Expansion(result, deepest)
+    result = visit(ast)
+    if result.depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
+        raise ExpansionDepthError()
+    return result
 
 
 def bind_expression_reuse(root: ASTNode, sources: Mapping[str, ExpressionSource]) -> ASTNode:
@@ -927,6 +1001,7 @@ def bind_expression_reuse(root: ASTNode, sources: Mapping[str, ExpressionSource]
 
     Object identity distinguishes occurrences of the same definition from unrelated
     calls with equal syntax. A parent reused twice evaluates its own operands only once.
+    A call to an authored function marked its own shared nodes when it was checked.
     """
     incoming = Counter(id(child) for node in walk_nodes((root,)) for child in children(node))
     if not any(count > 1 for count in incoming.values()):
@@ -934,6 +1009,7 @@ def bind_expression_reuse(root: ASTNode, sources: Mapping[str, ExpressionSource]
     shared = {
         id(source.expansion.ast) for source in sources.values() if source.expansion is not None and incoming[id(source.expansion.ast)] > 1
     }
+    shared |= {id(node) for node in walk_nodes((root,)) if node.reuse_count}
     bound: dict[int, ASTNode] = {}
 
     def visit(node: ASTNode) -> ASTNode:

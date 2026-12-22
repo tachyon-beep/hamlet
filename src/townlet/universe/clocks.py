@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from townlet.config.groups_config import GroupBindingError, GroupsConfig, WorldVariablesConfig
 from townlet.config.level_config import AuthoredLevelConfig, ClockReference, LevelConfig
 from townlet.config.variables_config import VariablesConfig
+from townlet.universe.compilers.functions import pack_functions
 from townlet.universe.declarations import Decl
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import lowered_items, lowered_variables, scope_values, typed_decl
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
     from townlet.universe.declarations import DeclarationStore
     from townlet.universe.errors import CompilationErrorCollector
+    from townlet.vfs.functions import FunctionLibrary
 
 
 @dataclass(frozen=True)
@@ -63,11 +65,13 @@ def collect_clock_periods(
     variables: VariablesConfig,
     raw_declarations: Sequence[Mapping[str, Any]],
     *,
+    functions: FunctionLibrary | None,
     at: Callable[[str], Origin],
     errors: CompilationErrorCollector,
 ) -> ClockPeriods:
     """Identify ambient tick sources with the same checks for YAML and artifact loading."""
     namespace = Namespace.of_registry((var for var in variables.declarations if var.scope != VariableScope.ITEM), item_profiles={})
+    namespace = namespace.with_functions(functions)
     periods: dict[str, int | None] = {}
     global_locations: dict[str, str] = {}
     invalid_expressions: set[str] = set()
@@ -85,6 +89,10 @@ def collect_clock_periods(
             ast = check_expr(variable.expression, at(f"{prefix}.expression"), GLOBAL_EXPRESSION, namespace).ast
         except ExpressionCheckError as exc:
             invalid_expressions.add(variable.id)
+            if functions is not None and functions.problems:
+                for problem in functions.problems:
+                    errors.add(problem.message, code=ErrorCode(problem.code), location=problem.origin.location)
+                break  # The rest cannot be told apart from clocks until the functions are sound.
             for kind, message in exc.problems:
                 errors.add(message, code=ErrorCode.VFS_PROFILE_COMPILE if kind is None else kind, location=exc.origin.location)
             continue
@@ -159,9 +167,15 @@ def lower_level(
     except ValueError as exc:
         store.errors.add(str(exc), code=ErrorCode.LOAD_ERROR, location=groups.origin.location)
         return {}
+    functions = None
+    if store.raw_decl("functions", None) is not None:
+        if (None, "functions") not in parsed or (None, "stratum") not in parsed:
+            return {}  # Their refusals come first. A clock can be spelled through a function.
+        functions = pack_functions(values, store.source_map, store.experiment_dir)
     clocks = collect_clock_periods(
         variables,
         profiles.value["declarations"],
+        functions=functions,
         at=profiles.at,
         errors=store.errors,
     )

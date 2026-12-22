@@ -117,6 +117,8 @@ class ConstantIndices:
 
     def __init__(self, definitions: Mapping[str, tuple[str, ASTNode]]) -> None:
         self.constants: dict[str, Constant] = {}
+        #: Settled nodes by id, each held so that its id stays its own.
+        self._settled: dict[int, tuple[ASTNode, int | None]] = {}
         # Only int and bool formulas can supply exact indices or gates. A
         # stored initial value, even one with no writes, is not a formula.
         graph = {name: read_paths(ast) & definitions.keys() for name, (_, ast) in definitions.items()}
@@ -129,13 +131,26 @@ class ConstantIndices:
             # Profile compilation owns cycle diagnostics, including source locations.
             pass
 
-    def _substitute(self, node: ASTNode) -> ASTNode:
-        if isinstance(node, Variable) and node.name in self.constants:
-            return self.constants[node.name]
-        return rewrite(node, self._substitute)
+    def _substitute(self, root: ASTNode) -> ASTNode:
+        found: dict[int, ASTNode] = {}
+
+        def visit(node: ASTNode) -> ASTNode:
+            if id(node) not in found:
+                if isinstance(node, Variable) and node.name in self.constants:
+                    found[id(node)] = self.constants[node.name]
+                else:
+                    found[id(node)] = rewrite(node, visit)
+            return found[id(node)]
+
+        return visit(root)
 
     def value(self, ast: ASTNode) -> int | None:
         """Prove a checked int or bool using the same typed arithmetic as a live row."""
+        if id(ast) not in self._settled:
+            self._settled[id(ast)] = ast, self._settle(ast)
+        return self._settled[id(ast)][1]
+
+    def _settle(self, ast: ASTNode) -> int | None:
         if isinstance(ast, Constant):
             return int(ast.value)
         if choice := _selection(ast):
@@ -179,8 +194,12 @@ class ConstantIndices:
         if not any(isinstance(node, FunctionCall) and node.index_width is not None for node in walk_nodes((ast,))):
             return
         pending = [ast]
+        seen: set[int] = set()
         while pending:
             node = pending.pop()
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
             pending.extend(self._required(node))
             if isinstance(node, FunctionCall) and node.index_width is not None:
                 index = node.arguments[0 if node.function_name == "one_hot" else 1]
@@ -198,6 +217,16 @@ def world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, s
     if-then-else whose two value branches are themselves such. Anything else, such as
     ``agent_id * 0``, can name another world's row and is refused.
     """
+    return _world_local(ast, target_type, schema, day_length, {})
+
+
+def _world_local(ast: ASTNode, target_type: str, schema: Mapping[str, str], day_length: int | None, proved: dict[int, bool]) -> bool:
+    if id(ast) not in proved:
+        proved[id(ast)] = _prove_world_local(ast, target_type, schema, day_length, proved)
+    return proved[id(ast)]
+
+
+def _prove_world_local(ast: ASTNode, target_type: str, schema: Mapping[str, str], day_length: int | None, proved: dict[int, bool]) -> bool:
     if is_constant(ast):
         return constant_value(ast, day_length) == -1
     if not read_paths(ast):
@@ -214,7 +243,7 @@ def world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, s
         branches = list(ast.arguments[1:])
     else:
         return False
-    return all(world_local_reference(branch, target_type, schema, day_length) for branch in branches)
+    return all(_world_local(branch, target_type, schema, day_length, proved) for branch in branches)
 
 
 def world_local_at_every_level(ast: ASTNode, target_type: str, schema: Mapping[str, str], facts: FunctionFacts | None) -> bool:

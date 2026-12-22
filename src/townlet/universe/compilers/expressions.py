@@ -18,6 +18,7 @@ from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
 from townlet.identity import identity
 from townlet.universe.compilers.effects import EFFECT_HOOKS, effect_key, interaction_pipelines
+from townlet.universe.compilers.functions import pack_namespace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
@@ -110,8 +111,7 @@ def _function_facts(raw: ParsedPack) -> FunctionFacts:
 
 
 def _namespace(raw: ParsedPack, facts: FunctionFacts) -> Namespace:
-    item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
-    namespace = Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
+    namespace = pack_namespace(raw.variables, facts).with_functions(raw.function_library)
     return namespace.with_collections(
         collections=raw.groups.collections, item_groups=tuple(group.name for group in raw.groups.of_kind("item"))
     )
@@ -159,6 +159,11 @@ def expression_origin(source_map: SourceMap | None, experiment_dir: Path, key: s
 def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
+    library = raw.function_library
+    if library is not None:
+        for problem in library.problems:
+            errors.add(problem.message, code=ErrorCode(problem.code), location=problem.origin.location)
+        errors.check_and_raise()  # A call to a refused function would only repeat its fault.
     roster = raw.variables.declarations
     registry = _registry_roster(raw)
     agent_expressions = frozenset(v.id for v in roster if v.scope == VariableScope.AGENT and v.expression is not None)
@@ -231,7 +236,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
         if context is CANDIDATE_RULE:
             code = ErrorCode.CANDIDATE
         owner = f"{key.partition(':')[2]} reads only {', '.join(context.locals)}"
-        bind(into, text, key, context, Namespace(variables=(), item_profiles={}), code, expected, owner)
+        bind(into, text, key, context, Namespace(variables=(), item_profiles={}).with_functions(library), code, expected, owner)
         if key in into and any(read.kind != SymbolKind.LOCAL for read in into[key].reads):
             errors.add(f"{owner}: '{ENGINE_TICK}' belongs to a world, not to the record.", code=code, location=locate(key))
             del into[key]
@@ -470,7 +475,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
         placement = level.items_appearance
         if placement is not None:
             # The spawn runtime binds no item and does not serve item-profile state.
-            spawn_namespace = Namespace(variables=registry, item_profiles={}).with_function_facts(level_facts)
+            spawn_namespace = Namespace(variables=registry, item_profiles={}).with_function_facts(level_facts).with_functions(library)
             for index, spawn in enumerate(placement.items):
                 if spawn.when is not None:
                     key = f"levels/{name}/items_appearance:items[{index}].when"

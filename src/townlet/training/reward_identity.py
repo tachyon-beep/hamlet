@@ -13,14 +13,13 @@ def learner_reward_parameters(universe: CompiledUniverse, level_name: str) -> di
     level = universe.get_level(level_name)
     program = level.reward_program
     exploration = universe.exploration_policy_for_level(level_name)
-    progress = level.progress_declaration
     return {
         "reward_phase": exploration.reward_observation_phase,
         "intrinsic": level.learner.intrinsic.model_dump(mode="json", exclude={"weight"}),
         "weight": None if program.weight is None else encode_ast(program.weight.ast),
         "progress": (
-            (exploration.progress_measure, progress.model_dump(mode="json"))
-            if exploration.strategy == "adaptive_rnd" and progress is not None
+            (exploration.progress_measure, level.measure_identity(exploration.progress_measure))
+            if exploration.strategy == "adaptive_rnd" and exploration.progress_measure is not None
             else None
         ),
         "potential_gamma": program.gamma,

@@ -10,7 +10,7 @@ from townlet.universe.behavior_check import _command_targets
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.practice import setting_readers, stage_openings
 from townlet.universe.source_map import SourceMap
-from townlet.world.expression.ast_nodes import Variable, walk_nodes
+from townlet.world.expression.ast_nodes import ASTNode, Variable, walk_nodes
 
 
 def _origin(sources: SourceMap, key: str) -> dict[str, Any]:
@@ -109,6 +109,20 @@ def _rule_writes(level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> I
         }
 
 
+def _formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
+    """Each computed world or agent variable's checked formula, with what its function calls read."""
+    profiles = compiled.compiled_vfs_profiles
+    if profiles is None:
+        return {}
+    return {
+        variable.name: variable.ast
+        for profile in (profiles.global_profile, profiles.agent_profile)
+        if profile is not None
+        for variable in profile.variables
+        if variable.ast is not None
+    }
+
+
 def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
     """The stages, what each one opens, and everything a setting can reach."""
     plan, program = level.practice, level.practice_program
@@ -126,8 +140,8 @@ def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
     for action in level.runtime_action_space.actions:
         if action.enabled and action.source == "custom":
             gates[f"action {action.name}"] = checked[f"actions:{action.name}:when"]
-    variables = compiled.declared_variables
-    openings = stage_openings(program, variables, gates)
+    formulas = _formulas(compiled)
+    openings = stage_openings(program, formulas, gates)
     return {
         "hash": level.practice_hash,
         "origin": _origin(sources, f"{prefix}practice"),
@@ -153,7 +167,9 @@ def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
         "replay": plan.replay.model_dump(mode="json"),
         "readers": [
             {"setting": entry.setting, "via": list(entry.via), "reader": entry.reader, "location": entry.location}
-            for entry in setting_readers(program, variables, {**compiled.effect_expressions, **checked}, sources)
+            for entry in setting_readers(
+                program, compiled.declared_variables, formulas, {**compiled.effect_expressions, **checked}, sources
+            )
         ],
     }
 

@@ -27,8 +27,7 @@ def candidate_rule_hash(level: CompiledUniverse.LevelMetadata) -> str | None:
     program = level.candidate_program
     if program is None:
         return None
-    assert level.measures is not None
-    return canonical_hash({"candidate": level.candidate_hash, "measure": level.measures.measures[program.measure].model_dump(mode="json")})
+    return canonical_hash({"candidate": level.candidate_hash, "measure": level.measure_identity(program.measure)})
 
 
 @dataclass(frozen=True, slots=True)

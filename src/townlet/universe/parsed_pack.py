@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
@@ -28,6 +29,7 @@ from townlet.universe.families import (
     LEVEL_MEASURES,
     LEVEL_PRACTICE,
     PACK_EFFECTS,
+    PACK_FUNCTIONS,
     PACK_GROUPS,
     CustomActionLabels,
     FamilyValues,
@@ -39,6 +41,9 @@ from townlet.universe.families import (
     typed_decl,
 )
 from townlet.universe.source_map import SourceMap
+
+if TYPE_CHECKING:
+    from townlet.vfs.functions import FunctionLibrary
 
 
 @dataclass(frozen=True)
@@ -83,6 +88,15 @@ class ParsedPack:
         return lowered_variables(self.family_values)
 
     effects = PACK_EFFECTS
+    functions = PACK_FUNCTIONS
+
+    @cached_property
+    def function_library(self) -> FunctionLibrary | None:
+        """What each call to a declared function means. Its problems are reported before any expression is checked."""
+        from townlet.universe.compilers.functions import pack_functions
+
+        return pack_functions(self.family_values, self.source_map, self.experiment_dir)
+
     presentation = OptionalConfig("presentation", PresentationConfig)
     _labels = OptionalConfig("action_labels", CustomActionLabels)
 

@@ -100,7 +100,7 @@ def checked_measures(level: CompiledUniverse.LevelMetadata) -> tuple[str, dict[s
     declarations = dict(selected.measures)
     family = next(family for family in FAMILIES if family.key == "measures")
     try:
-        digest = family.hash(selected, HashContext({}, level.level_expressions, level.level_name, None), level=True)
+        digest = family.hash(selected, HashContext({}, level.level_expressions, level.level_name, None, {}), level=True)
     except (KeyError, ValueError) as error:
         raise ValueError("Invalid measurement declaration for the compiled measures_hash") from error
     if digest is None or digest != level.measures_hash:

@@ -31,14 +31,24 @@ def _range(node: ASTNode, bounds: Bounds) -> tuple[float, float] | None:
 
 def forced_by_bounds(node: ASTNode, bounds: Bounds) -> bool:
     """Prove simple comparisons and their combinations, without assuming any particular trajectory."""
+    return _forced(node, bounds, {})
+
+
+def _forced(node: ASTNode, bounds: Bounds, proved: dict[int, bool]) -> bool:
+    if id(node) not in proved:
+        proved[id(node)] = _prove_forced(node, bounds, proved)
+    return proved[id(node)]
+
+
+def _prove_forced(node: ASTNode, bounds: Bounds, proved: dict[int, bool]) -> bool:
     if isinstance(node, Constant):
         return node.value is True
     if not isinstance(node, BinaryOp):
         return False
     if node.op == OperatorType.AND:
-        return forced_by_bounds(node.left, bounds) and forced_by_bounds(node.right, bounds)
+        return _forced(node.left, bounds, proved) and _forced(node.right, bounds, proved)
     if node.op == OperatorType.OR:
-        return forced_by_bounds(node.left, bounds) or forced_by_bounds(node.right, bounds)
+        return _forced(node.left, bounds, proved) or _forced(node.right, bounds, proved)
     if not isinstance(node.left, Variable) and not isinstance(node.right, Variable):
         return False  # An integer-only comparison need not use float32.
     left, right = _range(node.left, bounds), _range(node.right, bounds)

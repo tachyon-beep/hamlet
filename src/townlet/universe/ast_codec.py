@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import fields
 from enum import Enum
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.source_map import decode_origin, encode_origin
@@ -25,6 +25,7 @@ from townlet.world.expression.ast_nodes import (
     WindowBound,
 )
 from townlet.world.expression.checked import Expr
+from townlet.world.expression.sharing import shared_form
 
 # A closed set of node types. The positional fields are part of the artifact schema.
 _NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable, WindowBound)}
@@ -33,21 +34,25 @@ _AST_FIELDS: dict[type[ASTNode], tuple[str, ...]] = {
 }
 
 
-def _encode_value(value: Any) -> Any:
+def _encode_value(value: Any, operand: Callable[[ASTNode], Any]) -> Any:
     if isinstance(value, ASTNode):
-        return [type(value).__name__, *(_encode_value(getattr(value, name)) for name in _AST_FIELDS[type(value)])]
+        return operand(value)
     if isinstance(value, Enum):
         return ["operator", value.value]
     if isinstance(value, tuple):
-        return ["tuple", *(_encode_value(item) for item in value)]
+        return ["tuple", *(_encode_value(item, operand) for item in value)]
     if isinstance(value, list):
-        return ["list", *(_encode_value(item) for item in value)]
+        return ["list", *(_encode_value(item, operand) for item in value)]
     if value is None or type(value) in (bool, int, float, str):
         return value
     raise TypeError(f"Unsupported expression AST value {type(value).__name__}")
 
 
-def _decode_value(value: Any) -> Any:
+def _encode_node(node: ASTNode, operand: Callable[[ASTNode], Any]) -> list[Any]:
+    return [type(node).__name__, *(_encode_value(getattr(node, name), operand) for name in _AST_FIELDS[type(node)])]
+
+
+def _decode_value(value: Any, entries: Sequence[ASTNode]) -> Any:
     if value is None or type(value) in (bool, int, float, str):
         return value
     if not isinstance(value, list) or not value or not isinstance(value[0], str):
@@ -55,22 +60,43 @@ def _decode_value(value: Any) -> Any:
     tag, *parts = value
     if tag == "operator" and len(parts) == 1:
         return OperatorType(parts[0])
+    if tag == "entry" and len(parts) == 1 and type(parts[0]) is int and 0 <= parts[0] < len(entries):
+        return entries[parts[0]]
     if tag == "tuple":
-        return tuple(_decode_value(item) for item in parts)
+        return tuple(_decode_value(item, entries) for item in parts)
     if tag == "list":
-        return [_decode_value(item) for item in parts]
+        return [_decode_value(item, entries) for item in parts]
     node = _NODES.get(tag)
     if node is None or len(parts) != len(_AST_FIELDS[node]):
         raise ValueError(f"Invalid expression AST node {tag!r}")
-    return node(**{name: _decode_value(part) for name, part in zip(_AST_FIELDS[node], parts, strict=True)})
+    return node(**{name: _decode_value(part, entries) for name, part in zip(_AST_FIELDS[node], parts, strict=True)})
 
 
 def encode_ast(ast: ASTNode) -> list[Any]:
-    return cast(list[Any], _encode_value(ast))
+    """The tree, or a list of its distinct calculations when the tree cannot say what is shared."""
+    form = shared_form(ast)
+    if form is not None:
+        position = form.position
+        return ["shared", *(_encode_node(node, lambda operand: ["entry", position[id(operand)]]) for node in form.entries)]
+
+    def tree(node: ASTNode) -> list[Any]:
+        return _encode_node(node, tree)
+
+    return tree(ast)
 
 
 def _decode_ast(payload: Any) -> ASTNode:
-    node = _decode_value(payload)
+    if isinstance(payload, list) and payload and payload[0] == "shared":
+        entries: list[ASTNode] = []
+        for entry in payload[1:]:
+            node = _decode_value(entry, entries)
+            if not isinstance(node, ASTNode):
+                raise ValueError("Expected an expression AST node")
+            entries.append(node)
+        if not entries:
+            raise ValueError("Expected an expression AST node")
+        return entries[-1]
+    node = _decode_value(payload, ())
     if not isinstance(node, ASTNode):
         raise ValueError("Expected an expression AST node")
     return node
@@ -162,6 +188,7 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
             affordance_row=affordance_row,
         ),
         origin=decode_origin(origin, root),
+        written_as=None,
     )
 
 
