@@ -11,6 +11,7 @@ from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
+from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
 
@@ -82,7 +83,8 @@ def test_unselected_branch_does_not_evaluate_stochastic_loop(kind: str) -> None:
     assert torch.equal(torch.get_rng_state(), before_rng)
 
 
-def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
+def _selector_registry() -> VariableRegistry:
+    """Two worlds. Each one's ``selector`` names agent row 1, which only world 1 may bind."""
     registry, _ = meter_registry(
         {"energy": torch.full((2,), 3.0)},
         variables=[
@@ -93,26 +95,47 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
                 scope="global",
                 type="scalar",
                 lifetime="episode",
-                default=0.0,
+                default=1.0,
                 readable_by=["engine"],
                 writable_by=["engine"],
             )
         ],
     )
+    return registry
+
+
+def _selector_write() -> CommandNode:
+    return CommandNode(type=CommandType.MODIFY, path="selector", value_expr="0.0")
+
+
+def _selector_loop() -> CommandNode:
+    return CommandNode(type=CommandType.FOR_EACH, collection_expr="selector", body=[_energy_write()])
+
+
+@pytest.mark.parametrize("order", ["write first", "loop first"])
+def test_loop_in_a_parallel_branch_selects_from_the_entry_value(order: str) -> None:
+    branches = [_selector_write(), _selector_loop()]
+    if order == "loop first":
+        branches.reverse()
     command = command_compiler({"selector": "float", "energy": "float"}).compile_command(
-        CommandNode(
-            type=CommandType.PARALLEL,
-            parallel_commands=[
-                CommandNode(type=CommandType.MODIFY, path="selector", value_expr="1.0"),
-                CommandNode(type=CommandType.FOR_EACH, collection_expr="selector", body=[_energy_write()]),
-            ],
-        )
+        CommandNode(type=CommandType.PARALLEL, parallel_commands=branches)
     )
-    context = ExecutionContext(target_index=1, vfs_registry=registry)
-    CommandExecutor().execute(command, context)
-    # Only the bound world sees the sibling write.
-    assert registry.get("selector", reader="engine").tolist() == [0.0, 1.0]
-    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), torch.tensor([3.0, 9.0]))
+    registry = _selector_registry()
+    CommandExecutor().execute(command, ExecutionContext(target_index=1, vfs_registry=registry))
+    # The loop chose row 1, the entry value. The write lands in the bound world only.
+    assert registry.get("energy", reader="engine").tolist() == [3.0, 9.0]
+    assert registry.get("selector", reader="engine").tolist() == [1.0, 0.0]
+
+
+def test_loop_in_an_ordered_list_selects_from_the_earlier_write() -> None:
+    compiler = command_compiler({"selector": "float", "energy": "float"})
+    commands = [compiler.compile_command(node) for node in (_selector_write(), _selector_loop())]
+    registry = _selector_registry()
+    # The loop reads the 0 just written. Row 0 is world 0's agent, so the world guard refuses it.
+    with pytest.raises(ValueError, match=r"for_each element agent 0 is in world 0, but this pipeline runs in world 1"):
+        CommandExecutor().execute_commands(commands, ExecutionContext(target_index=1, vfs_registry=registry))
+    assert registry.get("energy", reader="engine").tolist() == [3.0, 3.0]
+    assert registry.get("selector", reader="engine").tolist() == [1.0, 0.0]
 
 
 def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> None:

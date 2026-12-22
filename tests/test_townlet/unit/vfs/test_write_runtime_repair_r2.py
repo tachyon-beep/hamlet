@@ -342,6 +342,22 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
     assert issue.location == f"{path}:{_line_of(path, needle)}"
 
 
+def test_a_capacity_claim_on_a_scalar_member_refuses_at_the_writes_entry(tmp_path: Path) -> None:
+    """The target is at fault, so the location is the write and not its expression."""
+    claim = _write("slot_owner", "agent_id", composition="capacity_claim", clamp=[0.0, 1.0])
+    claim["phase"] = "resolve_affordance_access_and_occupancy"
+    pack = _pack(tmp_path, WITNESS, declarations=[_decl("slot_owner", scope="affordance")], writes=[claim])
+    path = pack / "actions.yaml"
+    actions = _yaml(path)
+    advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
+    advance["source_affordance"] = "WORK"
+    _dump(path, actions)
+    (issue,) = _refusal(pack, WITNESS_LEVEL).issues
+    assert issue.code == "VTC-WRITE-TYPE"
+    assert "capacity_claim on 'slot_owner', a scalar with no slot axis" in issue.message and "claim_if_free" in issue.message
+    assert issue.location == f"{path}:{_line_of(path, 'variable_id: slot_owner')}"
+
+
 def test_the_same_writes_without_clamp_compile_and_step(tmp_path: Path) -> None:
     writes = [_write("flag", "true"), _write("aref", "agent_id")]
     env, step = _env(_compile(_pack(tmp_path, WITNESS, declarations=_FLAGS, writes=writes)), WITNESS_LEVEL, num_agents=3)

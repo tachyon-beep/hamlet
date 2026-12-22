@@ -12,15 +12,18 @@ from townlet.universe.compilers.artifact import validate_stored_commands
 def test_command_transport_excludes_only_rebuilt_expression_trees_and_draw_addresses():
     wire, interrupt = encode_commands(
         [
-            CommandNode(type=CommandType.IF, draw_sites={"condition": "derived"}),
+            CommandNode(type=CommandType.IF, draw_sites={"condition": "derived"}, parallel_reads=(("derived",),)),
             CommandNode(type=CommandType.INTERRUPT_EFFECT, effect_id="work", target="self", which="oldest", if_absent="ignore"),
         ]
     )
-    fields_on_wire = {f.name for f in fields(CommandNode) if not f.name.endswith(("_ast", "_asts")) and f.name != "draw_sites"}
+    rebuilt = {"draw_sites", "parallel_reads"}
+    fields_on_wire = {f.name for f in fields(CommandNode) if not f.name.endswith(("_ast", "_asts")) and f.name not in rebuilt}
     assert set(interrupt) == fields_on_wire
     assert set(wire) == fields_on_wire - {"which", "if_absent"}
     with pytest.raises(ValueError, match="draw_sites"):
         decode_commands([{**wire, "draw_sites": {"condition": "untrusted"}}], field_name="actions")
+    with pytest.raises(ValueError, match="parallel_reads"):
+        decode_commands([{**wire, "parallel_reads": [["untrusted"]]}], field_name="actions")
     with pytest.raises(ValueError, match="which"):
         decode_commands([{**wire, "which": "oldest"}], field_name="actions")
 

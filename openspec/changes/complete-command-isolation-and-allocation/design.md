@@ -29,7 +29,7 @@ remains until typed composition replaces every capability it serves.
 
 | Test | Cause at `1e418bd1d2b` | Classification |
 | --- | --- | --- |
-| [`test_loop_selection_sees_earlier_compound_sibling_write`](../../../tests/test_townlet/unit/effects/test_command_preflight_selection.py#L85) | Branch 2 in world 1 reads the entry value 0. The loop takes that number as batch row 0, which is world 0, and the guard refuses it. | **Diagnosed 22 December 2026.** Snapshot and guard are correct. The test expects the retired sequential reading. See [the cross-world loop](#the-cross-world-loop). |
+| `test_loop_selection_sees_earlier_compound_sibling_write`, replaced by [two tests](../../../tests/test_townlet/unit/effects/test_command_preflight_selection.py) | Branch 2 in world 1 reads the entry value 0. The loop takes that number as batch row 0, which is world 0, and the guard refuses it. | **Diagnosed 22 December 2026.** Snapshot and guard are correct. The test expects the retired sequential reading. See [the cross-world loop](#the-cross-world-loop). |
 | [`test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block`](../../../tests/test_townlet/unit/effects/test_per_agent_command_semantics.py#L241) | The executor now charges the work budget through `scheduler.charge`. The test's stand-in scheduler has no `charge`. | Stale test. |
 | [`test_vtc_affordance_capacity_claim_fills_first_free_slots_without_overallocating`](../../../tests/test_townlet/unit/vfs/test_vtc_affordance_occupancy.py#L89) | The fixture declares a scalar target and supplies its own two-slot tensor. P1 now refuses a claim on a scalar. | Stale test. |
 | [`test_clamp_on_a_bool_or_reference_target_refuses_at_compile`](../../../tests/test_townlet/unit/vfs/test_write_runtime_repair_r2.py#L328) (three action cases) | `1e418bd` passes the expression's source line to every type refusal of an action write. A clamp or composition refusal then points at `expression:` although the expression is not at fault. Rule cases are unaffected. | **Regression.** Restore the write's own entry, which sibling refusals still use. |
@@ -73,11 +73,22 @@ snapshot. A new compile-time rule is John's decision and stays in the
 
 A tenth test, `test_worked_two_room_pack_records_and_serves`, failed only because the recording extra was missing and passes with it.
 
-**The identity discrepancy.** The commit message says the change affects
-`expression_schema_hash`, `action_schema_hash` and `transition_graph_hash`
-as well. The shipped packs show no movement in those three. Either no
-shipped pack exercises the affected features or the hashes omit the new
-semantics. Establish which before re-recording.
+**The identity discrepancy.** Resolved on 22 December 2026 by compiling
+the same packs at `027b471b57b` and after `1e418bd`. No hash omits the new
+semantics.
+
+| Pack | Stamps that move |
+| --- | --- |
+| `default_curriculum`, and authored `parallel` packs with and without a sibling read | `compiled_schema_version`, `vfs_hash`, `resume_gate_hash` |
+| Authored packs with `capacity_claim` or `claim_if_free` | Those three, `actions_hash`, `action_schema_hash` and `transition_graph_hash` |
+
+`expression_schema_hash` does move. It carries the expression semantics
+version and is stored inside `vfs_hash`, so it is not a stamp of its own.
+The action and transition hashes move only for writes bound to a source
+affordance. No shipped pack or example declares a `parallel` group, a claim
+or a source affordance, which is why the shipped stamps never showed them.
+The `vfs_hash` and resume gate cover the changed `parallel` meaning on
+resume. Metadata written by the old tree was refused on `vfs_hash`.
 
 ### Evidence for the five repairs
 

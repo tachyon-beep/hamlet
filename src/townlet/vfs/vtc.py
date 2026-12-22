@@ -2431,14 +2431,10 @@ def _compile_vtc_action_writes_with_phase_graph(
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="scope", message=scope_refusal))
                 continue
             try:
-                expression_expr = _check_write_expression(
-                    write.expression, f"{origin_key}.expression", namespace, checked, write_context
-                )
+                expression_expr = _check_write_expression(write.expression, f"{origin_key}.expression", namespace, checked, write_context)
                 condition_expr = None
                 if write.condition is not None:
-                    condition_expr = _check_write_expression(
-                        write.condition, f"{origin_key}.condition", namespace, checked, write_context
-                    )
+                    condition_expr = _check_write_expression(write.condition, f"{origin_key}.condition", namespace, checked, write_context)
             except TypeCheckError as exc:
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=f"{prefix}: {exc}"))
                 continue
@@ -2456,7 +2452,7 @@ def _compile_vtc_action_writes_with_phase_graph(
                 prefix=f"Action '{action.name}' write '{write.telemetry_label}'",
             )
             if type_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key, "type", type_refusal, expression_expr.origin))
+                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=type_refusal))
                 continue
             # From here on the ASTs are the inlined ones: what the write evaluates (S4).
             inlined = _inline_write_reads(
@@ -2474,7 +2470,7 @@ def _compile_vtc_action_writes_with_phase_graph(
             expression_ast, condition_ast = inlined
             claim_refusal = _claim_payload_refusal(write, target, expression_ast, prefix)
             if claim_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key, "type", claim_refusal, expression_expr.origin))
+                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=claim_refusal))
                 continue
             payload_refusal = _element_payload_refusal(
                 expression_ast=expression_ast,

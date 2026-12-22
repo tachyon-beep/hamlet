@@ -109,7 +109,7 @@ class Scheduler:
         anchor = self.current_tick if base_tick is None else base_tick
         due = anchor + delay_ticks
         if self._pending_by_world[world] >= MAX_SCHEDULED_ITEMS:
-            chain = []
+            chain: list[str] = []
             if context_overrides is not None and "scheduled_at" in context_overrides:
                 chain.extend(f"delay at tick {tick}" for tick in context_overrides["scheduled_at"])
             chain.append(f"schedule for tick {due}")
