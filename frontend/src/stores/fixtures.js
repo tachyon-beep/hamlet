@@ -35,6 +35,12 @@ export function frame(tick, fields = {}) {
   })
 }
 
+/** An attempt that changed standing. Null cursors and totals unless stated: it was withdrawn before this connection. */
+export const status = (attempt, standing, fields = {}) => message('status', {
+  source_id: 'live', attempt, status: standing, world_episode: 4, reason: null,
+  first_cursor: null, last_cursor: null, totals: null, ...fields,
+})
+
 export const offer = (name, fields = {}) => ({
   name, available: true, occupied_ticks: 0, arrivals: 0, interaction_ticks: 0, interruptions: 0, completions: 0, ...fields,
 })

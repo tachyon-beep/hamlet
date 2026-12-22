@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
 import { criticalMargin, criticalNote, formatMeterValue, isMeterCritical, meterLabel } from '../utils/formatting'
 import { attemptKey, commands, messageFault, STOP_CODES } from './protocol'
-import { clearAlerts, makeRecord, remember, restate, trail } from './history'
+import { clearAlerts, makeRecord, remember, replayOf, restate, trail } from './history'
 
 /** Fraction of the declared range inside a critical threshold that still reads as 'low'. */
 const LOW_MARGIN = 0.1
@@ -45,6 +45,10 @@ export const useSimulationStore = defineStore('simulation', () => {
   const frame = shallowRef(null)
   const history = shallowRef([])
   const gaps = shallowRef([])
+  // Attempts that training discarded, once each, in the order they were reported.
+  const withdrawn = shallowRef([])
+  const unlistedDiscards = ref(false) // The server knows of more than it reports.
+  const discards = computed(() => withdrawn.value.map(row => ({ ...row, replay: replayOf(history.value, row) })))
   const totals = shallowRef(null) // The server's latest. A status message recomputes them.
 
   const decision = computed(() => frame.value?.decision ?? null)
@@ -76,8 +80,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const lastAction = ref(null)
 
   // Checkpoint progress (for checkpoint play)
-  const checkpointEpisode = ref(0)
-  const checkpointTotalEpisodes = ref(0)  // Default to 0, component handles divide-by-zero
+  const checkpointEpisode = ref(null)
+  const checkpointTotalEpisodes = ref(null)
   const autoCheckpointMode = ref(false)  // Auto-update to latest checkpoint after each episode
 
   // Grid state
@@ -149,7 +153,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   const dayLength = ref(null)
   const timeOfDay = ref(null)  // Clock phase at the decision, before the tick advances.
   const interactionProgress = ref(null)  // Current interaction progress (0-1). Null when the source has none.
-  const agentAge = ref(0)  // Agent age in steps
+  const agentAge = ref(null)  // Agent age in steps. Null when not supplied.
   const capProgress = ref(null)  // Steps against the episode's step cap (0-1). Null when the source has no cap.
 
   // Reward tracking
@@ -260,6 +264,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   function clearHistory() {
     history.value = []
     gaps.value = []
+    withdrawn.value = []
+    unlistedDiscards.value = false
     frame.value = null
     totals.value = null
     transition.value = null
@@ -268,7 +274,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     agentMeters.value = {}
     timeOfDay.value = null
     interactionProgress.value = null
-    agentAge.value = 0
+    agentAge.value = null
     capProgress.value = null
     episodeSummaries.value = []
     episodeHistory.value = []
@@ -311,12 +317,16 @@ export const useSimulationStore = defineStore('simulation', () => {
       case 'status':
         if (message.source_id !== source.value?.source_id) break
         history.value = restate(history.value, message)
+        if (message.status === 'withdrawn' && !withdrawn.value.some(row => row.attempt === message.attempt)) {
+          withdrawn.value = [...withdrawn.value, { attempt: message.attempt, episode: message.world_episode, reason: message.reason }]
+        }
         if (message.totals) totals.value = message.totals // An attempt from before this connection has none.
         break
 
       case 'gap':
         if (message.source_id !== source.value?.source_id) break
-        gaps.value = [...gaps.value, { first: message.first_cursor, last: message.last_cursor, reason: message.reason }].slice(-20)
+        if (message.first_cursor === null) unlistedDiscards.value = true
+        else gaps.value = [...gaps.value, { first: message.first_cursor, last: message.last_cursor, reason: message.reason }].slice(-20)
         break
 
       case 'refused':
@@ -366,7 +376,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     const temporal = message.temporal
     timeOfDay.value = temporal?.time_of_day ?? null
     interactionProgress.value = temporal?.interaction_progress ?? null
-    agentAge.value = temporal?.agent_age ?? 0
+    agentAge.value = temporal?.agent_age ?? null
     capProgress.value = temporal?.lifetime_progress ?? null
     transition.value = {
       metric: message.reward_metric,
@@ -390,7 +400,7 @@ export const useSimulationStore = defineStore('simulation', () => {
           terminalId: message.terminal_id,
           ledger: ledger(metadata ?? message, metadata?.total_reward ?? message.cumulative_total_reward),
           measurements: metadata?.measurements ?? null,
-          events: metadata?.events ?? [message.events].filter(events => events.matched.length),
+          events: metadata ? metadata.events : message.events?.matched ? [message.events] : null,
           criticalMeters: criticalReadings(meters),
           interactionTicks: (message.offers ?? []).map(offer => ({ name: offer.name, count: offer.interaction_ticks })),
         }
@@ -517,6 +527,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     paused,
     speed,
     gaps,
+    discards,
+    unlistedDiscards,
     lastError,
     follow,
     pause,

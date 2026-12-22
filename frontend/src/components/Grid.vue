@@ -113,6 +113,8 @@
       </text>
     </g>
   </svg>
+  <p v-if="!props.grid.blocked" class="grid-unrendered" data-walls>Walls are not supplied.</p>
+  <p v-if="!props.grid.affordances" class="grid-unrendered" data-unmapped-offers>Offers are not supplied on this map.</p>
   </div>
   <p v-else-if="props.substrate && (props.substrate.kind !== 'grid' || props.substrate.rank !== 2)" class="grid-unrendered">
     No grid view for this substrate. The decision and offers panels give positions as numbers.
@@ -159,10 +161,13 @@ const cellSize = CELL_SIZE
 // ✅ Computed aria-label for screen readers
 const gridAriaLabel = computed(() => {
   const agentCount = validAgents.value.length
-  const affordanceCount = props.grid.affordances.length
-  const wallCount = props.grid.blocked.length
-
-  return `${props.grid.width} by ${props.grid.height} simulation grid. ${wallCount} blocked cells. ${agentCount} agent${agentCount !== 1 ? 's' : ''} visible. ${affordanceCount} offer${affordanceCount !== 1 ? 's' : ''}: ${props.grid.affordances.map(a => a.type).join(', ')}.`
+  const { width, height, affordances, blocked } = props.grid
+  const walls = blocked ? `${blocked.length} blocked cells` : 'Blocked cells are not supplied'
+  const agents = `${agentCount} agent${agentCount === 1 ? '' : 's'} visible`
+  // The map can hold fewer offers than the level has.
+  const names = affordances?.length ? `: ${affordances.map(a => a.type).join(', ')}` : ''
+  const offers = affordances ? `${affordances.length} offer${affordances.length === 1 ? '' : 's'} shown${names}` : 'Offers are not supplied'
+  return `${width} by ${height} simulation grid. ${walls}. ${agents}. ${offers}.`
 })
 
 // Declared icon (payload, else presentation.yaml) or the name-derived abbreviation —

@@ -4,7 +4,8 @@ import SourcePanel from './SourcePanel.vue'
 import { frame, source } from '../stores/fixtures'
 
 const panel = props => mount(SourcePanel, { props: {
-  source: source(), connected: true, frame: null, standing: null, gaps: [], paused: false, totals: null, ...props,
+  source: source(), connected: true, frame: null, standing: null, gaps: [], discards: [], unlistedDiscards: false,
+  paused: false, totals: null, ...props,
 } })
 
 it('says something is withheld from the view without naming it', () => {
@@ -28,7 +29,10 @@ it('says why a source has ended, never as withdrawn, and says nothing while it g
   expect(ending('unknown').get('[data-ended]').text()).toBe(
     'The trainer stopped without saying how its work ended. The next launch settles whether that work is kept.'
   )
-  for (const ended of ['complete', 'unknown']) {
+  expect(ending('unrecorded').get('[data-ended]').text()).toBe(
+    'Training goes on, but its decisions are no longer recorded. None will be shown here.'
+  )
+  for (const ended of ['complete', 'unknown', 'unrecorded']) {
     expect(ending(ended).text()).not.toMatch(/withdrawn/i)
     expect(ending(ended).get('[data-standing]').text()).toContain('Observed')
   }

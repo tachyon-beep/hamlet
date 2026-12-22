@@ -4,14 +4,16 @@
  * Every message is JSON with `type` and `protocol`. The viewer refuses any other version and any
  * message without its required fields before it changes what is on screen. A restricted view can
  * leave out other fields, or send null for them. The viewer then says the reading was not supplied.
+ * Where a list can be null, null means withheld and an empty list means there is none.
  *
  * source        what this connection follows. First message, and again on every change.
- *   offers: [{ name, label, coordinates: number[] | null }]   every deployed offer
- *   dependencies: [{ variable, writer, kind }]                declared possibilities, never causes
+ *   offers: [{ name, label, coordinates: number[] | null }] | null
+ *                                                             every deployed offer
+ *   dependencies: [{ variable, writer, kind }] | null         declared possibilities, never causes
  *   retained_range: { first, last } | null                    for a recording, its first and last frame
  *   worlds: [world_id]                                        the worlds this connection can follow
  *   playback: { paused, speed }                               the state of this connection
- *   ended: null | 'complete' | 'unknown'                      see SOURCE_ENDINGS. A recording is always complete.
+ *   ended: null | 'complete' | 'unknown' | 'unrecorded'       see SOURCE_ENDINGS. A recording is always complete.
  * state_update  one decision.
  *   decision: { run_id, level, world_id, world_episode, actor, tick, attempt, status, optimizer_updates, stage }
  *                                                             stage: the author's name, or null
@@ -26,15 +28,21 @@
  *   offers: [{ name, available, occupied_ticks, arrivals, interaction_ticks, interruptions, completions }]
  *   totals: { provisional, accepted, retained }               delivered payment of the followed world in its
  *                                                             current episode. Each decision counts once, in one of them.
+ *   grid.blocked, substrate.blocked: [[x, y]] | null          the walls
+ *   grid.affordances: [{ type, icon, x, y }] | null           the offers on the map, or only those the actor observes
+ *   events.matched: [id] | null
  *   and these fields of 5.0.0: last_action, grid, substrate, agent_meters, temporal, events, interaction,
  *   active_effects, measurements, reward, cumulative_total_reward, reward_metric, step_reward,
  *   cumulative_reward, *_reward components, reward_inputs, checkpoint_episode, total_episodes,
  *   and for a recording episode_id and replay_metadata.
  * status        an attempt changed standing. Applies to its decisions from first_cursor to last_cursor.
+ *   world_episode: the episode the attempt played
+ *   reason: why it was withdrawn, see DISCARD_REASONS. Null for any other standing and in a restricted view.
  *   totals: as above, recomputed for the new standing. Null cursors and totals: the attempt was withdrawn
- *   before this connection began.
- * episode_start, episode_end  name their source_id.
- * gap           decisions this connection will not receive.
+ *   before this connection began, or an earlier source showed it.
+ * episode_start, episode_end  name their source_id. episode_end.events: a list, or null.
+ * gap           decisions this connection will not receive. Null cursors: earlier withdrawn attempts exist
+ *               that no status message lists.
  * refused       a command the server did not carry out.
  *
  * A server that stops closes the connection with one of STOP_CODES.
@@ -55,10 +63,19 @@ export const STANDINGS = {
   withdrawn: 'Withdrawn. It counts towards no total.',
 }
 
-/** Why no further decision will come. Neither changes the standing of a decision already received. */
+/** Why training discarded an attempt, to follow "was discarded". */
+export const DISCARD_REASONS = {
+  crash: 'when training crashed',
+  failure: 'when training failed',
+  shutdown: 'when training was stopped',
+  rewind: 'when training went back to an earlier save',
+}
+
+/** Why no further decision will come. None changes the standing of a decision already received. */
 export const SOURCE_ENDINGS = {
   complete: 'Complete. No further decision will come.',
   unknown: 'The trainer stopped without saying how its work ended. The next launch settles whether that work is kept.',
+  unrecorded: 'Training goes on, but its decisions are no longer recorded. None will be shown here.',
 }
 
 /** WebSocket close codes of a server that is going away or restarting. */
@@ -69,7 +86,7 @@ export const REQUIRED_FIELDS = {
   source: ['source_id', 'kind', 'run_id', 'level', 'world_id', 'lane', 'view', 'withheld', 'offers', 'dependencies', 'retained_range', 'worlds',
     'playback', 'ended'],
   state_update: ['source_id', 'cursor', 'latest_cursor', 'decision'],
-  status: ['source_id', 'attempt', 'status', 'first_cursor', 'last_cursor', 'totals'],
+  status: ['source_id', 'attempt', 'status', 'world_episode', 'reason', 'first_cursor', 'last_cursor', 'totals'],
   gap: ['source_id', 'first_cursor', 'last_cursor', 'reason'],
   refused: ['command', 'reason'],
   // Messages kept from 5.0.0.

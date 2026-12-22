@@ -39,13 +39,22 @@ it('keeps the readings of an offer that the source does not list, without guessi
   const readings = [offer('Bell'), offer('Gate', { available: null, completions: 3 })]
   const wrapper = table({ offers: [deployed('Bell', [2, 1])], readings })
   expect(wrapper.findAll('[data-offer]').map(row => row.attributes('data-offer'))).toEqual(['Bell', 'Gate'])
-  expect(cells(wrapper, 'Gate')).toMatchObject({ position: 'Not supplied', available: 'Not supplied', completions: '3' })
-  expect(table().text()).toContain('No offer reported.')
+  expect(cells(wrapper, 'Gate')).toMatchObject({ position: 'no position reported', available: 'Not supplied', completions: '3' })
+})
+
+it('keeps a withheld list of offers apart from a level without any', async () => {
+  const wrapper = table({ offers: null })
+  expect(wrapper.text()).toBe('OffersThe full list of offers is not supplied.')
+  await wrapper.setProps({ readings: [offer('Gate')] })
+  expect(wrapper.text()).toContain('The full list of offers is not supplied.')
+  expect(cells(wrapper, 'Gate').completions).toBe('0')
+  await wrapper.setProps({ offers: [], readings: [] })
+  expect(wrapper.text()).toBe('OffersThis level has no offers.')
 })
 
 it('prints positions of any rank as numbers and invents none', () => {
   const wrapper = table({ offers: [deployed('Deep', [1, 2, 3, 4]), deployed('Line', [0.5]), deployed('Nowhere')] })
-  expect(['Deep', 'Line', 'Nowhere'].map(name => cells(wrapper, name).position)).toEqual(['(1, 2, 3, 4)', '(0.5)', 'no position'])
+  expect(['Deep', 'Line', 'Nowhere'].map(name => cells(wrapper, name).position)).toEqual(['(1, 2, 3, 4)', '(0.5)', 'no position reported'])
 })
 
 it('marks the recorded target even where another offer shares its position', () => {

@@ -48,7 +48,7 @@
           />
           <OfferTable
             v-if="showing"
-            :offers="store.source?.offers ?? []"
+            :offers="store.source?.offers ?? null"
             :readings="store.frame?.offers ?? []"
             :resolved="store.frame?.resolution?.resolved ?? null"
             :presentation="store.presentation"
@@ -74,7 +74,8 @@
         />
 
         <p v-if="store.serverStopped && !isConnecting && !connectionError" class="stopped" role="status" data-stopped>
-          The viewer's server has stopped. This is the last it sent.
+          The viewer's server has stopped.
+          {{ store.source.ended === 'complete' ? 'This is the last it sent.' : 'There may be decisions that it never showed.' }}
           <button @click="store.connect">Connect again</button>
         </p>
 
@@ -133,6 +134,8 @@
             :frame="store.frame"
             :standing="store.displayed?.status ?? store.decision?.status ?? null"
             :gaps="store.gaps"
+            :discards="store.discards"
+            :unlisted-discards="store.unlistedDiscards"
             :paused="store.paused"
             :totals="store.totals"
             @follow="store.follow"
@@ -158,7 +161,7 @@
             @dismiss-error="store.dismissError"
           />
           <EpisodeSummaries
-            v-if="showing"
+            v-if="showing && store.sourceKind !== 'training'"
             :summaries="store.visibleSummaries"
             :replay="store.sourceKind === 'recording'"
           />

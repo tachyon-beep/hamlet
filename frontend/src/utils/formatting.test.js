@@ -241,8 +241,8 @@ it('prints readings with their sign and says when there is none', () => {
 it('prints coordinates of any rank and invents none', () => {
   expect(formatCoordinates([3])).toBe('(3)')
   expect(formatCoordinates([1, 2, 3, 4.5])).toBe('(1, 2, 3, 4.5)')
-  expect(formatCoordinates(null)).toBe('no position')
-  expect(formatCoordinates([])).toBe('no position')
+  expect(formatCoordinates(null)).toBe('no position reported')
+  expect(formatCoordinates([])).toBe('no position reported')
 })
 
 it('takes an offer label and colour from the declaration only', () => {

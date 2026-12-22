@@ -231,12 +231,12 @@ export function formatNumber(value, digits = 6) {
 }
 
 /**
- * Coordinates of any rank as numbers, or a statement that there are none.
+ * Coordinates of any rank as numbers, or a statement that none were reported.
  * @param {number[]|null|undefined} coordinates
  * @returns {string}
  */
 export function formatCoordinates(coordinates) {
-  if (!coordinates || coordinates.length === 0) return 'no position'
+  if (!coordinates || coordinates.length === 0) return 'no position reported'
   return `(${coordinates.map(value => formatNumber(value)).join(', ')})`
 }
 
