@@ -37,6 +37,11 @@ The rule states the direction and what a tie does. `score > best_score` keeps th
 of equal results. `score >= best_score` keeps the latest. Use `<` for a measure where lower
 is better. The measure's `better` field does not choose for you.
 
+A rule without a value, such as `score / best_score > 1.05` when the best score is 0, decides
+nothing. The held model stays, the batch records `rule_failed` with the reason, and training goes
+on. The best score is still 0 at the next batch, so write the case out:
+`where(best_score > 0.0, score > 1.05 * best_score, score > 0.0)`.
+
 With `compare_within: run` the run holds one model. With `stage` it holds one for each stage
 that gave a score. Every checkpoint contains the held models, so each adds the size of the
 network's weights to every save.
@@ -44,7 +49,9 @@ network's weights to every save.
 The model is the one held when the batch was accepted. The batch's score belongs to the stage
 it practised, even when the same batch moves practice on.
 
-The score comes from training episodes, with exploration. It is not a held-out result.
+The score comes from training episodes, with exploration. It is not a held-out result. When a
+work budget cuts a batch, only the worlds that finished are samples, and those tend to be the
+quick ones. Set `min_samples` near the number of worlds to leave such a batch out.
 
 ## Play the candidate
 
@@ -88,7 +95,8 @@ a declaration. Otherwise it holds
 | `evidence` | Always `in_sample`: the score comes from training |
 | `stage` | The practice stage this batch scored, null without a plan |
 | `score`, `samples` | The batch's result. The score is null without an eligible sample |
-| `outcome` | `selected`, `kept`, `no_score`, or `not_due` between two decisions |
+| `outcome` | `selected`, `kept`, `no_score`, `rule_failed`, or `not_due` between two decisions |
+| `failure` | Why the rule had no value, otherwise null |
 | `held` | Every held model after this batch, without its weights |
 
 Each held model names its `batch_episode`, `stage`, `score`, `samples`, `measure`,

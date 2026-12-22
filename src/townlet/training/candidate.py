@@ -11,11 +11,14 @@ from torch import Tensor
 
 from townlet.config.world_roster import canonical_hash
 from townlet.curriculum.practice_program import CandidateProgram
+from townlet.world.expression.domain import ExpressionDomainError
 
 if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
 
 type Weights = dict[str, Tensor]
+#: ``rule_failed``: the rule has no value for these scores, for example after a division by zero.
+CandidateOutcome = Literal["not_due", "no_score", "kept", "selected", "rule_failed"]
 SelectionReason = Literal["first_score", "rule"]
 
 
@@ -61,7 +64,8 @@ class CandidateDecision:
     stage: int
     score: float | None
     samples: int
-    outcome: Literal["not_due", "no_score", "kept", "selected"]
+    outcome: CandidateOutcome
+    failure: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,21 +107,26 @@ class CandidateState:
         """Judge one accepted batch at the stage it practised. ``capture`` copies the weights, and runs only for a selection."""
         assert self.rule_hash is not None
 
-        def decided(outcome: Literal["not_due", "no_score", "kept", "selected"]) -> CandidateDecision:
-            return CandidateDecision(batch_episode, stage, score, samples, outcome)
+        def decided(outcome: CandidateOutcome, failure: str | None) -> CandidateDecision:
+            return CandidateDecision(batch_episode, stage, score, samples, outcome, failure)
 
         if (batch_episode + 1) % program.every:
-            return self, decided("not_due")
+            return self, decided("not_due", None)
         if score is None or samples < program.min_samples:
-            return self, decided("no_score")
+            return self, decided("no_score", None)
         best = self.held_for(program, stage)
         reason: SelectionReason = "first_score"
         if best is not None:
             reason = "rule"
-            if not program.replaces(
-                score=score, samples=samples, stage=stage, best_score=best.score, best_samples=best.samples, best_stage=best.stage
-            ):
-                return self, decided("kept")
+            try:
+                replaces = program.replaces(
+                    score=score, samples=samples, stage=stage, best_score=best.score, best_samples=best.samples, best_stage=best.stage
+                )
+            except ExpressionDomainError as error:
+                # Choosing a model must never stop the training it only reads.
+                return self, decided("rule_failed", str(error))
+            if not replaces:
+                return self, decided("kept", None)
         chosen = Candidate(
             batch_episode=batch_episode,
             stage=stage,
@@ -131,7 +140,7 @@ class CandidateState:
             weights=capture(),
         )
         held = tuple(entry for entry in self.held if entry is not best)
-        return replace(self, held=(*held, chosen)), decided("selected")
+        return replace(self, held=(*held, chosen)), decided("selected", None)
 
     def to_state(self) -> dict[str, Any]:
         return {

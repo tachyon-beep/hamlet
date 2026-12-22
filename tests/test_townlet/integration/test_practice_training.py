@@ -432,6 +432,20 @@ def test_worlds_on_another_stage_than_the_learner_are_refused(pack: Path, tmp_pa
         _run(pack, tmp_path / "run", max_episodes=1)
 
 
+def test_a_selection_rule_that_fails_does_not_touch_the_training(
+    pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _play(monkeypatch, 0, 5, 5)
+    plain = _learned(_run(pack, tmp_path / "plain", max_episodes=3))
+    _set(pack, "candidate", lambda rule: rule.update(replace="score / best_score > 1.05"))
+    failing = _learned(_run(pack, tmp_path / "failing", max_episodes=3))
+    for name in set(LEARNED) - {"candidate_state"}:
+        assert_checkpoint_equal(failing[name], plain[name])
+    records = [batch["candidate"] for batch in _batches(tmp_path / "failing")]
+    assert [record["outcome"] for record in records] == ["selected", "rule_failed", "rule_failed"]
+    assert records[0]["failure"] is None and records[1]["failure"] in caplog.text
+
+
 @pytest.mark.parametrize("change", ["rule", "measure"])
 def test_a_new_selection_rule_continues_the_learner_and_closes_the_old_choice(pack: Path, tmp_path: Path, change: str) -> None:
     root = tmp_path / "run"

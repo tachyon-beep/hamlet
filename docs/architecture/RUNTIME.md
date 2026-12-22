@@ -633,12 +633,11 @@ one worker sees an amount and the other a flag on the same 64 events.
 This pairing grants no permission to serve or resume either policy in
 the other experiment.
 
-**Before exit · retain candidates.** An [authored training criterion](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
-must be able to keep a useful earlier candidate and its reason alongside
-the latest safe recovery save. Resume still follows §8. The training
-result is in-sample evidence. The [proposed capture rule](../../openspec/changes/connect-training-controls-and-observation/specs/training-candidates/spec.md)
-labels it with the practice that earned it, even when the same boundary
-selects a different task for the next batch.
+**Built · retain candidates.** An authored [training criterion](../config-schemas/candidate.md)
+keeps a useful earlier model and its reason inside every recovery save.
+Resume still follows §8 and continues the latest learner. The training
+result is in-sample evidence. It is labelled with the practice that earned
+it, even when the same boundary selects a different task for the next batch.
 
 **Later · validation.** [Decision 5](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
 adds selection among named saves on separate practice worlds. Retain

@@ -64,6 +64,16 @@ def test_the_author_decides_ties_and_direction(pack):
     assert state.held[0].batch_episode == 3
 
 
+def test_a_rule_without_a_value_keeps_the_model_and_says_why(pack):
+    edit(pack, CANDIDATE, "score > best_score", "score / best_score > 1.05")
+    program = _program(pack)
+    state, outcomes, copies = _run(program, [(NEAR, 0.0, 10), (NEAR, 0.5, 10)])
+    assert outcomes == ["selected", "rule_failed"] and copies == [0]
+    assert [held.batch_episode for held in state.held] == [0]
+    work = dict(batch_episode=2, stage=NEAR, score=0.5, samples=10, optimizer_updates=20, capture=dict)
+    assert "candidate.yaml:6 (replace)" in state.accept(program, **work)[1].failure
+
+
 def test_comparing_within_a_stage_keeps_one_model_for_each(pack):
     edit(pack, CANDIDATE, "compare_within: run", "compare_within: stage")
     state, outcomes, _ = _run(_program(pack), [(NEAR, 0.9, 10), (FAR, 0.2, 10), (FAR, 0.4, 10), (NEAR, 0.5, 10)])

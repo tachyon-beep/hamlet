@@ -101,7 +101,8 @@ Write `"true"` to practise on every example and
 `"collected_stage == active_stage"` to practise only on the active stage's own.
 An ineligible example stays in the buffer and can be used again after a retreat, if it has
 not been overwritten. Write `priority: "priority"` to keep priorities and
-`priority: "max_priority"` to raise them all.
+`priority: "max_priority"` to raise them all. Every result must be a positive finite number. If one
+is not, the run stops with an error at that change.
 
 Rules over training records use double precision. Functions listed as float32 in the
 [expression reference](expressions.md) keep that precision.

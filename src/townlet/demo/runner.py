@@ -69,7 +69,7 @@ from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
 from townlet.recording.receipts import RecordingDrainError
 from townlet.training.accounting import StopReason, TrainingResult, WorkBoundary, checkpoint_description, delta, record_budget_cut
-from townlet.training.candidate import CandidateDecision, CandidateState, Weights
+from townlet.training.candidate import CandidateDecision, CandidateState, Weights, candidate_rule_hash
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DeclaredHorizonVerdict,
@@ -399,7 +399,7 @@ class DemoRunner:
         self._practice: PracticeState | None = None
         if self._level.practice_program is not None:
             self._practice = PracticeState.initial(self._level.practice_program)
-        self._candidates = CandidateState.initial(self._candidate_rule())
+        self._candidates = CandidateState.initial(candidate_rule_hash(self._level))
         self._last_owned_batch_episode: int | None = None
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
@@ -1032,15 +1032,6 @@ class DemoRunner:
             if work["stage"] != "completed":
                 raise RuntimeError("Runner boundary capture remains pending")
 
-    def _candidate_rule(self) -> str | None:
-        """Identify the rule and the measure it compares. Scores of two different measures have no order."""
-        program = self._level.candidate_program
-        if program is None:
-            return None
-        assert self._level.measures is not None
-        measure = self._level.measures.measures[program.measure]
-        return canonical_hash({"candidate": self._level.candidate_hash, "measure": measure.model_dump(mode="json")})
-
     def _select_candidate(self, work: dict[str, Any]) -> None:
         """Compare this batch's score with the kept model's. A retry installs the first answer again."""
         program, population = self._level.candidate_program, self.population
@@ -1065,6 +1056,9 @@ class DemoRunner:
                 optimizer_updates=population.clock_ledger.optimizer_updates,
                 capture=capture,
             )
+            failure = work["candidate"][1].failure
+            if failure is not None:
+                logger.warning("The candidate rule failed at batch %d, so the kept model stays: %s", work["batch_episode"], failure)
         self._candidates = work["candidate"][0]
 
     def _advance_practice(self, work: dict[str, Any]) -> None:
@@ -1142,6 +1136,7 @@ class DemoRunner:
             "score": decision.score,
             "samples": decision.samples,
             "outcome": decision.outcome,
+            "failure": decision.failure,
             "held": [{**entry.summary(), "stage": stage_name(entry.stage)} for entry in state.held],
         }
 
@@ -1406,7 +1401,7 @@ class DemoRunner:
             checkpoint["candidate_state"],
             completed_batches=checkpoint["episode"],
             optimizer_updates=checkpoint["population_state"]["clock_ledger"]["optimizer_updates"],
-        ).continued_under(self._candidate_rule())
+        ).continued_under(candidate_rule_hash(self._level))
         self.boundary_release = _restore_training_boundary(
             checkpoint,
             population=population,

@@ -50,7 +50,8 @@ def _played(server: LiveInferenceServer) -> tuple[set[int], set[int]]:
     assert [messages[0]["type"], messages[-1]["type"]] == ["episode_start", "episode_end"] and len(messages) > 2
     named = {messages[0]["curriculum_stage"], messages[-1]["curriculum_stage"]}
     named |= {agent["curriculum_stage"] for message in (messages[0], messages[-1]) for agent in message["telemetry"]["agents"]}
-    named |= {message["decision"]["stage"] for message in messages if message["type"] == "state_update"}
+    # A decision names its stage as the author does.
+    named |= {("near", "far").index(message["decision"]["stage"]) for message in messages if message["type"] == "state_update"}
     return named, set(settings)
 
 
