@@ -378,6 +378,14 @@ ws.send(JSON.stringify({
   and component totals in their original calculation order. In a measured
   episode, each sample count plus exclusions equals `measurements.world_count`.
   The selected lane constrains its duration, terminal rates and aggregate.
+- Every step's `interaction` names the affordance that `resolved`, whether it `completed`, the one
+  `interrupted` and the attempt's `elapsed_ticks`. To count a recorded lane's completions, count the
+  steps with `completed: true`. They match that lane's
+  [training counts](TENSORBOARD_INTEGRATION.md#effort-interruptions-and-completions).
+  `elapsed_ticks` is a running total within one attempt, so do not add it up.
+  `metadata.affordance_visits` counts successful ticks, not completions. Recordings before format 10
+  have that count but no per-step `interaction`. They support effort but no completion or
+  interruption total for a `multi_tick` affordance.
 - `metadata.substrate` gives the full substrate description. Grid
   coordinates are integers and continuous coordinates preserve binary64
   precision. The served arena must match the recording.

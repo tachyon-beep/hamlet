@@ -40,8 +40,38 @@ Point `--logdir` at a parent directory, for example `runs/`, to compare several 
 | `<agent>/Episode/Policy_Entropy` | Softmax entropy of the policy's Q at the lane's last eligible step |
 | `<agent>/Curriculum/Stage` | Curriculum stage |
 | `<agent>/Exploration/Epsilon`, `<agent>/Exploration/Intrinsic_Weight` | Exploration schedule and the effective intrinsic weight |
+| `<agent>/Affordances/<name>` | Effort: successful interaction ticks at the affordance. Absent if there were none. |
+| `<agent>/Interruptions/<name>`, `<agent>/Completions/<name>` | Attempts that stopped unfinished, and interactions that finished. Written with a zero where the affordance was used, and absent where it was not. |
+| `<agent>/CustomActions/<name>` | Times the lane chose the custom action |
 | `Batch/Vector_Ticks`, `Batch/Live_Agent_Transitions` | Environment steps per batch and the live transitions they produced |
 | `Owned/*` | Per-world episode and learner records, including TD error and terminal status |
+
+### Effort, interruptions and completions
+
+The trainer counts these three from each resolved decision, separately for every world and
+affordance. Two attempts of two ticks each at a three-tick job, both abandoned, are four ticks, two
+interruptions and no completion. One decision can interrupt one affordance and complete another. An
+attempt still open when the episode ends is neither. The counts do not depend on recording.
+
+The console summary prints them for lane 0, whose world it names:
+
+```text
+Affordances:    world w0 | Job: 7 ticks, 2 interrupted, 1 completed
+```
+
+The metrics database's `affordance_visits` table answers a different question. It holds, for lane 0
+only, how often one successful interaction tick followed another, a repeat at the same affordance
+included.
+
+Older output has no completion evidence for affordances that take several ticks:
+
+- An event file without `Completions/*` still gives effort through `Affordances/*`.
+- An older console summary printed `Job: 4 (1)`. The first number is effort. The number in brackets
+  is that effort divided by the duration, which counts abandoned work as completed. Ignore it.
+- For an `instant` affordance every successful tick is a completion, so its effort is its completion
+  count.
+- For a `multi_tick` affordance, effort divided by the duration and rounded down is only an upper
+  bound on completions. The record cannot give the exact completions or any interruptions.
 
 ### BAC telemetry, one value per batch episode
 

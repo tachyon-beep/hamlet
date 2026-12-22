@@ -38,8 +38,8 @@ in each affected change.
 
 ## 6. R6 · Report committed completions
 
-- [ ] 6.1 Accumulate effort, interruptions and completions from the existing interaction batch in training summaries. Verify [two interrupted attempts and a restart](specs/interaction-reporting/spec.md) give totals of 4/2/0 then 7/2/1 in that order.
-- [ ] 6.2 Compare matching worlds with recording disabled, a nonzero recording lane and a rewind after failed publication. Cover two offers on one tick, an instant completion, a terminal transition and inactive rows. Confirm unchanged reward and measures. Document what an older record without completion evidence can support.
+- [x] 6.1 Accumulate effort, interruptions and completions from the existing interaction batch in training summaries. Verify [two interrupted attempts and a restart](specs/interaction-reporting/spec.md) give totals of 4/2/0 then 7/2/1 in that order.
+- [x] 6.2 Compare matching worlds with recording disabled, a nonzero recording lane and a rewind after failed publication. Cover two offers on one tick, an instant completion, a terminal transition and inactive rows. Confirm unchanged reward and measures. Document what an older record without completion evidence can support.
 
 ## 7. Check the integrated result
 

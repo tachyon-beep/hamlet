@@ -1105,7 +1105,10 @@ class DemoDatabase:
 
     @_locked
     def insert_affordance_visits(self, episode_id: int, transitions: dict[str, dict[str, int]]):
-        """Insert affordance transition counts for an episode.
+        """Insert how often one successful interaction tick followed another in an episode.
+
+        A repeat at the same affordance counts, so consecutive ticks of one multi-tick
+        interaction are transitions too. These counts say nothing about completions.
 
         Args:
             episode_id: Episode number

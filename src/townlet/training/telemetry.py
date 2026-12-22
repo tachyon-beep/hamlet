@@ -6,7 +6,8 @@ prefix and publishes exactly what the prefix saw, even when a later tick fails a
 population moved on.
 
 Nothing here draws RNG, changes a module's mode, or synchronizes the device while
-recording. :func:`episode_scalars` performs one batched device read per episode.
+recording. :func:`episode_scalars` and :meth:`InteractionTelemetry.read` each perform one
+batched device read per episode.
 Nothing is persisted: a batch episode starts from :data:`EMPTY_EPISODE_TELEMETRY`, and
 checkpoints are taken only at batch-episode boundaries.
 """
@@ -16,8 +17,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
+from typing import TYPE_CHECKING, NamedTuple
 
 import torch
+
+if TYPE_CHECKING:
+    from townlet.environment.interaction import InteractionBatch
 
 # One learner update's statistics, in this order (see DQNLearner.update).
 LEARNER_UPDATE_FIELDS: tuple[str, ...] = (
@@ -202,6 +207,46 @@ class DriveTelemetry:
             intrinsic_weight_sum=intrinsic_weight_sum,
             novelty_sum=novelty_sum,
         )
+
+
+class OfferCounts(NamedTuple):
+    """What one world's decisions did to one offer over a batch episode."""
+
+    effort_ticks: int
+    interruptions: int
+    completions: int
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionTelemetry:
+    """Each world's resolved, interrupted and completed decisions per deployed offer.
+
+    ``counts`` is [3, N, S] int64 in :class:`OfferCounts` order. The three are independent facts of
+    the resolved decision: a completion is never derived from effort and a duration, and one
+    decision can interrupt one offer and complete another.
+    """
+
+    offers: tuple[str, ...]
+    slots: torch.Tensor
+    counts: torch.Tensor
+
+    @classmethod
+    def empty(cls, *, affordance_slots: Mapping[str, int], num_agents: int, device: torch.device) -> InteractionTelemetry:
+        return cls(
+            offers=tuple(affordance_slots),
+            slots=torch.tensor(tuple(affordance_slots.values()), dtype=torch.long, device=device),
+            counts=torch.zeros((len(OfferCounts._fields), num_agents, len(affordance_slots)), dtype=torch.int64, device=device),
+        )
+
+    def record(self, batch: InteractionBatch) -> InteractionTelemetry:
+        """Add one decision per world. A world inactive on entry adds nothing."""
+        facts = torch.stack((batch["resolved_slot"], batch["interrupted_slot"], batch["completed_slot"]))
+        return replace(self, counts=self.counts + ((facts.unsqueeze(-1) == self.slots) & batch["active"].unsqueeze(-1)))
+
+    def read(self) -> tuple[dict[str, OfferCounts], ...]:
+        """One device read: each world's counts for every offer its decisions touched."""
+        lanes = self.counts.permute(1, 2, 0).cpu().tolist()
+        return tuple({name: OfferCounts(*counts) for name, counts in zip(self.offers, lane, strict=True) if any(counts)} for lane in lanes)
 
 
 def _read(tensors: list[torch.Tensor]) -> list[float]:

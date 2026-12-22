@@ -459,11 +459,13 @@ class TensorBoardLogger:
         affordance_counts: dict[str, int],
         agent_id: str,
     ):
-        """Log affordance usage statistics.
+        """Log effort: the successful interaction ticks at each affordance.
+
+        Completions and interruptions are separate facts, published with the episode telemetry.
 
         Args:
             episode: Current episode
-            affordance_counts: Dict of affordance_name -> visit_count
+            affordance_counts: Dict of affordance_name -> successful ticks
             agent_id: Agent identifier
         """
         prefix = _agent_prefix(agent_id)

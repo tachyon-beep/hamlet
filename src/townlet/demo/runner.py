@@ -107,7 +107,14 @@ from townlet.training.load_modes import (
 from townlet.training.native_rng import NativeRNGState
 from townlet.training.opportunity import TrainingOpportunity, forced_by_bounds, training_opportunity
 from townlet.training.replay_buffer import CapturedRows
-from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
+from townlet.training.telemetry import (
+    DriveTelemetry,
+    EpisodeScalars,
+    EpisodeTelemetry,
+    InteractionTelemetry,
+    OfferCounts,
+    episode_scalars,
+)
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
 from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
@@ -146,6 +153,8 @@ class _EpisodePrefix:
     telemetry: EpisodeTelemetry
     # The runner's per-term drive sums over this prefix's ticks (immutable).
     drive: DriveTelemetry
+    # Every world's resolved, interrupted and completed decisions over this prefix's ticks (immutable).
+    interactions: InteractionTelemetry
 
 
 def _raise_with_secondary_failure(primary: BaseException, secondary: BaseException) -> NoReturn:
@@ -369,6 +378,8 @@ class DemoRunner:
         self._loaded_model: _LoadedModel | None = None
         self._final_checkpoint_episode: int | None = None
         self._last_episode_scalars: EpisodeScalars | None = None
+        # The last published batch episode's offer counts, one mapping per lane.
+        self._last_offer_counts: tuple[dict[str, OfferCounts], ...] = ()
 
         self.training_run: TrainingRun
         self.on_outputs_preflight: Callable[[], None] | None = None
@@ -1599,7 +1610,7 @@ class DemoRunner:
             raise failures[0]
 
     def _publish_episode_telemetry(self, prefix: _EpisodePrefix, *, participating: tuple[int, ...]) -> None:
-        """Publish the BAC telemetry the prefix saw, in one device read."""
+        """Publish the BAC telemetry and the offer counts the prefix saw."""
         assert self.population is not None
         lanes = torch.zeros(self.population.num_agents, dtype=torch.bool)
         lanes[list(participating)] = True
@@ -1608,6 +1619,11 @@ class DemoRunner:
             agent_id = self.population.agent_ids[event.outcome.agent_idx]
             # The softmax entropy of the policy's Q at the lane's last eligible predecessor.
             scalars.by_episode[f"{agent_id}/Episode/Policy_Entropy"] = event.policy_entropy
+        self._last_offer_counts = prefix.interactions.read()
+        for agent_id, offers in zip(self.population.agent_ids, self._last_offer_counts, strict=True):
+            for offer, counts in offers.items():
+                scalars.by_episode[f"{agent_id}/Interruptions/{offer}"] = counts.interruptions
+                scalars.by_episode[f"{agent_id}/Completions/{offer}"] = counts.completions
         self._last_episode_scalars = scalars
         # TODO(extension: telemetry-sql-sink): TensorBoard is the only sink; a queryable one (a SQL
         # table beside the owned batch) is wanted once parsing event files becomes painful. Keep
@@ -2109,9 +2125,10 @@ class DemoRunner:
                 episode_intrinsic_scales = torch.zeros(num_agents, device=self.env.device)
                 batch_episode_steps = 0
                 episode_live_agent_transitions = 0
+                # Successful interaction ticks per lane and affordance: effort, not visits or completions.
                 affordance_visits = [defaultdict(int) for _ in range(num_agents)]
                 custom_action_uses = [defaultdict(int) for _ in range(num_agents)]  # Track REST, MEDITATE, etc.
-                # NEW: Transition tracking
+                # Pairs of consecutive successful ticks, a repeat included. Lane 0's go to the database.
                 affordance_transitions = [defaultdict(lambda: defaultdict(int)) for _ in range(num_agents)]
                 last_affordance = [None for _ in range(num_agents)]
                 confirmed_completions: list[EpisodeCompletion | None] = [None] * num_agents
@@ -2126,6 +2143,9 @@ class DemoRunner:
                     curiosity=reward_program.intrinsic != "none",
                     num_agents=num_agents,
                     device=self.env.device,
+                )
+                interactions = InteractionTelemetry.empty(
+                    affordance_slots=self.env.affordance_slots, num_agents=num_agents, device=self.env.device
                 )
 
                 shutdown_cut = False
@@ -2173,16 +2193,15 @@ class DemoRunner:
                         intrinsic_weight=agent_state.info["intrinsic_weight"],
                         novelty=components["provider_intrinsic_raw"],
                     )
+                    interactions = interactions.record(agent_state.info["interaction"])
                     batch_episode_steps += 1
                     episode_live_agent_transitions += int(active_on_entry.sum().item())
 
                     if "successful_interactions" in agent_state.info:
                         for agent_idx, affordance_name in agent_state.info["successful_interactions"].items():
                             if 0 <= agent_idx < num_agents and bool(active_on_entry[agent_idx].item()):
-                                # Existing: count tracking
                                 affordance_visits[agent_idx][affordance_name] += 1
 
-                                # NEW: transition tracking
                                 prev = last_affordance[agent_idx]
                                 if prev is not None:
                                     # Record transition: prev → current
@@ -2233,6 +2252,7 @@ class DemoRunner:
                         td_observation=td_observation,
                         telemetry=self.population.episode_telemetry,
                         drive=drive,
+                        interactions=interactions,
                     )
                     registry = self.population.runtime_registry
                     # The registry publishes survival on native ending. During a live lane
@@ -2484,17 +2504,11 @@ class DemoRunner:
                         state_names = self.env.vfs_registry.agent_state_names
                         final_meter_values = {name: final_state[0][i].item() for i, name in enumerate(state_names)}
 
-                    # Get affordance usage for agent 0 with tick counts and completed interactions
-                    if affordance_visits[0]:
-                        summary_parts = []
-                        for name, tick_count in affordance_visits[0].items():
-                            # Get duration_ticks to calculate completed interactions
-                            duration = self.env.affordance_engine.get_duration_ticks(name)
-                            completed = tick_count // duration
-                            summary_parts.append(f"{name}: {tick_count} ({completed})")
-                        affordance_summary = ", ".join(summary_parts)
-                    else:
-                        affordance_summary = "None"
+                    # Lane 0's offers. Each count is a fact of the resolved decisions, never derived from another.
+                    affordance_summary = " | ".join(
+                        f"{name}: {counts.effort_ticks} ticks, {counts.interruptions} interrupted, {counts.completions} completed"
+                        for name, counts in self._last_offer_counts[0].items()
+                    )
 
                     logger.info("=" * 80)
                     logger.info(f"📊 SUMMARY - Episode {self.current_episode}/{self.max_episodes}")
@@ -2517,7 +2531,7 @@ class DemoRunner:
                         meter_parts = [f"{name.capitalize()}: {value:.2f}" for name, value in final_meter_values.items()]
                         meter_summary = " | ".join(meter_parts)
                         logger.info(f"Final Meters:   {meter_summary}")
-                    logger.info(f"Affordances:    {affordance_summary}")
+                    logger.info(f"Affordances:    world {reservation.world_ids[0]} | {affordance_summary or 'None'}")
 
                     # Log custom action usage (REST, MEDITATE, etc.)
                     if custom_action_uses[0]:

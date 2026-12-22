@@ -442,7 +442,7 @@ class EpisodeMetadata:
     # Each state lane's declared (low, high), or None for an unbounded variable: a recording renders
     # without its pack.
     state_bounds: tuple[tuple[float, float] | None, ...]
-    affordance_visits: dict[str, int]
+    affordance_visits: dict[str, int]  # Successful interaction ticks. Each step's interaction holds the completions.
     custom_action_uses: dict[str, int]
 
     def __post_init__(self) -> None:
