@@ -28,7 +28,7 @@ whitespace. The compiler refuses an empty list, overlap with **any** level's
 [training roster](run.md) and an evaluation seed equal to that level's
 `run.identity.seed`. Evaluation seeds, including overrides, must be integers
 from 0 through `2**64 - 1`. Check both rosters and the effective baselines with
-`python -m townlet.universe inspect PACK --level LEVEL --format json`.
+`uv run python -m townlet.universe inspect PACK --level LEVEL --format json`.
 
 ## Running a policy
 

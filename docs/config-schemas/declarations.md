@@ -1,5 +1,8 @@
 # Declaration discovery and authoring transport
 
+This is the reference for where declarations go and how the compiler combines them.
+To write your first pack, start with [write a pack](README.md).
+
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
 one explicit wrapper key. Declaration contract 8.0.0 checks
 [fragment order](#identity-fragments-and-order) before validating each combined declaration
@@ -8,7 +11,7 @@ and its scope. A filename carries no behavioural priority.
 
 ## Checking pack behavior
 
-First run `python -m townlet.universe validate <pack>`. Compilation already
+First run `uv run python -m townlet.universe validate <pack>`. Compilation already
 reports predictable clipping, item ambiguity, token warnings and
 [estimated resource costs](../compiler-diagnostics.md#resource-estimates).
 These findings require no sampled play. They also appear at trainer preflight.
@@ -17,7 +20,7 @@ After a pack compiles, sample one world with random legal actions to check its a
 All three options are required.
 
 ```bash
-python -m townlet.universe check configs/default_curriculum --level L1_full_observability --ticks 32 --seed 7
+uv run python -m townlet.universe check configs/default_curriculum --level L1_full_observability --ticks 32 --seed 7
 ```
 
 `check` branches every legal action at each sampled state. It reports groups whose actions
@@ -100,8 +103,8 @@ declarations, not required filenames.
 
 | Wrapper | Scope | Required | Merge | Identity |
 | --- | --- | --- | --- | --- |
-| `experiment` | Pack | Yes | Singleton | Recorded experiment metadata |
-| `stratum` | Pack | Yes | Singleton | Resume |
+| [`experiment`](README.md#experiment) | Pack | Yes | Singleton | Recorded experiment metadata |
+| [`stratum`](README.md#stratum) | Pack | Yes | Singleton | Resume |
 | [`groups`](groups.md) | Pack | Yes | Catalog | Resume |
 | `actions` | Pack | Yes | Singleton | Resume |
 | [`brain`](brain.md) | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
@@ -505,13 +508,12 @@ All eight fields are required. Set `progress_measure` to the name of a
 `enabled_affordances` lists deployed names and may be empty. See
 [enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
 
-The four vision and clock fields are defines (q62). They describe the world the agent
-experiences. The compiler hashes the level and its selected progress declaration as `level_hash`, which gates resume.
+The four vision and clock fields describe the world the agent experiences. The compiler hashes the level and its selected progress declaration as `level_hash`, which gates resume.
 The compiled level exposes the resolved values as `level.settings`.
 
-The [0.2.1 migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
-applies the integration changes together on a copy of the pack.
-For a manual conversion, move each `curriculum:` mapping to `level:` in that level's
+The [migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+converts a copy of a 0.2.0 or 0.2.1 pack.
+To convert a 0.2.0 pack with a `curriculum:` declaration by hand, move each `curriculum:` mapping to `level:` in that level's
 `level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
 replacement. Remove the old declaration. Change `enabled_actions: null` to
 `enabled_actions: {custom: []}`. Neither the former wrapper nor the null spelling is accepted.
@@ -549,7 +551,7 @@ with `day_length: null`.
 ## Presentation
 
 `presentation` is a normal pack family. Discovery validates it against `PresentationConfig`,
-the compiler resolves every meter and affordance it names in stage 5 (an undeclared reference
+the compiler resolves every meter and affordance it names (an undeclared reference
 refuses as `[UAC-RES-PRESENTATION] <file>:<line>`), and the artifact carries it as
 `CompiledUniverse.presentation`, which the live observer reads. It enters no semantic hash:
 changing a label never moves a checkpoint-gated hash. A presentation declaration may live in any

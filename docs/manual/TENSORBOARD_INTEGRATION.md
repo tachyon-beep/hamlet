@@ -12,7 +12,7 @@ layout in [UNIFIED_SERVER_USAGE.md](UNIFIED_SERVER_USAGE.md). `scripts/run_demo.
 exact command at startup:
 
 ```text
-Training metrics: tensorboard --logdir <run>/tensorboard/<run-digest> --bind_all
+Training metrics: uv run tensorboard --logdir <run>/tensorboard/<run-digest>
 ```
 
 ## Viewing
@@ -23,6 +23,10 @@ uv run tensorboard --logdir runs/l1-demo/tensorboard
 ```
 
 Point `--logdir` at a parent directory, for example `runs/`, to compare several runs side by side.
+
+TensorBoard listens only on your own machine. If you train on another computer, add `--bind_all`
+to open the page from elsewhere on the network. TensorBoard has no login, so anyone who can reach
+the port can read the run. Use `--bind_all` only on a network you trust.
 
 ## What is logged
 

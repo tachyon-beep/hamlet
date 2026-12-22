@@ -12,9 +12,14 @@ The compiler gives each training lane an ID using the level's
 ```bash
 uv run python scripts/run_demo.py \
   --config configs/default_curriculum --level L1_full_observability \
-  --inference-port 8766 \
+  --inference-port 8766 --watch-world w0 \
   --metrics-db runs/l1-demo/metrics.db --checkpoint-dir runs/l1-demo/checkpoints
 ```
+
+`--watch-world w0` lets the viewer follow that world from the start. This level runs for 100,000
+episodes and saves its first checkpoint after 5,000, or when you stop it. Until then the viewer
+can follow training or play a fresh, untrained policy. For a short first run, use the
+[README quick start](../../README.md#train-an-agent-and-watch-it).
 
 The level's `run` declaration supplies the seed and the episode budget. Use
 `--episodes N` to stop the launch after `N` episodes and `--run-seed S` to
@@ -23,6 +28,10 @@ values without editing the pack. See [launch overrides](../config-schemas/run.md
 Use `--debug` for detailed logging. When you omit both output arguments, the
 supervisor creates a timestamped directory using the pack’s configured output
 subdirectory.
+
+On a CPU, the number of threads can change the last digits of the trained weights. When you
+compare two runs, give both the same number, for example by setting `OMP_NUM_THREADS=4`
+for each launch.
 
 ## Record episodes for replay and video
 
@@ -58,7 +67,19 @@ Training is the same whether or not anyone watches. See [watch training](REPLAY_
 
 ## Open the viewer
 
-In a second terminal, run `npm run dev` from `frontend/` and open the URL printed by the development server. Use `tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
+In a second terminal, from the repository root:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL that the development server prints and select **Connect**. The viewer needs a
+[recent Node.js](../../frontend/README.md#prerequisites). Run `npm ci` again only when the
+frontend's dependencies change.
+
+Use `uv run tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
 
 ## Resume and branch
 
@@ -117,7 +138,7 @@ With a [recording block](#record-episodes-for-replay-and-video), the recorder wr
 
 The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
 what is already known, within two seconds. To watch checkpoints or recordings afterwards, start
-`python -m townlet.demo.live_inference` with the same database and checkpoint directory.
+`uv run python -m townlet.demo.live_inference` with the same database and checkpoint directory.
 
 ## Security
 

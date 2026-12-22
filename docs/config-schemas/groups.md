@@ -12,11 +12,11 @@ stops, reward delivery and sample selection.
 
 ## Inspect a working pack
 
-Run these commands from the repository root with the project environment active.
+Run these commands from the repository root.
 
 ```sh
-python -m townlet.universe compile configs/test/items_smoke
-python -m townlet.universe inspect configs/test/items_smoke --level L0_smoke
+uv run python -m townlet.universe compile configs/test/items_smoke
+uv run python -m townlet.universe inspect configs/test/items_smoke --level L0_smoke
 ```
 
 Open [the groups](../../configs/test/items_smoke/groups.yaml) alongside

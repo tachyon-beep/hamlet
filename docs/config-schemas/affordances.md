@@ -124,7 +124,7 @@ reported interaction all belong to the affordance that resolved.
 An aspatial world considers every deployed offer in the same order.
 Changing that order may change the selected offer. Renaming a source
 file preserves the order prescribed by the list and its fragments.
-Check `Interaction order` in `python -m townlet.universe inspect`.
+Check `Interaction order` in `uv run python -m townlet.universe inspect`.
 The report gives the declared conditions and duration alongside each
 offer. The authorised step record identifies the attempted action, the
 resolved name (or null), elapsed ticks, completion and any interrupted

@@ -21,7 +21,7 @@ repository root to check a copy of the pack.
 pack=$(mktemp -d)
 cp -R configs/test/terminal_goal/. "$pack/"
 cp docs/config-schemas/examples/terminal_goal/measures.yaml "$pack/"
-python -m townlet.universe check "$pack" --level L0_goal --ticks 8 --seed 7
+uv run python -m townlet.universe check "$pack" --level L0_goal --ticks 8 --seed 7
 ```
 
 ```yaml

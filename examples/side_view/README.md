@@ -10,8 +10,8 @@ After [setup](../../README.md#quick-start), work on a copy.
 ```sh
 work=$(mktemp -d)
 cp -R examples/side_view/. "$work"
-.venv/bin/python -m townlet.universe validate "$work"
-.venv/bin/python -m townlet.universe check "$work" --level L0 --ticks 40 --seed 2
+uv run python -m townlet.universe validate "$work"
+uv run python -m townlet.universe check "$work" --level L0 --ticks 40 --seed 2
 ```
 
 `validate` warns that nothing lets the agent climb. That is true here.

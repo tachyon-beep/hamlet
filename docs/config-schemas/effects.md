@@ -32,42 +32,25 @@ See [groups](groups.md) for agent, item and affordance members and
 > `sqrt` requires a nonnegative argument. `sin` and `cos` take radians.
 
 
----
-## AI-Friendly Frontmatter
-
-**Purpose**: Declarative effect definitions with command pipeline language for HAMLET simulation behavior
-
-**When to Read**: Working with effects system, affordance interactions, item behaviors, temporal mechanics, or any state mutation logic
-
-**AI-Friendly Summary**:
 An effect runs command lists on spawn, tick, despawn or interruption. Hooks share
 their command language with item programs, affordance interactions and custom actions.
 Use `spawn_effect` to start an effect, `interrupt_effect` to stop selected instances,
-`spawn_item` to create an item and
-`remove_item` to despawn the bound item.
+`spawn_item` to create an item and `remove_item` to despawn the bound item.
 
-**Reading Strategy**:
-- **Quick Reference**: Jump to "Field Reference" for specific field documentation
-- **Examples**: See "Effect Examples" section for real patterns
-- **Command Types**: Read "Command Pipeline Language" for all available operations
-- **First-Time Users**: Read "Overview" → "File Structure" → "Reapply Policies" → "Command Language" → "Examples"
-
-**Related Documents**:
-- `docs/config-schemas/variables.md` - VFS variable definitions
-- `docs/config-schemas/affordances.md` - Affordance configuration (uses effects)
-- `docs/config-schemas/expressions.md` - Expression language
-
----
+| To find | Go to |
+| --- | --- |
+| What an effect is, and a complete declaration | [Overview](#overview), [File structure](#file-structure) |
+| The fields | [Field reference](#field-reference), [Execution limits](#execution-limits) |
+| When an effect starts, renews and ends | [Duration](#duration), [Delayed work](#delayed-work), [Reapply policy](#reapply_policy-enum-required) |
+| The commands | [Command language](#command-pipeline-language) |
+| Whole effects to copy | [Examples](#effect-examples) |
+| An error or a surprise | [Compilation errors](#compilation-errors), [Troubleshooting](#troubleshooting) |
 
 **Scope**: Pack-scope effects declaration, conventionally `<config_pack>/effects.yaml`. Required when the pack
 runs any command, because it carries the [execution limits](#execution-limits). Optional otherwise.
-The bare `effect_definitions` shape is recognized by content; fragments may live in nested
+Everything goes under the `effects` key. Fragments may live in nested
 `.yaml`/`.yml` documents. Effect identifiers must be unique across the scope, with both origins
 reported on collision. See [declaration discovery](declarations.md).
-
-**Status**: Phase 3 Complete + Phase 4 Command Extensions Implemented
-
-**Pattern**: Effects is the foundational command language for ALL simulation behavior. All behavioral parameters must be explicitly specified (no-defaults principle) to ensure reproducibility.
 
 ---
 
@@ -99,22 +82,6 @@ Effects are **reusable, time-limited modifications** to entity state - similar t
 4. **Compile-Time Validation**: Type checking for paths, references, and expressions
 5. **Scope-Aware Context**: Effects attach to global/agent/item/affordance with appropriate access
 6. **No Hidden Defaults**: All parameters explicit (duration, intensity, policy)
-
-### Architectural Position
-
-Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
-- **Compiled First**: Before VFS, items and affordances
-- **Used By All**: All other World components use effects for mutation logic
-- **Type-Safe**: Expression ASTs compiled at load time, validated against VFS schema
-- **GPU-Native**: Executes on GPU tensors via CommandExecutor
-
-### Benefits
-
-1. **Declarative Configuration**: Change simulation behavior without code changes
-2. **Reproducibility**: Effects part of compiled world with provenance tracking
-3. **Composability**: Mix and match effects across affordances, items, and agents
-4. **Pedagogical Value**: Expose complex behaviors (stacking, merging, timing) as teaching moments
-5. **Performance**: Pre-compiled expression ASTs, vectorized execution
 
 ---
 
@@ -279,7 +246,7 @@ passed through delays lists where each `delay` was written. Under the
 starting values an effect that keeps respawning itself through zero-tick
 delays meets `max_cascade_depth` before the work limit.
 
-`python -m townlet.universe validate`, `inspect` and the trainer's
+`uv run python -m townlet.universe validate`, `inspect` and the trainer's
 preflight list the limits with their lines. The values belong to
 `effects_hash`. Changing one starts a different experiment: an earlier
 checkpoint cannot resume, and [comparisons](comparison.md) name the
@@ -371,8 +338,8 @@ Determines where the effect can attach and what context is available to commands
 - **Examples**: `broken`, `locked`, `occupied`, `on_cooldown`
 - **Typical Duration**: 5-50 ticks (temporary state changes)
 
-**Every effect lives in one world.** The env batch is N independent single-agent worlds
-(S1), and an effect instance belongs to exactly one of them:
+**Every effect lives in one world.** A run steps many independent worlds side by side, with
+one agent in each, and an effect instance belongs to exactly one of them:
 
 - an **agent**-scoped effect lives in its agent's world, an **item**-scoped one in its item's
   world (a spawn naming an agent or item of another world is refused: worlds are independent);
@@ -385,10 +352,10 @@ Determines where the effect can attach and what context is available to commands
 
 Everything an effect does lands in its own world only: globals and agent variables, meters
 included (bare `X`; an agent variable's write is its world's agent's row), `for_each: all_agents` (its world's agents —
-under S1 the one agent), `spawn_item` (into its world) and [sampling](#command-draws).
+the one agent), `spawn_item` (into its world) and [sampling](#command-draws).
 A global- or
 affordance-scoped effect reads and writes its world's agent by the same bare spellings an
-agent-scoped effect uses (S1: a world has one agent). When a world's agent is done, that world's effects write
+agent-scoped effect uses, because a world has one agent. When a world's agent is done, that world's effects write
 nothing (the env ticks effects under the live mask, as VTC rules are masked), so a persistent
 global carries no posthumous advance into the next episode.
 
@@ -1042,7 +1009,7 @@ An admission rolled back after a denied write also restores its draws.
 - `mood`: an agent variable, the world's agent's row
 - Every pipeline is bound to one world: an affordance interaction or item program to its agent's, an
   effect to its own (see "Every effect lives in one world" above). It reads and writes that
-  world's rows only, never the batch (S1: a world has one agent, so an agent variable or a
+  world's rows only, never another world's (a world has one agent, so an agent variable or a
   meter names the same row from an agent-, item-, global- or affordance-scoped effect).
   Item-variable writes are gated by the item's own world under a masked `if`/`switch`, and
   `spawn_item` spawns into the pipeline's world.
@@ -1222,7 +1189,7 @@ Neither accepts `self`, `target`, `agent_ref` or `item_ref` for an affordance.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
   compile as `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`. A row is one world's
   entity (an agent row is its world, an item row belongs to one world), so a constant is
-  another world's entity in every world but one (S1). In an affordance interaction
+  another world's entity in every world but one. In an affordance interaction
   `target` selects the interacting agent. To select an affordance instead, use
   an integer variable holding the offer index.
 
@@ -2288,9 +2255,9 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 ### Common Issues
 
 **Q: Effect not executing commands**
-- Verify effect spawned correctly (`effect_manager.get_all_active_effects()`)
-- Check `duration_remaining > 0` (may have already expired)
-- Ensure `effect_manager.tick()` called in env.step()
+- Check that the spawn command ran and that its target had a free slot. A [full target](#max_active_effects-mapping-required-for-a-nonempty-catalog)
+  refuses the spawn, and `info["effect_spawn_refusals"]` records it for that step.
+- Check that the effect has not already expired. Its [duration](#duration) sets the number of ticks.
 - Verify commands are in correct lifecycle hook (on_spawn vs on_tick)
 
 **Q: Type check error for valid path**
@@ -2300,8 +2267,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Q: Effect spawned but not ticking**
 - Check scope matches target entity
-- Verify `current_step` passed to `tick()`
-- Ensure `env_state` passed for context building
+- Check that the world is still live. After its agent is done, that world's effects write nothing.
 
 **Q: Intensity not scaling properly**
 - Verify expressions multiply by `intensity` variable
@@ -2310,8 +2276,8 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Q: Effects despawning too early/late**
 - Check `duration` field matches intended tick count
-- Verify `duration: 1` used for instant effects (common mistake: `duration: 0`)
-- Remember tick occurs AFTER commands execute
+- Verify `duration: 1` used for instant effects. `duration: 0` is refused.
+- `on_tick` runs before the remaining count goes down. See [effect counters](#effect-counters).
 
 ### Validation Errors
 
@@ -2357,9 +2323,3 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 - **Affordances**: `docs/config-schemas/affordances.md` - How affordances spawn effects
 - **Expression Language**: `docs/config-schemas/expressions.md` - Expression syntax and semantics
 - **Learner and run**: `docs/config-schemas/learner.md` and `docs/config-schemas/run.md` - How to train on a pack with effects
-
----
-
-**Status**: Phase 3 Complete + Phase 4 Command Extensions Implemented
-**Version**: 1.0
-**Last Updated**: 2025-11-21

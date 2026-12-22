@@ -125,12 +125,13 @@ with [reward B](configs/reference/dispatch_b/drive.yaml). One pays for `dispatch
 the other for `handled`. Both experiments ask the same question at the end.
 **How often did a parcel actually ship?**
 
-**Try it locally.** With [Python 3.14 or newer and uv](CONTRIBUTING.md#setting-up),
-run these commands from the repository root. They install the dependencies and
-check the first [pack](docs/config-schemas/declarations.md), a folder of YAML files
-describing the experiment.
+**Check a pack.** You need Git and [Python 3.14 or newer and uv](CONTRIBUTING.md#setting-up).
+These commands download Hamlet, install its dependencies and check your first
+[pack](docs/config-schemas/README.md), a folder of YAML files describing the experiment.
 
 ```bash
+git clone https://github.com/tachyon-beep/hamlet
+cd hamlet
 uv sync --all-extras --locked
 uv run python -m townlet.universe validate configs/reference/dispatch_a
 uv run python -m townlet.universe check configs/reference/dispatch_a --level L0 --ticks 16 --seed 7
@@ -140,10 +141,39 @@ uv run python -m townlet.universe check configs/reference/dispatch_a --level L0 
 for the last completed episode. You may see `Never legal: INTERACT` because
 this world has no objects to interact with.
 
-To find out what the agents learn,
+### Train an agent and watch it
+
+Start training from the repository root. This works on a CPU.
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --episodes 200 --inference-port 8766 --watch-world w0
+```
+
+Leave it running until it prints `Live viewer WebSocket`. Then open a second terminal
+in the repository root and start the viewer. It needs
+[Node.js](frontend/README.md#prerequisites), version 24.15 or later in the 24.x series.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://127.0.0.1:5173> and select **Connect**. You're watching `w0`, one of the
+eight worlds the agent is learning in.
+
+Training stops after 200 episodes. On four threads of a busy CPU the early episodes took
+about four seconds each, so allow at least 15 minutes. To stop sooner, press Ctrl+C
+once in the first terminal and wait for it to save. The viewer's server stops when training
+does. Press Ctrl+C in the second terminal to close the viewer.
+
+The results are in a dated folder under `runs/L0_0_minimal/`. To watch the saved agent play,
+[start the viewer's server on that folder](frontend/README.md#connecting-to-the-backend).
+The [training guide](docs/manual/UNIFIED_SERVER_USAGE.md) covers longer runs, resuming and recording.
+
+To find out what a change of reward teaches,
 [train both dispatchers and compare them](docs/config-schemas/comparison.md#try-the-dispatch-experiment).
-You can also [watch a checkpoint play](docs/manual/UNIFIED_SERVER_USAGE.md)
-in the [live viewer](frontend/README.md#prerequisites).
 
 ### Held-out learning check
 
@@ -191,8 +221,8 @@ declaration and configuration snapshot together.
 
 - [Explore the design by audience](openspec/recovery/capability-map.md) to see what we want people to build.
 - [Try the reference packs](configs/reference/README.md), from a lunchbox to an orbital foundry.
-- [Write a pack](docs/config-schemas/declarations.md) or
-  [migrate a 0.2.0 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).
+- [Write a pack](docs/config-schemas/README.md), [browse the example packs](configs/README.md) or
+  [migrate a 0.2.0 or 0.2.1 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).
 - [Read the architecture](docs/architecture/HLD.md) and [design decisions](docs/architecture/OPEN_QUESTIONS.md).
 - [Find a guide](docs/README.md) or [contribute](CONTRIBUTING.md).
 

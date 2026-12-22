@@ -10,7 +10,7 @@ The run must have recorded. The shipped levels set `recording: null`, so first
 and train. For the run in that guide:
 
 ```bash
-RUN_ID=$(python -c 'import json; print(json.load(open("runs/l1-demo/metrics.db.run.json"))["run_id"])')
+RUN_ID=$(uv run python -c 'import json; print(json.load(open("runs/l1-demo/metrics.db.run.json"))["run_id"])')
 RECORDINGS_ROOT=$(ls -d runs/l1-demo/checkpoints/run-*)
 ```
 
@@ -18,237 +18,69 @@ With `interval: 100` the run records episodes 0, 100, 200 and so on. Export one 
 
 ## Quick Start
 
+You need the `ffmpeg` program. See [requirements](#requirements).
+
 ### Export Single Episode
 
 ```bash
-python -m townlet.recording export 500 \
+uv run python -m townlet.recording export 500 \
   --run-id "$RUN_ID" --lane 0 \
   --database runs/l1-demo/metrics.db \
   --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
-  --fps 60 \
-  --dpi 150
+  --config configs/default_curriculum
 ```
 
 ### Batch Export Multiple Episodes
 
 ```bash
-python -m townlet.recording batch \
+uv run python -m townlet.recording batch \
   --run-id "$RUN_ID" --lane 0 \
   --database runs/l1-demo/metrics.db \
   --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/ \
-  --stage 2 \
   --min-reward 200.0 \
   --limit 20 \
-  --fps 60 \
-  --dpi 150 \
-  --verbose
+  --config configs/default_curriculum
 ```
+
+This writes one file for each matching episode, for example `videos/episode_000500.mp4`.
+If you trained on a copy of the pack, name the copy in `--config`.
 
 ## Command Reference
 
-### Single Episode Export
+Both commands need these options.
 
-```bash
-python -m townlet.recording export <episode_id> \
-  --run-id "$RUN_ID" --lane 0 \
-  --database <db_path> \
-  --recordings "$RECORDINGS_ROOT" \
-  --output <output.mp4> \
-  [--fps 30] \
-  [--speed 1.0] \
-  [--dpi 100] \
-  [--style dark] \
-  [--config <pack>] \
-  [--verbose]
-```
+| Option | Meaning |
+| --- | --- |
+| `--run-id` and `--lane` | The run and the recorded world. A run records one world, the one its `run.envelope.recording.lane` declares. Asking for another lane refuses and names the lanes the run did record. |
+| `--database` | The run's metrics database. |
+| `--recordings` | The run's checkpoint namespace, `RECORDINGS_ROOT` above. |
 
-**Arguments**:
+`export` also needs the episode ID as its first argument and `--output`, the MP4 file to write.
+`batch` also needs `--output-dir`, the folder to write to.
 
-- `episode_id`: Episode ID to export (required)
-- `--database`: Path to demo database (required)
-- `--run-id` and `--lane`: Scope of the indexed recording (both required). A run records one
-  world, the one its `run.envelope.recording.lane` declares; asking for another lane refuses and
-  names the lanes the run did record.
-- `--recordings`: Checkpoint run namespace for DemoRunner recordings (required)
-- `--output`: Output MP4 file path (required)
-- `--fps`: Frames per second, a positive integer (default: 30)
-- `--speed`: Playback speed multiplier, positive and finite (default: 1.0, 2.0 = 2x speed). The encoded
-  rate is exactly `fps × speed` (30 × 0.25 encodes at 7.5 FPS); an invalid value is refused before
-  anything is rendered.
-- `--dpi`: Rendering DPI (100 = 1600×900, 150 = 2400×1350, default: 100)
-- `--style`: Visual style - "dark" or "light" (default: dark)
-- `--config`: The pack whose declared [presentation](../config-schemas/presentation.md) supplies labels
-  and colours. Use the pack that made the run: the export does not check that they match. Without
-  this option, or when the pack declares no presentation, colours are neutral and the output says why.
-  A pack that does not compile exports nothing.
-- `--verbose` / `-v`: Log progress; by default only warnings and errors are logged
+Both commands accept these options.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--fps` | 30 | Frames per second, a positive integer. Each recorded step is one frame. |
+| `--speed` | 1.0 | Playback speed, positive and finite. 0.5 is half speed and 2.0 is double. The encoded rate is exactly `fps × speed`, so 30 × 0.25 encodes at 7.5 FPS. An invalid value is refused before anything is rendered. |
+| `--dpi` | 100 | Picture size: 80 is 1280×720, 100 is 1600×900, 120 is 1920×1080, 150 is 2400×1350 and 160 is 2560×1440. |
+| `--style` | `dark` | `dark` or `light`. |
+| `--config` | none | The pack whose declared [presentation](../config-schemas/presentation.md) supplies labels and colours. Use the pack that made the run: the export does not check that they match. Without this option, or when the pack declares no presentation, colours are neutral and the output says why. A pack that does not compile exports nothing. |
+| `--verbose`, `-v` | off | Log progress. By default only warnings and errors are logged. |
+
+`batch` also accepts these filters.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--stage` | all | Only episodes recorded at this [practice](../config-schemas/practice.md) stage, counted from 0. A level that declares no practice records every episode at stage 0. |
+| `--reason` | all | Only episodes recorded for this reason. `periodic` is the only reason at present. |
+| `--min-reward`, `--max-reward` | none | Only episodes whose delivered reward is within these limits. |
+| `--limit` | 100 | The most videos to export, newest episodes first. |
 
 Both commands check that `ffmpeg` is installed before reading a recording or rendering a frame.
-
-### Batch Export
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database <db_path> \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir <output_dir> \
-  [--stage <stage>] \
-  [--reason <reason>] \
-  [--min-reward <min>] \
-  [--max-reward <max>] \
-  [--limit 100] \
-  [--fps 30] \
-  [--speed 1.0] \
-  [--dpi 100] \
-  [--style dark] \
-  [--config <pack>] \
-  [--verbose]
-```
-
-**Filter Arguments**:
-
-- `--stage`: Filter by curriculum stage (e.g., 2)
-- `--reason`: Filter by recording reason (e.g., "periodic")
-- `--min-reward`: Minimum reward threshold
-- `--max-reward`: Maximum reward threshold
-- `--limit`: Maximum number of videos to export (default: 100)
-
-**Other Arguments**: Same as single export, plus:
-
-- `--verbose` / `-v`: Enable verbose logging
-
-## YouTube Optimization
-
-### Recommended Settings
-
-**For 1080p uploads (HD)**:
-
-```bash
-python -m townlet.recording export 500 \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output episode_500.mp4 \
-  --dpi 120 \
-  --fps 60
-```
-
-- Resolution: 1920×1080
-- File size: ~10-30 MB per 100 steps
-- Quality: Excellent for YouTube
-
-**For 1440p uploads (2K)**:
-
-```bash
-python -m townlet.recording export 500 \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output episode_500.mp4 \
-  --dpi 160 \
-  --fps 60
-```
-
-- Resolution: 2560×1440
-- File size: ~20-50 MB per 100 steps
-- Quality: Premium YouTube quality
-
-**For fast prototyping**:
-
-```bash
-python -m townlet.recording export 500 \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output episode_500.mp4 \
-  --dpi 80 \
-  --fps 30
-```
-
-- Resolution: 1280×720
-- File size: ~5-15 MB per 100 steps
-- Quality: Good for quick review
-
-### Speed Control
-
-**Slow motion (0.5x)**:
-
-```bash
---speed 0.5 --fps 30
-```
-
-- Effective playback: 15 FPS
-- Good for detailed analysis
-
-**Normal speed (1.0x)**:
-
-```bash
---speed 1.0 --fps 30
-```
-
-- Standard playback
-
-**Fast forward (2.0x)**:
-
-```bash
---speed 2.0 --fps 30
-```
-
-- Effective playback: 60 FPS
-- Good for long episodes
-
-## Use Cases
-
-### 1. Export All Stage 2 Episodes
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir videos/stage_2/ \
-  --stage 2 \
-  --limit 50
-```
-
-### 2. Export Top Performers
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir videos/top_performers/ \
-  --min-reward 300.0 \
-  --limit 20
-```
-
-### 3. Export Failure Cases
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir videos/failures/ \
-  --max-reward 50.0 \
-  --limit 20
-```
-
-### 4. Export Periodic Recordings
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir videos/checkpoints/ \
-  --reason "periodic" \
-  --limit 10
-```
 
 ## Video Features
 
@@ -289,24 +121,15 @@ The exported videos include:
 
 ### Video Format
 
-- **Codec**: H.264 (libx264)
-- **Pixel format**: yuv420p (YouTube-compatible)
-- **CRF**: 18 (high quality, 0=lossless, 23=default, 51=worst)
-- **Preset**: slow (better compression)
-- **Container**: MP4
-
-### Frame Generation
-
-- **Backend**: matplotlib with Agg (non-interactive)
-- **Aspect ratio**: 16:9 (YouTube standard)
-- **Color scheme**: Dark theme by default
-- **Font**: System default with bold for emphasis
+- **Codec**: H.264 (libx264) in an MP4 file
+- **Pixel format**: yuv420p, which most players and video sites accept
+- **Quality**: CRF 18 with the `slow` preset. On this scale 0 is lossless and 51 is worst.
+- **Aspect ratio**: 16:9
 
 ### Performance
 
-- **Rendering**: ~0.1-0.2 seconds per frame
-- **Encoding**: ~1-2 seconds per 100 frames (depends on settings)
-- **Total time**: ~30-60 seconds for 100-step episode at 1080p
+Drawing the frames takes most of the time, and larger pictures take longer. On four threads of a
+busy CPU, a 39-step episode took 18 seconds to export at 1920×1080 and made a 0.2 MB file.
 
 ### Requirements
 
@@ -326,126 +149,26 @@ The exported videos include:
 
 ### "ffmpeg not found"
 
-Install ffmpeg on your system:
-
-```bash
-# Ubuntu/Debian
-sudo apt-get install ffmpeg
-
-# macOS
-brew install ffmpeg
-
-# Verify installation
-ffmpeg -version
-```
+[Install ffmpeg](#requirements), then check it with `ffmpeg -version`.
 
 ### "Recording not found"
 
-Episode wasn't recorded. List available recordings:
-
-Start the inference server in replay mode (see [REPLAY_USAGE.md](REPLAY_USAGE.md)), then check
-the available episodes in the frontend, or query the database directly.
+The run did not record that episode. With `interval: 100` it records episodes 0, 100, 200 and so on.
+To see what a run holds, open it in the viewer's **Recordings** panel (see the
+[replay guide](REPLAY_USAGE.md)), or export with `batch`.
 
 ### Video quality is poor
 
-Increase DPI:
-
-```bash
---dpi 150  # 2400×1350 resolution
-```
-
-Or lower the CRF. Edit the `ffmpeg` command in `src/townlet/recording/video_export.py`:
-
-```python
-"-crf",
-"15",  # Higher quality (lower CRF = better quality)
-```
+Raise `--dpi`, for example to 150.
 
 ### Export is too slow
 
-Reduce DPI for faster rendering:
-
-```bash
---dpi 80  # 1280×720 resolution
-```
-
-Or use a faster preset in the same `ffmpeg` command:
-
-```python
-"-preset",
-"faster",  # Faster encoding
-```
+Lower `--dpi`, for example to 80.
 
 ### File sizes too large
 
-Increase CRF (lower quality, smaller files):
-
-```python
-"-crf",
-"23",  # Default quality (smaller files)
-```
-
-Or reduce FPS:
+Lower `--dpi`, or compress the finished file again. A higher CRF gives a smaller file and a poorer picture.
 
 ```bash
---fps 24  # Cinematic frame rate (smaller files)
+ffmpeg -i episode_500.mp4 -crf 28 episode_500_small.mp4
 ```
-
-## Workflow for YouTube Streaming
-
-### 1. Record Episodes During Training
-
-Declare a recording block in the level’s `run.yaml`. The shipped levels set `recording: null`, which records nothing.
-
-```yaml
-run:
-  envelope:
-    recording:
-      output_dir: recordings
-      max_queue_size: 1000
-      compression: lz4
-      criteria:
-        periodic:
-          interval: 100
-      lane: 0  # the world of the batch to record
-```
-
-### 2. Batch Export After Training
-
-```bash
-python -m townlet.recording batch \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output-dir videos/stream_content/ \
-  --min-reward 200.0 \
-  --limit 50 \
-  --dpi 150 \
-  --fps 60 \
-  --verbose
-```
-
-### 3. Upload to YouTube
-
-- Use videos from `videos/stream_content/`
-- Set title: "Hamlet DRL Training - Episode {episode_id} - Stage {stage} - Reward {reward}"
-- Add description with metrics
-- Use tags: "deep reinforcement learning", "AI training", "Hamlet", etc.
-
-### 4. Create Compilation Videos
-
-Combine multiple episodes using ffmpeg:
-
-```bash
-# Create file list
-for f in videos/stream_content/*.mp4; do
-  echo "file '$f'" >> filelist.txt
-done
-
-# Concatenate
-ffmpeg -f concat -safe 0 -i filelist.txt -c copy compilation.mp4
-```
-
----
-
-**Next Steps**: See `REPLAY_USAGE.md` for real-time replay during training!

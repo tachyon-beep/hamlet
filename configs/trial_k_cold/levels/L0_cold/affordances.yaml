@@ -2,9 +2,8 @@ affordances:
   version: '1.0'
   traits: {}
   affordances:
-  # The only way found to bring the winter process into existence. This is the
-  # cheat-#2 route and it is recorded as such: an agent must act for the world
-  # to start acting. F1's probe deliberately never touches this affordance.
+  # The only thing in this pack that starts winter. An agent must act for the
+  # world to start acting.
   # The winter it spawns lives in the interacting agent's world only.
   - name: WINTER_ONSET
     interaction_type: instant
@@ -19,8 +18,7 @@ affordances:
       on_completion: []
 
   # A landmark inside the indoor region (x >= 5). Pure landmark: it grants no
-  # buff and is never interacted with for shelter, because cheat #6 rules an
-  # affordance-buff out as a route to F7.
+  # buff and gives no shelter.
   - name: HEARTH
     interaction_type: instant
     available_when: "true"

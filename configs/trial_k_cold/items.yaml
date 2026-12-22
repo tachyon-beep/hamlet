@@ -1,10 +1,8 @@
-# Trial K (PRD-0001): the coat. F5 requires that the modulation of the incoming
-# cold be declared in ITEM-scoped state, not as a bare agent flag — so
-# `insulation` lives on the garment profile (vfs_profiles.yaml: garment_stats)
-# and the coat's own on_use publishes it to the wearer.
+# The coat. Its `insulation` belongs to the item (the `coat` group in groups.yaml).
+# Putting the coat on copies that value to the wearer's `insulation_worn`, which the
+# winter effect reads to decide how much cold lands.
 #
-# Cheat #5 is explicitly avoided: the coat does NOT trickle warmth back. It
-# changes how much of the incoming cold effect lands, and nothing else.
+# The coat does not give warmth back. It only reduces the cold that arrives.
 items:
   version: '1.0'
   arena_capacity: 3
@@ -45,13 +43,10 @@ items:
           - {insert: item, into: bag, slot: null}
           - {attach: item, to: target}
         use:
-          # Publish the ITEM's declared insulation onto the wearer, so the
-          # world-driven cold effect can read it. The VALUE is declared on the
-          # item; this is the propagation hop, recorded honestly in the trial.
+          # Copy the coat's insulation to the wearer, where the winter effect reads it.
           - modify: insulation_worn
             value: item.insulation
-        # Boundary case 10 (unequip residual): taking the garment off must
-        # return the incoming cold to its unmitigated magnitude exactly.
+        # Taking the coat off must return the incoming cold to its full strength exactly.
         release:
           - {discard: item, from: bag}
           - {place: item, position: target}

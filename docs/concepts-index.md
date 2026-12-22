@@ -72,7 +72,7 @@ A strategy-shaped drive is refused at its origin:
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
 | `enabled_by_default` on a custom action | `level.enabled_actions` lists the selected actions in each level's `level.yaml` ([enabled actions](config-schemas/enabled_actions.md)) | `unit/universe/test_pipeline_modules.py::test_parse_pack_rejects_removed_action_fields[enabled_by_default-False]` |
-| The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
+| The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `uv run python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
 | `opening_hours` on an affordance | Put `time_in_window(day_phase, 9, 17)` in [`available_when`](config-schemas/affordances.md#opening-hours). The active level supplies the period. | `integration/test_expression_day_length.py` |
 | Unfiltered `*_agents` reductions | Select every agent using `where: true` and declare an `empty:` value, for example `sum_over(energy, where: true, empty: 0.0)`. See [agent reductions](config-schemas/variables.md#agent-reductions). | `unit/world/expression/test_filtered_reductions.py` |
 | `simplex_noise` | The gradient noise function is [`perlin_noise`](config-schemas/expressions.md). | `unit/vfs/test_expression_noise.py` |
@@ -85,7 +85,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| A meter's lethal bound ending the episode | An authored failure terminal, e.g. `{id: energy_lethal_min, when: energy <= 0.0, outcome: failure}`; precedence is list order and payment is the drive's terminal terms ([terminals](config-schemas/terminals.md#precedence-and-payment)) | `integration/test_terminal_goal.py::test_terminal_precedence` |
+| A meter's lethal bound ending the episode | An authored terminal, for example `{id: energy_lethal_min, when: "energy <= 0.0"}`, listed in `stops`. The order of `stops` decides ties, and payment is the drive's terminal terms ([terminals](config-schemas/terminals.md#precedence-and-payment)) | `integration/test_terminal_goal.py::test_terminal_precedence` |
 | A terminal reward | A `kind: terminal` drive term (see Rewards) | `integration/test_terminal_goal.py::test_every_authored_terminal_needs_a_terminal_term` |
 
 ## Pack layout

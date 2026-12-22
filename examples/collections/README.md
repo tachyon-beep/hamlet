@@ -29,9 +29,9 @@ printf 'Editable packs in %s\n' "$work"
 
 for pack in "$work/base" "$work/inventory" "$work/watchlist"
 do
-  .venv/bin/python -m townlet.universe validate "$pack"
-  .venv/bin/python -m townlet.universe compile "$pack"
-  .venv/bin/python -m townlet.universe check "$pack" --level L0 --ticks 10 --seed 2
+  uv run python -m townlet.universe validate "$pack"
+  uv run python -m townlet.universe compile "$pack"
+  uv run python -m townlet.universe check "$pack" --level L0 --ticks 10 --seed 2
 done
 ```
 
@@ -51,7 +51,7 @@ Run two short CPU training episodes on the inventory pack. The viewer
 backend requests a free local port. Outputs go under `$work/run`.
 
 ```sh
-CUDA_VISIBLE_DEVICES="" .venv/bin/python scripts/run_demo.py \
+CUDA_VISIBLE_DEVICES="" uv run python scripts/run_demo.py \
   --config "$work/inventory" --level L0 --episodes 2 --inference-port 0 \
   --checkpoint-dir "$work/run/checkpoints"
 ```
@@ -69,7 +69,7 @@ Change the `DROP` predicate to `where: 'item.servings == 0.0'` and recompile.
 The agent must now eat before dropping the box.
 
 ```sh
-.venv/bin/python -m townlet.universe compile "$work/inventory"
+uv run python -m townlet.universe compile "$work/inventory"
 ```
 
 When adapting a recipe, match the item group and its members in
@@ -81,7 +81,7 @@ replaces your edits in those files.
 ```sh
 cp examples/collections/base/meal.yaml "$work/inventory/"
 cp examples/collections/base/levels/L0/actions.yaml "$work/inventory/levels/L0/"
-.venv/bin/python -m townlet.universe compile "$work/inventory"
+uv run python -m townlet.universe compile "$work/inventory"
 ```
 
 ## Age only the contents of a collection
@@ -95,7 +95,7 @@ three ticks of freshness.
 cp -R "$work/base" "$work/ageing"
 cp -R examples/collections/inventory/. "$work/ageing/"
 cp -R examples/collections/ageing/. "$work/ageing/"
-.venv/bin/python -m townlet.universe check "$work/ageing" --level L0 --ticks 10 --seed 2
+uv run python -m townlet.universe check "$work/ageing" --level L0 --ticks 10 --seed 2
 ```
 
 `PACK` starts or renews one [effect](ageing/groups.yaml) on the agent. Each

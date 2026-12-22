@@ -4,12 +4,12 @@ This is an editable experiment draft. Can the worker save 100
 before collapsing? Try changing the job's pay while keeping the worker's
 reward and the question you are measuring fixed.
 
-From the repository root with the project environment active, run
+From the repository root, run
 
 ```bash
 pack=examples/schoolyard
-python -m townlet.universe validate "$pack"
-python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
+uv run python -m townlet.universe validate "$pack"
+uv run python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
 ```
 
 The first command checks the declarations. The second samples play and

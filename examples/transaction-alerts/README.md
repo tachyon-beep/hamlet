@@ -9,12 +9,12 @@ amounts. It reads no bank records and sends no notifications.
 
 ## Try it
 
-With the project environment active, run these commands from the repository root.
+Run these commands from the repository root.
 
 ```bash
 pack=examples/transaction-alerts
-python -m townlet.universe validate "$pack"
-python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
+uv run python -m townlet.universe validate "$pack"
+uv run python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
 ```
 
 The compiler lists three action slots. Only `ALERT` and `SILENT` are

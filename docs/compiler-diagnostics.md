@@ -1,6 +1,6 @@
 # Compiler diagnostics
 
-Run `python -m townlet.universe validate configs/test/model_config` to check a pack without writing an artifact.
+Run `uv run python -m townlet.universe validate configs/test/model_config` to check a pack without writing an artifact.
 Replace the example path with your pack root. Start with the file and line on each error.
 For a missing field, the compiler points to the nearest enclosing declaration.
 A missing declaration has no source line, so its location names the affected directory.
@@ -191,7 +191,7 @@ in reach. There are two causes, and each level has at most one report.
 - `interaction_radius` is shorter than `movement_delta`, or shorter than half of it on a single axis.
   The report points to `interaction_radius`. Widen the reach or shorten the step.
 - A function can lengthen a move. The report points to `movement`. A move longer than twice
-  `interaction_radius` can pass over a target. Run `python -m townlet.universe check` to see the longest
+  `interaction_radius` can pass over a target. Run `uv run python -m townlet.universe check` to see the longest
   moves that it samples.
 
 A short reach or a deliberate dash remains valid. A level is silent if it deploys no target or leaves out `INTERACT`.

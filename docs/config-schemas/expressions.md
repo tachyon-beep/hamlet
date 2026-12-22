@@ -3,7 +3,7 @@
 > The [function reference](#function-reference) comes from the same registry
 > as the type checker and evaluator, `FUNCTION_SPECS` in
 > `src/townlet/world/expression/functions.py`. Regenerate it with
-> `python scripts/gen_expression_functions_doc.py`.
+> `uv run python scripts/gen_expression_functions_doc.py`.
 >
 > Write `energy` for a variable, `tick` for the step counter and
 > `item.durability` for state on a bound item. A [collection path](#named-collections)
@@ -176,7 +176,7 @@ a ** b          # Exponentiation (right-associative)
 - Division always returns `float`
 
 **Float exponentiation.** A float `a ** b` is a float32 that depends only on its own row's
-operands, never on how many worlds share the batch or where the row sits (S1; tested by
+operands, never on how many worlds share the batch or where the row sits (tested by
 `tests/test_townlet/unit/world/expression/test_batch_invariance.py`). Whole exponents up to 64
 use repeated multiplication in float64, exact while the product fits 53 bits, so `x ** 2.0` is
 the correctly rounded square, ties to even included. Other exponents use `exp(b · log|a|)` in
@@ -493,7 +493,7 @@ items_appearance:
 - **float**: Floating-point values (0.5, 3.14, -2.7)
 - **bool**: Boolean values (true, false)
 - **str**: String values ("energy")
-- **list**: Homogeneous lists (Phase 1 limited support)
+- **list**: Homogeneous lists (limited support)
 
 **Implicit conversions**
 
@@ -1392,8 +1392,8 @@ value: "if energy < 0.1 then 2.0 else (if energy < 0.2 then 1.5 else 1.0)"
 
 ### 7. Test Expressions Where They Run
 
-In a scratch copy of the pack, `python -m townlet.universe validate <pack>` compiles every level and
-refuses a type or reference error at the expression's line. `python -m townlet.universe check`
+In a scratch copy of the pack, `uv run python -m townlet.universe validate <pack>` compiles every level and
+refuses a type or reference error at the expression's line. `uv run python -m townlet.universe check`
 then steps the level and reports, among other things, a rule whose condition never held and a
 `requires` that never held or never failed.
 

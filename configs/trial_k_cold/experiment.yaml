@@ -3,4 +3,4 @@ experiment:
   experiment_name: "trial_k_cold"
   metadata:
     name: "Trial K — Responding to the universe (the world gets cold; the agent adapts)"
-    description: "PRD-0001 trial pack: exogenous world pressure and three mitigation paths"
+    description: "Winter lowers the agent's comfort every tick once the world is cold. A coat it can pick up and put on reduces how much cold lands."

@@ -181,7 +181,7 @@ One rule covers every tool that meets a run trained on an overridden seed.
 | Tool | Learns the run seed from |
 | --- | --- |
 | `scripts/run_demo.py`: first launch, resume and the viewer it starts | `--run-seed S` |
-| `python -m townlet.demo.live_inference` | `--run-seed S` |
+| `uv run python -m townlet.demo.live_inference` | `--run-seed S` |
 | `scripts/evaluate_policy.py` | the checkpoint |
 | Policy transfer, for its source checkpoint | the checkpoint |
 
