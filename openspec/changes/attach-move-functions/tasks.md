@@ -65,5 +65,40 @@ failing test first in each task.
 
 - [x] 9.1 Add configuration references for `functions` and `movement`. The architecture documents already record the rulings as targets. Bring their status and wording up to what was built in [VFS §7](../../../docs/architecture/VFS.md#7-expressions), [Strata §6](../../../docs/architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions), [Compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality), [Runtime §5](../../../docs/architecture/RUNTIME.md#5-one-tick-end-to-end) and the [template list](../../../docs/architecture/PRIMITIVES.md#41-the-standard-library-target-not-built), adding `std/physics`.
 - [x] 9.2 Check the finished behaviour against each [move function ruling](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions), including the amended part of q31. Record any proposed choice that changed during implementation in [the design](design.md) with the reason.
-- [ ] 9.3 Measure steps per second at the parent and head for the standard function and for the physics pack, at one world and at the default batch, on CPU and on CUDA where available. Report the device and any change beyond noise.
-- [ ] 9.4 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full with all extras. Record the revision, counts and skipped CUDA cases, and update the [W3 row](../../recovery/vfs-remediation.md#a-clock-becomes-a-shift-system) with what is now built and what is still missing.
+- [x] 9.3 Measure steps per second at the parent and head for the standard function and for the physics pack, at one world and at the default batch, on CPU and on CUDA where available. Report the device and any change beyond noise.
+- [x] 9.4 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full with all extras. Record the revision, counts and skipped CUDA cases, and update the [W3 row](../../recovery/vfs-remediation.md#a-clock-becomes-a-shift-system) with what is now built and what is still missing.
+
+## Results
+
+**Existing packs.** Positions, velocity readings, masks, rewards, endings and
+observations of 69 spatial levels match the parent revision bit for bit over
+4,600 steps in four worlds. A move doubled on purpose was reported.
+
+**Tests at `e704125d074`.** The CPU suite passed 17,962 tests and skipped 341,
+which include the CUDA cases. The CUDA selection passed 2,318 and skipped 8.
+Later commits add one CUDA test, which resolves over 6,000 random moves on
+both devices and passes, and this record. The five timing tests, the frontend tests,
+linters, types and pack validation pass. The README quick start and a short training
+run of the side view finish with a checkpoint on CPU.
+
+**Speed.** Environment steps per second, the middle of three rounds, each the
+best of several repeats. One CPU thread or one CUDA card, on a machine that was doing
+other work. The curriculum compares the parent revision with this change. The side
+view compares a function that returns its input with the full physics.
+
+| Pack | Device | 1 world | 8 worlds | 64 worlds |
+| --- | --- | --- | --- | --- |
+| `default_curriculum` L1 | CPU | 228 → 223 | 217 → 211 | 193 → 190 |
+| `default_curriculum` L1 | CUDA | 81 → 80 | 79 → 78 | 76 → 74 |
+| `examples/side_view` | CPU | 543 → 355 | 505 → 334 | 416 → 292 |
+| `examples/side_view` | CUDA | 195 → 138 | 190 → 134 | 175 → 127 |
+
+The standard function costs 1% to 3% on CPU, in every round. The CUDA
+difference is within the spread between rounds. The physics adds about 1 ms to a tick on CPU
+and 2 ms on CUDA, nearly the same for one world and 64. A profile puts most of
+it in the shared expression evaluator, which checks shapes and invalid values
+after each small operation. Every authored rule pays that, so a faster
+evaluator belongs to [compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality).
+
+**Limit.** A move of several million cells on a walled axis of similar length
+takes one loop for each cell.

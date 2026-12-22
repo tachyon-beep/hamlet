@@ -479,3 +479,21 @@ def test_a_long_move_at_the_end_of_the_largest_axis_does_not_overflow(blocked, m
     space = _grid((size, 2), (mode, "clamp"), blocked=blocked)
     after, moved = _resolve(space, [size - 4, 1], [2**24 - 1, 0])
     assert after == [size - 4 + travelled, 1] and moved == [travelled, 0]
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+def test_cuda_takes_every_path_the_cpu_takes():
+    checked = 0
+    for seed in range(120):
+        rng = random.Random(seed)
+        space, free = _random_grid(rng, wall_share=rng.choice((0.0, 0.1, 0.3)))
+        if not free:
+            continue
+        reach = rng.choice((1, 6, 25, 100_000))
+        positions = torch.tensor([rng.choice(free) for _ in range(64)])
+        moves = torch.tensor([[float(rng.randint(-reach, reach)) for _ in space.sizes] for _ in range(64)])
+        on_cpu = space.resolve_move(positions, moves)
+        on_cuda = space.resolve_move(positions.cuda(), moves.cuda())
+        assert all(torch.equal(a, b.cpu()) for a, b in zip(on_cpu, on_cuda, strict=True)), seed
+        checked += len(moves)
+    assert checked > 6000
