@@ -240,7 +240,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
         if prefix not in command_trees:
             command_trees[prefix] = tuple(parser.parse_command(command) for command in commands)
 
-        def check(key: str, text: str, binding: ReadContext, namespace: Namespace) -> tuple[str | None, frozenset[str]]:
+        def check(key: str, text: str, binding: ReadContext, namespace: Namespace) -> tuple[Expr | None, frozenset[str]]:
             code = ErrorCode.EFFECT_COMPILE
             if key.endswith(".target"):
                 code = ErrorCode.EFFECT_SPAWN_TARGET
@@ -253,7 +253,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                 if condition is None or condition.type != "bool" or indices.value(condition.ast) != guard[1]:
                     conditional.add(key)
                     break
-            return (into[key].type if key in into else None), refused
+            return into.get(key), refused
 
         def refuse(key: str, message: str) -> None:
             errors.add(f"{owner}: {message}", code=ErrorCode.EFFECT_COMPILE, location=locate(key))

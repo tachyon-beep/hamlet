@@ -36,7 +36,7 @@ from townlet.world.expression.ast_nodes import (
     Variable,
 )
 from townlet.world.expression.functions import FUNCTION_SPECS, FunctionFacts
-from townlet.world.expression.proofs import world_local_reference
+from townlet.world.expression.proofs import world_local_at_every_level
 from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
 from townlet.world.expression.types import (
@@ -254,10 +254,7 @@ class TypeChecker(ASTVisitor):
             for value, kind in (left, right):
                 if kind != "int":
                     continue
-                periods: set[int | None] = {None}
-                if self._facts is not None and self._facts.day_lengths:
-                    periods = set(self._facts.day_lengths.values())
-                if not all(world_local_reference(value, result, self.schema, period) for period in periods):
+                if not world_local_at_every_level(value, result, self.schema, self._facts):
                     own = ""
                     if result == "agent_ref":
                         own = " or agent_id for the acting agent"

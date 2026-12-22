@@ -889,7 +889,7 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | `insert`, `discard` | Add or remove a reference in a named collection. |
 | `place`, `unplace`, `attach` | Set a position, remove it or follow another entity. |
 | `if`, `switch` | Select a branch. |
-| `for_each` | Visit agents or the items in a named collection in this world. |
+| `for_each` | Visit this world's agents, the agent a reference names or the items in a named collection. |
 | `parallel` | [Read one entry snapshot](#independent-branches) and write disjoint state. |
 | `delay` | Schedule a command list for a later point in the same episode. |
 | `sample` | Draw from a distribution and store the result. |
@@ -1585,10 +1585,34 @@ Each selected target must belong to the executing world.
 | --- | --- |
 | A [named collection](groups.md#declare-a-collection), such as `bag`, `Workshop.inbox` or `item.contents` | Live items in occupied slots, lowest slot first. Empty slots are skipped. |
 | `all_agents` | The agents of this world. Each world currently has one. |
-| An agent row expression | Agent rows of this world. A row belonging to another world fails at runtime. |
+| An [`agent_ref`](variables.md#references) such as `partner`, or a `where` or `if` choosing between references | The agent it names. A null reference selects nobody, so the body does not run and the next command does. |
 
 The compiler refuses `active_effects` because no command binds an effect
 instance as a loop element. Put per-instance work in the effect's own hook.
+
+An agent source must provably name an agent of its own world or null, by
+the rule for [writing a reference](variables.md#references). A literal, a
+numeric variable, a `let`, arithmetic, a random draw or an `item_ref`
+does not compile, even in an action no level enables. The compiler
+reports the loop's line. Loading a compiled pack repeats the check. A choice may
+use `-1` for null and may draw in its condition. A row that still names
+another world when the loop runs is an engine defect and stops the run.
+
+An unset reference passes silently. To handle it, test
+[`is_null`](expressions.md#logic-and-masks) first. This program visits
+the agent `partner` names and counts the times nobody was named.
+
+```yaml
+- if: "is_null(partner)"
+  then:
+    - modify: unmatched
+      value: "unmatched + 1.0"
+  else:
+    - for_each: partner
+      do:
+        - modify: comfort
+          value: "comfort + 0.1"
+```
 
 To penalise the agent from a global effect, use a bare variable id.
 

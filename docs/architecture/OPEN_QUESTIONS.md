@@ -451,6 +451,16 @@ fallback, and starters carry the documented starting values. See the
 [declared limits](../../openspec/changes/complete-command-isolation-and-allocation/design.md#declared-execution-limits)
 and [`std/time`](PRIMITIVES.md#41-the-standard-library-target-not-built).
 
+### Agent rows in loops
+
+**Ruled by John, 22 December 2026.** He accepted both defaults after
+[a loop crossed worlds in a test](../../openspec/changes/complete-command-isolation-and-allocation/design.md#the-cross-world-loop).
+
+| Choice | Ruling | Policy it settles |
+| --- | --- | --- |
+| Which agents an expression can name | The compiler refuses a `for_each` agent row unless it provably names an agent of its own world, by the rule that already governs reference writes. | A pack never depends on how many worlds share the batch. |
+| A null `agent_ref` | The loop visits nobody, as it does for an empty collection. | An author who treats an unset reference as a mistake tests `is_null` explicitly. |
+
 ### Move functions
 
 **Ruled by John, 22 December 2026 · amends q31 in part.** Strata provides

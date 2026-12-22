@@ -68,8 +68,10 @@ on how many worlds share the batch. No shipped pack or example uses an
 agent row expression as a loop source.
 
 Keep the runtime refusal and replace the stale test with the approved
-snapshot. A new compile-time rule is John's decision and stays in the
-[open questions](#open-questions).
+snapshot. On 22 December 2026 John [ruled](../../../docs/architecture/OPEN_QUESTIONS.md#agent-rows-in-loops)
+that the compiler refuses an agent row it cannot prove local, and that a
+loop over a null `agent_ref` visits nobody. The table above records the
+behaviour before that ruling. The runtime guard stays.
 
 A tenth test, `test_worked_two_room_pack_records_and_serves`, failed only because the recording extra was missing and passes with it.
 
@@ -184,10 +186,4 @@ rollback.
 
 ## Open Questions
 
-- **For John.** Should the compiler refuse an agent row expression in
-  `for_each` unless it provably names this world's agent, by the rule that
-  already governs reference writes? A read of an `agent_ref` would pass.
-  A literal or numeric member would fail on compilation, whatever the
-  batch size. Until he rules, the runtime refusal stands.
-- **For John.** Should a loop over a null `agent_ref` visit nobody, as an
-  empty collection does, or keep stopping the run? It stops today.
+None. Both `for_each` questions were [ruled](../../../docs/architecture/OPEN_QUESTIONS.md#agent-rows-in-loops) on 22 December 2026.

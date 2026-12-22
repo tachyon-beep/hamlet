@@ -280,6 +280,8 @@ affordance is. A row's static descriptor is the variable's, with that row's own 
 initial value; the owner lanes carry no slot index. Vectors and tensors in affordance scope
 cannot be exposed.
 
+<a id="references"></a>
+
 **References stay in their world.** An `agent_ref` in world w holds world w's agent or null
 (-1), and an `item_ref` an item row of world w or null: every write is checked, in every
 scope, in the item arena and on restore, and a violation is an engine defect. A constant
@@ -289,6 +291,7 @@ than -1 (`VTC-WRITE-TYPE`). A transition write into a reference must be provably
 by a syntactic rule: -1, `agent_id` (into an `agent_ref` only), a read of a reference of the
 target's type, or `where(...)` / if-then-else choosing between those. Anything else, such as
 `agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+The agent source of a [`for_each` loop](effects.md#for_each-command) follows the same rule.
 Use [`is_null(owner)`](expressions.md#logic-and-masks) to test for a cleared reference and
 `not is_null(owner)` for an assigned one. This works for all four reference types, including
 `affordance_ref` and `effect_ref`. Comparing a reference directly to an integer is a type error.

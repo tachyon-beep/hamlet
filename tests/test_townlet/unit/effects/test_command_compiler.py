@@ -117,8 +117,8 @@ def test_compiler_for_each_rejects_unknown_collection():
         compiler.compile_command(node)
 
 
-def test_compiler_for_each_accepts_collection_expression():
-    """Compiler should accept expression-based for_each collections (no resolver lookup)."""
+def test_compiler_for_each_accepts_only_a_world_local_agent_expression():
+    """An expression source needs no resolver, but it must read an agent_ref rather than a number."""
     node = CommandNode(
         type=CommandType.FOR_EACH,
         collection=None,
@@ -126,11 +126,14 @@ def test_compiler_for_each_accepts_collection_expression():
         body=[],
     )
 
-    compiler = command_compiler({"held": "list"})
-    compiled = compiler.compile_command(node)
+    compiled = command_compiler({"held": "agent_ref"}).compile_command(node)
 
     assert compiled.collection is None
     assert compiled.collection_ast is not None
+
+    for other in ("int", "float", "item_ref"):
+        with pytest.raises(TypeCheckError, match="for_each 'held' is not provably an agent of this world"):
+            command_compiler({"held": other}).compile_command(node)
 
 
 def test_compiler_switch_happy_path():

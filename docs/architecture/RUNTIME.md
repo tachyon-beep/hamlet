@@ -718,7 +718,8 @@ membership separate.
 - **Iteration** over a named collection captures its live members in slot
   order. Each body binds `target` and `item` to that instance. The original `self` stays separate. If that owner
   disappears, commands requiring it stop affecting the world. Other live
-  targets can still be processed. See the [command reference](../config-schemas/effects.md#for_each-command).
+  targets can still be processed. A loop over an `agent_ref` visits the agent
+  it names, or nobody when it is null. See the [command reference](../config-schemas/effects.md#for_each-command).
 - **Publication.** Check the declared visibility of the item and
   [effect subject](../config-schemas/effects.md#subject_disclosure-required)
   independently. Join an item's `item_slot` to its `variable_element`

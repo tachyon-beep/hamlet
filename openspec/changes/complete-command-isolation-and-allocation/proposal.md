@@ -39,11 +39,15 @@ the same scheduler and executor.
   cancelled owners.
 - Let a pack select, grant, refuse and release one of two typed places
   through ordinary VFS declarations, with no Python allocation policy.
+- Refuse a `for_each` agent row that is not provably in its own world, and
+  let a loop over a null `agent_ref` visit nobody.
 - Classify and resolve the nine failing tests, re-record the shipped
   identities for compiled format 1.99 and clear the lint and type findings.
 - **BREAKING** Packs with command programs must declare the execution
   limits. Shipped packs and fixtures declare the values the engine
   applies today, so their behaviour is unchanged.
+- **BREAKING** A number no longer names an agent in `for_each`. Read an
+  `agent_ref` or use `all_agents`. No shipped pack is affected.
 - **BREAKING** Sibling reads in `parallel` no longer see earlier siblings'
   writes. Compiled format 1.99 and expression semantics
   `consumer-snapshot-v2` require a rebuild and refuse older artifacts
@@ -58,6 +62,7 @@ the same scheduler and executor.
 - `independent-branches` — Entry snapshots and explicit conflict resolution for `parallel`.
 - `command-delivery-order` — Separate scheduling and ordered delivery of delayed work.
 - `typed-place-allocation` — Authored selection and release of several typed places on one offer.
+- `loop-agent-rows` — Loops that name agents only of their own world.
 
 ### Modified Capabilities
 

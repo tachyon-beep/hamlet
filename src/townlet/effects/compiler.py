@@ -26,10 +26,11 @@ from townlet.vfs.namespace import (
     SpellingError,
     inline_expression_reads,
 )
+from townlet.vfs.storage_dtype import admitted_write_result_types
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.functions import REQUIRES_RANDOM
-from townlet.world.expression.proofs import calls_requiring
+from townlet.world.expression.proofs import calls_requiring, world_local_at_every_level
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeCheckError
 
@@ -497,6 +498,9 @@ class CommandCompiler:
                 coll_expr = node.collection_expr
                 assert coll_expr is not None
                 checked_expr = self._checked(coll_expr, binding, f"{origin}.for_each")
+                # CommandListChecker has already proved the source of a loop checked in advance.
+                if self.checked is None and (refusal := loop_agent_refusal(coll_expr, checked_expr, self.namespace)) is not None:
+                    raise TypeCheckError(refusal)
                 coll_ast, _ = self._lower(checked_expr)
                 draws = sites.expression("collection", checked_expr)
                 loop = sites.branch("for_each", checked_expr.ast)
@@ -631,6 +635,22 @@ def spawn_target_literal_refusal(target: str) -> str:
     )
 
 
+def loop_agent_refusal(text: str, source: Expr | None, namespace: Namespace) -> str | None:
+    """Why a ``for_each`` expression (None: it did not check) is not provably its own world's agent or null.
+
+    The rule is the one for writing an ``agent_ref``.
+    """
+    if source is not None and source.type in admitted_write_result_types("agent_ref"):
+        schema = {symbol.spelling: symbol.type for symbol in source.reads}
+        if world_local_at_every_level(source.ast, "agent_ref", schema, namespace.function_facts):
+            return None
+    return (
+        f"for_each '{text}' is not provably an agent of this world or null. The batch is independent worlds (S1), and any other "
+        "value could name another world's agent. Read an agent_ref, choose between agent_ref values with where(...) or "
+        "if-then-else, use all_agents, or name a declared collection."
+    )
+
+
 def _authored_lets(node: CommandNode, origin: str, found: dict[str, str]) -> dict[str, str]:
     """Every ``let`` in ``node`` and the lists nested in it, by name, at its first authored key."""
     if node.type == CommandType.LET and node.path is not None and node.path not in found:
@@ -674,16 +694,16 @@ class CommandListChecker:
 
     A ``let`` binds its name for the commands after it in its own list and in the lists nested in
     them (a delayed block excepted: it runs after its list has ended). ``check(key, text,
-    binding, namespace)`` proves one operand against its registry target, if any, and returns its type or None when refused,
-    with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let``, and
-    explains a refused read of a ``let`` name where it is not bound.
+    binding, namespace)`` proves one operand against its registry target, if any, and returns its proof or None when refused,
+    with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let`` or
+    loop source, and explains a refused read of a ``let`` name where it is not bound.
     """
 
     def __init__(
         self,
         namespace: Namespace,
         *,
-        check: Callable[[str, str, ReadContext, Namespace], tuple[str | None, frozenset[str]]],
+        check: Callable[[str, str, ReadContext, Namespace], tuple[Expr | None, frozenset[str]]],
         refuse: Callable[[str, str], None],
         locate: Callable[[str], str],
         site: CommandSite,
@@ -731,7 +751,9 @@ class CommandListChecker:
         if node.type == CommandType.MODIFY and node.path is not None:
             namespace = namespace.for_write(node.path)
         for key, text in self._operands(node, origin):
-            self._operand(key, text, binding, lets, namespace)
+            expr = self._operand(key, text, binding, lets, namespace)
+            if node.type == CommandType.FOR_EACH and (refusal := loop_agent_refusal(text, expr, namespace)) is not None:
+                self.refuse(key, refusal)
         for index, (when, _) in enumerate(node.cases):
             # First-match dispatch may never reach a later test.
             if index:
@@ -774,21 +796,21 @@ class CommandListChecker:
             self._node(branch, branch_origin, binding, lets, dict(bound))
         return binding
 
-    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str], namespace: Namespace) -> str | None:
-        """Check one operand; its type, or None when it is refused."""
-        value_type, refused = self.check(key, text, binding, namespace)
+    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str], namespace: Namespace) -> Expr | None:
+        """Check one operand; its proof, or None when it is refused."""
+        expr, refused = self.check(key, text, binding, namespace)
         for name in sorted((refused & lets.keys()) - let_names(binding)):
             self.refuse(
                 key,
                 f"reads '{name}', which the let at {self.locate(lets[name])} binds, but not here: a let binds its name for "
                 "the commands after it in its own list and in the lists nested in them (not in a delay)",
             )
-        return value_type
+        return expr
 
     def _let(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
         assert node.path is not None and node.value_expr is not None
         name, key = node.path, f"{origin}.let"
-        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets, self.namespace)
+        expr = self._operand(f"{origin}.value", node.value_expr, binding, lets, self.namespace)
         if name in bound:
             self.refuse(
                 key,
@@ -801,11 +823,11 @@ class CommandListChecker:
             self.refuse(key, f"let '{name}' is the name of a declared variable; a let takes a name no variable has")
         elif name in RESERVED_NAMES or name in binding.engine or name in binding.locals:
             self.refuse(key, f"let '{name}' is a name the engine binds; a let takes a name of its own")
-        elif value_type is not None and value_type not in LET_TYPES:
-            self.refuse(f"{origin}.value", f"let '{name}' binds a {value_type}; a let binds a number or a bool")
-        elif value_type is not None:
+        elif expr is not None and expr.type not in LET_TYPES:
+            self.refuse(f"{origin}.value", f"let '{name}' binds a {expr.type}; a let binds a number or a bool")
+        elif expr is not None:
             bound[name] = key
-            return with_let(binding, name, value_type)
+            return with_let(binding, name, expr.type)
         return binding
 
     @staticmethod

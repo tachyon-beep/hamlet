@@ -23,7 +23,14 @@ from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_DAY_LENGTH, SHAPE_AGENT_REDUCTION, FunctionSpec, check_index
+from townlet.world.expression.functions import (
+    FUNCTION_SPECS,
+    REQUIRES_DAY_LENGTH,
+    SHAPE_AGENT_REDUCTION,
+    FunctionFacts,
+    FunctionSpec,
+    check_index,
+)
 from townlet.world.expression.references import ENGINE_AGENT_ID
 from townlet.world.expression.types import TypeCheckError
 
@@ -208,3 +215,11 @@ def world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, s
     else:
         return False
     return all(world_local_reference(branch, target_type, schema, day_length) for branch in branches)
+
+
+def world_local_at_every_level(ast: ASTNode, target_type: str, schema: Mapping[str, str], facts: FunctionFacts | None) -> bool:
+    """``world_local_reference`` under the clock of each level that reads ``ast``."""
+    periods: set[int | None] = {None}
+    if facts is not None and facts.day_lengths:
+        periods = set(facts.day_lengths.values())
+    return all(world_local_reference(ast, target_type, schema, period) for period in periods)

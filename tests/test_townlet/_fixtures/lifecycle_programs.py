@@ -22,7 +22,7 @@ def _checked(commands, location, context, symbols, site):
 
     def check(key, text, binding, namespace):
         checked[key] = check_expr(text, Origin.synthetic("<test>", key), binding, namespace)
-        return checked[key].type, frozenset()
+        return checked[key], frozenset()
 
     def refuse(key, message):
         raise ValueError(f"{key}: {message}")

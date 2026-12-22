@@ -482,7 +482,9 @@ duration feature as for a literal, and catalogs of literals retain their compact
 ### 5.2 Bindings and budgets
 
 The old `as:` binder was removed. `for_each: active_effects` is refused.
-`for_each: all_agents` visits this world's one agent. An effect can
+`for_each: all_agents` visits this world's one agent. A loop over an
+`agent_ref` visits the agent it names, or nobody when it is null. The
+compiler refuses a number as an agent source. An effect can
 address a named affordance collection but cannot read an affordance
 variable directly. A target use for [typed reads](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
 is an effect reading the deadline on the machine it affects.

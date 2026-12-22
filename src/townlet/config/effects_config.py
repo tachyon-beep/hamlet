@@ -183,7 +183,7 @@ class CommandConfig(BaseModel):
     else_: list[CommandConfig] = Field(default=[], alias="else")
 
     # for_each command: Iterate over collection
-    for_each: str | None = None  # Collection name or expression
+    for_each: str | None = None  # Collection name, or an expression that names this world's agent or null
     do: list[CommandConfig] = []
 
     # switch command: Multi-branch equality dispatch

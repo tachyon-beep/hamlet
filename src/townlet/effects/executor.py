@@ -29,6 +29,7 @@ from townlet.vfs.namespace import (
     bind_reads,
 )
 from townlet.vfs.schema import VariableScope
+from townlet.vfs.storage_dtype import storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
@@ -644,14 +645,11 @@ class CommandExecutor:
         elif command.collection_ast is not None:
             eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("collection"))
             evaluator = _evaluator(context, eval_ctx)
-            value = _row_operand(evaluator, command.collection_ast, context, "for_each collection")
-            if isinstance(value, torch.Tensor):
-                flat = value.flatten()
-                indices = [int(v.item()) for v in flat]
-            elif isinstance(value, (list, tuple)):
-                indices = [int(v) for v in value]
-            else:
-                indices = [int(value)]
+            element = _row_operand(evaluator, command.collection_ast, context, "for_each collection")
+            assert element.ndim == 0 and element.dtype == storage_dtype("agent_ref")
+            row = element.item()
+            if row != -1:  # A null reference selects nobody.
+                indices = [row]
         else:
             raise ValueError("for_each command missing collection field (resolver or expression required)")
 

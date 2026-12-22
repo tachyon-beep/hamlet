@@ -8,6 +8,12 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Agent rows in loops · 22 December 2026
+
+John ruled that a `for_each` agent row must provably belong to its own
+world and that a loop over a null `agent_ref` visits nobody. Numbers no
+longer name agents in a loop. See [the ruling](OPEN_QUESTIONS.md#agent-rows-in-loops).
+
 ### Move functions · 22 December 2026
 
 John ruled that each command attaches exactly one author-written move
