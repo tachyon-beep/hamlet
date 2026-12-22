@@ -14,7 +14,7 @@ The [next three repairs](openspec/recovery/repairs-4-to-6.md) follow the
 action a worker actually takes, what its brain receives and what training
 retains. The report covers a Schoolyard shift and a stream of transactions.
 It also lists the [pack and save formats](openspec/recovery/repairs-4-to-6.md#format-changes)
-that changed after 0.2.1.
+those repairs changed.
 
 Repairs 7 and 8 restored [lessons and a kept model](openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
 and [watching real training](openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened).

@@ -661,8 +661,8 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > `sum_over` in a global expression. The terminal reads that global by name. Under S1
 > the sum only sees the world's one empire. The comparison below still requires
 > multiple empires per world and aggregation by brain.
-> YAML comments below that cite `docs/remediation/STATUS.md` §3 name a file deleted in #125; the S1
-> rule is `CONTRIBUTING.md:120-123` at 00f971ec.
+> S1 in the YAML comments below is the rule of one agent per world. [CONTRIBUTING](../../CONTRIBUTING.md)
+> states it as "Worlds are independent".
 
 **Correction to the historical MINE example.** The sketch below gives
 `minerals + 5.0` as an additive delta. Starting with 10, that adds 15
@@ -698,7 +698,7 @@ variables:
     readable_by: [engine, agent, ally] # BLOCKED: readers are engine and agent only, writers engine only (vfs/access_policy.py:16-21; config/variables_config.py:64-66)
 
 agents:                           # BLOCKED: no such family; the vocabulary is closed (universe/families.py:317-452)
-  - {group: empire, count: 4, variables: [minerals, alloys, influence]}   # BLOCKED: several agents per world (S1, docs/remediation/STATUS.md §3; vfs/schema.py:51-53)
+  - {group: empire, count: 4, variables: [minerals, alloys, influence]}   # BLOCKED: several agents per world (S1, one agent per world; vfs/schema.py:51-53)
 
 brains:                           # BLOCKED: brain is a singleton per level (universe/families.py:340-349); one Q-network serves every world (population/vectorized.py:404)
   - {id: hawk, agents: [empire_0, empire_1]}             # BLOCKED: no pairing of agents to brains
@@ -717,7 +717,7 @@ actions:
     writes:
     - {variable_id: minerals, expression: "minerals + 5.0", condition: null, composition: additive_delta,
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: mine}
-  - name: RAID                    # BLOCKED: a write lands on the acting world's agent row only; no pair scope (config/rules_config.py:38-40; docs/remediation/STATUS.md §3)
+  - name: RAID                    # BLOCKED: a write lands on the acting world's agent row only; no pair scope (config/rules_config.py:38-40; one agent per world)
     description: Take minerals from the nearest rival
     when: "true"
     commands: []
@@ -870,7 +870,7 @@ now use commands and expressions.
 > *Not built yet: no reference pack exists beyond `configs/reference/model_pack` at 00f971ec.*
 
 That status is specific to the historical revision. See [current packs
-and remaining drafts](#what-can-i-run) for q22 on the recovery branch.
+and remaining drafts](#what-can-i-run) for q22 today.
 
 > **Open question for John:** should the meter vocabulary stay embodied? `bars` names
 > movement and interaction rates, "recovery" and "lethal" bounds, and cascades that fire when a

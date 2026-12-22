@@ -1,5 +1,12 @@
 # Release 0.2.1 planning
 
+**0.2.1 was released on 20 December 2026. This is the record of that release.**
+Commit `c155e443` and the `release-0.2.1` branch, which these files name, are no
+longer published. A45 and A46 in Phase 11 and the later phases in
+[ACTIVITIES.md](ACTIVITIES.md#phase-11-step-b-several-agents-per-world-3-tracks-after-the-gate)
+are still cited for future work. The [recovery plan](../../openspec/recovery/README.md#first-milestone-after-recovery)
+sets the next milestone.
+
 Start with [the release record](WORKPLAN.md) and [the issue review](ISSUE-REVIEW.md).
 The original plan was written on 13 December 2026 against `main` at `00f971ec`.
 

@@ -1,6 +1,6 @@
 # Universe as Code (UAC)
 
-**Recovery implementation `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#recovery-decisions)
+**Implementation at `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#recovery-decisions)
 · [Authoring reference](../config-schemas/declarations.md) · [Release scope](../../README.md)
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
@@ -12,7 +12,7 @@ reward. [Experiments](EXPERIMENTS.md) owns measurement and comparison.
 
 ## Status at a glance
 
-| Capability | Recovery implementation | Evidence |
+| Capability | Implementation | Evidence |
 | --- | --- | --- |
 | Named groups, typed state, access, bounds and lifetime | One agent per world, deployed affordances and pooled items | [Groups](../config-schemas/groups.md), [VFS §9](VFS.md#9-variable-groups-and-instancing) |
 | Custom actions and transition rules | Ordered commands and simultaneous phase writes | [Actions](../config-schemas/enabled_actions.md), [rules](../config-schemas/rules.md) |
@@ -743,7 +743,7 @@ and opening-hour lanes and added `structure`. Later changes added region
 identity (q30), the item join (q53a) and a compact group selector. An
 item's projected collection position remains separate from its identity.
 
-The recovery implementation uses token 2.2. An effect can identify its
+The current format is token 2.2. An effect can identify its
 visible subject, and high ranks can expand the spatial payload. See
 [VFS §5](VFS.md#5-the-observation-abi) for representation and binding
 checks and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)

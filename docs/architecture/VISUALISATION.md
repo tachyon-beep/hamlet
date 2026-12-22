@@ -5,7 +5,7 @@ protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
 [six commitments for visualisation](../../openspec/recovery/visualisation-review.md#decisions-from-this-review).
 [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
-separates what must work before exit from the longer design.
+separates what recovery had to restore from the longer design.
 
 Suppose a worker waits beside a job. Was the job visible? Was it open?
 Could the worker afford the deposit? Did the policy prefer waiting?

@@ -154,6 +154,10 @@ the runtime and networks dispatch on. Same discipline as
 `src/townlet/universe/dto/observation_feature.py`: one definition; a new type is a new
 member plus a new publisher, never a name to match.
 
+> **Since this was written:** `observation_feature.py` was removed with the old observation
+> path. The closed set of token types is in `src/townlet/universe/dto/token_spec.py`. The
+> table below shows the types as first proposed.
+
 | Token type | Cardinality per compiled universe | Replaces (old feature) |
 |---|---|---|
 | `self` | 1 | `position`, `velocity` |

@@ -1,6 +1,6 @@
 # Variable & Feature System (VFS): the state, observation and transition ABI
 
-**Recovery implementation `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
 · [Field reference](../config-schemas/variables.md) · [Release scope](../../README.md)
 
 VFS supplies the common language for definitions, the typed state of

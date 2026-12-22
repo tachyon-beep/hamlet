@@ -137,7 +137,7 @@ floats today. Change the checked type and runtime binding together.
 Keep `intensity` floating point. Preserve exact integer operations through
 comparison and distinguish a deliberate floating projection. Check range
 before narrowing or advancing, including repeated renewals. Keep
-[tick order and renewal](../../../../docs/config-schemas/effects.md#L371),
+[tick order and renewal](../../../../docs/config-schemas/effects.md#duration),
 lifetime cancellation and explicit diagnostics. Changing only storage
 would leave the compiler and the hook in disagreement.
 

@@ -38,7 +38,7 @@ historical commits named at the top of this document.
 [groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
 are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
-targets that release. For this branch use [declaration 8.0.0](#81-the-artifact)
+targets that release. For current packs use [declaration 8.0.0](#81-the-artifact)
 and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
 Compiler and artifact versions have separate numbers.
 

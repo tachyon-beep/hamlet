@@ -2,11 +2,16 @@
 
 ## Recovery amendments
 
-Read the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) alongside
-the original rulings. The following changes reconcile the architecture
-with those decisions and the implementation at `2ce7dbc0e27`.
-The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
-work needed for exit from later capabilities.
+Start with the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions),
+which amend q1–q66. This page keeps the original numbering and reasoning,
+and records how each ruling was reached. Later rulings change only the
+points they address.
+
+The changes in this section, newest first, reconcile the architecture with
+those decisions and the implementation at `2ce7dbc0e27` (21 December).
+Entries dated 22 December came later. Recovery closed on 23 December 2026.
+The [recovery scope](../../openspec/recovery/recovery-scope.md) separates
+what recovery had to restore from later capabilities.
 
 ### Agent rows in loops · 22 December 2026
 
@@ -71,8 +76,11 @@ experiment settings, with no engine fallback. Starters carry the
 documented starting values. A template may default its own settings but
 never sets an execution limit. See [the ruling](OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
 Built as [`execution_limits`](../config-schemas/effects.md#execution-limits) in the `effects`
-declaration, with declaration contract 7.0.0 and compiled format 1.100. The four
-starting values equal the former engine constants, so shipped packs play as before.
+declaration, with declaration contract 7.0.0 and compiled format 1.100. Three
+starting values equal the engine constants in 0.2.1: a delay of 1,000 ticks,
+10,000 pending blocks per world and a cascade depth of 10. 0.2.1 had no limit
+on work per tick. The fourth value, 100,000, was an engine constant added on
+21 December 2026. Shipped packs play as they did just before this change.
 Their `effects_hash` and resume identity move.
 `std/time` joins the [candidate templates](PRIMITIVES.md#41-the-standard-library-target-not-built).
 
@@ -568,6 +576,9 @@ written; what was recorded here was checked against them:
 
 ## Noticed outside `docs/architecture/` (not changed)
 
+**Status on 23 December 2026.** Each item now says whether it is resolved. Two are
+still open: the name of `default_curriculum`, and code that only tests call.
+
 *Status at 00f971ec (13 Dec):* the curriculum fold is still not started (80 `curriculum.yaml`,
 no `level.yaml`); `variables.md` now cites schema 1.93 and `rules.md` points at VFS §6.5 (fixed
 with this move); `docs/remediation/STATUS.md` was deleted in #125; the two VFS.md tests were run
@@ -578,16 +589,28 @@ docstrings and orphans below are unchanged.
   `configs/` become `level.yaml`, `config/curriculum_config.py`, the `curriculum` entry in `universe/families.py`, its
   clock lowering in `universe/clocks.py`. Not started. The `default_curriculum` name is part of
   John's later rationalisation of all the packs.
+  **Migration resolved in 0.2.1.** Every level under `configs/` has a `level.yaml`, none has a
+  `curriculum.yaml` and `config/curriculum_config.py` is gone. The compiler refuses a
+  `curriculum:` declaration and names `level:` instead. **The name is still open.**
 
 - `docs/config-schemas/variables.md:629` says artifacts require schema 1.29 (it's 1.85).
+  **Resolved.** The page no longer cites a version.
 - `docs/config-schemas/rules.md` cites VFS.md sections (§14.3, §16.4, §20.7, §16.3) that no longer
   exist in the revised VFS.md (the examples are now in §6.5).
+  **Resolved.** It cites §6.3 and §6.5.
 - `universe/token_hashes.py:9, 118` docstrings say `compute_vfs_hash` has four terms; it has five.
+  **Resolved 23 December 2026.**
 - `vfs/registry.py:151-152` docstring still shows `position` as a `VariableDef`.
+  **Resolved 23 December 2026.**
 - `docs/remediation/STATUS.md` §7.4 says effect and item generators draw from the global stream;
   they are now keyed by seed, world id and episode.
+  **Resolved.** The file was deleted in #125.
 - New orphans: `EFFECT_OBS_SLOTS` (never read); the manual stepping path (`bind_manual_execution`,
   tests only); several `AgentRuntimeRegistry` getters with no caller in `src/`.
+  **`EFFECT_OBS_SLOTS` resolved 23 December 2026:** the constant was removed. **The other two are
+  still open.** Only tests call `bind_manual_execution`, `get_owned_batch`, `get_curriculum_stage`,
+  `get_curriculum_stage_tensor`, `get_survival_time` and `get_survival_time_tensor`.
 - Two repo tests read VFS.md (`test_vfs_doc_transition_rule_examples.py` extracts its seven rule
-  examples; `test_verify_r12_repairs.py:642` checks the "Illustrative names" lines). The revised
+  examples; `tests/test_townlet/unit/universe/test_verify_r12_repairs.py` checks the "Illustrative names" lines). The revised
   VFS.md keeps those blocks byte-for-byte; the tests were not run.
+  **Resolved.** Both pass on 23 December 2026. Run them after any edit to those blocks.

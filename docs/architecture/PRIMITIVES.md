@@ -1,6 +1,6 @@
 # Primitives and templates: the language and its standard library
 
-**21 December 2026 · Recovery revision `2ce7dbc0e27`.** Start with the
+**21 December 2026 · source at `2ce7dbc0e27`.** Start with the
 [primitive test](#2-what-a-primitive-is) and the worked examples of
 [inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
 discussion. The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)

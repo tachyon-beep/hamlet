@@ -52,6 +52,10 @@ that wrote them. See [events and stops](../../docs/config-schemas/terminals.md),
 [grid disclosure](../../docs/config-schemas/declarations.md) and
 [effect subjects](../../docs/config-schemas/effects.md).
 
+"Previous" and "Current" are the versions before and after these three repairs.
+Later work changed several again. [VFS](../../docs/architecture/VFS.md) gives the
+current declaration, artifact, token and checkpoint numbers.
+
 | Contract | Previous | Current |
 | --- | --- | --- |
 | Declaration schema, compiler, compiled artifact | 5.1.0, 0.2.0, 1.97 | 6.0.0, 0.3.0, 1.98 |

@@ -1,7 +1,10 @@
 # Townlet (Hamlet): High-Level Design
 
-**21 December 2026 · Recovery implementation `2ce7dbc0e27`.** This chapter
-describes the recovery branch. See the [README](../../README.md) for release
+**Recovery closed on 23 December 2026.** Behaviour described here was
+checked at `2ce7dbc0e27` (21 December) unless a section says otherwise.
+Most other chapters name their own date or commit at the top. The
+[changelog](../../CHANGELOG.md) and the [architecture changes](CHANGES.md#recovery-amendments)
+cover later work. See the [README](../../README.md) for release
 status. The [decision log](OPEN_QUESTIONS.md#recovery-decisions) links the
 numbered rulings to later owner decisions. Use those decisions for intent,
 and the implementation and tests for what a revision actually does.
@@ -192,18 +195,19 @@ identity before discarding an otherwise usable save. See the
 
 ## 4. Honest status
 
-The [0.2.1 comparison](../../openspec/recovery/GAP_ANALYSIS.md) describes
-`9febd1e72c8`. The [first three repairs](../../openspec/recovery/first-three-repairs.md)
-and [next three](../../openspec/recovery/repairs-4-to-6.md) describe
-later work on this branch. Consult the [format table](../../openspec/recovery/repairs-4-to-6.md#format-changes)
-when comparing older examples with the current schemas.
-
 | Scope | What to rely on |
 | --- | --- |
-| Available on this branch | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
-| Recovery still open | Resolve remaining defects and material losses. Recheck every restored outcome on the [exit candidate](../../openspec/recovery/recovery-exit.md#the-exit-decision). |
-| First after exit | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
-| Longer-term design | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
+| Available now | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
+| Recovery, closed | All eight [repairs](../../openspec/recovery/recovery-exit.md#repair-order) are built. The [exit check](../../openspec/recovery/recovery-exit.md#what-the-exit-check-found) records what was tested, on which commit and what it corrected. |
+| Next milestone, agreed but not built | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
+| Longer-term design, not built | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
+
+**History.** The [0.2.1 comparison](../../openspec/recovery/GAP_ANALYSIS.md) describes
+`9febd1e72c8`. The [first three repairs](../../openspec/recovery/first-three-repairs.md)
+and [next three](../../openspec/recovery/repairs-4-to-6.md) describe the work
+that followed. Their [format table](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+covers the versions those repairs changed. [VFS](VFS.md) gives the
+current declaration, artifact, token and checkpoint numbers.
 
 [Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
 to see how a payment, a useful policy and the next task can share one

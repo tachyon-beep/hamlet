@@ -57,7 +57,7 @@ for the remaining work.
   still affect execution and resume. The source check uses named field and
   function exceptions. The more general tier check belongs to A48.
   This covers #126, #131, #132, #133 and #152.
-- **T6 (#206)** gives item types and item variables the same [profile reference](../../docs/config-schemas/items.md#vfs-profile-mapping).
+- **T6 (#206)** gives item types and item variables the same [profile reference](../../docs/config-schemas/items.md#declaring-item-members).
   Only exposed variables declare a semantic type. Run envelopes require an
   explicit recording block or null. The [checkpoint name](../../docs/config-schemas/run.md#checkpoints-and-recordings)
   identifies both the save number and the next batch episode. Discovery, rewind,

@@ -81,7 +81,7 @@ it. "Now" marks the ones step B needs before design starts.
 | 57 *new* | The q head's fixed activation, layer norm and dropout (BAC.md §2.2) | Declare them like the encoder does | Moves `brain_hash`, so every existing checkpoint stops matching: rule purity over backward compatibility | Accept, and do it in the same hash move as the token change so checkpoints break once, not twice |
 | 58 *new* | May the training roster default to `w0..wN-1` from the world count (RUNTIME §14 q1, rest of q56)? | Yes, expanded at compile and shown by `inspect` | What "no hidden default" means: is a value derived visibly from a declared one hidden or not? The same line decides starters (q17) and plan-derived capacity (q48) | Accept: derived and recorded isn't hidden. Keep the roster in the run, not a separate file |
 
-Leftover parts not covered by the accepted defaults (still open):
+Leftover parts not covered by the accepted defaults (all accepted since):
 - **Accepted 12 Dec 2026.** q15: may operator config live outside the pack? (Lean: yes, since it describes the machine rather than the experiment, with every value recorded in the run record.)
 - **Accepted 12 Dec 2026.** q18: remove the affordance and item hidden defaults before the hash move, or with it? (Lean: with it, so packs break once.)
 - **Accepted 12 Dec 2026.** q22: add an A-against-B pair and an items-and-effects experiment to the yardstick? (Lean: yes to the pair.)
@@ -223,6 +223,7 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
   split at will and filed as GitHub issues.
 - **Still open:** whether the learning check counts as passed for the step B gate (q53). It
   landed in #125, but L0_5_dual_resource and L1_full_observability only tie a policy that waits.
+  *Settled 16 Dec:* the owner [authorised step B](#step-b-and-teaching-quality).
 
 ### Release 0.2.1 decisions
 
@@ -361,6 +362,8 @@ language, examples and any future libraries. The author needs no Python.
 decisions supply the wording and qualifications. A numbered ruling and
 a recovery review can both apply. The review examples, suggested syntax,
 benchmarks and alternative implementations are illustrative.
+Recovery closed on 23 December 2026. "Before exit" below records the
+deadline set at the time.
 
 | Earlier ruling or topic | Decision to carry forward |
 | --- | --- |

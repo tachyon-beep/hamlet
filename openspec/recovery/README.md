@@ -3,70 +3,24 @@
 **Recovery ended on 23 December 2026 · [the exit decision](recovery-exit.md#the-exit-decision)**
 
 This folder records the review and the repairs. The [first milestone after
-recovery](#first-milestone-after-recovery) comes next.
+recovery](#first-milestone-after-recovery) comes next and is not built yet.
 
-Start with the [eight repairs](recovery-exit.md#repair-order) and
-[what decided exit](recovery-exit.md#the-exit-decision).
-The [first three repairs](first-three-repairs.md) passed local integration
-checks. The [next three repairs](repairs-4-to-6.md)
-connect the worker's actual choice, payment and learning record. Repairs 7
-and 8 are built too (below). The [exit check](recovery-exit.md#what-the-exit-check-found)
-found further defects, which are corrected. All of it is on `main`.
-The gap analyses below describe the original baseline.
-The [scope review](recovery-scope.md) connects each of the 60 capabilities
-to current repairs, recovered losses or further development.
+## What is current
 
-**Design amendment · 21 December 2026.** [Experiment values](design-review.md#experiment-values)
-connect [one clock and several schedules](vfs-review.md#one-clock-many-schedules)
-to world rules, learning and presentation. The [compiler quality pass](compiler-review.md#compiler-quality)
-includes typed constants and the [level override decision](compiler-review.md#level-overrides).
-These requirements extend the design. The repair order, exit criteria and
-first shared-world milestone remain in place.
+| Read this for | Pages |
+| --- | --- |
+| **What applies now** | [What decided exit](recovery-exit.md#the-exit-decision), [what each capability still needs](recovery-scope.md), the [accepted design decisions](design-review.md) and the [capability map](capability-map.md). On this page: [what counts as a capability](#what-counts-as-a-capability), [who Hamlet is for](#who-hamlet-is-for) and the [timing ruling](#where-recovery-ends). |
+| **What is agreed but not built** | [Two workers in one world](#first-milestone-after-recovery), designed in [Schoolyard](schoolyard.md). The last column of the [scope table](recovery-scope.md) lists later work and what was deliberately superseded. |
+| **Why the design is as it is** | The reviews of [architecture](architecture-review.md), [world](uac-review.md), [brains](bac-review.md), [VFS](vfs-review.md), [space](strata-review.md), [compiler](compiler-review.md), [execution](execution-review.md) and [visualisation](visualisation-review.md), with the matching audience matrices, [authoring examples](uac-examples.md) and [batching design](compiler-directed-batching.md). Decisions they record as accepted still apply. The trials and measurements describe the revision each page names. |
+| **How 0.2.1 behaved** | The [gap analysis](GAP_ANALYSIS.md) and the analysis for each area. They describe `9febd1e72c8`, before the repairs. |
+| **How it was repaired** | [Repairs 1 to 3](first-three-repairs.md), [repairs 4 to 6](repairs-4-to-6.md), the [exit plan and its results](recovery-exit.md) and the [VFS remediation plan](vfs-remediation.md), which also holds decisions that still apply. [History](#history) keeps the dated notes and earlier plans from this page. |
 
-**VFS implementation review · 21 December 2026.** The
-[remediation plan](vfs-remediation.md) compares the amended design with
-`2ce7dbc0e27`. Start with the [six correctness risks](vfs-remediation.md#1-correct-existing-behaviour)
-and their [repair of 22 December](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
-The [retry and placement decisions](vfs-remediation.md#retry-timing-and-candidate-count)
-settle the current forms. Authors must ultimately be able to
-[change either rule independently in VFS](uac-review.md#authoring-retries-and-placement-candidates).
-The plan follows the remaining gaps through compiler inputs, shifts,
-inventory, training and reporting. It separates the work needed before
-exit from later extensions. No behaviour has been verified by this review.
+The [OpenSpec guide](openspec-guide.md) explains how to record gaps and propose changes.
 
-**Eight decisions · 21 December 2026.** John approved the
-[eight recommendations](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits).
-The [authoring examples](design-review.md#authoring-the-eight-decisions)
-show what each author can change in VFS and what the engine enforces.
-The approvals settle design scope. They leave implementation and the
-existing [repair order](recovery-exit.md#repair-order) intact.
+## Read by subject
 
-**Repairs 7 and 8 · built on 22 December 2026.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
-follows the same practice through interruption, promotion, selection and
-rewind. See the [evidence, cost and limits](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established),
-[ordered work](../changes/archive/2026-12-23-connect-training-controls-and-observation/tasks.md)
-and [approved replay requirements](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md).
-Check both repairs again on the exit candidate.
-
-**Movement functions and execution limits · built on 22 December 2026.** Every
-command of a spatial pack attaches one [move function](../../docs/config-schemas/movement.md),
-and a second can react to where the agent ended up. An author can write falling,
-gliding or a stride that shortens with load. See the [design and limits](../changes/archive/2026-12-23-attach-move-functions/design.md#risks--trade-offs).
-A pack that runs commands also declares its own [execution limits](../../docs/config-schemas/effects.md#execution-limits),
-with no engine fallback. See the [evidence](../changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#what-the-evidence-established).
-
-**Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
-[baseline](#two-streams-of-work) to compare the implementation with the
-reviewed design. The [gap analysis](GAP_ANALYSIS.md) covers Schoolyard,
-[world authoring](uac-gap-analysis.md), [VFS](vfs-gap-analysis.md),
-[Strata](strata-gap-analysis.md), [the compiler](compiler-gap-analysis.md),
-[execution and training](execution-gap-analysis.md),
-[visualisation](visualisation-gap-analysis.md) and all 16 Brain as Code capabilities.
-[Two workers in one world](#first-milestone-after-recovery)
-is the first milestone after recovery. Recovery ended on 23 December 2026.
-
-Start with the [first-pass capability map](capability-map.md) or [filter it by audience](capability-map.html)
-in a local browser. The map follows 60 capabilities across seven areas. Its examples
+Start with the [first-pass capability map](capability-map.md), or filter an [offline snapshot of 21 December](capability-map.html)
+by audience in a local browser. The map follows 60 capabilities across seven areas. Its examples
 describe what people should be able to try. They include ambitions beyond recovery.
 
 - Follow [Schoolyard from one worker to two](schoolyard.md) or read the
@@ -340,80 +294,6 @@ a different experiment? For example, letting an author declare success supports 
 a survival game and a delivery task. Hard-coding survival time as success would rule
 out the latter. A default example can be specific while the compiler stays general.
 
-## What changed in the README
-
-The [project README](../../README.md) now leads with intent. Its predecessor at
-`84cee601d48:README.md` explained authoring and reported implementation status.
-Under “Intended, not built” it named entry paths for learners, gamers and researchers.
-That framing left out the developer who needs to take a brain away. The local README
-history did not turn up a single version with all three audiences framed as John
-describes them today.
-
-Use `git show 84cee601d48:README.md` to consult the original walkthrough, status tables
-and limitations as they appeared then. They predate the release comparison.
-
-| Historical source | What to carry forward |
-| --- | --- |
-| `816e57852ac`, root README, November 2025 | Students experimented by changing configuration. Learning through play survives in the first audience, which extends beyond the classroom. |
-| `be3ebc2e884`, root README, August 2026 | The emphasis shifted to the fun of authoring a world. The survival simulation became an example. |
-| `0d19e431fdc`, `docs/product/vision.md`, August 2026 | The modeller leaves with a trained model and an interface contract. Its speculation about future engine bindings is superseded by the developer-owned plugin boundary. |
-| `6fb148fdec4` → `db00f7fcef0`, root README, August to October 2026 | The phrase “train here, deploy there” disappeared. Portable model export remained listed as work to do. |
-| `99a1b70b1ec` and `16bc0b2b981`, December 2026 | The README lists entry paths. The [high-level design](../../docs/architecture/HLD.md#11-three-users) and [experiment design](../../docs/architecture/EXPERIMENTS.md#1-who-an-experiment-is-for) describe three users, including the studio use case. John's clarification broadens the first audience and sets the longer horizon for the third. |
-
-## Why review the design independently?
-
-Hamlet has been recovering from an earlier round of deletions while the design itself has
-continued to evolve. Deriving the target from today's code would make lost capabilities
-easy to miss. Restoring every old field would also undo deliberate improvements.
-
-The design review can establish what an author should be able to express, what an agent
-should be able to observe and what an experiment should demonstrate. Those expectations
-give us an independent way to assess the integrated release.
-
-The new Variable & Feature System (VFS) affects the compiler, runtime, inventory,
-observations and how packs describe the world. The [A44 implementation plan](../../docs/design/a44-groups-and-capacity.md#72-steps)
-staged changes across those areas. Using the merged revision keeps intermediate
-work from being mistaken for missing scope.
-
-## Two streams of work
-
-```text
-0.2.1 implementation                 Design recovery
-         │                                  │
-VFS integration                       Historical evidence
-         │                                  │
-Tests and repairs                     Target behaviour and scenarios
-         │                                  │
-Landed candidate                      Design review and rulings
-         │                                  │
-         └─────────────────┬────────────────┘
-                           ▼
-             Compare at a recorded Git commit
-                           │
-              Resolve gaps and verify fixes
-                           │
-                 Recovery exit review
-                           │
-              Ongoing OpenSpec development
-```
-
-| Timing | Recovery work | Reviewable result |
-| --- | --- | --- |
-| First pass | Recover capabilities from decisions, historical code, removed documentation, packs and tests. | [Capability map](capability-map.md) |
-| Design review | Reconcile old intentions with current rulings. | [Decisions and proposals](architecture-review.md) |
-| Worked examples | Compare spatial and aspatial experiments. Trace costs from declarations to observations. | [Schoolyard and transaction alerts](uac-examples.md) |
-| 0.2.1 comparison | Compare the seven reviews with code, packs, tests and observed results at the merge. | [Findings and evidence limits](GAP_ANALYSIS.md) |
-| Now | Apply the owner’s timing decisions. | [Scope by capability](recovery-scope.md) and [repair order](recovery-exit.md#repair-order) |
-| Next | Fix confirmed defects and restore lost outcomes. Check the affected scenarios at the final candidate. | [Evidence for the exit decision](recovery-exit.md#the-exit-decision) |
-
-**Comparison baseline.** [PR #216](https://github.com/tachyon-beep/hamlet/pull/216)
-merged into `main` on 20 December 2026 at `9febd1e72c823f3d0002718a100244326e6b8ccb`.
-The merge and release head `2d9ea7ef429` have identical Git trees.
-The release includes VFS references and object operations for authored
-groups and collections. Evaluate each capability separately and record
-later fixes against their own revisions. Historical document reviews
-still refer to the initial checkout at `84cee601d48`.
-
 ## Where recovery ends
 
 **John’s ruling, 20 December 2026.** Fix current defects and restore
@@ -469,6 +349,160 @@ question. For example, the [old survival check](../../docs/vision.md#what-has-be
 could pass with a policy that always waited. Repeating that check would tell us little
 about whether the agent learned to use its observations.
 
+## First review
+
+Start with the [three audience journeys](capability-map.md#three-ways-through-the-map).
+Then [add a second worker](schoolyard.md#one-worker-then-two) by changing configuration
+in the same world. John chose that progression on 20 December. The author decides
+whether the workers share resources, compete or act independently.
+
+Try [two requests for one unit](schoolyard.md#two-requests-for-one-unit). Can
+an author select once and reuse the result for all dependent effects? What
+work repeats as more workers join? Try the same operations on a request queue.
+The design review should identify a missing general capability if one emerges.
+The author retains control of how any particular job works.
+
+## History
+
+These notes and plans were written before recovery ended. "Now", "next"
+and "before exit" in them refer to that time.
+
+### Progress notes
+
+Start with the [eight repairs](recovery-exit.md#repair-order) and
+[what decided exit](recovery-exit.md#the-exit-decision).
+The [first three repairs](first-three-repairs.md) passed local integration
+checks. The [next three repairs](repairs-4-to-6.md)
+connect the worker's actual choice, payment and learning record. Repairs 7
+and 8 are built too (below). The [exit check](recovery-exit.md#what-the-exit-check-found)
+found further defects, which are corrected. All of it is on `main`.
+The gap analyses describe the original baseline.
+The [scope review](recovery-scope.md) connects each of the 60 capabilities
+to current repairs, recovered losses or further development.
+
+**Design amendment · 21 December 2026.** [Experiment values](design-review.md#experiment-values)
+connect [one clock and several schedules](vfs-review.md#one-clock-many-schedules)
+to world rules, learning and presentation. The [compiler quality pass](compiler-review.md#compiler-quality)
+includes typed constants and the [level override decision](compiler-review.md#level-overrides).
+These requirements extend the design. The repair order, exit criteria and
+first shared-world milestone remain in place.
+
+**VFS implementation review · 21 December 2026.** The
+[remediation plan](vfs-remediation.md) compares the amended design with
+`2ce7dbc0e27`. Start with the [six correctness risks](vfs-remediation.md#1-correct-existing-behaviour)
+and their [repair of 22 December](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+The [retry and placement decisions](vfs-remediation.md#retry-timing-and-candidate-count)
+settle the current forms. Authors must ultimately be able to
+[change either rule independently in VFS](uac-review.md#authoring-retries-and-placement-candidates).
+The plan follows the remaining gaps through compiler inputs, shifts,
+inventory, training and reporting. It separates the work needed before
+exit from later extensions. No behaviour has been verified by this review.
+
+**Eight decisions · 21 December 2026.** John approved the
+[eight recommendations](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits).
+The [authoring examples](design-review.md#authoring-the-eight-decisions)
+show what each author can change in VFS and what the engine enforces.
+The approvals settle design scope. They leave implementation and the
+existing [repair order](recovery-exit.md#repair-order) intact.
+
+**Repairs 7 and 8 · built on 22 December 2026.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
+follows the same practice through interruption, promotion, selection and
+rewind. See the [evidence, cost and limits](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established),
+[ordered work](../changes/archive/2026-12-23-connect-training-controls-and-observation/tasks.md)
+and [approved replay requirements](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md).
+Check both repairs again on the exit candidate.
+
+**Movement functions and execution limits · built on 22 December 2026.** Every
+command of a spatial pack attaches one [move function](../../docs/config-schemas/movement.md),
+and a second can react to where the agent ended up. An author can write falling,
+gliding or a stride that shortens with load. See the [design and limits](../changes/archive/2026-12-23-attach-move-functions/design.md#risks--trade-offs).
+A pack that runs commands also declares its own [execution limits](../../docs/config-schemas/effects.md#execution-limits),
+with no engine fallback. See the [evidence](../changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#what-the-evidence-established).
+
+**Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
+[baseline](#two-streams-of-work) to compare the implementation with the
+reviewed design. The [gap analysis](GAP_ANALYSIS.md) covers Schoolyard,
+[world authoring](uac-gap-analysis.md), [VFS](vfs-gap-analysis.md),
+[Strata](strata-gap-analysis.md), [the compiler](compiler-gap-analysis.md),
+[execution and training](execution-gap-analysis.md),
+[visualisation](visualisation-gap-analysis.md) and all 16 Brain as Code capabilities.
+[Two workers in one world](#first-milestone-after-recovery)
+is the first milestone after recovery. Recovery ended on 23 December 2026.
+
+### Why review the design independently?
+
+Hamlet has been recovering from an earlier round of deletions while the design itself has
+continued to evolve. Deriving the target from today's code would make lost capabilities
+easy to miss. Restoring every old field would also undo deliberate improvements.
+
+The design review can establish what an author should be able to express, what an agent
+should be able to observe and what an experiment should demonstrate. Those expectations
+give us an independent way to assess the integrated release.
+
+The new Variable & Feature System (VFS) affects the compiler, runtime, inventory,
+observations and how packs describe the world. The [A44 implementation plan](../../docs/design/a44-groups-and-capacity.md#72-steps)
+staged changes across those areas. Using the merged revision keeps intermediate
+work from being mistaken for missing scope.
+
+### What changed in the README
+
+The [project README](../../README.md) now leads with intent. Its predecessor at
+`84cee601d48:README.md` explained authoring and reported implementation status.
+Under “Intended, not built” it named entry paths for learners, gamers and researchers.
+That framing left out the developer who needs to take a brain away. The local README
+history did not turn up a single version with all three audiences framed as John
+describes them today.
+
+Use `git show 84cee601d48:README.md` to consult the original walkthrough, status tables
+and limitations as they appeared then. They predate the release comparison.
+
+| Historical source | What to carry forward |
+| --- | --- |
+| `816e57852ac`, root README, November 2025 | Students experimented by changing configuration. Learning through play survives in the first audience, which extends beyond the classroom. |
+| `be3ebc2e884`, root README, August 2026 | The emphasis shifted to the fun of authoring a world. The survival simulation became an example. |
+| `0d19e431fdc`, `docs/product/vision.md`, August 2026 | The modeller leaves with a trained model and an interface contract. Its speculation about future engine bindings is superseded by the developer-owned plugin boundary. |
+| `6fb148fdec4` → `db00f7fcef0`, root README, August to October 2026 | The phrase “train here, deploy there” disappeared. Portable model export remained listed as work to do. |
+| `99a1b70b1ec` and `16bc0b2b981`, December 2026 | The README lists entry paths. The [high-level design](../../docs/architecture/HLD.md#11-three-users) and [experiment design](../../docs/architecture/EXPERIMENTS.md#1-who-an-experiment-is-for) describe three users, including the studio use case. John's clarification broadens the first audience and sets the longer horizon for the third. |
+
+### Two streams of work
+
+```text
+0.2.1 implementation                 Design recovery
+         │                                  │
+VFS integration                       Historical evidence
+         │                                  │
+Tests and repairs                     Target behaviour and scenarios
+         │                                  │
+Landed candidate                      Design review and rulings
+         │                                  │
+         └─────────────────┬────────────────┘
+                           ▼
+             Compare at a recorded Git commit
+                           │
+              Resolve gaps and verify fixes
+                           │
+                 Recovery exit review
+                           │
+              Ongoing OpenSpec development
+```
+
+| Timing | Recovery work | Reviewable result |
+| --- | --- | --- |
+| First pass | Recover capabilities from decisions, historical code, removed documentation, packs and tests. | [Capability map](capability-map.md) |
+| Design review | Reconcile old intentions with current rulings. | [Decisions and proposals](architecture-review.md) |
+| Worked examples | Compare spatial and aspatial experiments. Trace costs from declarations to observations. | [Schoolyard and transaction alerts](uac-examples.md) |
+| 0.2.1 comparison | Compare the seven reviews with code, packs, tests and observed results at the merge. | [Findings and evidence limits](GAP_ANALYSIS.md) |
+| Now | Apply the owner’s timing decisions. | [Scope by capability](recovery-scope.md) and [repair order](recovery-exit.md#repair-order) |
+| Next | Fix confirmed defects and restore lost outcomes. Check the affected scenarios at the final candidate. | [Evidence for the exit decision](recovery-exit.md#the-exit-decision) |
+
+**Comparison baseline.** [PR #216](https://github.com/tachyon-beep/hamlet/pull/216)
+merged into `main` on 20 December 2026 at `9febd1e72c823f3d0002718a100244326e6b8ccb`.
+The merge and release head `2d9ea7ef429` have identical Git trees.
+The release includes VFS references and object operations for authored
+groups and collections. Evaluate each capability separately and record
+later fixes against their own revisions. Historical document reviews
+still refer to the initial checkout at `84cee601d48`.
+
 ### Proposed exit checklist
 
 John closed recovery on [the exit check](recovery-exit.md#what-the-exit-check-found)
@@ -487,16 +521,3 @@ worked through item by item, so its boxes stay unticked.
 The exit review should identify the candidate commit, the evidence for each condition,
 any outstanding decisions and the work deliberately left for later. Passing OpenSpec
 validation alone cannot establish these conditions.
-
-## First review
-
-Start with the [three audience journeys](capability-map.md#three-ways-through-the-map).
-Then [add a second worker](schoolyard.md#one-worker-then-two) by changing configuration
-in the same world. John chose that progression on 20 December. The author decides
-whether the workers share resources, compete or act independently.
-
-Try [two requests for one unit](schoolyard.md#two-requests-for-one-unit). Can
-an author select once and reuse the result for all dependent effects? What
-work repeats as more workers join? Try the same operations on a request queue.
-The design review should identify a missing general capability if one emerges.
-The author retains control of how any particular job works.

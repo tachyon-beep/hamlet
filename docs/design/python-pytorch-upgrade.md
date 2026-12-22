@@ -2,8 +2,12 @@
 
 **Engineering report · 20 December 2026 · For the work after 0.2.1**
 
-**Target standard CPython 3.15.3 and PyTorch 2.16.0 for the recovery
-work.** Start from the reviewed 0.2.1 merge into `main`. First qualify
+**Proposal, not adopted.** Hamlet still runs on [Python 3.14](../../.python-version)
+and [PyTorch 2.15](../../uv.lock). Links to source lines refer to the
+investigated commit `84cee601d48`. The current files may have moved on.
+
+**The proposal is to target standard CPython 3.15.3 and PyTorch 2.16.0.**
+Start from the current `main`, which now includes 0.2.1 and the recovery work. First qualify
 the new runtime with Hamlet’s existing execution order. Then give the
 compiler responsibility for grouping repeated work. The most promising
 first change is to evaluate independent VFS expressions from a single
@@ -28,7 +32,7 @@ replay and resume still matter within the new execution conditions.
 The investigation used `release-0.2.1` at `84cee601d48` and disposable
 copies on Linux x86-64. This report makes recommendations for the
 [recovery work](../../openspec/recovery/README.md). The [comparison with the
-integrated release](../../GAP_ANALYSIS.md) remains open. The [batching design](../../openspec/recovery/compiler-directed-batching.md)
+integrated release](../../GAP_ANALYSIS.md) has since been made. The [batching design](../../openspec/recovery/compiler-directed-batching.md)
 works through the compiler, Schoolyard examples, numerical checks and
 learning rules in detail.
 
@@ -366,7 +370,7 @@ Do not silently reduce workers, histories, forecasts or objectives.
 
 | Order | Change | Evidence needed to proceed |
 | --- | --- | --- |
-| 1 | Start from the reviewed 0.2.1 merge. Record the actual source revision and representative timings. | Identify inherited failures, including the defaults check above. |
+| 1 | Start from the current `main`. Record the actual source revision and representative timings. | Identify inherited failures, including the defaults check above. |
 | 2 | Upgrade both together. Set `requires-python = ">=3.15"`, `torch>=2.16,<3`, the interpreter selection, classifier, Black, Ruff, mypy, workflows and setup guidance. Refresh the lock and advance the checkpoint version. | Review the dependency delta. Confirm a fresh locked install with all extras and clear rejection of obsolete checkpoints. |
 | 3 | Establish the new baseline with unchanged scheduling and fresh runs. | Run the full gate, CUDA, recording, same-seed and same-stack interruption checks. Confirm the interpreter selected by `uv`. |
 | 4 | Add an explanation of the proposed work to `inspect`, then implement one same-phase group with ordinary tensor operations. | Show repeated reads, operations, storage, sequential rounds, split reasons and expected host checks. Verify a second unrelated pack. Compare exact values, faults, commits and full tick cost. |
@@ -395,8 +399,8 @@ UV_PROJECT_ENVIRONMENT=.candidate uv sync --locked --all-extras --python 3.15.3
 ```
 
 The companion archive `hamlet-upgrade-probes.zip` contains the
-measurement scripts, JSON results and `PROBES.md`. After extracting
-it into that disposable copy, the following runs the continuation
+measurement scripts, JSON results and `PROBES.md`. It is not in this
+repository. After extracting it into that disposable copy, the following runs the continuation
 matrix with the environments above. Select the same GPU for the two
 processes in each comparison. Use fresh output directories each time.
 

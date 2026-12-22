@@ -57,7 +57,7 @@ openspec/
 │   ├── visualisation-gap-analysis.md  Browser, recording and model checks
 │   ├── schoolyard.md                 Worked design example
 │   ├── capability-map.md             Edit the design map here
-│   └── capability-map.html           Offline reading view
+│   └── capability-map.html           Offline snapshot, 21 December
 ├── specs/                            Current agreed behaviour
 │   ├── world-authoring/spec.md
 │   └── observations/spec.md
@@ -104,9 +104,9 @@ Some capabilities may never have reached code.
 
 ## Using the capability map
 
-Open the [reading view](capability-map.html) locally to follow one audience or search
-for a capability. The [Markdown map](capability-map.md) is the source for edits.
-The HTML is a snapshot, so refresh it when the source changes.
+Open the [offline snapshot](capability-map.html) locally to follow one audience or search
+for a capability. It dates from 21 December 2026. The [Markdown map](capability-map.md)
+is current and is the source for edits.
 
 1. Pick [a person's goal](capability-map.md#three-ways-through-the-map) and one example.
 2. Trace [the capabilities it depends on](capability-map.md#which-capabilities-depend-on-each-other).
@@ -260,14 +260,14 @@ change can be narrow enough to review independently. The proposal explains why t
 is needed, the spec updates describe observable behaviour, the design explains the
 technical approach and the tasks list the work and checks.
 
-| Codex skill | Use |
+| Skill | Use |
 | --- | --- |
-| `$openspec-explore` | Investigate evidence and unresolved decisions without implementing a change. |
-| `$openspec-propose` | Turn an agreed objective into a proposal, spec updates, design and tasks. |
-| `$openspec-update-change` | Revise a plan when the design changes. Revisit affected scenarios and dependencies. |
-| `$openspec-apply-change` | Implement tasks once the change is ready for implementation. |
-| `$openspec-verify-change` | Review the implementation against the change. This optional skill was absent from the initial installation. |
-| `$openspec-archive-change` | Finish a completed change, incorporating its spec updates into the main specs and retaining the change history. |
+| `openspec-explore` | Investigate evidence and unresolved decisions without implementing a change. |
+| `openspec-propose` | Turn an agreed objective into a proposal, spec updates, design and tasks. |
+| `openspec-update-change` | Revise a plan when the design changes. Revisit affected scenarios and dependencies. |
+| `openspec-apply-change` | Implement tasks once the change is ready for implementation. |
+| `openspec-verify-change` | Review the implementation against the change. This optional skill is not installed. |
+| `openspec-archive-change` | Finish a completed change, incorporating its spec updates into the main specs and retaining the change history. |
 
 For the optional verification workflow, OpenSpec provides `openspec config profile` to
 select skills and `openspec update` to refresh the project. Both affect setup and were left
@@ -303,4 +303,5 @@ These are recommendations for later review before any change to
 
 Once the material is reviewed, tracking the agreed records in Git would make their history
 available alongside the implementation. The [exit checklist](README.md#proposed-exit-checklist)
-is the proposed basis for deciding when to move from recovery to ordinary development.
+was a proposed basis for deciding when to leave recovery. See
+[what decided it](recovery-exit.md#the-exit-decision).

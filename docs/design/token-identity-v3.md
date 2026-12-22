@@ -28,7 +28,7 @@ build spec. Rulings made after it was written supersede it where they differ (de
   whole-region identity is keyed by the complete set of cells. With
   `structure_disclosure: local`, learned keys identify the order of visible fragments.
 
-Pin: `/home/john/hamlet/.claude/worktrees/id-design` at `edae10bd2d3`. v1 and v2 are unchanged
+Pin: `edae10bd2d3`. v1 and v2 are unchanged
 and are cited here only for evidence tables. The dated updates take precedence.
 
 Labels: **[measured]** run here, CPU, real `TokenSetEncoder`; **[read]** read in the source at
@@ -756,8 +756,8 @@ What the steps meet in the tests [measured by grep and read at the pin]:
 
 ## 13. Measurements
 
-All CPU, real `TokenSetEncoder`, no tree edit; scripts and outputs in
-`/home/john/hamlet-bac-salvage/scratch-identity/v2/`. The tree is clean at `edae10bd2d3`.
+All CPU, real `TokenSetEncoder`, no tree edit. The tree is clean at `edae10bd2d3`.
+The scripts and raw outputs named below were kept locally and are not published.
 
 ### 13.1 New for v3: can a recurrent brain find which twin is which?
 
