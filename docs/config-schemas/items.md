@@ -350,7 +350,6 @@ a wrapping seam. On an aspatial substrate every placed item is in reach.
 ### Spawn Condition Examples
 
 ```yaml
-# doc-guard: skip
 items_appearance:
   version: "1.0"
   items:

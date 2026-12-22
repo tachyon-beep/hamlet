@@ -18,9 +18,9 @@ worlds, and a **published checkpoint** identifies recoverable work.
 | Boundary | Current behaviour | Work still due |
 | --- | --- | --- |
 | Simulation | One agent in each of N independent worlds, a per-episode layout, an entry decision and a committed successor | The first milestone after recovery adds a second worker to the same world with a shared brain (§13). |
-| Training | One DQN or Double DQN learner, flat or sequential replay, optional curiosity, a static curriculum and finite episodes | Restore automatic advance, hold and retreat for one learner before exit (§7). Continuing worlds and scheduled rescoring come later. |
-| Recovery | Resume the initial or a completed batch boundary with the original streams, or deliberately rewind | Keep useful candidates alongside the recovery save before exit (§10). Completed-tick saves come later (§8). |
-| Evidence | Per-world outcomes, term payments, run receipts, periodic recordings, held-out evaluation and restricted paired comparisons | Before exit, follow actual training and repair interpretation and playback in [Visualisation](VISUALISATION.md). Validation trials and declared trial sets come later. |
+| Training | One DQN or Double DQN learner, flat or sequential replay, optional curiosity, finite episodes and an optional [practice plan](../config-schemas/practice.md) that advances and retreats one learner (§7) | Continuing worlds and scheduled rescoring come later. |
+| Recovery | Resume the initial or a completed batch boundary with the original streams, or deliberately rewind. Each save can also hold a [candidate](../config-schemas/candidate.md) (§10) | Completed-tick saves come later (§8). |
+| Evidence | Per-world outcomes, term payments, run receipts, periodic recordings, a [feed of one training world](VISUALISATION.md#the-training-feed), held-out evaluation and restricted paired comparisons | Validation trials and declared trial sets come later. |
 | Reuse | Transfer compatible trainable parameters to another run inside Hamlet | [External handoff](EXPORT.md#scope) and typed recorded inputs (§12) remain separate design commitments. |
 
 ## 2. Purpose and boundaries
@@ -167,9 +167,9 @@ those about to finish. A completed world still occupies a physical row.
    Check subjects again at delivery. Account for cumulative work per
    world across both drains, including reapplications and fan-out. On
    exhaustion stop with the world, tick and call path before publishing
-   a step, training example or checkpoint. The [commit](../../src/townlet/vfs/registry.py#L435)
+   a step, training example or checkpoint. The [commit](../../src/townlet/vfs/registry.py)
    bounds affected registry and item values before `after_effects`.
-   Run `clamp_and_validate` and [bound items again](../../src/townlet/environment/vectorized_env.py#L1651).
+   Run `clamp_and_validate` and [bound items again](../../src/townlet/environment/vectorized_env.py).
 8. Publish the next integer tick to the registry. Age and expire items,
    clearing their live memberships (§11). Evaluate global then agent expressions
    and commit history once. A stored collection count now reflects expiry.
@@ -256,11 +256,11 @@ unfinished world unscored.
 
 **Retained cut.** Suppose one world has finished and another is still
 working when the transition budget runs out. Keep eligible results from
-the first. [Close the second](../../src/townlet/population/vectorized.py#L1942)
+the first. [Close the second](../../src/townlet/population/vectorized.py) (`_finalize_episode`)
 with its nonempty prefix, including recurrent replay, and preserve the
 actual terminal flags. A committed batch advances the batch clock and
 its exploration and prioritised replay schedules. Record the cut in the
-[launch evidence](../config-schemas/run.md#L160). Match the sequence
+[launch evidence](../config-schemas/run.md#what-a-save-represents). Match the sequence
 of cuts when comparing continuations. Cutting and then extending a run
 can change both learning and future practice.
 
@@ -274,15 +274,17 @@ and scores. A completed batch whose observer failed after acceptance keeps
 its original result. Operator diagnostics identify the last published
 save, which may predate the latest completed batch.
 
-**Training view and curriculum (proposed).** Keep a logical decision
-key and a distinct attempt ID. A viewer can see a provisional payment
+**Training view and curriculum.** Each decision has a logical key and a
+distinct attempt. A viewer can see a provisional payment
 twice across a retry. Only one accepted outcome can change the score,
-the next lesson or the candidate history. On restart reconcile all
-three and any reconnecting spectator to the admitted save, including
-accepted work lost since publication. [One decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+the [next lesson](../config-schemas/practice.md) or the
+[candidate](../config-schemas/candidate.md). On restart all three return to
+the admitted save, and the [feed](VISUALISATION.md#the-training-feed) reports
+the discarded attempts as withdrawn, including accepted work lost since
+publication. [One decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
 follows a retry, promotion and rewind.
 
-**Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py#L648)
+**Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py) (`_handle_shutdown`)
 sets a shutdown flag. An [authored stop request](EXPERIMENTS.md#2-episode-boundaries)
 needs its own pending state. Record when the request arrived, whose
 work must finish, the predicate reading and the boundary that honoured
@@ -357,7 +359,7 @@ Replaying the example leaves the saved decision and payment intact.
 [measure](../config-schemas/measures.md#measure-progress) or `null`. The population
 records the sample alongside each lane's outcome. Before accepting the batch the
 runner checks those samples against the episode readings. A retry uses the same
-completion. The static curriculum remains at stage 0 and records one value per
+completion. The completion clock records one value per
 eligible world completion. Its progress field reports signed improvement from the
 previous sample. Cut lanes contribute no value. There is no implied score for duration.
 
@@ -376,19 +378,19 @@ reached the cap, L0_5 gained 1.18 steps over WAIT and L1 lost 2.15. In a separat
 with exploration turned off, L0_5 and L1 always chose WAIT. The earlier
 study in #125 used extrinsic return on the training roster.
 
-**Before exit.** [Restore automatic progression](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
-for one learner. [CAC](CAC.md) compiles compatible stages with the world
-and brain interface fixed. A VFS condition reads a declared measure at
-a declared boundary. Demonstrate advance, hold and retreat with an
-observable change of lesson. Save the learner, measure, value, rule,
-boundary, stage change and required history so the next decision survives
+**Automatic progression.** A [practice plan](../config-schemas/practice.md)
+advances, holds or retreats one learner. [CAC](CAC.md) compiles its stages with
+the world and brain interface fixed. When a batch is accepted, a VFS
+condition reads the window of progress samples and chooses the stage of the
+next batch. The batch receipt records the learner, measure, window, rule and stage change.
+Every checkpoint holds the stage and window, so the next decision survives
 resume. Changing a curiosity weight alone leaves the stage unchanged.
 
-Apply [the plan’s VFS replay rule](CAC.md#6-provenance-resume-and-comparison)
-before sampling under the new task. Preserve the example’s collection
-task and payment. Restore the policy, usable context, applicable
-priorities, scale and sampling streams together. Repeated acknowledgement
-of one accepted boundary cannot repeat a reset.
+[The plan’s VFS replay rule](CAC.md#6-provenance-resume-and-comparison)
+applies before sampling under the new stage. Each example keeps its
+collection stage and payment. A restart restores the policy, usable context,
+priorities, scale and sampling streams together and does not repeat a
+change that the save already contains.
 
 **Later · continuing worlds.** [Decision 3](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 separates reporting and learning windows from a world ending. A report
@@ -480,7 +482,7 @@ resume-gating family, changed curiosity scope, wrong effective seed or
 roster, incompatible device profile or a step budget below work already
 retained. A refused launch leaves run data unchanged apart from lock
 files. [Transfer](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
-checks the donor separately. [DemoRunner](../../src/townlet/demo/runner.py#L483)
+checks the donor separately. [DemoRunner](../../src/townlet/demo/runner.py) (`_require_fresh_transfer_run`)
 starts a new learner. The [lower-level operation](BAC.md#210-transfer)
 can preserve compatible state of an existing recipient at a settled
 boundary. Neither imports the donor's replay.
@@ -740,13 +742,10 @@ completion. Distinguish the actor's published inputs from the richer
 operator record. No special meter, price or survival rule belongs in the
 engine.
 
-The current [console summary](../../src/townlet/demo/runner.py#L2487)
-infers completions by dividing accumulated successful interaction ticks
-by duration. Two interrupted attempts of two ticks at a three-tick job
-would report one completion even though neither finished. Count the
-[actual completions](../../src/townlet/environment/action_executor.py#L241)
-per world and subject. Keep effort and interruptions separate. This
-discrepancy concerns the summary. The drive can already use `completed`.
+The console summary counts completions and interruptions from the
+[resolved decisions](../../src/townlet/environment/action_executor.py) (`_resolve_interactions`).
+Two interrupted attempts of two ticks at a three-tick job report no
+completion. The drive can read the same facts with `completed`.
 
 **An interface can describe future work.** The [population base](../../src/townlet/population/base.py)
 mentions evolution. The running [population](../../src/townlet/population/vectorized.py)

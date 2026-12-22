@@ -5,7 +5,6 @@ Declare a fact once and let each consumer decide what to do with it. In
 when it runs out of fuel. Both can happen on the same step.
 
 ```yaml
-# doc-guard: in configs/test/terminal_goal
 terminals:
   stops: [goal, out_of_fuel]
   conditions:
@@ -86,7 +85,6 @@ For shared randomness, author one sampled VFS variable, then read its
 committed value in a condition. Reusing the fact draws nothing new.
 
 ```yaml
-# doc-guard: in configs/test/terminal_goal
 drive:
   id: reward
   novelty: continuing

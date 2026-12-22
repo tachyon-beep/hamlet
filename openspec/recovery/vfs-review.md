@@ -105,7 +105,7 @@ is separate work. Diagnose a missing live input there. Reading an earlier
 sample requires an explicit choice.
 
 **What should the compiler substitute?** In the
-[bank example](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
+[bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 `ready` means `turns >= 500.0 and fatigue <= 0.0`. The author defines this
 [compound primitive](design-review.md#reuse-a-named-predicate-or-save-its-answer)
 once. The compiler can bind names and types and resolve fixed inputs.

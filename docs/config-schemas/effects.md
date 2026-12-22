@@ -550,7 +550,6 @@ Each `spawn_effect` command must supply a finite float32 intensity, such as
 
 **Usage in Commands**:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: energy
     value: "energy + (0.05 * intensity)"  # intensity is available as variable
@@ -654,7 +653,6 @@ reapply_policy: merge
 
 **Best Practice**: Use `intensity` in expressions for proper scaling:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: health
     value: "health - (0.02 * intensity)"  # Scales with merges
@@ -776,7 +774,6 @@ same role, `slot_identity: learned` gives each catalog entry its own embedding.
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
-# doc-guard: skip
 on_spawn:
   - modify: health
     value: "health + 0.2"
@@ -808,7 +805,6 @@ Command pipeline executed **immediately** when effect spawned. Executes before f
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
-# doc-guard: skip
 on_tick:
   - modify: energy
     value: "energy + (0.05 * intensity)"
@@ -1099,7 +1095,6 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple increment: energy is bounded [0, 1], so the engine holds it to its
 # bounds at `clamp_and_validate`, after the effects tick
 - modify: energy
@@ -1240,7 +1235,6 @@ Neither accepts `self`, `target`, `agent_ref` or `item_ref` for an affordance.
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple cascade, in an agent-scoped effect's on_spawn: poison causes nausea
 - spawn_effect: "nauseous"
   target: "self"
@@ -1495,7 +1489,6 @@ One keyword, one meaning: the command form of `if` agrees with the expression fo
 **Examples**:
 
 ```yaml
-# doc-guard: skip
 # Simple threshold check
 - if: "energy < 0.2"
   then:
@@ -1586,7 +1579,6 @@ A string selector compares as a scalar. Cases run in authored order, then `defau
 later case's aggregate reads see earlier cases' writes.
 
 ```yaml
-# doc-guard: skip
 # level per agent [1, 2, 3] → energy per agent [0.1, 0.2, 0.9]
 - switch: "level"
   cases:
@@ -1699,7 +1691,6 @@ Real examples demonstrating common patterns and use cases:
 ### Example 1: Energy Regeneration (RENEW Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "energy_regen"
   description: "Regenerates energy over time, timer refreshes when reapplied"
   scope: agent
@@ -1733,7 +1724,6 @@ Real examples demonstrating common patterns and use cases:
 ### Example 2: Instant Health Boost (STACK Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "health_boost"
   description: "Instant health restoration, multiple uses stack"
   scope: agent
@@ -1766,7 +1756,6 @@ Real examples demonstrating common patterns and use cases:
 ### Example 3: Poison (MERGE Policy)
 
 ```yaml
-# doc-guard: skip
 - id: "poison"
   description: "Deals damage over time, intensity stacks when reapplied"
   scope: agent
@@ -1802,7 +1791,6 @@ Real examples demonstrating common patterns and use cases:
 ### Example 4: Caffeinated Buff (Complex State Management)
 
 ```yaml
-# doc-guard: skip
 - id: "caffeinated"
   description: "Energy boost with crash effect on expiration"
   scope: agent
@@ -1849,7 +1837,6 @@ Real examples demonstrating common patterns and use cases:
 ### Example 5: Wet Effect (State + Conditional Logic)
 
 ```yaml
-# doc-guard: skip
 - id: "wet"
   description: "Reduces hygiene when wet, spawns cold if too long"
   scope: agent
@@ -1977,7 +1964,6 @@ collection.
 ### Example 9: Inspired Buff (Secondary Effect Spawn)
 
 ```yaml
-# doc-guard: skip
 - id: "inspired"
   description: "Boosts mood and spawns creativity effect"
   scope: agent
@@ -2020,7 +2006,6 @@ collection.
 ### Example 10: World Process (FOR_EACH over the world's agents)
 
 ```yaml
-# doc-guard: skip
 - id: "cold_snap"
   description: "A world-scale process that bites the world's agent each tick"
   scope: global
@@ -2093,31 +2078,36 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 
 ### Compilation Errors
 
-**Invalid Path**:
+Each message starts with a code, the file and the line. The examples below come from an
+effect called `probe` and are wrapped to fit.
+
+**Undeclared write target**, `modify: mana`:
 ```
-TypeCheckError: Path 'invalid' not found in schema.
-Available: ['energy', 'health', ...]
+[EFFECT-COMPILE] effects.yaml:18 - Effect 'probe' failed to compile at on_tick[0]: MODIFY target
+'mana' names no variable. Check the spelling of this undeclared write target in an effect pipeline.
+A variable is its bare id, read in this world by its declared scope; the state of the item a context
+is bound to is 'item.<name>'.
 ```
 
-**Type Mismatch**:
+**Type mismatch**, `energy > 0.5` written to `energy`:
 ```
-TypeCheckError: Type mismatch for path 'energy':
-expected float, got bool
+[EFFECT-COMPILE] effects.yaml:18 - Effect 'probe' failed to compile at on_tick[0]: Type mismatch for
+path 'energy': expected float, got bool
 ```
 
 An int written to a float variable is refused too. Multiply it by 1.0, as in
 `1.0 * elapsed_ticks`.
 
-**Expression Syntax Error**:
+**Syntax error**, `energy +`:
 ```
-ParseError: Invalid expression syntax at position 15:
-'energy +' (expected operand)
+[EXPRESSION-SYNTAX] effects.yaml:19 - Effect 'probe': effect_definitions[0].on_tick[0].value:
+expression 'energy +' does not parse: Syntax error, found end of text  (at char 8), (line:1, col:9)
 ```
 
-**Missing Effect Reference**:
+**Unknown effect** in a `spawn_effect`:
 ```
-ReferenceError: Effect 'nonexistent_effect' not found in catalog
-(referenced in spawn_effect command)
+[EFFECT-SPAWN-UNKNOWN] effects.yaml:18 - effects:effect_definitions[0].on_tick[0]: spawn_effect
+references unknown id 'nonexistent_effect'. Declared effect ids: ['probe'].
 ```
 
 ### Performance Optimization
@@ -2216,19 +2206,16 @@ access and consumer restrictions.
 
 **Linear Scaling** (simple, predictable):
 ```yaml
-# doc-guard: skip
 value: "energy + (0.05 * intensity)"
 ```
 
 **Diminishing Returns** (prevents overpowering stacks):
 ```yaml
-# doc-guard: skip
 value: "energy + (0.05 * sqrt(intensity))"
 ```
 
 **Threshold Effects** (discrete breakpoints):
 ```yaml
-# doc-guard: skip
 value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 ```
 
@@ -2348,7 +2335,6 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Type Mismatch in Expression**:
 ```yaml
-# doc-guard: skip
 # ERROR: Boolean assigned to float path
 - modify: energy  # Type: float
   value: "energy > 0.5"  # Returns: bool
@@ -2357,7 +2343,6 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 
 **Path Not Found**:
 ```yaml
-# doc-guard: skip
 # ERROR: Path doesn't exist in VFS schema
 - modify: mana      # If no variable `mana` is declared
   value: "0.5"
@@ -2371,7 +2356,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 - **VFS Variables**: `docs/config-schemas/variables.md` - Variable system that effects modify
 - **Affordances**: `docs/config-schemas/affordances.md` - How affordances spawn effects
 - **Expression Language**: `docs/config-schemas/expressions.md` - Expression syntax and semantics
-- **Training Config**: `docs/config-schemas/training.md` - How to run experiments with effects
+- **Learner and run**: `docs/config-schemas/learner.md` and `docs/config-schemas/run.md` - How to train on a pack with effects
 
 ---
 

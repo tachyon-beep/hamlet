@@ -37,7 +37,7 @@ private filesystem paths.
 
 A 2025 plan sought offline compilation and reuse across runs
 (`2f213223d81:docs/tasks/completed/TASK-004A-COMPILER-IMPLEMENTATION.md:76–90,1873–1882`).
-[Q35](../../docs/architecture/OPEN_QUESTIONS.md#L133-L140) kept one
+[Q35](../../docs/architecture/OPEN_QUESTIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
 artifact covering all levels. The new ruling gives the recipient a
 supported way to use that artifact on its own. [Two detached levels
 and a bank stream](compiler-gap-analysis.md#running-without-the-original-pack)

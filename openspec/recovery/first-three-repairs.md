@@ -76,6 +76,18 @@ prepares the set once and tests exact membership with one search. An author
 names it in a [function](../../docs/config-schemas/functions.md) and edits it
 there. Mutable collections still need their current contents.
 
+One membership test over 4,096 rows, median microseconds. The explicit form
+compares the code with each member in turn. Storage is the whole set, shared
+by every world.
+
+| Members | CPU, explicit → `one_of` | CUDA, explicit → `one_of` | `one_of` storage (bytes) |
+| ---: | ---: | ---: | ---: |
+| 3 | 59 → 40 | 110 → 58 | 24 |
+| 32 | 574 → 58 | 792 → 120 | 256 |
+| 1,000 | not measured → 57 | not measured → 62 | 8,000 |
+
+A dense table of 1,000,004 codes needed 8,000,032 bytes for each world.
+
 ## Randomness
 
 An extra decision in one world leaves the other world's frozen scores,

@@ -24,6 +24,27 @@ Use `--debug` for detailed logging. When you omit both output arguments, the
 supervisor creates a timestamped directory using the pack’s configured output
 subdirectory.
 
+## Record episodes for replay and video
+
+The shipped levels set `recording: null`, so the command above records nothing.
+[Replay](REPLAY_USAGE.md) and [video export](VIDEO_EXPORT_USAGE.md) need a run that
+records. Before the first launch, copy the pack and replace that line under
+`run.envelope` in the copy's `levels/L1_full_observability/run.yaml`.
+
+```yaml
+recording:
+  output_dir: recordings
+  max_queue_size: 1000
+  compression: lz4
+  criteria:
+    periodic: {interval: 100}  # episodes 0, 100, 200 and so on
+  lane: 0                      # the world to record, here w0
+```
+
+Point `--config` at the copy. Every field is required. See
+[recording settings](../config-schemas/run.md#recording-settings). You can also add or remove the
+block on an existing run and resume it. Episodes played without it stay unrecorded.
+
 ## Choose what the viewer shows
 
 | Option | Effect |
@@ -92,7 +113,7 @@ runs/l1-demo/
         └── events.out.tfevents...
 ```
 
-With a [recording block](../config-schemas/run.md#checkpoints-and-recordings), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
+With a [recording block](#record-episodes-for-replay-and-video), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, stop the program that holds it. The frontend always connects to port 8766, which is fixed in `frontend/src/stores/simulation.js`. Another `--inference-port` serves only clients that let you choose the port. Press Ctrl+C in the supervisor terminal to request shutdown.
 
 The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
 what is already known, within two seconds. To watch checkpoints or recordings afterwards, start

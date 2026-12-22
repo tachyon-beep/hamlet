@@ -96,7 +96,6 @@ on the level. For example, to reduce exploration after sustained success, use
 a success rate with `better: higher` and the following learner fields.
 
 ```yaml
-# doc-guard: skip
 intrinsic:
   strategy: adaptive_rnd
   scope: per_world

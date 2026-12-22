@@ -287,11 +287,12 @@ whitelist and ratchet files.
   updates. The log, database and checkpoint agreed. Two evaluations of
   that checkpoint with seed 77 and an eight-tick cap produced identical
   reports, including the reason learning had yet to start.
-- **Additional 200-episode CUDA check in progress.** An earlier process
-  stopped after 106 batches before its first scheduled save. The retry
-  starts from seed 7 with the same pack and uses shorter episode limits
-  to publish verified saves. All eight worlds match the first run through
-  episode 85, including the restart from 65 and eviction in full replay.
+- **Partial 200-episode CUDA check.** An earlier process stopped after 106
+  batches before its first scheduled save. The retry started from seed 7
+  with the same pack and used shorter episode limits to publish verified
+  saves. All eight worlds matched the first run through episode 85,
+  including the restart from 65 and eviction in full replay. No result
+  past that point is recorded here.
 - In the [README transfer](../../README.md#transfer-a-policy), the
   recipient started with all 23 inherited tensors equal to the donor.
   All 23 changed during 13 updates over 61 transitions. Both CPU and CUDA
@@ -308,7 +309,10 @@ A successful 100-axis run establishes that one configuration fits.
 
 [Curriculum control](recovery-exit.md#7-restore-lost-training-controls) and
 [spectator work](recovery-exit.md#8-let-a-spectator-see-what-happened)
-still block exit. Checkpoint play runs a separate simulation. A recording
+were open when these checks ran. Both were built on 22 December. Checkpoint
+play runs a separate simulation. A recording
 can include more data than its visible fields. Do not distribute it as
-a restricted view. The [sparse membership gap](first-three-repairs.md#an-editable-set-of-sparse-codes)
-also remains. CI and the recovery exit decision require a later candidate.
+a restricted view. `one_of` has since closed the
+[sparse membership gap](first-three-repairs.md#an-editable-set-of-sparse-codes).
+The recovery exit check is under way as of 23 December 2026. Its findings
+are being corrected.

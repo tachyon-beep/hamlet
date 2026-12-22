@@ -52,9 +52,9 @@ check both the active behavior and the conditions that block it.
 
 The lunchbox contains an item-scoped serving count. The inventory verb
 remains selectable while the empty box is held. Its guard prevents another
-benefit. Eating leaves the box in its slot until DROP. General held-item
-queries and removing an item on consumption remain separate work
-([#108](https://github.com/tachyon-beep/hamlet/issues/108)).
+benefit. Eating leaves the box in its slot until DROP. To use up an item
+instead, end its program with `- remove_item: item`. See
+[contexts](../../docs/config-schemas/items.md#context-mapping).
 To make the meal less nourishing as it cools, copy the pack and replace
 `duration: 3` on the `nourished` effect in `meal.yaml` with the following field.
 

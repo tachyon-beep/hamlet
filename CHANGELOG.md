@@ -12,7 +12,36 @@ compatibility promises between versions; see the [README](README.md#project-stat
   one move function to each command, and an after-move function or `null`. To keep
   a pack moving as before, copy the standard function from that page.
 - `stride` is a reserved name. Rename a variable that uses it.
+- A pack that runs commands declares [`effects.execution_limits`](docs/config-schemas/effects.md#execution-limits).
+  Its four settings bound what one world may do in a tick. The engine has no values of its own.
+- Every grid arena declares [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas).
+  `whole_region` reports a wall as before. `local` reports only how the visible cells connect.
+- Every effect declares [`subject_disclosure`](docs/config-schemas/effects.md): `visible` or `hidden` for an
+  observable item or affordance effect, otherwise `null`.
+- A [drive](docs/config-schemas/drive.md) declares its `id`, `novelty` and `delivery`. `delivery` is
+  the final calculation of the reward, so `"combined"` pays the sum and
+  `"min(combined, 2.0)"` caps it. Every term declares `weight`, and every `step` term `eligibility`.
+  A brain names its drive in `reward`.
+- [Terminals](docs/config-schemas/terminals.md) list the events that end an episode in `stops`.
+  Remove `outcome`. Each [measure](docs/config-schemas/measures.md) declares `select` and `perspective`,
+  and an outcome rate becomes an expression.
+- A list split across files needs a [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order)
+  in each file. Renaming a file no longer changes the order.
+- A variable used as a clock period has `type: int`.
 - Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
+
+What a 0.2.1 pack must add:
+
+| Declaration | Add |
+| --- | --- |
+| `movement`, `functions` | Both, in a pack with space |
+| `effects` | `execution_limits` if the pack has a command, and `subject_disclosure` on each effect |
+| `arena` | `structure_disclosure` on a grid |
+| `drive` | `id`, `novelty` and `delivery`, `weight` on each term, `eligibility` on each `step` term |
+| `brain` | `reward` |
+| `terminals` | `stops`, in place of each `outcome` |
+| `measures` | `select` and `perspective` on each measure |
+| Lists split across files | `fragment_order` in each file |
 
 ### Added
 
@@ -20,6 +49,13 @@ compatibility promises between versions; see the [README](README.md#project-stat
   it from any expression. A function that writes lists every variable it can change.
 - Build vectors with `vector(...)`, add and subtract them, scale them by a number and round
   each element. See [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic).
+- Test an integer code against a fixed set with [`one_of(code, 2, 5, 1000003)`](docs/config-schemas/expressions.md#logic-and-masks).
+  Storage follows the number of members, not the largest code.
+- Move one learner between lessons, forward and back, with a [`practice`](docs/config-schemas/practice.md) plan.
+- Keep the model with the best training result with a [`candidate`](docs/config-schemas/candidate.md),
+  and play it with `evaluate_policy.py --candidate`. Resume still uses the latest save.
+- Watch one world while it trains with `run_demo.py --watch-world w0`. See the
+  [server guide](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
 - Move more than one cell in a tick. The agent stops at the first wall on its path.
 - Fall, glide and land in the [side view example](examples/side_view/README.md).
 

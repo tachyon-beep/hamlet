@@ -21,7 +21,6 @@ shaping types and modifiers to recipes below. See
 ## 1. Shape
 
 ```yaml
-# doc-guard: skip
 drive:
   id: reward
   novelty: continuing
@@ -231,7 +230,6 @@ Each is a `kind: step` term with `when: "true"`.
 | a variable | `v`, or `where(v, 1.0, 0.0)` for a bool variable |
 
 ```yaml
-# doc-guard: skip
 - id: alive
   kind: step
   eligibility: continuing
@@ -253,7 +251,6 @@ Apply it as the term’s `weight` or as the curiosity provider’s `weight`.
 Several modifiers multiply. The Delirium fix uses these fields in its learner.
 
 ```yaml
-# doc-guard: skip
 intrinsic:
   strategy: adaptive_rnd
   base_weight: 0.1
@@ -263,7 +260,6 @@ intrinsic:
 ### 6.3 Terminal rewards
 
 ```yaml
-# doc-guard: skip
 - id: arrived
   kind: terminal
   weight: "1.0"
@@ -278,7 +274,6 @@ For a report-only event `tired`, the following two terms can both fire
 on the first match. Only the second keeps firing while the event persists.
 
 ```yaml
-# doc-guard: skip
 - {id: onset, kind: step, eligibility: live, when: "rose.tired", value: "3.0", weight: "1.0"}
 - {id: current, kind: step, eligibility: live, when: "event.tired", value: "1.0", weight: "1.0"}
 ```
@@ -314,7 +309,6 @@ successful tick with the same affordance and breaks on any other tick: a wait, a
 interaction or another affordance. Every progress tick of a multi-tick interaction counts.
 
 ```yaml
-# doc-guard: skip
 # Append to the agent group’s members
 - id: sleep_streak
   type: scalar

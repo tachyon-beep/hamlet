@@ -20,7 +20,7 @@ are independent. Historical results below identify the revision tested.
 ## Which stock did the rule read?
 
 **2–3 · WO2–3 · Approved semantics for pure reads · Divergent for a named fraction.**
-The [schema reference](../../docs/config-schemas/variables.md#L551-L570)
+The [schema reference](../../docs/config-schemas/variables.md#transition-phases-and-evaluation-order)
 says pure calculations read the state visible to the consumer. The
 [ordinary phase test](GAP_ANALYSIS.md#who-gets-the-last-unit) supports this.
 The calculation below uses a bounded scalar, with no history or randomness.
@@ -148,8 +148,8 @@ the fog branch.
 Changing the scalar’s normalisation to `rank_scaled`, `masked_value` or
 `none` reached level compilation and failed with `TOKEN-EXPOSURE`. Clipped
 `minmax` compiled. Ranking across the batch would leak information between
-worlds. [Ranking agents in one world](../../docs/architecture/VFS.md#L542-L548)
-through `rank_scaled` is [approved after step B](../../docs/architecture/OPEN_QUESTIONS.md#L68-L68)
+worlds. [Ranking agents in one world](../../docs/architecture/VFS.md#52-normalisation)
+through `rank_scaled` is [approved after step B](../../docs/architecture/OPEN_QUESTIONS.md#b-the-obvious-batch-all-23-accepted-by-john-12-dec-2026)
 under q25. That is an input to an agent. A [spectator leaderboard](uac-examples.md#schoolyard-with-two-workers)
 can use operator-defined VFS criteria and disclose nothing to the agents.
 Refusing the old `masked_value` spelling leaves both tested conditional
@@ -181,7 +181,7 @@ become known and before the run. Preserve deliberately ambiguous designs.
 [editable library rules](../../tests/test_townlet/integration/test_collection_library.py),
 [object lifetime](../../tests/test_townlet/integration/test_object_action_lifetime.py)
 and [live references](../../tests/test_townlet/unit/vfs/test_object_collections.py)
-have working paths. A bare [item row reference](../../docs/config-schemas/items.md#L510-L515)
+have working paths. A bare [item row reference](../../docs/config-schemas/items.md#vfs-state)
 can later refer to a new occupant. Keep that distinct from live membership.
 
 In [items_smoke](../../configs/test/items_smoke/groups.yaml), set the item
@@ -211,7 +211,7 @@ costs before choosing the layout. Reducing the group cap alone cannot shrink
 **10 · AG5, WO6 · Approved filtered reductions · Partial.**
 [Agent reductions](../../tests/test_townlet/integration/test_agent_reductions.py)
 work within a world under the one-agent baseline. [Counting apples](../../tests/test_townlet/integration/test_bag_counts.py#L104-L107)
-can gate a loop that still visits every member. A [sequential loop](../../docs/config-schemas/effects.md#L1298-L1341)
+can gate a loop that still visits every member. A [sequential loop](../../docs/config-schemas/effects.md#for_each-command)
 can write a running total. Neither demonstrates a filtered sum of item mass
 on the snapshot used for action eligibility. Try that and a filtered
 route cost before choosing a [group extension](../../docs/architecture/VFS.md#102-primitive-and-proposed-group-extension).
@@ -261,7 +261,7 @@ stock at instant 5 is 6. At instant 5, `previous = lag(stock, 1)` holds 2.
 During the transition to instant 6 a rule sees that stored 2, even if an
 earlier phase has just raised stock to 8. The last observed stock was 6.
 At instant 6 the lag updates to 6. Before history exists it uses the
-source’s declared starting value. [Direct lag in a rule](../../docs/config-schemas/variables.md#L673-L705)
+source’s declared starting value. [Direct lag in a rule](../../docs/config-schemas/variables.md#history-operators)
 is refused. This differs from a fraction needing only static bounds.
 
 In that fixture `lag(public_state, 256)`
@@ -284,7 +284,7 @@ another world. Rules read the stored random expression. The
 [draw context](../../src/townlet/vfs/random_draws.py#L80-L185)
 and [checkpoint validation](../../src/townlet/training/checkpoint_utils.py#L345-L365)
 carry the training seed, world IDs and episode sequences. The
-[older explanation](../../docs/config-schemas/variables.md#L642-L648)
+[older explanation](../../docs/config-schemas/variables.md#random-draws)
 mentions a process seed and episode counter alone.
 
 **A shared draw has a scope.** A transition rule that reads a named
@@ -396,7 +396,7 @@ of the static fixture add the same agent-readable scalar. Publish it in
 one with the required semantic type and scale. Omit those publication
 fields in the other. Observation widths were 43 and 40. Among the
 [level’s resume families](../../src/townlet/universe/compiled.py#L397-L405)
-only `groups_hash` changed. The [earlier design](../../docs/architecture/VFS.md#L406-L418)
+only `groups_hash` changed. The [earlier design](../../docs/architecture/VFS.md#44-experiment-wide-exposure-and-per-observer-masks)
 anticipated a comparison across different publication declarations. Q29
 settled where they live. The later ruling specifies what must match.
 

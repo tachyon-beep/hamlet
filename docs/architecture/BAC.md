@@ -15,8 +15,7 @@ the design. Section 2 describes the current implementation. Sections
 
 | Scope | Capabilities |
 | --- | --- |
-| Current | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. |
-| [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | Keep a useful training candidate alongside a safe resume point. Advance and retreat between compatible lessons for one learner. Observe actual training. |
+| Current | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
 | [First milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) | Add a second worker to the same world by configuration, initially sharing one brain. |
 | Further design | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
 
@@ -90,8 +89,8 @@ layer normalisation and dropout independently of the encoder (q57).
 The `dueling_q` streams have individual activations, a shared layer
 normalisation setting and no dropout.
 
-**Direct Q projection.** With `hidden: []` the [network](../../src/townlet/agent/networks.py#L569)
-applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py#L138)
+**Direct Q projection.** With `hidden: []` the [network](../../src/townlet/agent/networks.py)
+applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py)
 labels the three hidden-layer settings `identity_only`. Changing dropout
 can therefore block resume or transfer without changing a single score.
 The current schema requires all three settings.
@@ -159,7 +158,7 @@ and checks them again on load. Read them alongside evaluation results.
   episode. Context rows can affect a scored decision without receiving
   a score. Keep the target network's unroll separate. Completed recurrent
   lanes enter replay after learning on the ending tick. A deliberate
-  budget cut [closes the recorded prefix](../../src/townlet/population/vectorized.py#L2003)
+  budget cut [closes the recorded prefix](../../src/townlet/population/vectorized.py) (`flush_episode`)
   with the original successor mask and terminal flags. A prefix shorter
   than the declared `fixed_full` window supplies no such window. See the
   [replay declaration](../config-schemas/learner.md#replay).
@@ -236,14 +235,14 @@ updates and a calendar composed by an author in VFS have distinct units.
 
 ### 2.8 Curriculum
 
-`StaticCurriculum` stays at stage zero. A selected
-[progress measure](../config-schemas/measures.md#measure-progress) feeds
-the completion clock and can guide adaptive curiosity. [CAC](CAC.md)
-owns the planned automatic advance, hold and retreat between compatible
-lessons for one learner. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
-the author defines replay eligibility in VFS over permitted retained
-evidence. Record each sample's original task, payment and draws. Declare
-how priorities and scaling history respond. Reward schedules and manual
+A selected [progress measure](../config-schemas/measures.md#measure-progress)
+feeds the completion clock and can guide adaptive curiosity. With a
+[practice plan](../config-schemas/practice.md) it also advances, holds or
+retreats one learner between declared stages. Without a plan the level has
+one stage. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
+the plan's VFS rules decide which retained examples the learner may use
+and how priorities and the reward scale respond. Each example keeps its
+original stage, payment and draws. [CAC](CAC.md) owns the design. Reward schedules and manual
 interventions have their own later requirements.
 
 ### 2.9 Evaluation and serving
@@ -291,10 +290,10 @@ clocks, actions, memory and learning settings. Doubling a normalisation
 maximum can halve the input for the same raw value. Without potential
 shaping a discount change can remove future credit while allowing reuse.
 Matching tensors do not establish equivalent decisions or learning.
-One [reporting limitation](../../src/townlet/training/transfer.py#L178)
+One [reporting limitation](../../src/townlet/training/transfer.py)
 is that the custom command comparison includes descriptions. A wording
 edit can appear in `meaning_changes` even though the
-[semantic identity](../../src/townlet/config/actions_config.py#L34)
+[semantic identity](../../src/townlet/config/actions_config.py)
 excludes it. Report editorial changes separately.
 
 - `strict_complete` requires complete parameter transfer. `partial`
@@ -302,13 +301,13 @@ excludes it. Report editorial changes separately.
   Report loaded, dropped and newly initialised parameters and individual
   keyed rows. Identity follows keys and traits follow names. A change
   in trait carriers alone can preserve the learned vector.
-- [DemoRunner](../../src/townlet/demo/runner.py#L483) requires a new
+- [DemoRunner](../../src/townlet/demo/runner.py) (`_require_fresh_transfer_run`) requires a new
   training run and saves the transferred initial boundary. The transfer report
   in `metrics.db.transfer.json` is bound by digest to its checkpoints and
   required for resume. [Standalone evaluation](../../src/townlet/demo/policy_evaluation.py)
   can report the digest without loading the donor. Zero local updates
   cannot establish that the starting model was untrained.
-- The [population operation](../../src/townlet/population/vectorized.py#L3623)
+- The [population operation](../../src/townlet/population/vectorized.py) (`apply_artifact_transfer`)
   can also install parameters in a settled recipient. `fresh_target`
   resets its replay, optimiser, scheduler, reward scaling, local update
   count, rollout memory and curiosity learning. `retain_compatible`
@@ -334,7 +333,7 @@ decision.
 ### 2.12 Provenance
 
 `brain_hash` belongs to the named level and covers the network and reward
-reference. [Inspection](../../src/townlet/universe/inspection.py#L108)
+reference. [Inspection](../../src/townlet/universe/inspection.py) (`execution_summary`)
 shows whether the level inherits, replaces or supplies the brain.
 `pack_brain_hash` records the optional pack baseline. Its presence in a
 checkpoint cannot establish compatibility with the selected brain.

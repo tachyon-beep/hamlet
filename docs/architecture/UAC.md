@@ -64,7 +64,7 @@ also identifies a learning input.
 | UAC | What exists, what changes and which events stop an episode? | Groups, variables, actions, affordances, rules, effects, items, terminals and level settings | this document |
 | BAC | How does a brain act, receive payment and learn? | `brain`, `drive`, `learner` | [BAC](BAC.md) |
 | VFS | How are values defined, changed and shown to each reader? | Typed declarations and expressions across families | [VFS](VFS.md) |
-| CAC | What is practised next and when does it change? | Curriculum program and record (target) | [CAC](CAC.md) |
+| CAC | What is practised next and when does it change? | [`practice`](../config-schemas/practice.md), [`candidate`](../config-schemas/candidate.md) | [CAC](CAC.md) |
 | Compiler | Which declarations are valid and what do they mean together? | A frozen `CompiledUniverse` with an effective contract per level | [Compiler](COMPILER.md) |
 
 The [runtime](RUNTIME.md) executes the compiled declarations. A
@@ -192,7 +192,8 @@ configs/<pack>/
 
 **Built in 0.2.1 (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
 Its vision and clock fields are defines. The compiler refuses the old `curriculum:` wrapper.
-The proposed pack-level curriculum plan remains separate (CAC.md §1.1).
+What changes during training is declared separately, in an optional [`practice`](../config-schemas/practice.md)
+plan. A pack plan applies to every level without its own.
 
 In the [extended constant design](COMPILER.md#constants-and-level-overrides),
 a level can override a constant for a product that already has level
@@ -294,8 +295,8 @@ use the [same snapshot](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
 and commit together. Each later phase sees the earlier commit.
 A sequential command list sees its own earlier mutations. A custom
 action's `before_movement` writes commit **before** its command list.
-The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py#L1913-L1920)
-and [action schema](../../src/townlet/config/actions_config.py#L46-L50).
+The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py) (`_run_action_phases`)
+and [action schema](../../src/townlet/config/actions_config.py).
 The [named expression contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
@@ -319,7 +320,7 @@ separates three questions.
 3. **Did work finish?** An instant interaction runs `on_start`. For
    elapsed work, successful consecutive attempts run `on_start` once,
    `per_tick` on every successful tick and `on_completion` on the last.
-   The [interaction hooks](../../src/townlet/environment/affordance_engine.py#L157-L212)
+   The [interaction hooks](../../src/townlet/environment/affordance_engine.py)
    commit together before phase 2. A break clears progress.
    The author decides whether `interrupted("Job")`
    refunds a deposit and `completed("Job")` earns a payment. The
@@ -503,8 +504,8 @@ allows larger experiments within the actual batched publication budget.
 
 Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-that-write-around-the-check)
 as other state changes. Sequential commands may read earlier changes
-within a list. The [effects commit](../../src/townlet/environment/vectorized_env.py#L1641-L1660)
-applies bounds to [registry and item rows](../../src/townlet/vfs/registry.py#L435-L472)
+within a list. The [effects commit](../../src/townlet/environment/vectorized_env.py)
+applies bounds to [registry and item rows](../../src/townlet/vfs/registry.py)
 in the affected worlds before `after_effects`. The runtime also clamps
 item state after `clamp_and_validate`.
 
@@ -576,7 +577,7 @@ Use `count(inbox)` for occupancy or `count(inbox, ticket)` for the number of
 tickets. A derived agent member can publish a count or pass it to a terminal.
 `for_each: inbox` visits a snapshot in slot order. `discard: item` removes
 a reference from the named collection. `remove_item: item` ends the instance.
-[Despawn](../../src/townlet/items/manager.py#L561-L592) clears its live
+[Despawn](../../src/townlet/items/manager.py) (`despawn_item`) clears its live
 memberships, detaches children, removes attached effects and cancels
 work bound to that life. A raw `item_ref` identifies a storage row
 that can later hold another instance. Use [live references](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)

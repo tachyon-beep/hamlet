@@ -1,13 +1,14 @@
 # Hamlet recovery plan and exit criteria
 
-**20 December 2026 · [Stay in recovery](recovery-exit.md)**
+**23 December 2026 · [Stay in recovery](recovery-exit.md)**
 
 Start with the [eight repairs](recovery-exit.md#repair-order) and
 [what would let us exit](recovery-exit.md#the-exit-decision).
 The [first three repairs](first-three-repairs.md) passed local integration
 checks and are on `land/recovery-1-3`. The [next three repairs](repairs-4-to-6.md)
-connect the worker's actual choice, payment and learning record. See
-[what remains before exit](recovery-exit.md#7-restore-lost-training-controls).
+connect the worker's actual choice, payment and learning record. Repairs 7
+and 8 are built too (below). The exit check is under way as of 23 December
+2026, and its findings are being corrected.
 The gap analyses below describe the original baseline.
 The [scope review](recovery-scope.md) connects each of the 60 capabilities
 to current repairs, recovered losses or further development.
@@ -43,6 +44,13 @@ rewind. See the [evidence, cost and limits](../changes/connect-training-controls
 [ordered work](../changes/connect-training-controls-and-observation/tasks.md)
 and [approved replay requirements](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
 Check both repairs again on the exit candidate.
+
+**Movement functions and execution limits · built on 22 December 2026.** Every
+command of a spatial pack attaches one [move function](../../docs/config-schemas/movement.md),
+and a second can react to where the agent ended up. An author can write falling,
+gliding or a stride that shortens with load. See the [design and limits](../changes/attach-move-functions/design.md#risks--trade-offs).
+A pack that runs commands also declares its own [execution limits](../../docs/config-schemas/effects.md#execution-limits),
+with no engine fallback. See the [evidence](../changes/complete-command-isolation-and-allocation/design.md#what-the-evidence-established).
 
 **Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
 [baseline](#two-streams-of-work) to compare the implementation with the

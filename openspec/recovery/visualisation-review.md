@@ -330,7 +330,7 @@ to those inputs must be visible to compilation, compatibility checks,
 replay and the [studio’s integration guide](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls).
 Keep observer-only labels, highlights and free camera movements out of
 the model’s input. Keep this an optional input alongside structured observations.
-The [earlier representation decision](../../docs/design/2026-08-22-token-observation-representation-design.md#L239-L246)
+The [earlier representation decision](../../docs/design/2026-08-22-token-observation-representation-design.md#invariants)
 retired a fixed spatial grid imposed on unrelated observations.
 
 **Check the whole path.** A camera can hide Job while another input

@@ -5,6 +5,17 @@ Export recorded episodes to MP4. Set `RUN_ID` to the training run ID and
 Do not append the current recording output directory. The index resolves paths
 from the namespace, including recordings from earlier sink locations.
 
+The run must have recorded. The shipped levels set `recording: null`, so first
+[add a recording block](UNIFIED_SERVER_USAGE.md#record-episodes-for-replay-and-video)
+and train. For the run in that guide:
+
+```bash
+RUN_ID=$(python -c 'import json; print(json.load(open("runs/l1-demo/metrics.db.run.json"))["run_id"])')
+RECORDINGS_ROOT=$(ls -d runs/l1-demo/checkpoints/run-*)
+```
+
+With `interval: 100` the run records episodes 0, 100, 200 and so on. Export one of those.
+
 ## Quick Start
 
 ### Export Single Episode
@@ -137,11 +148,11 @@ python -m townlet.recording export 500 \
   --database runs/l1-demo/metrics.db \
   --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
-  --dpi 150 \
+  --dpi 160 \
   --fps 60
 ```
 
-- Resolution: 2400×1350
+- Resolution: 2560×1440
 - File size: ~20-50 MB per 100 steps
 - Quality: Premium YouTube quality
 
@@ -309,10 +320,7 @@ The exported videos include:
   brew install ffmpeg
   ```
 
-- **Python packages**: Automatically installed with townlet
-  - matplotlib
-  - numpy
-  - pillow
+- **Python packages**: matplotlib and pillow, from the `recording` extra. `uv sync --all-extras --locked` installs it.
 
 ## Troubleshooting
 
@@ -346,10 +354,11 @@ Increase DPI:
 --dpi 150  # 2400×1350 resolution
 ```
 
-Or increase CRF quality (edit video_export.py line 138):
+Or lower the CRF. Edit the `ffmpeg` command in `src/townlet/recording/video_export.py`:
 
 ```python
-"-crf", "15",  # Higher quality (lower CRF = better quality)
+"-crf",
+"15",  # Higher quality (lower CRF = better quality)
 ```
 
 ### Export is too slow
@@ -360,10 +369,11 @@ Reduce DPI for faster rendering:
 --dpi 80  # 1280×720 resolution
 ```
 
-Or use faster ffmpeg preset (edit video_export.py line 142):
+Or use a faster preset in the same `ffmpeg` command:
 
 ```python
-"-preset", "faster",  # Faster encoding
+"-preset",
+"faster",  # Faster encoding
 ```
 
 ### File sizes too large
@@ -371,7 +381,8 @@ Or use faster ffmpeg preset (edit video_export.py line 142):
 Increase CRF (lower quality, smaller files):
 
 ```python
-"-crf", "23",  # Default quality (smaller files)
+"-crf",
+"23",  # Default quality (smaller files)
 ```
 
 Or reduce FPS:
@@ -384,7 +395,7 @@ Or reduce FPS:
 
 ### 1. Record Episodes During Training
 
-Declare a recording block in the level’s `run.yaml`. Use `recording: null` to stop recording.
+Declare a recording block in the level’s `run.yaml`. The shipped levels set `recording: null`, which records nothing.
 
 ```yaml
 run:

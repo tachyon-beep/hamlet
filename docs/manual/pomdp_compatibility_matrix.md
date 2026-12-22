@@ -38,6 +38,7 @@ The level selects partial visibility and supplies the required normalized range:
 
 ```yaml
 level:
+  progress_measure: null
   episode: {time_limit: 1000}
   enabled_affordances: []
   enabled_actions: {custom: []}
@@ -46,6 +47,8 @@ level:
   active_temporal: false
   day_length: null
 ```
+
+`progress_measure` names a [measure](../config-schemas/measures.md#measure-progress) or is `null`.
 
 At runtime:
 
@@ -80,6 +83,7 @@ encoding, but the LSTM also works with a flat encoder.
 
 ```yaml
 brain:
+  reward: reward  # the id of the drive this brain is paid by
   description: Token-set policy with LSTM memory
   encoder:
     type: token_set
@@ -87,6 +91,7 @@ brain:
     token_embed_dim: 128
     aggregator: {type: attention, num_heads: 4}
     slot_identity: none
+    item_join: members
   memory: {type: lstm, hidden_size: 128, num_layers: 1, dropout: 0.0}
   head: {type: q, hidden: [128], activation: relu, layer_norm: true, dropout: 0.0}
 ```

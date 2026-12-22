@@ -9,10 +9,12 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices. Historical file and line references at
 `07b865072` and `00f971ec` describe earlier designs.
 
-The current formats are declaration contract 7.0.0, compiled artifact 1.103,
-token 2.2 and native checkpoint 40. Contract 7.0.0 adds the declared
-[execution limits](../config-schemas/effects.md#execution-limits) to the
-[previous changes](../../openspec/recovery/repairs-4-to-6.md#format-changes). In particular, named formulas now read their
+The current formats are declaration contract 8.0.0, compiled artifact 1.104,
+token 2.2 and native checkpoint 42. Contract 7.0.0 added the declared
+[execution limits](../config-schemas/effects.md#execution-limits) and 8.0.0 the
+[functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md)
+declarations. The [earlier changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+still hold. In particular, named formulas now read their
 [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
 The semantics change affects `vfs_hash` and resume identity.
 
@@ -693,7 +695,7 @@ phase reads their combined commit. A [sequential command list](../config-schemas
 instead sees earlier commands in the list. The graph, order and
 `last_action_phase` enter `transition_graph_hash`.
 
-**Which value does a reader see?** Follow [one step](../../src/townlet/environment/vectorized_env.py#L1563-L1714)
+**Which value does a reader see?** Follow [one step](../../src/townlet/environment/vectorized_env.py) (`_advance_physics`)
 from decision tick `k` to successor tick `k + 1`.
 
 | Reader | State available to it |
@@ -701,7 +703,7 @@ from decision tick `k` to successor tick `k + 1`.
 | Entry mask and selection | Entry geometry and `available_when`. Preserve availability across the tick reset. |
 | Custom and item commands | The phase 0 commit. Commands run in movement and commit before phase 1. |
 | Interaction | After phase 1, check reach and `requires` with the saved availability. Run the [applicable hooks](UAC.md#46-affordances) in order and commit once before phase 2. A phase 2 claim cannot undo them. |
-| Due commands, effects and zero-delay work | Phase 8 has committed. Earlier mutations are visible within the command work. [Commit](../../src/townlet/vfs/registry.py#L435-L447) bounds registry **and item** rows for the affected worlds before phase 9. A final item clamp follows phase 10. |
+| Due commands, effects and zero-delay work | Phase 8 has committed. Earlier mutations are visible within the command work. [Commit](../../src/townlet/vfs/registry.py) bounds registry **and item** rows for the affected worlds before phase 9. A final item clamp follows phase 10. |
 | Profiles, history and events | Advance to `k + 1`. Expiry clears live memberships. Evaluate global then agent profiles and commit history. Match all events and select the stop before scheduled replacements. |
 | Replacement predicates, payment and closing samples | Process scheduled replacements in worlds live on entry, even on a stopping step. Payment follows. Events and sampled profiles remain fixed. The [legacy display hour](STRATA.md#9-time) still describes entry. Capture newly terminal samples before cancelling pending work. |
 | Next observation and legal mask | Read surviving and newly placed objects with the updated clock. Only permitted inputs reach the actor. |
@@ -743,7 +745,7 @@ bounds apply once to the resulting written cells. An additive write
 sharing its target and phase with another write must use `clamp: null`,
 even when priorities differ. Starting at 5 with bounds [0, 10], adding
 10 and −10 in one phase leaves 5. Clamping either delta locally is
-[refused](../../src/townlet/vfs/transition_schedule.py#L338-L398).
+[refused](../../src/townlet/vfs/transition_schedule.py).
 For an order-dependent pair that can fire together, a numeric priority
 on the rule or its write suffices. Inheriting only the declaration
 index with both priorities null does not.
@@ -770,7 +772,7 @@ constrain the committed value. The slot operation in §6.4 uses
 
 The compiler checks expression and condition types and their row axes
 against the target (`VTC-WRITE-TYPE`, with `file:line`). Ordinary
-[vector and tensor writes](../../src/townlet/vfs/vtc.py#L614-L638)
+[vector and tensor writes](../../src/townlet/vfs/vtc.py) (`_element_payload_refusal`)
 accept only constant payloads. A numeric clamp on a Boolean or reference
 is refused. A row reference must be provably world-local. A write to
 a formula is refused (`UAC-STATIC-WRITE`).
@@ -785,12 +787,12 @@ claims never contend across worlds. A claim composition on any other
 scope, or in a rule, is refused.
 
 **Numeric slots.** The [pack example](../../tests/test_townlet/unit/vfs/test_occupancy_wiring.py)
-covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py#L617)
+covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py) (`_claim_payload_refusal`)
 expects a slot axis after world and affordance. It uses the upper
 `clamp` endpoint as a nonnegative integer count within that width.
 The lower endpoint does not set a minimum. The count and payload must
-fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py#L570-L588)
-has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py#L701)
+fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py)
+has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py) (`REFERENCE_WRITE_COMPOSITIONS`)
 does not admit this composition. A numeric vector alone cannot guarantee
 world-local owners. Numeric values also retain their old numbers under
 a world permutation where typed references would be remapped.
@@ -1254,7 +1256,7 @@ An [item token](../config-schemas/items.md) participates in four distinct lookup
    `variable_element` rows. Only a visible instance of that member's group
    publishes a present row. For slot `s` its member's `owner_slot` and the item's
    `item_slot` carry the same float32 `s / N` (q53a). Match present rows in
-   the same world. The [current arena](../../src/townlet/config/items_config.py#L139-L141)
+   the same world. The [current arena](../../src/townlet/config/items_config.py)
    holds at most 1,010 rows. Adjacent keys differ by at least 1/1,010
    before rounding, well above float32 spacing near one. A capacity
    change can still rescale the same slot. A member's learned key is

@@ -46,7 +46,7 @@ repetition can exceed the cost of a larger save.
 
 An earlier design illustrated a checkpoint at step 500
 (`a800da6a:internal/docs/architecture-archive/hld/03-run-bundles-provenance.md:239–297`).
-[Q34](../../docs/architecture/RUNTIME.md#L487-L496) preserved live
+[Q34](../../docs/architecture/RUNTIME.md#85-rng-custody) preserved live
 random state. This decision extends **where a save can be taken**.
 
 - A request during a tick waits for a consistent boundary. Finish
@@ -213,8 +213,8 @@ wrong question.
 | --- | --- |
 | Recovery | The latest safe save, or a deliberate rewind to a verified one |
 | Candidate selection | An authored validation rule applied to named candidates, including how to handle ties and missing readings |
-| Self-play | [Q43](../../docs/architecture/BAC.md#L528-L533) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
-| Final evaluation | [Q56](../../docs/architecture/OPEN_QUESTIONS.md#L38-L40) keeps one shared held-out set, separate from training and validation |
+| Self-play | [Q43](../../docs/architecture/BAC.md#44-cooperating-and-competing-brains) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
+| Final evaluation | [Q56](../../docs/architecture/OPEN_QUESTIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
 
 For each candidate, keep the checkpoint identity, validation inputs,
 score, selection rule and outcome. A selection should never delete
@@ -300,7 +300,7 @@ The [current learner](../../docs/config-schemas/learner.md) supports
 DQN and Double DQN, flat or sequential replay and uniform or prioritised
 sampling. Preserve legal successor masks and the distinction between
 delivered rewards and [target transforms](../../docs/config-schemas/learner.md#reward-transforms).
-The [earlier targets](../../docs/architecture/BAC.md#L32-L51) include
+The [earlier targets](../../docs/architecture/BAC.md#24-the-learner) include
 returns over several steps, gradual target updates and other learner
 families. [Direct continuous control](strata-review.md#how-hard-to-push)
 needs a learner that can produce that action. No particular replacement

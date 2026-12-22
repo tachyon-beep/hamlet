@@ -208,7 +208,7 @@ The [selection](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002
 and [cursor](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1322-L1345)
 belong to one server. Give late joiners the active source and position.
 The browser and backend must agree on protocol version. The
-[guide](../../docs/manual/REPLAY_USAGE.md#state-updates) describes
+[guide](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/docs/manual/REPLAY_USAGE.md#state-updates) describes
 2.0.0, while the [frames](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L56-L56)
 used 4.0.0.
 

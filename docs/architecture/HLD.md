@@ -89,7 +89,7 @@ compiler has nine stages. The ruling does not specify a tenth stage.
 | [Variable & Feature System](VFS.md) | Typed state, access, expressions, timed writes and published observations | Group members, variables and expressions used across the experiment |
 | [Brain as Code](BAC.md) | Decision policy, reward binding and learning | `brain.reward` selects `drive.id`. Brain, drive and learner each allow a pack default and a whole level replacement. |
 | [Compiler](COMPILER.md) | Checked declarations, efficient execution plans, source locations and identities | One pack, all levels, diagnostics and inspection |
-| [Curriculum as Code](CAC.md) | What may change during training and when, including the recorded transition | Planned compiled stages and controls. The current completion clock alone cannot change lessons. |
+| [Curriculum as Code](CAC.md) | What may change during training and when, including the recorded transition | An optional [`practice`](../config-schemas/practice.md) plan for one learner and an optional [`candidate`](../config-schemas/candidate.md) to keep. Several learners and scheduled reward changes are planned. |
 
 ### 2.1 The agent, in one paragraph
 
@@ -122,8 +122,9 @@ The example connects the six pillars to the systems that run and report it.
 4. Runtime retains the resolved target, masks and reward evidence.
    [Visualisation](VISUALISATION.md) must identify the source of a
    displayed decision. Playing a checkpoint produces a new trajectory.
-   The planned curriculum reads an eligible training measure at its
-   declared boundary. Watching or replaying a step cannot advance it.
+   A [practice plan](../config-schemas/practice.md) reads eligible training
+   samples when a batch is accepted. Watching or replaying a step cannot
+   advance it.
 
 ## 3. One artifact and the provenance contract
 

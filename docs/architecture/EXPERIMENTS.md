@@ -10,7 +10,7 @@ it even when a learner has been paid to do something else.
 | Available today | Remaining work |
 | --- | --- |
 | [Events and ordered stops](../config-schemas/terminals.md), [delivery](../config-schemas/drive.md) and [episode measures](../config-schemas/measures.md) | Live and event-based measures, separate participant endings and orderly stop requests. |
-| [Training receipts](../config-schemas/run.md), directed progress and curiosity annealing | [Before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls), retain a candidate selected by an authored training criterion and restore automatic progression and retreat. |
+| [Training receipts](../config-schemas/run.md), directed progress, curiosity annealing, a [candidate](../config-schemas/candidate.md) kept by an authored training criterion and [practice](../config-schemas/practice.md) that advances and retreats | Several learners, scheduled reward changes and manual interventions. |
 | [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two checkpoints](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
@@ -49,8 +49,9 @@ keeps failed attempts outside the accepted history.
 The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
 a directed measure chosen by the experiment. For example, equally long
 episodes can have different `dispatch_rate` samples when only one ship
-leaves on time. The static curriculum stays at stage 0. Adaptive RND uses
-the selected sample and the declared direction of improvement. Duration
+leaves on time. A [practice plan](../config-schemas/practice.md) moves between
+stages on these samples. Adaptive RND uses the selected sample and the
+declared direction of improvement. Duration
 remains an explicit choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 For example, if one world saves enough, one hits its cap and a third is
@@ -193,7 +194,7 @@ different choices and receive different results.
 | `--treatment reward` (default) | The [Dispatch comparison](../config-schemas/comparison.md#try-the-dispatch-experiment) varies sorting incentives. Training seeds, rosters, brains and learners may also differ. Inspect `family_differences` and describe the joint change if several vary. |
 | [`--treatment information`](../config-schemas/comparison.md#compare-what-a-policy-sees) | Change only publication through `exposed_to` and the semantic type and normalisation required for that publication. Both sides retain the underlying variables, read and write rights and physical input generation. |
 
-The [information checks](../../scripts/compare_runs.py#L106) also hold
+The [information checks](../../scripts/compare_runs.py) also hold
 reward, learner, brain, training seed, horizon, requested limits, prior
 budget cuts, transfer report digest and completed batch episodes fixed.
 Actual transitions and updates can differ. The
@@ -204,7 +205,7 @@ amount in one copy and the flag in the other. The comparison matches
 all 64 ordered inputs across two worlds. Equal observation width cannot
 establish this.
 
-[Input matching](../../scripts/compare_runs.py#L132) checks the sources,
+[Input matching](../../scripts/compare_runs.py) checks the sources,
 sequence and digests of recorded external inputs. If one policy stops
 early and misses a later input, the sequences differ. A mismatch leaves
 independently valid scores with `paired: false` and no paired difference.
@@ -223,7 +224,7 @@ For example, suppose both policies finish an easy shift equally quickly
 and only B finishes a hard shift. A duration measure restricted to
 completed shifts reports a tie on the one common shift. B completed two
 out of two and A completed one. Report eligible counts on each side,
-the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py#L166).
+the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py).
 Keep the declared denominator. Use a separate completion measure to ask
 how often each policy finishes. Pairing alone cannot isolate the effect
 of an incentive when the brain or learner changed too.
@@ -263,16 +264,17 @@ history or turn a known overlap into an unseen case.
 
 ### Selecting a save and running a study
 
-Today the runner makes periodic and final saves. The
-[recovery requirement](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
-adds a separate VFS criterion over **training** evidence. For example,
-keep the first save with the highest eligible goal rate, skipping empty
-samples. Record the candidate, boundary, supporting readings and reason.
-Identify the lesson that produced the score separately from the lesson
-selected for the next batch. State which boundaries are eligible and
-how ties, missing evidence and rewinds affect selection.
-Protect the latest safe save for resume even when its score is poor.
-Training scores are in-sample evidence. This selection is independent
+The runner makes periodic and final saves. A
+[`candidate`](../config-schemas/candidate.md) declaration adds a separate
+VFS criterion over **training** evidence. For example, keep the first
+model with the highest eligible goal rate, skipping empty samples. The
+author states which batches are compared and how ties count. The batch
+receipt records the held model, its boundary, score, sample count and
+reason. It names the lesson that produced the score, even when the same
+batch selects another lesson. Every save carries the held model, and a
+rewind brings back that save's candidate. The run still resumes from the
+latest safe save, even when its score is poor. Training scores are
+in-sample evidence. This selection is independent
 of [changing practice](CAC.md#2-the-drift-plan) and
 q43's seeded draw of a frozen opponent.
 
@@ -361,12 +363,13 @@ per mutable parameter set. Refuse an incompatible choice and identify
 the affected component. Record fitness evidence, parent and recipient
 identities, effective component choices, replacements and draws.
 
-## 7. Changing the experiment during a run (target, not built)
+## 7. Changing the experiment during a run
 
 [Curriculum as Code](CAC.md) owns the compilation and record of stage
-changes. Its first requirement is to change actual practice for one
-learner using a VFS condition over a training measure. An operator's
-mid-run intervention is recorded separately from the original plan.
+changes. A [practice plan](../config-schemas/practice.md) changes what one
+learner practises, using a VFS condition over a training measure. The rest
+of this section is the target. An operator's mid-run intervention is
+recorded separately from the original plan.
 Include that distinction when comparing runs.
 Make [replay eligibility](OPEN_QUESTIONS.md#changing-lessons) explicit
 in VFS. Preserve each retained sample's collection task, original
