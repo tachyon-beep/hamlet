@@ -218,6 +218,13 @@ def test_a_setting_cannot_be_named_in_a_fixed_field(pack):
     assert "level.vision_range" in text
 
 
+def test_partial_vision_that_no_setting_reaches_is_permitted(pack):
+    """What the worker sees changes as it walks. The rules of its vision do not change."""
+    edit(pack, LEVEL_FILES + "/level.yaml", "active_vision: global", "active_vision: partial")
+    edit(pack, LEVEL_FILES + "/level.yaml", "vision_range: null", "vision_range: 0.4")
+    assert compile_pack(pack).get_level(LEVEL).practice_program is not None
+
+
 @pytest.mark.parametrize("value", ["far_is_open", "far_is_open * 0.5"])
 def test_an_indirect_path_to_vision_is_refused_with_every_step(pack, value):
     edit(pack, f"{LEVEL_FILES}/level.yaml", VISION, f'  active_vision: partial\n  vision_range: "{value}"')

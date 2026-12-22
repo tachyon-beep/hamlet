@@ -169,6 +169,33 @@ def test_one_boundary_selects_a_model_for_near_and_moves_practice_to_far(
     ]
 
 
+def test_a_cut_through_a_batch_counts_only_the_worlds_that_finished(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Eight workers are served on tick 2. The budget then stops the other two on tick 7."""
+    _play(monkeypatch, 8)
+    _run(pack, tmp_path / "run", max_environment_steps=8 * 2 + 2 * 7)
+    (batch,) = _batches(tmp_path / "run")
+    assert [lane["completion_reason"] for lane in batch["lanes"]] == ["authored_terminal"] * 8 + ["budget"] * 2
+    practice, candidate = batch["practice"], batch["candidate"]
+    assert (practice["samples_added"], practice["window_count"], practice["window_sum"], practice["outcome"]) == (8, 8, 8.0, "hold")
+    assert (candidate["samples"], candidate["score"], candidate["outcome"]) == (8, 1.0, "selected")
+
+
+def test_examples_seen_with_a_permission_that_is_gone_are_not_continued(pack: Path, tmp_path: Path) -> None:
+    """The plan admits every example. The worker may no longer read what those examples hold."""
+    _run(pack, tmp_path / "run", max_episodes=2)
+
+    def withdraw(document: Any) -> None:
+        served = document["groups"]["groups"][0]["members"][0]
+        served.update(readable_by=["engine"], exposed_to=[])
+        del served["semantic_type"], served["normalization"]
+
+    edit_yaml(pack / "groups.yaml", withdraw)
+    before = _batches(tmp_path / "run")
+    with pytest.raises(ValueError, match="vfs_hash mismatch"):
+        _run(pack, tmp_path / "run", max_episodes=3)
+    assert _batches(tmp_path / "run") == before
+
+
 def _uniform_active_only(pack: Path) -> None:
     _set(pack, "practice", lambda plan: plan["replay"].update(eligible="collected_stage == active_stage"))
 
@@ -198,7 +225,7 @@ def _recurrent(pack: Path) -> None:
 
 
 REPLAYS = {"shared": lambda pack: None, "active-only": _uniform_active_only, "prioritized": _prioritized, "recurrent": _recurrent}
-EPISODES = 10
+EPISODES = 18
 
 
 def _changes(root: Path) -> list[tuple[int, str]]:
@@ -216,10 +243,27 @@ def _quick(pack: Path) -> None:
 
 
 def _retreat(root: Path) -> int:
-    """A batch that moves practice back, with the last save some batches behind it."""
+    """A batch that moves practice back, some batches after a save that already holds a change."""
     changes = _changes(root)
     assert {stage for _, stage in changes} == {"near", "far"}
-    return next(batch for batch, stage in changes if stage == "near" and batch % 4 not in (0, 3))
+    assert changes[0][0] < 4
+    return next(batch for batch, stage in changes if stage == "near" and batch > 4 and batch % 4 != 3)
+
+
+def _continue(pack: Path, root: Path, monkeypatch: pytest.MonkeyPatch) -> DemoRunner:
+    """Relaunch after a loss. It must go on from a save."""
+    load, starts = DemoRunner.load_checkpoint, []
+
+    def observe(runner: DemoRunner) -> int | None:
+        starts.append(load(runner))
+        return starts[-1]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(DemoRunner, "load_checkpoint", observe)
+        runner = _run(pack, root, max_episodes=EPISODES)
+    (start,) = starts
+    assert start is not None and start >= 4
+    return runner
 
 
 def _lose(pack: Path, root: Path, monkeypatch: pytest.MonkeyPatch, owner: Any, method: str, side: str, *, batch: int) -> None:
@@ -260,10 +304,13 @@ def test_an_interruption_anywhere_gives_the_uninterrupted_history(
         (DemoRunner, "_capture_native_boundary", "after"),
         (DemoRunner, "_publish_owned_episode", "after"),
     ]
+    if replay != "shared":
+        # The stage of the acceptance does not depend on the replay. What the replay holds does.
+        sites = [sites[0], sites[3], sites[5]]
     for index, (owner, method, side) in enumerate(sites):
         root = tmp_path / f"cut{index}"
         _lose(pack, root, monkeypatch, owner, method, side, batch=batch)
-        resumed = _run(pack, root, max_episodes=EPISODES)
+        resumed = _continue(pack, root, monkeypatch)
         assert_checkpoint_equal(_learned(resumed), _learned(whole))
         decisions = [(batch["practice"], batch["candidate"], batch["lanes"]) for batch in _batches(root)]
         assert decisions == [(batch["practice"], batch["candidate"], batch["lanes"]) for batch in history], (method, side)
@@ -280,7 +327,7 @@ def test_a_cuda_run_changes_lessons_and_resumes_the_same(tmp_path: Path, monkeyp
     whole = _run(pack, tmp_path / "whole", max_episodes=EPISODES)
     assert whole.population.device.type == "cuda" and whole.population.clock_ledger.optimizer_updates > 0
     _lose(pack, tmp_path / "cut", monkeypatch, DemoRunner, "_capture_native_boundary", "after", batch=_retreat(tmp_path / "whole"))
-    resumed = _run(pack, tmp_path / "cut", max_episodes=EPISODES)
+    resumed = _continue(pack, tmp_path / "cut", monkeypatch)
     assert_checkpoint_equal(_learned(resumed), _learned(whole))
     state = _learned(whole)["candidate_state"]
     assert {weight.device.type for held in state["held"] for weight in held["weights"].values()} == {"cpu"}
