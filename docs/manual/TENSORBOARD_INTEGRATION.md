@@ -99,7 +99,7 @@ The x-axis differs by family:
 | `Brain/Dueling/Value_Mean`, `Advantage_Spread_Mean` | Dueling head only: the value stream, and the mean absolute centred advantage |
 | `Brain/Token/Pooled_Norm`, `Online_Target_Cosine`, `Presence_Flips_Mean` | Token-set encoder only, on the episode's last learner batch |
 | `Brain/LSTM/Hidden_Norm_At_Reset_Mean` | Recurrent brains: rollout memory norm when a lane resets |
-| `Replay/Size`, `Occupancy`, `Sampleable`, `Ready`, `Episodes` | The replay at the episode's last training tick |
+| `Replay/Size`, `Occupancy`, `Eligible`, `Sampleable`, `Ready`, `Episodes` | The replay at the episode's last training tick. `Eligible` counts the transitions that the practice plan's `eligible` rule admits |
 | `Replay/Beta`, `Max_Priority`, `Priority_Mean` | Prioritized replay state |
 | `Replay/Weight_Mean`, `Weight_Min`, `Sampled_Draw_Ratio_Mean` | Prioritized replay: importance weights, and draw probability relative to a uniform draw |
 | `Drive/Extrinsic/<term id>`, `Drive/Shaping/<term id>` | Each authored term's episode sum, averaged over the lanes that took a step |

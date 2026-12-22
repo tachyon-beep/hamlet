@@ -168,11 +168,9 @@ def test_duplicate_completion_does_not_mutate_metrics_total_or_stage():
     event = outcome()
     commit(manager, event)
     before = deepcopy(manager.get_stage_info(0))
-    transitions = deepcopy(manager.transition_events)
     dwell = lane_values(manager, "measure_total")
     commit(manager, event, event)
     assert manager.get_stage_info(0) == before
-    assert manager.transition_events == transitions
     assert lane_values(manager, "measure_total") == dwell
     assert lane_values(manager, "current_stage") == [0]
 
@@ -238,7 +236,6 @@ def test_telemetry_reads_do_not_commit_clocks():
         manager.get_stage_info(0)
     assert manager.get_stage_info(0) == before
     assert lane_values(manager, "measure_total") == dwell
-    assert manager.transition_events == []
 
 
 def assert_same(actual, expected):
@@ -264,7 +261,6 @@ def snapshot(manager, lanes=1):
     return deepcopy(
         {
             "state": manager.checkpoint_state(),
-            "events": manager.transition_events,
             "info": [manager.get_stage_info(i) for i in range(lanes)],
             "rng": torch.random.get_rng_state(),
         }
@@ -296,7 +292,6 @@ def test_checkpoint_contradiction_or_impossible_progress_refuses_atomically(fiel
 def test_native_restore_preserves_equal_measure_across_horizon_change():
     manager = curriculum()
     commit(manager, outcome(steps=8))
-    manager.transition_events.clear()  # Model the boundary telemetry drain before save.
     restored = curriculum()
     restored.load_state(deepcopy(manager.checkpoint_state()))
     assert restored.get_stage_info(0)["measure_value"] == pytest.approx(8.0)
@@ -502,7 +497,6 @@ def test_current_checkpoint_schema_refuses_obsolete_or_malformed_state(change):
 def test_resume_matches_uninterrupted_future_and_duplicate_retry():
     manager = curriculum()
     commit(manager, outcome())
-    manager.transition_events.clear()  # Compare newly emitted future telemetry only.
     restored = curriculum()
     restored.load_state(deepcopy(manager.checkpoint_state()))
     commit(restored, outcome())

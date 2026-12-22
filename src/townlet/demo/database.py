@@ -26,7 +26,8 @@ from townlet.training.accounting import TrainingResult
 from townlet.training.episode import NativeCompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
-# v12: the attempts table is added. v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
+# v12: the attempts table is added, and each batch receipt carries its practice and candidate decisions.
+# v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
 DEMO_SCHEMA_VERSION = 12
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"

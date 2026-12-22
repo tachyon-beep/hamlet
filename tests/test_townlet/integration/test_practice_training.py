@@ -312,9 +312,10 @@ def test_repeating_the_acknowledgement_repeats_no_decision(
 def test_each_change_installs_the_rules_of_the_stage_it_enters(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Only examples of the active stage may be sampled. The reward scale restarts on the way to far and survives the way back."""
     _prioritized(pack)
+    _set(pack, "learner", lambda learner: learner["replay"].update(capacity=1000))
     _set(pack, "practice", lambda plan: plan["replay"].update(eligible="collected_stage == active_stage"))
     _play(monkeypatch, 8, 3)
-    advance, seen = DemoRunner._advance_practice, []
+    advance, seen, eligible = DemoRunner._advance_practice, [], []
 
     def observe(runner: DemoRunner, work: dict[str, Any]) -> None:
         scale = runner.population._learner.reward_scale
@@ -323,9 +324,20 @@ def test_each_change_installs_the_rules_of_the_stage_it_enters(pack: Path, tmp_p
         kept = runner.population._learner.reward_scale.count == before
         seen.append((runner.population.practice_stage, runner.population.replay_buffer.eligible_stages, before > 0, kept))
 
+    publish = DemoRunner._publish_episode_telemetry
+
+    def read(runner: DemoRunner, *args: Any, **options: Any) -> None:
+        publish(runner, *args, **options)
+        reading = runner._last_episode_scalars.by_episode
+        eligible.append((reading["Replay/Size"], reading["Replay/Eligible"]))
+
+    monkeypatch.setattr(DemoRunner, "_publish_episode_telemetry", read)
     monkeypatch.setattr(DemoRunner, "_advance_practice", observe)
     _run(pack, tmp_path / "run", max_episodes=2)
     assert seen == [(1, (False, True), True, False), (0, (True, False), True, True)]
+    # During far, only the examples collected in that batch count.
+    (first, admitted), (second, fresh) = eligible
+    assert admitted == first < second and fresh == second - first
 
 
 def test_a_learner_without_its_restored_stage_refuses_to_step(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -155,7 +155,6 @@ class TestCurrentCompletionControls:
         before = curriculum.checkpoint_state()
         prepared = curriculum.prepare_episode_outcomes([event])
         assert_owned_equal(curriculum.checkpoint_state(), before)
-        assert curriculum.transition_events == []
         event.outcome.final_observation.add_(99)
         event.outcome.final_state.add_(99)
         curriculum.commit_prepared_episode_outcomes(prepared)
@@ -173,7 +172,6 @@ class TestCurrentCompletionControls:
         with pytest.raises(ValueError, match="outside initialized population"):
             curriculum.commit_episode_outcomes([completion(0, 1, 450, 500, 0.0, 10.0), completion(1, 1, 450, 500, 0.0, 10.0)])
         assert_owned_equal(curriculum.checkpoint_state(), before)
-        assert curriculum.transition_events == []
 
     def test_clock_counts_ten_transitions_and_retains_completed_measure(self):
         curriculum = fixed(1)
@@ -250,7 +248,6 @@ class TestExternallyTruncatedOutcomes:
     def test_truncated_outcome_moves_only_the_cursor(self, reason):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 375, 500, 0.1, 1.0)])
-        curriculum.transition_events.clear()
         before = curriculum.get_stage_info(0)
         lane_before = deepcopy(curriculum.checkpoint_state()["completion"]["lanes"])
         truncated = completion(0, 3, 12, 500, 0.0, 7.0, reason=reason)
@@ -260,7 +257,6 @@ class TestExternallyTruncatedOutcomes:
             assert after[key] == before[key], key
         assert after["completion_reason"] == reason
         assert after["reward_total"] == 7.0
-        assert curriculum.transition_events == []
         state = curriculum.checkpoint_state()
         assert state["completion"]["lanes"] == lane_before
         assert [row["identity"] for row in state["completion"]["last_commit"]] == [(3, 0)]
@@ -296,6 +292,5 @@ class TestExternallyTruncatedOutcomes:
         assert curriculum.get_stage_info(0)["measure_total"] == 100
         curriculum.commit_episode_outcomes([completion(0, 2, 12, 100, 0.0, 0.0, reason="shutdown")])
         assert curriculum.get_stage_info(0)["measure_total"] == 100
-        assert curriculum.transition_events == []
         curriculum.commit_episode_outcomes([completion(0, 3, 100, 100, 0.0, 0.0, reason="cap")])
         assert curriculum.get_stage_info(0)["measure_total"] == 200

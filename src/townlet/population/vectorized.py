@@ -807,6 +807,7 @@ class VectorizedPopulation(PopulationManager):
         readings: dict[str, int | float] = {
             "Size": stats["size"],
             "Occupancy": stats["occupancy_ratio"],
+            "Eligible": readiness.eligible_transitions,
             "Sampleable": readiness.sampleable_units,
             "Ready": int(readiness.ready),
         }
