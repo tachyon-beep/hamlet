@@ -52,7 +52,11 @@ def policy_randomness(mode: str, *, simulation_seed: int, policy_seed: int) -> d
 
 
 def held_out_world_identity(compiled: CompiledUniverse, level_name: str, seed: int) -> str:
-    """Pair the physical experiment independently of training, the policy, reward and evaluation cap."""
+    """Pair the physical experiment independently of training, the policy, reward and evaluation cap.
+
+    A practice plan only decides which stage training plays next, so it stays out. The stage an
+    evaluation plays does change the task. ``evaluation_identity`` binds it with its settings.
+    """
     families = compiled.resume_family_hashes_for_level(level_name)
     settings = compiled.get_level(level_name).settings
     families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
@@ -62,7 +66,9 @@ def held_out_world_identity(compiled: CompiledUniverse, level_name: str, seed: i
             "command_domain": COMMAND_DRAW_DOMAIN,
             "expression_semantics": EXPRESSION_SEMANTICS_VERSION,
             "level": level_name,
-            "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
+            "families": {
+                k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash", "practice_hash"}
+            },
             "seed": seed,
             "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
         }

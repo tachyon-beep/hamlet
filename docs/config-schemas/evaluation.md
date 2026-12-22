@@ -70,6 +70,9 @@ a run trained with [`run_demo.py --run-seed`](run.md#which-tools-are-told-the-se
 is evaluated against the same pack with no extra flag.
 The cap otherwise comes from `level.episode.time_limit`.
 
+A level that declares [practice](practice.md) needs `--practice-stage NAME`. The
+evaluator refuses a missing name, an unknown name and a name on a level without a plan.
+
 ## Pairing and isolation
 
 The evaluator validates the publication against its original training roster,
@@ -158,10 +161,10 @@ seed, world, episode, site and tick. These are operator records. Keep
 reports with the experiment, especially when a private variable has few
 possible values and its digest would be easy to reproduce.
 
-On a level with a [practice plan](practice.md) the caller names the stage to play.
-Evaluation refuses to choose one, because the stage decides the task. `practice_stage`
-records the name, and is null on a level without a plan. It is part of
-`evaluation_identity`. `comparison_contract.practice` adds the stage's settings.
+`practice_stage` names the [practice stage](practice.md) that was played. It is null on
+a level without a plan. `comparison_contract.practice` adds the stage's settings, and
+`evaluation_identity` binds both. The plan's other rules decide only what training
+plays next, so `run.world_identity` leaves them out.
 
 ## Episode results
 

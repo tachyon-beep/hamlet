@@ -337,7 +337,7 @@ def test_information_comparison_checks_distinct_contracts_and_all_64_ordered_inp
     args[-1] = "1"
     assert main([*args, "--treatment", "information"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["schema"] == "run-comparison-v3" and result["treatment"] == "information"
+    assert result["schema"] == "run-comparison-v4" and result["treatment"] == "information"
     assert result["paired"] and result["mismatches"] == [] and result["paired_input_events"] == 64
     assert all(side["training"]["lifetime"]["optimizer_updates"] == 20 for side in result["runs"].values())
     assert result["runs"]["a"]["world_identity"] != result["runs"]["b"]["world_identity"]

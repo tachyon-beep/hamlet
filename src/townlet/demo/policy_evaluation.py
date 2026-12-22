@@ -288,7 +288,8 @@ def evaluate_policy(
     evaluation_identity = canonical_hash(
         {
             "schema": "held-out-evaluation-v3",
-            "practice_stage": practice_stage,
+            # The settings too: two plans can give one stage name different values.
+            "practice": contract["practice"],
             "randomness": randomness,
             "world_identity": view.world_identity,
             "reward_identity": reward_identity,
