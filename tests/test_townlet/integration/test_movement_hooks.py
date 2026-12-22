@@ -543,13 +543,18 @@ def test_inspection_shows_each_action_with_what_it_runs(tmp_path):
     assert {("speed", "drift", "function"), ("speed", "stop", "function")} <= writers
 
 
-def test_a_drawn_value_a_move_function_also_writes_is_not_a_fixed_input(tmp_path):
-    pack = write_command_pack(tmp_path, {}, members=[member("wind")])
+@pytest.mark.parametrize("writer", ["move", "command"])
+def test_a_drawn_value_that_something_else_also_writes_is_not_a_fixed_input(tmp_path, writer):
+    pack = write_command_pack(tmp_path / "drawn", {"NOTE": []}, members=[member("wind")])
     append_rules(pack, [rule("weather", "tick", "wind", "uniform(0.0, 1.0)")], pack / f"levels/{LEVEL}/rules.yaml")
     universe = compile_pack(pack)
     sites, unverified = input_sites(universe, universe.get_level(LEVEL))
     assert [site.variable for site in sites] == ["wind"] and unverified == []
-    attach(pack, move("still", "move", modify("wind", "0.0"), writes=["wind"]), rows=[("all", "still", None)])
+    if writer == "move":
+        attach(pack, move("still", "move", modify("wind", "0.0"), writes=["wind"]), rows=[("all", "still", None)])
+    else:
+        pack = write_command_pack(tmp_path / "written", {"NOTE": [modify("wind", "0.0")]}, members=[member("wind")])
+        append_rules(pack, [rule("weather", "tick", "wind", "uniform(0.0, 1.0)")], pack / f"levels/{LEVEL}/rules.yaml")
     universe = compile_pack(pack)
     sites, unverified = input_sites(universe, universe.get_level(LEVEL))
     assert sites == [] and "wind" in unverified[0]

@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from townlet.config.world_roster import canonical_hash
+from townlet.universe.inspection import possible_writers
 from townlet.vfs.schema_hashes import EXPRESSION_SEMANTICS_VERSION
 from townlet.world.expression.ast_nodes import read_paths
 
@@ -32,12 +33,9 @@ def input_sites(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadat
     """
     sites: list[InputSite] = []
     unverified: list[str] = []
-    schedule = level.transition_schedule
-    rules = schedule.transition_rule_program.rules
+    rules = level.transition_schedule.transition_rule_program.rules
     writers = Counter(rule.variable_id for rule in rules)
-    writers.update(write.variable_id for write in schedule.action_write_program.writes)
-    if schedule.movement_program is not None:
-        writers.update(variable for _, _, variable in schedule.movement_program.writers())
+    writers.update(row["variable"] for row in possible_writers(compiled, level.level_name) if row["kind"] != "rule")
     for rule in rules:
         if rule.draw_site is None:
             continue
