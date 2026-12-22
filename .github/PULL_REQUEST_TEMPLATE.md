@@ -12,14 +12,15 @@ The commands you ran and anything you checked by hand.
 
 ## Checklist
 
-- [ ] Local gate passes (the CI Lint, Tests and Config Validation jobs):
+- [ ] Local gate passes (the CI Lint, Tests, Config Validation and Frontend jobs):
   ```bash
   uv run ruff check .
-  uv run black --check src tests
+  uv run black --check src tests scripts
   uv run mypy src/townlet --show-error-codes
   uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
   uv run python scripts/validate_compiler_cli.py
   uv run pytest -n auto --dist worksteal
+  (cd frontend && npm ci && npm test && npm run build)
   ```
 - [ ] Configs still validate (shipped packs updated if a declaration schema changed)
 - [ ] Docs updated if behaviour changed (including `docs/config-schemas/` for schema changes)

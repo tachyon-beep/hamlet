@@ -14,7 +14,7 @@ The viewer in `frontend/` also needs Node.js, in a version its Vite release acce
 ```bash
 git clone https://github.com/tachyon-beep/hamlet
 cd hamlet
-uv sync --all-extras
+uv sync --all-extras --locked
 ```
 
 Development needs both extras: `dev` (pytest, Ruff, Black, mypy) and `recording`, which mypy
@@ -35,29 +35,23 @@ viewer.
 
 ## The local gate
 
-Run the same checks as the CI Lint, Tests and Config Validation jobs before you open a pull
-request:
+Run the same checks as the CI Lint, Tests, Config Validation and Frontend jobs before you open a
+pull request:
 
 ```bash
 uv run ruff check .
-uv run black --check src tests
+uv run black --check src tests scripts
 uv run mypy src/townlet --show-error-codes
 uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
 uv run python scripts/validate_compiler_cli.py
 uv run pytest -n auto --dist worksteal
+(cd frontend && npm ci && npm test && npm run build)
 ```
 
 `-n auto` runs the suite in parallel through pytest-xdist. The test suite also checks that the
 expression function table in `docs/config-schemas/expressions.md` matches the code; if you change
 an expression function, regenerate the table with
 `uv run python scripts/gen_expression_functions_doc.py` (or check it with `--check`).
-
-Two more checks belong in the full local gate, although CI does not run them as separate steps:
-
-```bash
-uv run black --check scripts
-uv run python scripts/gen_expression_functions_doc.py --check
-```
 
 The full suite takes several minutes, so while iterating run the part you are changing, for
 example `uv run pytest tests/test_townlet/unit/universe/`. Run the full suite once on the final
@@ -109,7 +103,6 @@ A pull request that breaks these will be asked to change.
   counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
   remove a default, lower the number in `.defaults-ratchet` in the same commit. Use an exception
   only for a specific field or function and explain its purpose in the whitelist.
-  Ruling q18 schedules compiler enforcement with starters (q17).
 - **No backwards compatibility before 1.0.** Breaking changes are expected. Delete old code paths
   rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
   a clear error.
@@ -155,8 +148,7 @@ A pull request that breaks these will be asked to change.
 - [docs/architecture/OPEN_QUESTIONS.md](docs/architecture/OPEN_QUESTIONS.md) and
   [docs/architecture/CHANGES.md](docs/architecture/CHANGES.md): the decisions log. Every design
   ruling has a number (q1 to q66). Where merged code and a ruling disagree, the ruling stands
-  until it is changed: on 13 Dec 2026 four landings that went against rulings (q27, q30, q32,
-  q58) were ruled to be undone.
+  until it is changed.
 - [docs/config-schemas/](docs/config-schemas/): reference for every config declaration.
 
 Update `docs/config-schemas/` when you change a declaration schema, and update the shipped packs
@@ -168,10 +160,28 @@ under `configs/` so they still validate.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for commit subjects and the PR
   title, for example `fix(vfs): reject writes to immutable variables`.
 - Fill in the pull request template.
-- CI (Lint, Tests and Config Validation) must be green at the pull request's latest commit
-  before it is merged. These jobs run on every pull request and on pushes to `main` and
+- CI (Lint, Tests, Config Validation and Frontend) must be green at the pull request's latest
+  commit before it is merged. These jobs run on every pull request and on pushes to `main` and
   `release-*`; a push to any other branch gets no CI until a pull request is open. The Full Test
   Suite runs nightly against the default branch.
+
+## Making a release
+
+The version number, the tag and the GitHub release each need the project owner's approval.
+
+1. In one commit, set the version in all of these: `pyproject.toml`; `uv.lock` (run `uv lock`);
+   `frontend/package.json` and `frontend/package-lock.json` (run
+   `npm version <version> --no-git-tag-version` in `frontend/`); and `version` and
+   `date-released` in `CITATION.cff`. In `CHANGELOG.md`, move the unreleased entries under the
+   new version and give the current format version numbers. Check the lock with
+   `uv lock --check`.
+2. Run [the local gate](#the-local-gate), including the [CUDA](#cuda) commands.
+3. From a fresh clone, run the [README](README.md) quick start on CPU and on CUDA.
+4. Open a pull request, wait for CI to pass at its latest commit, and merge it.
+5. Wait for CI to pass on the merge commit on `main`.
+6. Put an annotated tag `v<version>` on that merge commit and publish a GitHub release for it,
+   marked as a pre-release.
+7. Write the release notes from the changelog, with links pinned to the tag.
 
 ## Reporting bugs and security issues
 
