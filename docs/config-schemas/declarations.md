@@ -345,6 +345,8 @@ move to its high end in one step. Positions use binary64 through movement
 and recording. Normalised coordinates and VFS distances use float32 after
 subtraction. Preflight checks the [precision limits](../architecture/STRATA.md)
 and identifies the affected arena when a declared position cannot be represented.
+A reach shorter than a step is allowed and reported as
+[`STEP_OVER_TARGET`](../compiler-diagnostics.md#step-over-target).
 
 Use `distance_to_affordance("SLEEP", "euclidean")` for a straight-line
 reading alongside the configured Manhattan metric. Reach, vision and

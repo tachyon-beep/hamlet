@@ -25,6 +25,11 @@ compatibility promises between versions; see the [README](README.md#project-stat
 - Move more than one cell in a tick. The agent stops at the first wall on its path.
 - Fall, glide and land in the [side view example](examples/side_view/README.md).
 
+### Fixed
+
+- A reach shorter than a step in continuous space is reported as
+  [`STEP_OVER_TARGET`](docs/compiler-diagnostics.md#step-over-target) at its own line, for each level it affects.
+
 ## [0.2.1] - 2026-12-20
 
 Use the [migration tool](scripts/migration_0_2_1/README.md)

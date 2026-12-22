@@ -126,16 +126,17 @@ def test_continuousnd_interaction_radius_larger_than_space():
         )
 
 
-def test_continuousnd_warns_if_interaction_radius_less_than_delta():
-    """Test warning when interaction_radius < movement_delta."""
-    with pytest.warns(UserWarning, match="interaction_radius.*<.*movement_delta"):
-        ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0), (0.0, 10.0)],
-            boundary="clamp",
-            movement_delta=2.0,
-            interaction_radius=1.0,  # Smaller than movement_delta
-            distance_metric="euclidean",
-        )
+@pytest.mark.filterwarnings("error")
+def test_continuousnd_accepts_a_reach_shorter_than_a_step():
+    """The compiler reports it at its line (STEP_OVER_TARGET). The substrate raises no warning of its own."""
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0), (0.0, 10.0)],
+        boundary="clamp",
+        movement_delta=2.0,
+        interaction_radius=1.0,
+        distance_metric="euclidean",
+    )
+    assert substrate.interaction_radius == 1.0
 
 
 def test_continuousnd_validates_movement_delta_positive():
