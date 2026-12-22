@@ -19,7 +19,8 @@ if TYPE_CHECKING:
 # immediate hooks) and source-bound action reads. Gate resume and comparison
 # even when the declarations and random draw addresses are unchanged.
 # v3 reads an effect's elapsed and remaining ticks as exact integers.
-EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v3"
+# v4 makes agent_id an agent_ref, and an observed item reference counts within its own world.
+EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v4"
 
 
 def compute_variable_schema_hash(variables: Iterable[VariableDef], item_profiles: Mapping[str, CompiledItemProfile]) -> str:

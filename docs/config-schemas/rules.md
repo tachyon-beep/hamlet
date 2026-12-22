@@ -206,6 +206,6 @@ An affordance target cannot read these functions.
   [transition phases and evaluation order](variables.md#transition-phases-and-evaluation-order).
 - A `clamp` on a `bool`, `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target →
   compile error (`VTC-WRITE-TYPE`): a clamp bounds a number, and a reference's number is a row.
-- A value that reads state (a variable, a meter, `agent_id`) written into a vector or tensor
+- A value that reads state (a variable, a meter) written into a vector or tensor
   target → compile error (`VTC-WRITE-TYPE`): it would spread one number over every element
   implicitly. A constant fills every element; action writes follow the same rule.

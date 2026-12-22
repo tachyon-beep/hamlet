@@ -765,10 +765,10 @@ def _ref_action(variable_id: str, expression: str) -> _Action:
 
 @pytest.mark.parametrize(
     "expression",
-    ["agent_id * 0", "agent_id + 1", "agent_id - agent_id", "max(agent_id, 0)", "where(state > 0.5, agent_id, 0)"],
+    ["agent_id * 0", "agent_id + 1", "agent_id - agent_id", "max(agent_id, 0)", "where(state > 0.5, agent_id, 0)", "argmax(state)"],
 )
 def test_an_agent_ref_write_that_can_name_another_world_refuses(expression: str) -> None:
-    with pytest.raises(VTCWriteRefusalError, match="not provably an entity of the writing world") as excinfo:
+    with pytest.raises(VTCWriteRefusalError, match="numeric|not provably an entity of th") as excinfo:
         compile_vtc_action_writes([_ref_action("buddy", expression)], _ref_targets())
     assert excinfo.value.refusals[0].kind == "type"
 
@@ -779,7 +779,7 @@ def test_self_null_and_choices_between_them_are_the_agent_ref_writes(expression:
 
 
 def test_agent_id_is_not_an_item_ref() -> None:
-    with pytest.raises(VTCWriteRefusalError, match="item_ref 'held'"):
+    with pytest.raises(VTCWriteRefusalError, match="'held', declared item_ref"):
         compile_vtc_action_writes([_ref_action("held", "agent_id")], _ref_targets())
 
 
@@ -787,7 +787,7 @@ def test_a_reference_write_refuses_at_compile_with_file_line(tmp_path: Path) -> 
     pack = _pack(
         tmp_path,
         declarations=[_decl("aref", type="agent_ref", initial_value=-1)],
-        writes=[{**_write("aref", "agent_id * 0"), "composition": "overwrite"}],
+        writes=[{**_write("aref", "where(is_null(aref), 0, 1)"), "composition": "overwrite"}],
     )
     with pytest.raises(CompilationError) as excinfo:
         _compile(pack)

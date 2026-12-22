@@ -169,11 +169,24 @@ def test_a_rule_on_a_meter_compiles_and_steps_writing_the_meter(tmp_path: Path) 
     assert torch.allclose(drained, baseline - 0.1)
 
 
+_LUCK = _decl("luck", type="tensor1d", shape=[1], initial_value_mode="random_uniform", initial_value_params={"low": 0.0, "high": 1.0})
+del _LUCK["initial_value"]
+
+
+def _step_with_luck(tmp_path: Path, rule: dict[str, Any]) -> tuple[Any, torch.Tensor, torch.Tensor]:
+    """One WAIT where ``rule`` reads each world's own draw: the result, the energy and which worlds it picked."""
+    universe = _compile(_pack(tmp_path, CURRICULUM, declarations=[_LUCK], rules=[rule], name="luck"))
+    env, step = _env(universe, CURRICULUM_LEVEL, num_agents=8)
+    lucky = env.vfs_registry.get("luck", reader="engine")[:, 0] > 0.5
+    assert lucky.any() and not lucky.all()
+    return step("WAIT"), _meter(env, "energy"), lucky
+
+
 def test_a_meter_rule_is_masked_per_world(tmp_path: Path) -> None:
-    baseline = _energy_after_one_wait(tmp_path, None, "baseline")
-    drained = _energy_after_one_wait(tmp_path, [_rule("energy", "-0.1", condition="agent_id == 0")], "world0")
-    assert torch.allclose(drained[0], baseline[0] - 0.1)
-    assert torch.equal(drained[1], baseline[1])
+    baseline = _energy_after_one_wait(tmp_path, None, "baseline")[0]
+    _, energy, lucky = _step_with_luck(tmp_path, _rule("energy", "-0.1", condition="gather(luck, 0) > 0.5"))
+    assert torch.allclose(energy[lucky], baseline - 0.1)
+    assert bool((energy[~lucky] == baseline).all())
 
 
 def test_a_meter_rule_applies_its_clamp_and_the_meter_bounds(tmp_path: Path) -> None:
@@ -192,10 +205,8 @@ def test_a_meter_rule_reads_the_meter_it_writes_at_phase_entry(tmp_path: Path) -
 
 def test_a_rule_zeroing_a_lethal_meter_ends_the_episode_that_tick(tmp_path: Path) -> None:
     """The variable-driven death the review's m13 workaround reached for: a rule, then the terminal check."""
-    rules = [_rule("health", "0.0", composition="overwrite", condition="agent_id == 1")]
-    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules)), CURRICULUM_LEVEL)
-    dones = step("WAIT").dones
-    assert dones.tolist() == [False, True]
+    result, _, lucky = _step_with_luck(tmp_path, _rule("health", "0.0", composition="overwrite", condition="gather(luck, 0) > 0.5"))
+    assert result.dones.tolist() == lucky.tolist()
 
 
 def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -> None:
@@ -286,7 +297,7 @@ _VECTORS = [
 ]
 
 
-@pytest.mark.parametrize("expression", ["av", "energy", "g", "agent_id * 1.0"])
+@pytest.mark.parametrize("expression", ["av", "energy", "g"])
 @pytest.mark.parametrize("program", ["action", "rule"])
 def test_a_per_row_value_into_a_vector_target_refuses_in_both_programs(tmp_path: Path, program: str, expression: str) -> None:
     if program == "action":
@@ -344,7 +355,7 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
 
 def test_a_capacity_claim_on_a_scalar_member_refuses_at_the_writes_entry(tmp_path: Path) -> None:
     """The target is at fault, so the location is the write and not its expression."""
-    claim = _write("slot_owner", "agent_id", composition="capacity_claim", clamp=[0.0, 1.0])
+    claim = _write("slot_owner", "1", composition="capacity_claim", clamp=[0.0, 1.0])
     claim["phase"] = "resolve_affordance_access_and_occupancy"
     pack = _pack(tmp_path, WITNESS, declarations=[_decl("slot_owner", scope="affordance")], writes=[claim])
     path = pack / "actions.yaml"

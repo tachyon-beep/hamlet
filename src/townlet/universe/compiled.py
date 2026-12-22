@@ -293,7 +293,8 @@ from townlet.world.expression.checked import Expr, Origin
 # tree could not say which random draws are shared, or would be too large. No identity of an earlier pack changes.
 # 1.104 stores each level's movement attachments and binds the programs they name into the transition
 # schedule and a movement_hash, both null without space. The resume gate covers them.
-COMPILED_SCHEMA_VERSION = "1.104"
+# 1.105 types agent_id as an agent_ref. An expression that did arithmetic on it no longer compiles.
+COMPILED_SCHEMA_VERSION = "1.105"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",

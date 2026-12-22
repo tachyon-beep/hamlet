@@ -203,7 +203,7 @@ def test_payload_schemas_never_add_a_second_wrapper_or_offer_compiler_products()
         ("global_expression", None, {"tick": "int"}, {"energy", "item.condition", "agent_id"}),
         ("agent_expression", None, {"energy": "float", "has_food": "bool"}, {"agent_id", "item.condition"}),
         ("terminal", None, {"energy": "float"}, {"intensity", "item.condition", "agent_id"}),
-        ("rule", None, {"agent_id": "int"}, {"intensity", "item.freshness"}),
+        ("rule", None, {"agent_id": "agent_ref"}, {"intensity", "item.freshness"}),
         ("item_hook", "apple", {"item.freshness": "float", "item.condition": "float"}, {"item.durability", "intensity"}),
         ("item_hook", "medkit", {"item.durability": "float"}, {"item.freshness", "intensity"}),
         (

@@ -31,7 +31,6 @@ from townlet.world.expression.functions import (
     FunctionSpec,
     check_index,
 )
-from townlet.world.expression.references import ENGINE_AGENT_ID
 from townlet.world.expression.types import TypeCheckError
 
 
@@ -211,11 +210,10 @@ def world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, s
     """Whether ``ast`` provably names an entity of its own world or null for a ``target_type`` reference.
 
     A syntactic rule, since the type system cannot prove row membership: null (a
-    read-free expression equal to -1), ``agent_id`` for an ``agent_ref`` (the acting
-    agent's own row, its world under S1), a read of a ``target_type`` reference (the
-    registry refuses any stored reference outside its row's world), or ``where`` /
-    if-then-else whose two value branches are themselves such. Anything else, such as
-    ``agent_id * 0``, can name another world's row and is refused.
+    read-free expression equal to -1), a read of a ``target_type`` reference (the
+    registry refuses any stored reference outside its row's world, and ``agent_id`` is
+    the acting agent), or ``where`` / if-then-else whose two value branches are
+    themselves such. Any other integer can name another world's row and is refused.
     """
     return _world_local(ast, target_type, schema, day_length, {})
 
@@ -236,7 +234,7 @@ def _prove_world_local(ast: ASTNode, target_type: str, schema: Mapping[str, str]
             path = ast.name
         else:
             path = ".".join(ast.segments)
-        return (target_type == "agent_ref" and path == ENGINE_AGENT_ID) or schema.get(path) == target_type
+        return schema.get(path) == target_type
     if isinstance(ast, IfThenElse):
         branches = [ast.true_branch, ast.false_branch]
     elif isinstance(ast, FunctionCall) and ast.function_name == "where" and len(ast.arguments) == 3:

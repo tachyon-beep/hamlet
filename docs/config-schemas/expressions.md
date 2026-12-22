@@ -130,7 +130,7 @@ motivation                  # an agent variable: this world's agent's row
 tick                        # the engine step counter
 item.durability             # the current item's state, wherever an item is bound
 intensity                   # an active effect's intensity (effects only)
-agent_id                    # the acting agent's row (transition writes and rules only)
+agent_id                    # the acting agent, an agent_ref and not a number (transition writes and rules only)
 ```
 
 A bare name resolves to a variable, engine name or command local.

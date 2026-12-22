@@ -1104,6 +1104,10 @@ class ItemArenaVariableElementPublisher:
     variable's live reading. A dead owner slot, or one occupied by the wrong profile,
     publishes presence 0 with zeroed payload.
 
+    A reference is published as its number within its own world (the agent, or the item's
+    arena slot) or -1 for none. The stored batch row would tell the agent which world of
+    the batch it is in.
+
     A matching row uses the same per-world `item_slot_visibility` mask as the
     `item` token. Each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
     """
@@ -1137,6 +1141,8 @@ class ItemArenaVariableElementPublisher:
         columns: list[int] = []
         owner_slots: list[int] = []
         declared_profile_ids: list[int] = []
+        agent_refs: list[int] = []
+        item_refs: list[int] = []
         normalizer_specs: list[tuple[str, NormalizationSpec, int, int]] = []
         for declaration in declarations:
             if not 0 <= declaration.slot_index < schema.capacity:
@@ -1189,6 +1195,11 @@ class ItemArenaVariableElementPublisher:
                 )
             slot_positions.append(declaration.slot_index)
             columns.append(profile_vars[var_name])
+            kind = registry.get_item_variable_type(profile_name, var_name)
+            if kind == "agent_ref":
+                agent_refs.append(len(columns) - 1)
+            elif kind == "item_ref":
+                item_refs.append(len(columns) - 1)
             owner_slots.append(declaration.owner_slot)
             declared_profile_ids.append(self._profile_vocab[profile_name])
             _slot_context_slice(
@@ -1201,6 +1212,8 @@ class ItemArenaVariableElementPublisher:
         self._slots = torch.tensor(slot_positions, dtype=torch.long, device=device)
         self._columns = torch.tensor(columns, dtype=torch.long, device=device)
         self._owner_slots = torch.tensor(owner_slots, dtype=torch.long, device=device)
+        # Rows each world owns in what a reference names: one agent, or its part of the item arena.
+        self._reference_rows = tuple((slot, 1) for slot in agent_refs) + tuple((slot, registry.items_per_world) for slot in item_refs)
         self._declared_profile_ids = torch.tensor(declared_profile_ids, dtype=torch.long, device=device)
         self._normalizer = CompiledValueNormalizer(normalizer_specs, device)
         self._value0 = _lane(layout, "value_0")
@@ -1255,6 +1268,9 @@ class ItemArenaVariableElementPublisher:
         source_rows = vfs_rows.index_select(1, self._owner_slots)  # [N, n]
         # Gather COPIES: no view of item_vfs survives this call (spec §6).
         values = item_vfs[source_rows, self._columns.unsqueeze(0)].to(dtype=torch.float32)  # [N, n]
+        for slot, rows_per_world in self._reference_rows:
+            first_row = torch.arange(num_worlds, device=rows.device, dtype=torch.float32) * rows_per_world
+            values[:, slot] = torch.where(values[:, slot] == -1.0, -1.0, values[:, slot] - first_row)
         present_f = present.to(dtype=torch.float32)
         lanes = self._normalizer.apply(values.masked_fill(~present, 0.0))  # [N, n, VALUE_BLOCK_WIDTH]
         slots = self._slots

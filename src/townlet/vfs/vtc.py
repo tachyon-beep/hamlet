@@ -37,6 +37,7 @@ from townlet.vfs.storage_dtype import (
     BATCH_ROW_REFERENCE_TYPES,
     ELEMENT_PAYLOAD_TYPES,
     NON_NUMERIC_TYPES,
+    REFERENCE_TYPES,
     admitted_write_result_types,
     storage_dtype,
     to_storage_dtype,
@@ -753,6 +754,13 @@ def _write_type_refusal(
     result_type = checked_expression.type
     admitted = admitted_write_result_types(target_type)
     if result_type not in admitted:
+        if result_type in REFERENCE_TYPES and target_type not in REFERENCE_TYPES:
+            return (
+                f"{prefix} assigns the {result_type} '{expression}' to '{target_id}', declared {target_type}. A reference "
+                "names an entity and is no quantity: its number depends on where the entity's world sits in the batch. "
+                f"Declare a member of type {result_type} to record who or what, or write a number of your own, such as 1 "
+                "to mark a place taken."
+            )
         return (
             f"{prefix} assigns a {result_type} expression '{expression}' to '{target_id}', declared {target_type} "
             f"(admits {', '.join(sorted(admitted))}). Storage writes never coerce dtype; author an expression of the declared type."

@@ -11,8 +11,8 @@ another world's row). So:
 
 The same rule holds for `item_ref` (an item row belongs to one world).
 
-Under S1 an agent_ref is therefore a nullable self-pointer; its one in-tree use is the
-affordance occupancy claimant (`claim_if_free` with `agent_id`).
+Under S1 an agent_ref is therefore a nullable self-pointer, and `agent_id` is one. Neither is
+a number, because the row it holds depends on the order of the worlds in the batch.
 """
 
 from __future__ import annotations
@@ -25,6 +25,9 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.command_pack import LEVEL as COMMAND_LEVEL
+from tests.test_townlet.helpers.command_pack import compile_pack, member, write_command_pack
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.unit.vfs.test_vtc_action_writes import _action, _write
@@ -209,3 +212,29 @@ def test_agent_id_and_null_are_the_agent_ref_writes() -> None:
     ).values
     assert values["buddy"].tolist() == [0, -1, 2]
     compile_vtc_action_writes([_ref_write("-1")], _REF_TARGETS)
+
+
+def _rule(target: str, expression: str) -> dict:
+    write = {"variable_id": target, "expression": expression, "condition": None, "composition": "overwrite"}
+    write.update(clamp=None, phase=None, priority=None, telemetry_label=None)
+    return {"id": "r", "priority": None, "phase": "tick", "condition": None, "writes": [write]}
+
+
+@pytest.mark.parametrize(
+    ("expression", "needle"),
+    [
+        ("agent_id", "write a number of your own, such as 1"),
+        ("who", "write a number of your own, such as 1"),
+        ("-1.0 - agent_id", "numeric operands"),
+        ("where(agent_id == 0, 1.0, 2.0)", "agent_ref"),
+        ("where(agent_id < 1, 1.0, 2.0)", "numeric operands"),
+        ("gather(one_hot(agent_id, 4), 0)", "agent_ref"),
+    ],
+)
+def test_no_rule_can_turn_an_agent_into_a_number(tmp_path: Path, expression: str, needle: str) -> None:
+    pack = write_command_pack(tmp_path, {}, members=[member("fuel"), member("who", -1, type="agent_ref")])
+    path = pack / f"levels/{COMMAND_LEVEL}/rules.yaml"
+    append_rules(pack, [_rule("fuel", expression)], path)
+    with pytest.raises(CompilationError) as caught:
+        compile_pack(pack)
+    assert needle in str(caught.value) and "rules.yaml:" in str(caught.value)

@@ -266,7 +266,7 @@ class _Action:
     "variable_id,expression,composition,ok",
     [
         ("public", "energy + 1.0", "additive_delta", True),
-        ("public", "agent_id", "overwrite", True),
+        ("public", "agent_id", "overwrite", False),
         ("public", "pressure", "overwrite", True),
         ("public", "wear", "overwrite", False),
     ],

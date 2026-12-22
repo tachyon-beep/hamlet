@@ -289,12 +289,17 @@ reference is every world's value, so it is refused at compile: a reference `init
 other than null/-1 (at the declaration's `file:line`) and a constant write expression other
 than -1 (`VTC-WRITE-TYPE`). A transition write into a reference must be provably world-local,
 by a syntactic rule: -1, `agent_id` (into an `agent_ref` only), a read of a reference of the
-target's type, or `where(...)` / if-then-else choosing between those. Anything else, such as
-`agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+target's type, or `where(...)` / if-then-else choosing between those. Any other integer can
+name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
 The agent source of a [`for_each` loop](effects.md#for_each-command) follows the same rule.
 Use [`is_null(owner)`](expressions.md#logic-and-masks) to test for a cleared reference and
 `not is_null(owner)` for an assigned one. This works for all four reference types, including
 `affordance_ref` and `effect_ref`. Comparing a reference directly to an integer is a type error.
+
+`agent_id` is an `agent_ref`: the acting agent. It is not a number, because the row it holds
+depends on the order of the worlds in the batch. Arithmetic on it, a comparison with a number
+and a write into a numeric member are refused. To make worlds differ, use a
+[random draw](#random-draws), which follows the world and not its place.
 
 Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
@@ -391,7 +396,9 @@ evaluation, vectors, tensors or alternate lifetimes.
 Global/agent registry observation supports float32-backed scalar, floating vector and tensor
 state. Registry booleans, integer scalars, integer vectors and references cannot be
 exposed by the current publisher and fail compilation. Item booleans/references use its
-float-backed arena and remain supported. Ordinary named reward inputs require scalar or
+float-backed arena and remain supported. An observed reference is its number within its own
+world, or -1 for none: 0 for the world's agent, the arena slot for an item. It reads the same
+wherever the world sits in the batch. Ordinary named reward inputs require scalar or
 boolean global/agent state; other scopes/shapes need a separately implemented reduction.
 
 Expressions are evaluated mark-and-sweep: each tick the compiler-derived marks and their
@@ -508,7 +515,7 @@ Two further write rules hold for action writes and transition rules alike, refus
 - **A vector or tensor target takes a constant.** A write expression is one number per row;
   on a `vec*`/`tensor*` target it fills every element. A constant (a literal, or an expression
   variable that is itself constant) fills them identically everywhere. A value that reads
-  state — a variable, a meter, a global, `agent_id` — would be spread over the elements
+  state — a variable, a meter, a global — would be spread over the elements
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
   occupancy claim can use a varying value for a single element. Filling a
   multi-element row or slot still requires a constant.)

@@ -91,7 +91,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
         "writes": [
             {
                 "variable_id": "occupied_by",
-                "expression": "agent_id",
+                "expression": "1",
                 "condition": None,
                 "composition": "claim_if_free",
                 "phase": "resolve_affordance_access_and_occupancy",
@@ -184,7 +184,7 @@ def test_world0s_claim_and_wear_leave_every_other_world_bitwise_identical(univer
     sleep = universe.level_summary(LEVEL).affordance_id_to_index["SLEEP"]
     occupied = active[-1]["occupied_by"]
     assert occupied.shape == (N, 4)
-    assert occupied[0, sleep] == 0.0 and bool((occupied[1:] == -1.0).all())
+    assert occupied[0, sleep] == 1.0 and bool((occupied[1:] == -1.0).all())
     # Each world's wear grew by its own world's pressure, along every affordance row; world
     # 0's claimed bed also by one per tick from the claim on.
     steps = len(active)
@@ -274,7 +274,7 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
         action_id=20,
         name="SLEEP",
         source_affordance="bed",
-        writes=[_write(variable_id="occupied_by", expression="agent_id", composition="claim_if_free")],
+        writes=[_write(variable_id="occupied_by", expression="1", composition="claim_if_free")],
     )
     program = compile_vtc_affordance_occupancy(
         [sleep],

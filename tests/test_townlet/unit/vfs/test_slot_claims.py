@@ -30,9 +30,7 @@ TWO_SLOTS = member("slot_owner", "vecNf", [-1.0, -1.0], dims=2)
 CLAIM: dict[str, Any] = {"composition": "capacity_claim", "clamp": [0.0, 2.0]}
 
 
-def _pack(
-    destination: Path, *, target: dict[str, Any] = TWO_SLOTS, enabled: bool = True, expression: str = "agent_id", **claim: Any
-) -> Path:
+def _pack(destination: Path, *, target: dict[str, Any] = TWO_SLOTS, enabled: bool = True, expression: str = "1", **claim: Any) -> Path:
     return source_bound_pack(
         destination,
         offer_members=[target],
@@ -62,7 +60,7 @@ REFUSED = {
     # A claimed payload is one number. Three elements fit neither one slot nor the two-slot target.
     "payload_wider_than_slots": ({"expression": "payload"}, ["assigns a vecNf expression 'payload' to 'slot_owner'"]),
     "varying_payload_over_slot_elements": (
-        {"target": member("slot_owner", "tensor2d", [[-1.0] * 3, [-1.0] * 3], shape=[2, 3])},
+        {"target": member("slot_owner", "tensor2d", [[-1.0] * 3, [-1.0] * 3], shape=[2, 3]), "expression": "gather(payload, 0)"},
         ["payload shape (3,)", "Only a constant"],
     ),
     "missing_count": ({"clamp": None}, ["without a slot count", "from 0 through 2"]),
@@ -141,7 +139,7 @@ def test_loading_repeats_the_compilers_refusal_of_an_edited_count(tmp_path: Path
 
 
 def test_permuted_worlds_keep_slot_numbers_while_typed_references_follow_their_agents(tmp_path: Path) -> None:
-    claim = bound_action("CLAIM", "WORK", [bound_write("slot_owner", "agent_id", **CLAIM), bound_write("holder", "agent_id")])
+    claim = bound_action("CLAIM", "WORK", [bound_write("slot_owner", "7", **CLAIM), bound_write("holder", "agent_id")])
     pack = source_bound_pack(
         tmp_path / "pack", offer_members=[TWO_SLOTS, member("holder", "agent_ref", None)], worker_members=[], actions=[claim]
     )
@@ -160,8 +158,8 @@ def test_permuted_worlds_keep_slot_numbers_while_typed_references_follow_their_a
         alpha, beta = lanes.index("alpha"), lanes.index("beta")
         slots = registry.get("slot_owner", reader="engine")
         holders = registry.get("holder", reader="engine")
-        # The number stays 1.0 wherever beta lands. The reference names beta's current row.
-        assert slots[beta, work].tolist() == [1.0, -1.0]
+        # The author's number stays as written wherever beta lands. The reference names beta's current row.
+        assert slots[beta, work].tolist() == [7.0, -1.0]
         assert holders[beta, work].item() == beta
         assert slots[alpha, work].tolist() == [-1.0, -1.0]
         assert bool((holders[alpha] == -1).all())

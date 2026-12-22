@@ -265,7 +265,8 @@ def test_a_push_is_not_a_chosen_move(tmp_path):
 
 
 def test_a_worker_blown_out_of_reach_loses_the_job(tmp_path):
-    pack = write_command_pack(tmp_path, {}, members=[member("elapsed"), member("cut"), member("done")])
+    windy = {"OPEN_DOOR": [{"modify": "outside", "value": "1.0"}]}
+    pack = write_command_pack(tmp_path, windy, members=[member("elapsed"), member("cut"), member("done"), member("outside")])
     spawn_at(pack, 1, 1)
     station = pack / f"levels/{LEVEL}/affordances.yaml"
     edit_yaml(station, lambda d: d["affordances"]["affordances"][0].update(interaction_type="multi_tick", duration_ticks=3))
@@ -278,14 +279,14 @@ def test_a_worker_blown_out_of_reach_loses_the_job(tmp_path):
         ],
         pack / f"levels/{LEVEL}/rules.yaml",
     )
-    # World 1's gust comes on the third tick.
-    gust = "move + where(elapsed == 3.0 and agent_id == 1, vector(2.0, 0.0), vector(0.0, 0.0))"
+    # World 1 opens the door, and its gust comes on the third tick of the job.
+    gust = "move + where(elapsed == 4.0 and outside > 0.0, vector(2.0, 0.0), vector(0.0, 0.0))"
     attach(pack, move("gusty", gust), rows=[("all", "gusty", None)])
-    run = CommandRun(compile_pack(pack), 2)
+    run = CommandRun(compile_pack(pack), 2).step("WAIT", "OPEN_DOOR")
     for _ in range(3):
         run.step("INTERACT", "INTERACT")
     assert run.env.positions.tolist() == [[1, 1], [3, 1]]
-    assert run.read("cut", "done") == [(0.0, 3.0), (3.0, 0.0)]
+    assert run.read("cut", "done") == [(0.0, 4.0), (4.0, 0.0)]
 
 
 def _state(env, row: int) -> dict[str, list]:
@@ -377,14 +378,16 @@ def test_the_direct_path_runs_the_hooks_too(tmp_path):
     [("vector(0.5, 0.0)", "(0.5, 0.0)"), ("vector(1.0e30 * 1.0e30, 0.0)", None), ("vector(16777216.0, 0.0)", "16777216.0")],
 )
 def test_a_move_the_space_cannot_make_names_who_asked(tmp_path, result, shown):
-    pack = write_command_pack(tmp_path, {}, members=[member("made")])
+    rush = {"RUSH": [{"modify": "rushing", "value": "1.0"}]}
+    pack = write_command_pack(tmp_path, rush, members=[member("made"), member("rushing")])
     spawn_at(pack, 2, 2)
     attach(
         pack,
-        move("half", f"where(agent_id == 1 and made >= 2.0, {result}, move)", modify("made", "made + 1.0"), writes=["made"]),
+        move("half", f"where(rushing > 0.0 and made >= 3.0, {result}, move)", modify("made", "made + 1.0"), writes=["made"]),
         rows=[("all", "half", None)],
     )
     env, step = start_vector_action_episode(compile_pack(pack), level=LEVEL, worlds=("a", "b", "c"))
+    step(torch.tensor([env.action_ids[name] for name in ("WAIT", "RUSH", "WAIT")]))
     actions = torch.full((3,), env.action_ids["RIGHT"])
     step(actions)
     with pytest.raises((MoveRequestError, ExpressionDomainError)) as caught:
@@ -393,10 +396,10 @@ def test_a_move_the_space_cannot_make_names_who_asked(tmp_path, result, shown):
     if shown is None:
         assert "functions.yaml" in str(caught.value) and caught.value.worlds == (1,)
     else:
-        assert "function 'half' in world b at tick 1" in str(caught.value) and shown in str(caught.value)
+        assert "function 'half' in world b at tick 2" in str(caught.value) and shown in str(caught.value)
         assert caught.value.rows == (1,)
     # Neither the write nor any move of that tick was stored.
-    assert env.vfs_registry.get("made", reader="engine").tolist() == [1.0, 1.0, 1.0]
+    assert env.vfs_registry.get("made", reader="engine").tolist() == [2.0, 2.0, 2.0]
     assert env.positions.tolist() == [[3, 2]] * 3
 
 
@@ -417,7 +420,7 @@ def _failing_pack(root: Path, limit: str) -> Path:
         pack,
         move(
             "tire",
-            f"where(agent_id == 1 and taken >= {limit}, vector(0.5, 0.0), move)",
+            f"where(taken >= {limit}, vector(0.5, 0.0), move)",
             modify("taken", "taken + 1.0"),
             writes=["taken"],
         ),

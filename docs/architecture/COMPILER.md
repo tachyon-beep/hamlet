@@ -341,7 +341,7 @@ compiled product and future workers unchanged. Edit the declaration and
 recompile to change play. `family_hashes_for_level(name)` reads just the
 level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
 The current versions are declaration schema 8.0.0, compiler
-0.3.1 and artifact 1.104. A pack that runs commands must declare its
+0.3.1 and artifact 1.105. A pack that runs commands must declare its
 [execution limits](../config-schemas/effects.md#execution-limits). Recompile from declarations that specify
 [world events and stops](../config-schemas/terminals.md),
 [brain reward and delivery](../config-schemas/drive.md) and

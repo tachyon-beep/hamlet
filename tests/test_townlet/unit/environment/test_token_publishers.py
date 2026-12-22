@@ -1106,9 +1106,9 @@ class TestRegistryVariableElementPublisher:
 
 
 class _ProfileVar:
-    def __init__(self, name: str):
+    def __init__(self, name: str, kind: str = "scalar"):
         self.name = name
-        self.type = "scalar"
+        self.type = kind
         self.readable_by = ("engine", "agent")
         self.writable_by = ("engine",)
         self.exposed_to = ("agent",)
@@ -1289,6 +1289,40 @@ class TestItemArenaVariableElementPublisher:
 
         assert rows[0, 0, 0].item() == 0.0
         assert rows[0, 0].abs().sum().item() == 0.0
+
+
+def test_an_observed_reference_counts_within_its_own_world():
+    """Two worlds holding the same things see the same numbers, whatever rows those are in the batch."""
+    profile = _Profile([])
+    profile.variables = [_ProfileVar("holder", "agent_ref"), _ProfileVar("twin", "item_ref"), _ProfileVar("wear")]
+    registry = VariableRegistry(variables=[], num_agents=2, device=DEVICE, items_per_world=3, item_profiles={"food": profile})
+    for world in (0, 1):
+        registry.register_item_instance(3 * world, "food")
+        registry.write_item("food", "holder", float(world), vfs_index=3 * world, writer="engine")
+        registry.write_item("food", "twin", 3.0 * world + 2.0, vfs_index=3 * world, writer="engine")
+        registry.write_item("food", "wear", 1.0, vfs_index=3 * world, writer="engine")
+    wide = NormalizationSpec(kind="minmax", min=-1.0, max=3.0, clip=True)
+    names = ("holder", "twin", "wear")
+    declarations = [ItemStateSlotDeclaration(slot_index=i, owner_slot=0, normalization=wide) for i in range(3)]
+    schema = _variable_type(
+        [SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"food.{n}[0]", scope=VariableScope.ITEM) for i, n in enumerate(names)]
+    )
+    publisher = ItemArenaVariableElementPublisher(
+        schema, _layout(schema), registry, declarations, owner_capacity=1, substrate=_substrate(), device=DEVICE
+    )
+    batch = _item_batch([0], [[1, 1]], [[0], [3]], [[False], [False]], [-1])
+
+    def shown() -> list[list[float]]:
+        rows = _rows(schema.capacity, "variable_element")
+        publisher.publish(rows, TokenPublishContext(item_slots=batch))
+        value = _lane("variable_element", "value_0")
+        return [[round(4 * row[value].item() - 1, 4) for row in world] for world in rows]
+
+    assert shown() == [[0.0, 2.0, 1.0]] * 2
+    for world in (0, 1):
+        for name in ("holder", "twin"):
+            registry.write_item("food", name, -1.0, vfs_index=3 * world, writer="engine")
+    assert shown() == [[-1.0, -1.0, 1.0]] * 2
 
 
 def _full_spec(registry: VariableRegistry, element_refs: list[str]) -> TokenSpec:

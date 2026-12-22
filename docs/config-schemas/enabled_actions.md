@@ -349,6 +349,12 @@ actions:
 
 To use this action, include `CLAIM_BED` in the level’s `level.enabled_actions.custom` list.
 
+`occupied_by` is an `agent_ref` here, so it records who holds the bed. `capacity_claim` fills
+the slots of a numeric vector, and there the write is a number the author chooses, such as `1`
+for a slot taken. `agent_id` names an agent and is not a number. Writing it into a numeric
+member is refused, because the number would depend on where the world sits in the batch. To
+record who holds each of several places, declare one `agent_ref` for each place, as above.
+
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.

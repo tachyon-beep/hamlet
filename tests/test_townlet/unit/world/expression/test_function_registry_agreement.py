@@ -320,7 +320,7 @@ def _assert_agreement(expression: str) -> None:
     ],
 )
 def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: str) -> None:
-    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    schema = {**SCHEMA, "agent_id": "agent_ref", "item.held": "item_ref"}
     with pytest.raises(TypeCheckError, match="agent_ref|item_ref"):
         TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})"))
 
@@ -337,7 +337,7 @@ def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: 
     ],
 )
 def test_reference_choice_accepts_only_proven_world_local_values(choice: str) -> None:
-    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    schema = {**SCHEMA, "agent_id": "agent_ref", "item.held": "item_ref"}
     assert TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})")) == "bool"
 
 

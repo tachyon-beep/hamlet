@@ -843,7 +843,7 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
             "writes": [
                 {
                     "variable_id": "occupied_by",
-                    "expression": "agent_id",
+                    "expression": "1",
                     "condition": None,
                     "composition": "claim_if_free",
                     "phase": "resolve_affordance_access_and_occupancy",
@@ -877,15 +877,14 @@ def _claim(universe: CompiledUniverse, worlds: int, claimers: set[int]) -> tuple
 def test_an_occupancy_claim_on_a_bounded_affordance_variable_clamps_its_own_cell_only(
     claim_universe: CompiledUniverse, worlds: int
 ) -> None:
-    """The claim's payload (the claimant's agent_id) is held to the bounds at the phase commit, in the claimed
+    """The claim's payload is held to the bounds at the phase commit, in the claimed
     cell only: a later phase reads it inside the bounds, and world 0's claim changes no other world (the
     world-0 differential)."""
     sleep = claim_universe.get_level(WITNESS_LEVEL).affordance_metadata.affordances[0].name
     assert sleep == "SLEEP"
     last = worlds - 1
     seen, occupied = _claim(claim_universe, worlds, {last})
-    expected = min(float(last), 0.5)
-    assert seen[last, 0].item() == occupied[last, 0].item() == expected
+    assert seen[last, 0].item() == occupied[last, 0].item() == 0.5
     assert bool((seen[last, 1:] == -1.0).all())
     if worlds > 1:
         seen_with_0, occupied_with_0 = _claim(claim_universe, worlds, {0, last})
