@@ -67,6 +67,7 @@ class ViewedLevel:
         self.substrate = substrate
         self.action_names = action_names
         self.observation_names = observation_names(level.token_spec)
+        self._practice = level.practice_program
         self.meters = build_bar_roster(compiled, level_name)
         self.presentation = presentation_payload(compiled.presentation)
         #: How the pack shows each offer it says that about.
@@ -142,7 +143,11 @@ class ViewedLevel:
             "last_action": action,
         }
 
-    def decision(self, record: DecisionRecord, *, run_id: str, attempt: str, status: DecisionStatus, stage: int | None) -> Message:
+    def stage_name(self, stage: int) -> str | None:
+        """The author's name for the practised stage, or ``None`` on a level without practice."""
+        return None if self._practice is None else self._practice.stage_names[stage]
+
+    def decision(self, record: DecisionRecord, *, run_id: str, attempt: str, status: DecisionStatus, stage: int) -> Message:
         """The operator's ``state_update`` for one decision, without its place in a source."""
         entry, successor, events = record["entry"], record["successor"], record["events"]
         placed = self.substrate["rank"] > 0
@@ -158,7 +163,7 @@ class ViewedLevel:
                 "attempt": attempt,
                 "status": status,
                 "optimizer_updates": entry["optimizer_updates"],
-                "stage": stage,
+                "stage": self.stage_name(stage),
             },
             "entry": {
                 "observation": self.named(entry["observation"]),
@@ -363,7 +368,7 @@ class ParticipantView:
             },
             "entry": {**self._reading(entry), "q_values": None, "epsilon": None},
             "successor": self._reading(successor),
-            "resolution": {**_only(message["resolution"], "attempted", "resolved"), "fell_through": []},
+            "resolution": {**_only(message["resolution"], "attempted", "resolved"), "fell_through": None},
             "interaction": _only(interaction, "resolved", "completed", "interrupted", "elapsed_ticks"),
             "offers": [{**row, "available": None} for row in _rows(offers, *counts)],
             "totals": _only(message["totals"], *_TOTAL_NAMES),

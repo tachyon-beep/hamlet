@@ -50,14 +50,14 @@ const opened = message => {
 
 it('shows an operator the stage each decision was collected in, across a change between batches', async () => {
   const { store, app } = opened(source())
-  store.handleMessage(frame(0, { cursor: 7, decision: { world_episode: 4, stage: 0 } }))
+  store.handleMessage(frame(0, { cursor: 7, decision: { world_episode: 4, stage: 'near' } }))
   await nextTick()
-  expect(app.get('[data-decision-identity]').text()).toContain('practice stage 0')
-  store.handleMessage(frame(0, { cursor: 8, decision: { world_episode: 5, attempt: 'second', stage: 1 } }))
+  expect(app.get('[data-decision-identity]').text()).toContain('practice stage near')
+  store.handleMessage(frame(0, { cursor: 8, decision: { world_episode: 5, attempt: 'second', stage: 'far' } }))
   await nextTick()
-  expect(app.get('[data-decision-identity]').text()).toContain('practice stage 1')
+  expect(app.get('[data-decision-identity]').text()).toContain('practice stage far')
   expect(app.findAll('[data-decision] .tick').map(row => row.text())).toEqual([
-    'Episode 5 · tick 0 · practice stage 1', 'Episode 4 · tick 0 · practice stage 0',
+    'Episode 5 · tick 0 · practice stage far', 'Episode 4 · tick 0 · practice stage near',
   ])
   app.unmount()
 })

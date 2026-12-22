@@ -14,9 +14,9 @@ it('says something is withheld from the view without naming it', () => {
 })
 
 it('states the decision, how far behind it was and its standing', () => {
-  const wrapper = panel({ frame: frame(3, { cursor: 40, latest_cursor: 52, decision: { stage: 1 } }), standing: 'accepted' })
+  const wrapper = panel({ frame: frame(3, { cursor: 40, latest_cursor: 52, decision: { stage: 'far' } }), standing: 'accepted' })
   expect(wrapper.get('[data-decision-identity]').text()).toContain('Episode 4 · actor 0 · tick 3')
-  expect(wrapper.get('[data-decision-identity]').text()).toContain('practice stage 1')
+  expect(wrapper.get('[data-decision-identity]').text()).toContain('practice stage far')
   expect(wrapper.get('[data-cursor]').text()).toBe('Decision 40 · 12 behind the latest when it was sent')
   expect(wrapper.get('[data-standing]').text()).toContain('Accepted')
 })

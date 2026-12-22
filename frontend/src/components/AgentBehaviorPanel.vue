@@ -16,7 +16,7 @@
           <span v-else>The reason is withheld from this view.</span>
         </p>
         <p v-if="resolution.fell_through === null" class="note" data-unrecorded>
-          This source does not record which offers refused.
+          It is not reported which offers refused.
         </p>
         <p data-resolved>
           <template v-if="resolution.resolved">Target used: {{ label(resolution.resolved) }}</template>

@@ -307,7 +307,7 @@ async def test_a_hidden_reason_reaches_the_operator_and_no_byte_of_it_the_partic
             await participant.until("state_update")
             participant.command("seek", cursor=0)
             shown = next(message for message in await participant.until(_at(5)) if _at(3)(message))
-            assert shown["resolution"] == {"attempted": "INTERACT", "resolved": "Bed", "fell_through": []}
+            assert shown["resolution"] == {"attempted": "INTERACT", "resolved": "Bed", "fell_through": None}
             # What the agent itself observed, chose and received is all there.
             for role in ("entry", "successor"):
                 assert shown[role]["observation"] == switch[role]["observation"]
@@ -474,6 +474,24 @@ async def test_a_stopping_server_sends_what_is_known_and_waits_for_nobody(offers
 
 
 @pytest.mark.asyncio
+async def test_policy_play_ends_with_its_server(offers: Path, tmp_path: Path) -> None:
+    train(offers, tmp_path, level=OFFER_LEVEL, follow=None, max_episodes=1)
+    async with _server(tmp_path, offers) as server:
+        client, source = await _join(server)
+        assert (source["kind"], source["ended"]) == ("checkpoint", None)
+        # The level declares no practice, so its decisions name no stage.
+        assert (await client.until("state_update"))[-1]["decision"]["stage"] is None
+        client.command("pause")
+        await client.until("source")
+        await server.drain(1.0)
+        left = []
+        while (message := await client._next())["type"] == "websocket.send":
+            left.append(json.loads(message["text"]))
+        assert message["code"] == 1001
+        assert [(row["source_id"], row["ended"]) for row in left if row["type"] == "source"][-1] == (source["source_id"], "complete")
+
+
+@pytest.mark.asyncio
 async def test_a_participant_never_sees_another_worlds_training(offers: Path, tmp_path: Path) -> None:
     with SteppedTraining(offers, tmp_path, level=OFFER_LEVEL, follow="w0") as training:
         training.allow(3)
@@ -512,7 +530,7 @@ async def test_a_participant_replays_only_its_own_world(
         if episodes:
             client.command("seek", cursor=3)
             frame = (await client.until(_at(3)))[-1]
-            assert frame["resolution"]["resolved"] == "Bed" and frame["resolution"]["fell_through"] == []
+            assert frame["resolution"]["resolved"] == "Bed" and frame["resolution"]["fell_through"] is None
             # The recording keeps every state value. Only the exposed ones leave the server.
             assert set(frame["agent_meters"]["agent_0"]["meters"]) == {"energy", "health", "money"}
             assert "shift" not in "".join(client.texts)

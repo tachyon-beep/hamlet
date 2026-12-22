@@ -143,8 +143,8 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   server then closes with code 1001 or 1012, the page keeps the last evidence, removes
   its controls and does not reconnect. Any other close is retried ten times and then
   reported.
-* **Stages.** An operator sees the practice stage each decision was collected in, on the
-  decision and in the log. A participant's page never mentions a stage.
+* **Stages.** An operator sees the name of the practice stage each decision was collected
+  in, on the decision and in the log. Levels without practice show none. A participant's page never mentions a stage.
 * **Colours.** The viewer and the [video renderer](../../src/townlet/recording/video_renderer.py)
   take an affordance's colour from the declared
   [presentation](../config-schemas/presentation.md) or draw a neutral marker. An

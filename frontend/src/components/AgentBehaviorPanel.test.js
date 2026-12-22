@@ -52,7 +52,7 @@ it('says a reason is withheld instead of leaving it out', () => {
 
 it('says refusals were not recorded, which differs from none', async () => {
   const wrapper = panel({ resolution: { attempted: 'INTERACT', resolved: 'Bell', fell_through: null } })
-  expect(wrapper.get('[data-unrecorded]').text()).toBe('This source does not record which offers refused.')
+  expect(wrapper.get('[data-unrecorded]').text()).toBe('It is not reported which offers refused.')
   await wrapper.setProps({ resolution: { attempted: 'INTERACT', resolved: 'Bell', fell_through: [] } })
   expect(wrapper.find('[data-unrecorded]').exists()).toBe(false)
 })

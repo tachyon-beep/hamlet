@@ -14,6 +14,7 @@
  *   ended: null | 'complete' | 'unknown'                      see SOURCE_ENDINGS. A recording is always complete.
  * state_update  one decision.
  *   decision: { run_id, level, world_id, world_episode, actor, tick, attempt, status, optimizer_updates, stage }
+ *                                                             stage: the author's name, or null
  *   entry: { observation: [{ name, value }], action_masks, q_values, epsilon, position }
  *                                                             what the actor had when it chose
  *   successor: { observation: [{ name, value }], action_masks, position }
@@ -21,7 +22,7 @@
  *   position: number[] | null                                 at any rank, with or without a map
  *   resolution: { attempted: 'INTERACT' | null, resolved: name | null,
  *                 fell_through: [{ offer, reason: string | null }] | null }
- *                                                             null: the source does not record refusals
+ *                                                             null: the source or the view does not say
  *   offers: [{ name, available, occupied_ticks, arrivals, interaction_ticks, interruptions, completions }]
  *   totals: { provisional, accepted, retained }               delivered payment of the followed world in its
  *                                                             current episode. Each decision counts once, in one of them.
