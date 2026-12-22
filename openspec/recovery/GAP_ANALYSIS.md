@@ -12,8 +12,8 @@ can leave its preference null. The trainer [changes lessons](../../docs/config-s
 in both directions, [keeps a candidate](../../docs/config-schemas/candidate.md) and shows
 [one world while it trains](../../docs/architecture/VISUALISATION.md#the-training-feed).
 Packs declare [execution limits](../../docs/config-schemas/effects.md#execution-limits)
-and [movement functions](../../docs/config-schemas/movement.md). The exit check is
-under way and its findings are being corrected.
+and [movement functions](../../docs/config-schemas/movement.md). The [exit check](recovery-exit.md#what-the-exit-check-found)
+found further defects, which are corrected. Exit waits for the GPU checks.
 
 **[One worker runs](uac-gap-analysis.md#one-worker-from-declarations-to-training).**
 The author can vary wages, visibility and opening hours. On the baseline,
@@ -264,9 +264,9 @@ same meaning may be reusable independently.
    and [position encoding](../../src/townlet/universe/dto/token_spec.py#L310-L336)
    share the eight-axis limit. Widening every token to 100 still imposes
    a ceiling and increases work in small worlds.
-2. The [grid limit](../../src/townlet/universe/validation/limits.py#L137-L145)
+2. The [grid limit](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/universe/validation/limits.py#L137-L145)
    separately admitted 10⁴ cells and refused 11⁴. At eight axes it admitted
-   3⁸ and refused 4⁸. The [300-action check](../../src/townlet/universe/validation/limits.py#L45-L60)
+   3⁸ and refused 4⁸. The [300-action check](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/universe/validation/limits.py#L45-L60)
    counts custom and item declarations. It excludes generated movement.
 3. [Grid placement](../../src/townlet/environment/arena_placement.py#L68-L124)
    can draw a simple spawn by axis, but constructs flat strides first.

@@ -434,7 +434,7 @@ owner width. Each row needs 64 reference pairs plus an identity pair.
 | Worlds | Elements requested | Layout result |
 | ---: | ---: | --- |
 | 120 | 120 × 64 × 65 × 2 = 998,400 | Accepted |
-| 121 | 121 × 64 × 65 × 2 = 1,006,720 | Refused at the [million-element limit](../../src/townlet/vfs/limits.py#L1-L3) |
+| 121 | 121 × 64 × 65 × 2 = 1,006,720 | Refused at the [million-element limit](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/vfs/limits.py#L1-L3) |
 
 The [runtime](../../src/townlet/vfs/collections.py#L112-L119) allocates
 that shape. [Removal](../../src/townlet/vfs/collections.py#L274-L289)
@@ -484,10 +484,12 @@ with authorisation to see the target. Verify any alternative binding
 before declaring the whole capability missing. Hidden targets must
 stay hidden.
 
-The [compiler](../../src/townlet/universe/validation/limits.py#L125-L131)
+The [compiler](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/universe/validation/limits.py#L125-L131)
 also caps declared active effects at 64 per scope. Separate the author's
 budget from the compiler ceiling. Apply the [cost guidance](design-review.md#when-a-valid-experiment-is-expensive)
-to the true storage and execution requirements.
+to the true storage and execution requirements. Both this cap and the
+million-element limit have since been removed. A launch now
+[compares its storage with the memory free](../../docs/config-schemas/declarations.md#resource-estimates).
 
 ## What to carry into the VFS review
 

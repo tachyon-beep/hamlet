@@ -148,12 +148,10 @@ now accept it, a catalogue with 201 types sharing 50 rows and a level
 with 101 offers. The compiler and trainer flag the cost.
 
 The [resource checks](../../docs/config-schemas/declarations.md#resource-estimates)
-apply the existing grid index budget of one million entries to each
-compiled name index. Field size is checked separately. Four worlds
-requesting 250,001 values each exceed the one-million-element budget
-for that field. The diagnostic identifies the declaration and the
-shape. The registry also checks before allocating shared storage when
-the number of worlds changes.
+first applied a budget of one million entries to each name index and
+each field. The exit check removed both. A launch now adds up the storage
+its level declares and compares it with the memory its device has free.
+A refusal names the largest entries, their shapes and their declarations.
 
 ## What retaining the payment costs
 
@@ -314,5 +312,5 @@ play runs a separate simulation. A recording
 can include more data than its visible fields. Do not distribute it as
 a restricted view. `one_of` has since closed the
 [sparse membership gap](first-three-repairs.md#an-editable-set-of-sparse-codes).
-The recovery exit check is under way as of 23 December 2026. Its findings
-are being corrected.
+The [recovery exit check](recovery-exit.md#what-the-exit-check-found) has since
+found more to correct.

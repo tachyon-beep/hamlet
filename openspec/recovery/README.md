@@ -7,8 +7,8 @@ Start with the [eight repairs](recovery-exit.md#repair-order) and
 The [first three repairs](first-three-repairs.md) passed local integration
 checks and are on `land/recovery-1-3`. The [next three repairs](repairs-4-to-6.md)
 connect the worker's actual choice, payment and learning record. Repairs 7
-and 8 are built too (below). The exit check is under way as of 23 December
-2026, and its findings are being corrected.
+and 8 are built too (below). The [exit check](recovery-exit.md#what-the-exit-check-found)
+found further defects, which are corrected. Exit waits for the GPU checks.
 The gap analyses below describe the original baseline.
 The [scope review](recovery-scope.md) connects each of the 60 capabilities
 to current repairs, recovered losses or further development.

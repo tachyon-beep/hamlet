@@ -21,7 +21,9 @@ and [watching real training](openspec/recovery/recovery-exit.md#8-let-a-spectato
 Packs also declare their [execution limits](docs/config-schemas/effects.md#execution-limits)
 and [movement functions](docs/config-schemas/movement.md).
 
-**Exit check · 23 December 2026.** The check is under way and its findings are
-being corrected. See [what decides exit](openspec/recovery/recovery-exit.md#the-exit-decision).
+**Exit check · 23 December 2026.** The check found further defects,
+which are corrected. The GPU checks on the corrected code are still to run. See
+[what it found](openspec/recovery/recovery-exit.md#what-the-exit-check-found) and
+[what decides exit](openspec/recovery/recovery-exit.md#the-exit-decision).
 [Two workers in one world](openspec/recovery/README.md#first-milestone-after-recovery)
 is the first milestone after recovery.

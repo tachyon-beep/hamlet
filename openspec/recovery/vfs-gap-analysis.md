@@ -198,8 +198,8 @@ static slots. Only one medkit can be live.
 Moving the collection changes the experiment. It isolates how the
 [layout](../../src/townlet/vfs/collections.py#L54-L87) charges every arena
 row for the widest item owner and its identity. [Expiry](../../src/townlet/vfs/collections.py#L274-L282)
-also scans that world’s references. The [compiler](../../src/townlet/universe/validation/limits.py#L101-L113)
-uses the same shape.
+also scans that world’s references. The [compiler](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/universe/validation/limits.py#L101-L113)
+uses the same shape. The million-element limit has since been removed.
 
 **Recommendation.** Retain the pooled item arena. Try reserving collection
 storage by the live capacity of eligible owners. In this example the payload

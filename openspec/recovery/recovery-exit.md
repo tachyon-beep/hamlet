@@ -5,9 +5,9 @@ renaming a file changed the job a worker took. Naming a calculation
 changed the answer. Extending one world changed a frozen policy’s next
 decision in another. Any one of these can invalidate a comparison.
 
-**Status, 23 December 2026.** All eight repairs are built. The exit check is
-under way and its findings are being corrected. The [exit decision](#the-exit-decision)
-is still open.
+**Status, 23 December 2026.** All eight repairs are built. The exit check
+[found further defects](#what-the-exit-check-found), which are corrected. The
+[exit decision](#the-exit-decision) is still open.
 
 **John’s ruling, 20 December 2026.** Fix the defects we find and restore
 demonstrably lost author and operator capabilities before exit. Skip
@@ -393,6 +393,33 @@ scanned each prefix. Compare equivalent workloads on the intended
 device. Preserve exact resume, draw order and promised capture. Remove
 avoidable material costs or show what requires the work. Counts alone
 cannot predict speedups. Give recurring work priority over [startup scans](compiler-gap-analysis.md#what-does-launch-repeat).
+
+## What the exit check found
+
+The check ran on `b8667226900` on 23 December 2026. The four candidate
+exercises below completed. These defects turned up on the way and are
+corrected.
+
+| Area | What was wrong | What happens now |
+| --- | --- | --- |
+| Integer codes | Testing a code against a sparse set needed storage up to the largest code. | [`one_of`](../../docs/config-schemas/expressions.md#logic-and-masks) stores only the members. |
+| Independent worlds | `agent_id` read as a number, so a world's position in the batch could change its play. | It is a reference. A pack can compare it with another reference and cannot calculate with it. |
+| Numbers | `true` in a number field became 1. | Every number field [refuses Booleans and quoted numbers](../../docs/config-schemas/declarations.md#numbers) at its own line. |
+| Size limits | Fixed ceilings refused worlds that the device could hold. | A launch [compares declared storage with free memory](../../docs/config-schemas/declarations.md#resource-estimates). |
+| Transfer | A changed movement function or trait went unreported. | A changed move is refused as a different action. Other changed meanings are listed. |
+| Migration | The 0.2.0 converter refused every pack. | It writes the converted pack and lists what the author must settle. |
+| Paired comparison | Trials of different lengths were refused. A random value caused by an action passed as a shared input. | [Shared decisions are compared](../../docs/config-schemas/comparison.md#which-random-values-must-match) and draws that play can change are named. |
+| Watching | Checkpoint play could not be reached from training. A finished run looked like a lost connection. | Both work, and a refusal gives its reason. |
+| Recordings | Playback had no occupancy, and the participant view named offers the agent had not seen. | Recordings store where each episode began, so every arrival is counted. Unseen names are withheld. |
+
+Three things from the check stay as they are. A formula with no declared
+bounds still gives no clipping warning, because its range is unknown.
+Recording and replay copies were small beside a CPU run and have not been
+measured on a GPU. A space with ten or more axes prints a Python warning
+about its number of actions.
+
+**Not yet checked on the corrected code.** The CUDA suite, a CUDA launch of
+the new memory check and the README quick start on CUDA.
 
 ## The exit decision
 
