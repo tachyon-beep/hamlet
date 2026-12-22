@@ -44,18 +44,18 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 
 ## 6. Isolate parallel branches
 
-- [ ] 6.1 Add the x ← 1, y ← x pair in both branch orders and as an ordinary list. Assert y is 0, 0 and 1.
-- [ ] 6.2 Repeat the read through an immediate effect hook, a spawn hook, a replacement's interrupt hook and a nested group. Assert each branch reads the group's entry value and the nested group reads its own entry.
-- [ ] 6.3 Add direct, nested and indirect write collisions, including competing admissions to one allocator. Require refusal naming both paths. Add an explicit resolution after the group and assert it compiles and selects the same result in both orders.
-- [ ] 6.4 Assert that read sets are rebuilt on load, that an artifact supplying them is refused, and that resuming from a pre-1.99 artifact is refused with the changed semantics named.
-- [ ] 6.5 Search shipped packs and examples for `parallel` groups whose branches read a sibling's target. List them in the design and confirm each still produces the intended result or record the change in behaviour.
+- [x] 6.1 Add the x ← 1, y ← x pair in both branch orders and as an ordinary list. Assert y is 0, 0 and 1.
+- [x] 6.2 Repeat the read through an immediate effect hook, a spawn hook, a replacement's interrupt hook and a nested group. Assert each branch reads the group's entry value and the nested group reads its own entry.
+- [x] 6.3 Add direct, nested and indirect write collisions, including competing admissions to one allocator. Require refusal naming both paths. Add an explicit resolution after the group and assert it compiles and selects the same result in both orders.
+- [x] 6.4 Assert that read sets are rebuilt on load, that an artifact supplying them is refused, and that resuming from a pre-1.99 artifact is refused with the changed semantics named.
+- [x] 6.5 Search shipped packs and examples for `parallel` groups whose branches read a sibling's target. List them in the design and confirm each still produces the intended result or record the change in behaviour.
 
 ## 7. Order delayed delivery
 
-- [ ] 7.1 Add a `parallel` group in which one branch changes a delay's input and another schedules the delay. Assert the due tick uses the entry value in both orders.
-- [ ] 7.2 Assert a zero-delay assignment follows the immediate one whatever the declaration order, two jobs due together run in enqueue order and new zero-delay children follow ready siblings.
-- [ ] 7.3 Interrupt an effect with pending work and assert the work is skipped at delivery, charged and never redirected to a new occupant of the same row.
-- [ ] 7.4 End an episode with three pending jobs, one cancelled. Resume from its checkpoint and assert the next episode matches the uninterrupted run. Copy a running world that holds the same queue and assert both deliver the remaining jobs on the same ticks and in the same order.
+- [x] 7.1 Add a `parallel` group in which one branch changes a delay's input and another schedules the delay. Assert the due tick uses the entry value in both orders.
+- [x] 7.2 Assert a zero-delay assignment follows the immediate one whatever the declaration order, two jobs due together run in enqueue order and new zero-delay children follow ready siblings.
+- [x] 7.3 Interrupt an effect with pending work and assert the work is skipped at delivery, charged and never redirected to a new occupant of the same row.
+- [x] 7.4 End an episode with three pending jobs, one cancelled. Resume from its checkpoint and assert the next episode matches the uninterrupted run. Copy a running world that holds the same queue and assert both deliver the remaining jobs on the same ticks and in the same order.
 
 ## 8. Allocate typed places
 
