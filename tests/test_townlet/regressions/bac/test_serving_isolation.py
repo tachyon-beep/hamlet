@@ -176,24 +176,25 @@ class _Serving:
             assert session is not None
             port = session.wait_ready(600)
             self.socket = connect(f"ws://127.0.0.1:{port}/ws", open_timeout=60)
+            assert json.loads(self.socket.recv(timeout=60))["kind"] == "checkpoint"
             connected = json.loads(self.socket.recv(timeout=60))
             assert connected["type"] == "connected" and connected["checkpoint_episode"] == ref.next_episode
             # Canonical names are sent beside the display labels, keyed by action index.
             names = {int(index): name for index, name in connected["action_names"].items()}
             labels = {int(index) for index in connected["action_labels"]}
             assert set(names) == labels and "INTERACT" in names.values()
-            self.socket.send(json.dumps({"command": "step"}))
             episode = _receive_until(self.socket, "episode_end")
             start = next(m for m in episode if m["type"] == "episode_start")
             assert start["checkpoint_sequence"] == ref.sequence and start["episode_cap"] == CAP
             assert torch.equal(before, torch.get_rng_state())
+            self.socket.send(json.dumps({"command": "pause"}))
             self.log.append("first")
         elif count == 2:
             assert self.socket is not None
             self.socket.send(json.dumps({"command": "refresh_checkpoint"}))
             loaded = _receive_until(self.socket, "model_loaded")[-1]
             assert loaded["checkpoint_sequence"] == ref.sequence and loaded["episode"] == ref.next_episode == 2
-            self.socket.send(json.dumps({"command": "play"}))
+            self.socket.send(json.dumps({"command": "resume"}))
             played = _receive_until(self.socket, "episode_end")
             self.socket.send(json.dumps({"command": "pause"}))
             assert next(m for m in played if m["type"] == "episode_start")["checkpoint_sequence"] == ref.sequence
@@ -283,7 +284,7 @@ def test_viewer_exits_with_its_parent(tmp_path):
         "import os, sys\n"
         "from townlet.demo.inference_worker import InferenceSession\n"
         f"session = InferenceSession({str(tmp_path / 'checkpoints')!r}, {str(pack)!r}, {LEVEL!r}, 1, 0, {str(tmp_path / 'run.db')!r},\n"
-        "    host='127.0.0.1', extra_origins=(), run_seed=None)\n"
+        "    host='127.0.0.1', extra_origins=(), run_seed=None, view='operator', watch_world=None)\n"
         "session.start()\n"
         "print(session.process.pid, flush=True)\n"
         "session.wait_ready(600)\n"

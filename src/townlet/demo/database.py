@@ -16,6 +16,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, Concatenate, cast, get_args
 
+from townlet.demo import attempts
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.recording.codec import RecordingCodec
@@ -25,8 +26,8 @@ from townlet.training.accounting import TrainingResult
 from townlet.training.episode import NativeCompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
-# v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
-DEMO_SCHEMA_VERSION = 11
+# v12: the attempts table is added. v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
+DEMO_SCHEMA_VERSION = 12
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"
 DEMO_FAMILY_SUFFIXES = ("", "-wal", "-shm", "-journal")
@@ -282,6 +283,7 @@ DEMO_TABLE_COLUMNS = {
         ("visit_count", "INTEGER NOT NULL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
+    "attempts": attempts.ATTEMPT_COLUMNS,
 }
 DEMO_EXPECTED_COLUMNS: dict[str, tuple[Column, ...]] = {
     table: tuple(
@@ -325,8 +327,14 @@ DEMO_SCHEMA_DDL = """
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+""" + attempts.ATTEMPT_DDL
 
-        """
+
+def _unsupported_schema(version: int) -> str:
+    return (
+        f"Unsupported demo schema version: {version}. This release reads version {DEMO_SCHEMA_VERSION}, which records every "
+        "attempt at an episode. Start a new run with an unused metrics database and checkpoint directory."
+    )
 
 
 def _read_regular(path: Path) -> tuple[bytes, Signature]:
@@ -367,7 +375,7 @@ def _demo_schema_is_empty(connection: sqlite3.Connection) -> bool:
     if version == 0 and not objects:
         return True
     if version != DEMO_SCHEMA_VERSION:
-        raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
+        raise UnsupportedRecordingFormatError(_unsupported_schema(version))
     tables = {name for kind, name in objects if kind == "table" and not name.startswith("sqlite_")}
     if tables != set(DEMO_EXPECTED_COLUMNS):
         raise ValueError("Unsupported demo table layout")
@@ -620,7 +628,7 @@ def inspect_existing_demo_schema(
             raise ValueError("Malformed nonempty demo database header")
         version = int.from_bytes(data[60:64], "big")
         if version != DEMO_SCHEMA_VERSION:
-            raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
+            raise UnsupportedRecordingFormatError(_unsupported_schema(version))
         # WAL may exist only in this private directory. No immutable assumption.
         with tempfile.TemporaryDirectory(prefix="demo-schema-preflight-") as directory:
             private_path = Path(directory) / "probe.db"
@@ -631,7 +639,7 @@ def inspect_existing_demo_schema(
                     raise ValueError("Corrupt demo database")
                 (stamp,) = connection.execute("PRAGMA user_version").fetchone()
                 if stamp != DEMO_SCHEMA_VERSION:
-                    raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {stamp}")
+                    raise UnsupportedRecordingFormatError(_unsupported_schema(stamp))
                 actual_tables = {
                     row[0]
                     for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table' AND substr(name, 1, 7) != 'sqlite_'")
@@ -734,6 +742,20 @@ def read_system_state(metrics_path: Path, key: str) -> str | None:
         raise ValueError(f"Cannot read {key} in {path}: {error}") from error
 
 
+def read_attempt_history(metrics_path: Path, *, limit: int | None) -> tuple[attempts.AttemptRecord, ...]:
+    """Read the run's attempts while its trainer may still be writing, without recovering the source."""
+    path = metrics_path.absolute()
+    family = _regular_family(path)
+    if not family:
+        return ()
+    reader = _live_reader(path) if Path(str(path) + "-wal") in family else _private_frontier_connection(path, family)
+    try:
+        with reader as connection:
+            return () if _demo_schema_is_empty(connection) else attempts.read_attempts(connection, limit=limit)
+    except sqlite3.DatabaseError as error:
+        raise ValueError(f"Cannot read the attempt history in {path}: {error}") from error
+
+
 def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None) -> list[dict[str, Any]]:
     """Read one admitted recording index without opening a writable sink.
 
@@ -759,7 +781,7 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
             }
             (version,) = connection.execute("PRAGMA user_version").fetchone()
             if version != DEMO_SCHEMA_VERSION:
-                raise UnsupportedRecordingFormatError(f"Unsupported demo schema version: {version}")
+                raise UnsupportedRecordingFormatError(_unsupported_schema(version))
             if tables != set(DEMO_EXPECTED_COLUMNS):
                 raise ValueError("Unsupported live demo schema")
             for table, columns in DEMO_EXPECTED_COLUMNS.items():
@@ -916,20 +938,43 @@ class DemoDatabase:
     def set_checkpoint_frontier(self, *, sequence: int, next_episode: int) -> None:
         self._ensure_open()
         self._assert_metrics_identity()
-        self._write_checkpoint_frontier(CheckpointFrontier(sequence, next_episode))
+        frontier = CheckpointFrontier(sequence, next_episode)
+        with self.conn:
+            self._write_system_state(self.conn, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
+            attempts.retain_attempts(self.conn, sequence=sequence, next_episode=next_episode)
+
+    @_locked
+    def open_attempt(self, *, attempt_id: str, batch_episode: int, world_episodes: tuple[int, ...]) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.open_attempt(self.conn, attempt_id=attempt_id, batch_episode=batch_episode, world_episodes=world_episodes)
+
+    @_locked
+    def accept_attempt(self, *, attempt_id: str, ticks: int) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.accept_attempt(self.conn, attempt_id=attempt_id, ticks=ticks)
+
+    @_locked
+    def withdraw_attempt(self, *, attempt_id: str, ticks: int, reason: attempts.WithdrawalReason) -> None:
+        self._ensure_open()
+        with self.conn:
+            attempts.withdraw_attempt(self.conn, attempt_id=attempt_id, ticks=ticks, reason=reason)
+
+    @_locked
+    def attempt_history(self) -> tuple[attempts.AttemptRecord, ...]:
+        self._ensure_open()
+        return attempts.read_attempts(self.conn, limit=None)
 
     @_locked
     def acknowledge_rewind(self, *, frontier: CheckpointFrontier) -> None:
         """Lower the frontier before unlinking publications, after sink preflight."""
-        self._write_checkpoint_frontier(frontier)
-
-    def _write_checkpoint_frontier(self, frontier: CheckpointFrontier) -> None:
         with self.conn:
             self._write_system_state(self.conn, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
 
     @_locked
     def truncate_from(self, *, next_episode: int, sequence: int) -> None:
-        """Atomically drop metric batches at or after the checkpoint boundary."""
+        """Atomically drop metric batches at or after the checkpoint boundary and settle every attempt against it."""
         frontier = CheckpointFrontier(sequence, next_episode)
         self._ensure_open()
         assert self._episode_conn is not None
@@ -941,6 +986,7 @@ class DemoDatabase:
                 _owned_batch_cut_args(next_episode),
             )
             self._write_system_state(connection, CHECKPOINT_FRONTIER_KEY, json.dumps(asdict(frontier)))
+            attempts.reconcile_attempts(connection, sequence=sequence, next_episode=next_episode)
 
     @_locked
     def truncate_recordings_from(self, *, run_id: str, next_episode: int) -> None:

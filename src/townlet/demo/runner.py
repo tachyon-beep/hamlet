@@ -26,6 +26,7 @@ from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.completion import CompletionCurriculum
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo import sink_truncation
+from townlet.demo.attempts import new_attempt_id
 from townlet.demo.database import (
     CheckpointFrontier,
     DemoDatabase,
@@ -52,6 +53,7 @@ from townlet.demo.run_identity import (
     transfer_report_path,
 )
 from townlet.demo.run_lock import run_writer_lock
+from townlet.demo.training_feed import FeedRequest, TrainingFeed, discard_feed
 from townlet.determinism import seed_all
 from townlet.device import process_device
 from townlet.environment.action_mask_builder import NoLegalActionError
@@ -155,6 +157,15 @@ class _EpisodePrefix:
     drive: DriveTelemetry
     # Every world's resolved, interrupted and completed decisions over this prefix's ticks (immutable).
     interactions: InteractionTelemetry
+
+
+@dataclass(frozen=True)
+class _OpenAttempt:
+    """The attempt being played, until its batch is accepted or withdrawn."""
+
+    attempt_id: str
+    batch_episode: int
+    entry_ticks: int
 
 
 def _raise_with_secondary_failure(primary: BaseException, secondary: BaseException) -> NoReturn:
@@ -311,6 +322,7 @@ class DemoRunner:
         rewind_to_sequence: int | None = None,
         transfer: PolicyTransfer | None = None,
         max_environment_steps: int | None = None,
+        training_feed: FeedRequest | None = None,
     ):
         """Initialize demo runner.
 
@@ -324,6 +336,8 @@ class DemoRunner:
             transfer: Install a donor policy before the initial boundary of a new run.
             max_environment_steps: Optional summed-live-agent transition budget.
                 A vector step is taken only when every currently live lane fits.
+            training_feed: Write a bounded feed of one world's decisions for viewers (``townlet.demo.training_feed``).
+                Training is the same with and without it.
         """
         # Resolve and validate before allocating runtime files/logger resources.
         if max_episodes is not None and (type(max_episodes) is not int or not 0 <= max_episodes <= MAX_RUN_COUNT):
@@ -354,6 +368,12 @@ class DemoRunner:
         if rewind_to_sequence is not None:
             check_checkpoint_sequence(rewind_to_sequence)
         self.rewind_to_sequence = rewind_to_sequence
+        if training_feed is not None and training_feed.world_id not in self.world_roster.world_ids:
+            raise ValueError(
+                f"This run has no world {training_feed.world_id!r} to follow. Its worlds are {', '.join(self.world_roster.world_ids)}."
+            )
+        self._feed_request = training_feed
+        self._feed: TrainingFeed | None = None
         self.transfer = transfer
         self._transfer_report_digest: str | None = None
         self._require_fresh_transfer_run()
@@ -398,6 +418,7 @@ class DemoRunner:
         self.boundary_work: dict[str, Any] = {}
         self._completing_episode = False
         self._pending_completion: int | None = None
+        self._open_attempt: _OpenAttempt | None = None
         self.episode_termination: tuple[LaneEnding, ...] = ()
         self.recorder = None  # Episode recorder (initialized if recording enabled)
         self._recording_output: Path | None = None
@@ -653,6 +674,15 @@ class DemoRunner:
     def _open_training_outputs(self) -> None:
         """Start writing new events only if training will proceed."""
         self.tb_logger = TensorBoardLogger(log_dir=self._event_directory, flush_every=10, segment=self._committed_checkpoint_sequence or 0)
+        discard_feed(self.db_path)
+        if self._feed_request is not None:
+            self._feed = TrainingFeed(
+                self.db_path,
+                run_id=self.training_run.run_id,
+                level=self.level_name,
+                world_ids=self.world_roster.world_ids,
+                request=self._feed_request,
+            )
         if self.on_outputs_admitted is not None:
             self.on_outputs_admitted()
 
@@ -692,6 +722,8 @@ class DemoRunner:
         """Close the owned outputs in order and replay their terminal result."""
         with self._lifecycle_lock:
             if not self._closed:
+                if self._feed is not None:
+                    self._feed.close()
                 self._drain_recording()
                 errors: list[BaseException] = []
                 if self._drain_error is not None:
@@ -980,11 +1012,23 @@ class DemoRunner:
                             f"{population.zero_update_diagnosis()}. Declared at {self.run_config_origin}."
                         ),
                     }
+            work["stage"] = "decide_acceptance"
+        if work["stage"] == "decide_acceptance":
+            self._decide_batch_acceptance(work)
             work["stage"] = "capture"
         if work["stage"] == "capture":
             self._capture_native_boundary()
             if work["stage"] != "completed":
                 raise RuntimeError("Runner boundary capture remains pending")
+
+    def _decide_batch_acceptance(self, work: Mapping[str, Any]) -> None:
+        """Take the decisions that belong to accepting this batch, such as its practice stage and best candidate.
+
+        This runs once the learner, curriculum and world effects are installed and before the boundary is
+        captured, so one save holds the batch and everything decided here. A failed completion is retried from
+        this stage, so a decision made here must give the same answer when it is asked again.
+        No decision is defined yet.
+        """
 
     @property
     def _last_native_checkpoint(self) -> dict[str, Any] | None:
@@ -1162,6 +1206,8 @@ class DemoRunner:
         if save_reason == "final":
             self._final_checkpoint_episode = published.next_episode
         self.db.set_checkpoint_frontier(sequence=published.sequence, next_episode=published.next_episode)
+        if self._feed is not None:
+            self._feed.retain()
         self.tb_logger.begin_segment(published.sequence)
         logger.info("Checkpoint saved: %s", published.path)
         return published
@@ -1760,9 +1806,28 @@ class DemoRunner:
             self.db.insert_affordance_visits(episode_id=self.current_episode, transitions=affordance_transitions)
 
     def _commit_episode_to_sinks(self) -> None:
-        """Release the buffered events once the runner commits to publishing the episode."""
+        """Accept the open attempt and release its buffered events, once its batch boundary is captured.
+
+        A retry repeats both. Neither can change an attempt that is already accepted.
+        """
+        attempt = self._open_attempt
+        if attempt is not None:
+            self.db.accept_attempt(attempt_id=attempt.attempt_id, ticks=self._captured.clocks.vector_ticks - attempt.entry_ticks)
+            self._open_attempt = None
+            if self._feed is not None:
+                self._feed.accept()
         if self.tb_logger.episode_open:
             self.tb_logger.commit_episode()
+
+    def _withdraw_open_attempt(self, *, reason: Literal["shutdown", "failure"], ticks: int) -> None:
+        """Withdraw the attempt being played unless its batch boundary is already captured."""
+        attempt = self._open_attempt
+        if attempt is None or self._captured.clocks.completed_batch_episodes > attempt.batch_episode:
+            return
+        self.db.withdraw_attempt(attempt_id=attempt.attempt_id, ticks=ticks, reason=reason)
+        self._open_attempt = None
+        if self._feed is not None:
+            self._feed.withdraw(reason)
 
     def _report_failed_episode(
         self,
@@ -2093,6 +2158,12 @@ class DemoRunner:
                     raise RuntimeError("Episode entry requires its installed controller boundary release")
                 step = 0
                 reservation = self.env.prepare_episode(batch_episode=self.current_episode, release=self.boundary_release)
+                self._open_attempt = _OpenAttempt(new_attempt_id(), self.current_episode, self.population.clock_ledger.vector_ticks)
+                self.db.open_attempt(
+                    attempt_id=self._open_attempt.attempt_id,
+                    batch_episode=self.current_episode,
+                    world_episodes=reservation.world_episode_seqs,
+                )
                 self.population.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
                 self.population.begin_batch_episode(self.current_episode, planned_horizon=episode_time_limit)
                 # This runner starts every declared lane; POP still publishes
@@ -2113,6 +2184,14 @@ class DemoRunner:
                 # Every sink records the stage and epsilon this episode was played at, not what its commit leaves behind.
                 initial_stages = tuple(int(self.curriculum.get_stage_info(lane)["current_stage"]) for lane in range(num_agents))
                 entry_epsilon = self.population._get_current_epsilon_value()
+                if self._feed is not None:
+                    self._feed.begin_batch(
+                        self.env,
+                        attempt_id=self._open_attempt.attempt_id,
+                        batch_episode=self.current_episode,
+                        # The feed shows the curriculum's stage until training has a practice stage of its own.
+                        stages=initial_stages,
+                    )
                 affordance_layout = {}
                 # The run's declared recording lane (run.envelope.recording.lane), or None when not recording.
                 recorded_lane: int | None = None
@@ -2174,7 +2253,11 @@ class DemoRunner:
                             )
                             break
 
+                    if self._feed is not None:
+                        self._feed.enter(self.population)
                     agent_state = self.population.step_population(self.env)
+                    if self._feed is not None:
+                        self._feed.leave(agent_state)
                     self.completed_live_agent_steps += live_agent_count
                     if self.max_environment_steps is not None and self.completed_live_agent_steps == self.max_environment_steps:
                         self.environment_step_budget_shortfall = 0
@@ -2331,6 +2414,7 @@ class DemoRunner:
                     elif self.recorder is not None:
                         self.recorder.discard_episode()
                     self.tb_logger.discard_episode()
+                    self._withdraw_open_attempt(reason="shutdown", ticks=batch_episode_steps)
                     boundary_counters = entry_counters
                     break
 
@@ -2594,6 +2678,14 @@ class DemoRunner:
                         f"world={reservation.world_ids[lane]} actor={self.population.agent_ids[lane]} "
                         f"episode={reservation.world_episode_seqs[lane]}"
                     )
+            try:
+                self._withdraw_open_attempt(
+                    reason="shutdown" if isinstance(error, KeyboardInterrupt) else "failure",
+                    ticks=0 if prefix is None else prefix.vector_steps,
+                )
+            except Exception as history_error:
+                # The next launch settles the attempt. Keep the error that stopped training.
+                error.add_note(f"The attempt history was not updated: {history_error}")
             if prefix is None or self._captured.clocks.completed_batch_episodes == before.completed_batch_episodes:
                 # A valid first tick or a terminal peer does not commit a vector batch.
                 # The open population is quarantined with this runner. Only its immutable

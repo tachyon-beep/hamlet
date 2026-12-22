@@ -29,6 +29,7 @@ from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
 
 from scripts.l2_baseline import cmd_curves
 from scripts.l2_token_regression import write_training_curves
+from tests.test_townlet.helpers.viewer_client import SteppedViewer
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME
 from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for, run_lane_runner
 from townlet.demo.database import DemoDatabase
@@ -343,13 +344,6 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
             assert replay.get_current_cumulative_reward() == pytest.approx(payload["steps"][0]["reward"])
     monkeypatch.chdir(run.root)
 
-    class Transport:
-        def __init__(self) -> None:
-            self.messages: list[dict] = []
-
-        async def send_json(self, message: dict) -> None:
-            self.messages.append(copy.deepcopy(message))
-
     server = LiveInferenceServer(
         world_roster=run.runner.world_roster,
         source_run_id=run.runner.training_run.run_id,
@@ -361,22 +355,20 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
         config_dir=run.runner.config_dir,
         source_db_path=run.runner.db_path,
     )
-    client = Transport()
-    server.clients.add(client)
+    client = SteppedViewer(server)
+    world = run.runner.world_roster.world_ids[0]
     try:
         await server.startup()
         for episode in (0, 1, 0):
             payload = run.payloads[episode]
-            await server._handle_load_replay(client, {"run_id": server.source_run_id, "lane": 0, "episode_id": episode})
-            loaded = client.messages[-2]
-            assert loaded["type"] == "replay_loaded" and loaded["total_steps"] == 2
-            assert loaded["metadata"]["completion_reason"] == "authored_terminal"
+            source = (await client.command("follow", kind="recording", world_id=world, episode=episode))[-2]
+            assert source["kind"] == "recording" and source["retained_range"] == {"first": 0, "last": 1}
+            assert client.messages[-1]["replay_metadata"]["completion_reason"] == "authored_terminal"
             for index in (0, 1, 0, 1):
-                await server._handle_replay_control(client, {"action": "seek", "seek_step": index})
-                update = client.messages[-1]
+                (update,) = await client.command("seek", cursor=index)
                 frame = payload["steps"][index]
-                assert update["type"] == "state_update" and update["mode"] == "replay"
-                assert update["episode_id"] == episode and update["step"] == frame["step"]
+                assert update["type"] == "state_update" and update["cursor"] == index
+                assert update["episode_id"] == episode and update["decision"]["tick"] == frame["step"]
                 for name in REWARD_FIELDS:
                     assert update[name] == frame[name]
                 assert update["cumulative_reward"] == pytest.approx(sum(item["reward"] for item in payload["steps"][: index + 1]))
@@ -388,7 +380,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
                 assert update["replay_metadata"]["completion_reason"] == payload["metadata"]["completion_reason"]
                 for name in REWARD_FIELDS.values():
                     assert update["replay_metadata"][name] == payload["metadata"][name]
-                assert update["q_values"] == (frame["q_values"] or [])
+                assert update["entry"]["q_values"] == frame["q_values"]
                 assert update["step_reward"] == frame["reward"]
                 assert update["temporal"] == {
                     "time_of_day": frame["time_of_day"],
@@ -396,13 +388,12 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
                     "agent_age": index + 1,
                     "lifetime_progress": None,
                 }
-            await server._handle_command(client, {"command": "reset"})
+            await client.command("seek", cursor=0)
             assert client.messages[-1]["replay_metadata"]["current_step"] == 0
             assert client.messages[-1]["cumulative_reward"] == pytest.approx(payload["steps"][0]["reward"])
         (run.root / "observer-messages.json").write_text(json.dumps(client.messages, indent=2) + "\n")
     finally:
         await server.shutdown()
-        assert server.replay_manager is not None
 
 
 @pytest.mark.asyncio

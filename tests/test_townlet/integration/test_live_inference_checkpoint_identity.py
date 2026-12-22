@@ -30,6 +30,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.run_declaration import declare_training_run
+from tests.test_townlet.helpers.viewer_client import play_episode
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
@@ -230,12 +231,6 @@ async def test_completed_view_serves_successive_world_episodes(tmp_path: Path, m
     path = _write_checkpoint(server.checkpoint_dir, server)
     checkpoint = torch.load(path, map_location="cpu", weights_only=False)
     saved_sequences = checkpoint["native_boundary"]["world_state"]["accepted_episode_seqs"]
-    messages = []
-
-    async def collect(message):
-        messages.append(message)
-
-    monkeypatch.setattr(server, "_broadcast_to_clients", collect)
     assert await server._check_and_load_checkpoint()
     assert dict(server.env.accepted_episode_seqs) == saved_sequences
     assert server.env.vfs_random_state() == checkpoint["vfs_random_state"]
@@ -243,8 +238,7 @@ async def test_completed_view_serves_successive_world_episodes(tmp_path: Path, m
         server.env.bind_boundary_authority(owner=server, role_owners={})
     before = _q_state_snapshot(server)
     for episode in (1, 2):
-        messages.clear()
-        await server._run_single_episode()
+        messages = play_episode(server)
         assert [message["type"] for message in messages] == ["episode_start", "state_update", "state_update", "episode_end"]
         assert messages[0]["episode"] == episode and messages[0]["checkpoint_episode"] == 7
         assert messages[0]["episode_cap"] == 2 and messages[0]["policy_mode"] == "greedy_eval"
@@ -458,8 +452,7 @@ def _serve_headless_policy(pipe, args, *, connection):
             assert connection.recv() == "select"
             assert viewer.current_checkpoint_episode == 7
             before = torch.get_rng_state()
-            await viewer._run_single_episode()
-            assert viewer.current_step == 2
+            assert play_episode(viewer)[-1]["steps"] == 2
             # Reset and selection noise come from world identity; the viewer leaves even its own stream alone.
             assert torch.equal(before, torch.get_rng_state())
             connection.send("selected")
@@ -618,7 +611,9 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     declare_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
 
     def serve():
-        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), None, on_ready=lambda port: None)
+        serve_live_viewer(
+            tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), None, "operator", None, on_ready=lambda port: None
+        )
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
     async def _serve_started(self: uvicorn.Server) -> None:

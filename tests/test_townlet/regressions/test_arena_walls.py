@@ -11,6 +11,7 @@ from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_registry import env_field
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.helpers.viewer_client import SteppedViewer
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
@@ -340,13 +341,6 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         source_db_path=db_path,
     )
 
-    class ViewerClient:
-        def __init__(self):
-            self.messages = []
-
-        async def send_json(self, message):
-            self.messages.append(message)
-
     try:
         server._initialize_components()
         assert asyncio.run(server._check_and_load_checkpoint())
@@ -355,10 +349,9 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         messages = server._advance_served_episode()
         assert messages[0]["type"] == "state_update"
         assert messages[0]["grid"]["blocked"] == [[3, 0], [3, 2]]
-        client = ViewerClient()
-        server.clients.add(client)
-        asyncio.run(server._handle_load_replay(client, {"run_id": run_id, "lane": 0, "episode_id": 0}))
-        assert client.messages[-2]["type"] == "replay_loaded"
+        client = SteppedViewer(server)
+        asyncio.run(client.command("follow", kind="recording", world_id=runner.world_roster.world_ids[0], episode=0))
+        assert client.messages[-2]["type"] == "source" and client.messages[-2]["kind"] == "recording"
         assert client.messages[-1]["substrate"] == recorded["substrate"]
         assert client.messages[-1]["grid"]["blocked"] == [[3, 0], [3, 2]]
     finally:

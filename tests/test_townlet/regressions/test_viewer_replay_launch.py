@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.viewer_client import AsgiWebSocket
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
-from tests.test_townlet.unit.demo.test_live_inference_unit import _AsgiWebSocket
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.demo import live_inference
 from townlet.demo.runner import DemoRunner
@@ -33,7 +33,7 @@ def _listed(app: object) -> set[tuple[str, int, int]]:
     """``list_recordings`` over the served app's websocket, as the Recordings panel sends it."""
 
     async def list_recordings() -> dict:
-        socket = _AsgiWebSocket(app)
+        socket = AsgiWebSocket(app)
         await socket.connect()
         assert (await socket.receive_json())["type"] == "connected"
         socket.send_json({"command": "list_recordings"})
@@ -78,6 +78,6 @@ def test_unified_server_viewer_lists_the_runs_recordings(recorded_run, monkeypat
             self.started = True
 
     monkeypatch.setattr(uvicorn, "Server", _Server)
-    serve_live_viewer(checkpoints, pack, LEVEL, 5, 8766, db_path, "127.0.0.1", (), None, on_ready=lambda port: None)
+    serve_live_viewer(checkpoints, pack, LEVEL, 5, 8766, db_path, "127.0.0.1", (), None, "operator", None, on_ready=lambda port: None)
     (app,) = served
     assert _listed(app) == {(run_id, 1, 0)}

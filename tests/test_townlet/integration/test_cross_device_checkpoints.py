@@ -23,13 +23,13 @@ import os
 import re
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
 import torch
 import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.viewer_client import play_episode
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import LEVEL, _copy_pack
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
@@ -111,14 +111,11 @@ def _fresh_reads(pack: Path, root: Path) -> dict[str, Any]:
         )
         server._initialize_components()
         assert server.population is not None
-        sent: list[str] = []
-        server._broadcast_to_clients = AsyncMock(side_effect=lambda message: sent.append(message["type"]))  # type: ignore[method-assign]
         try:
             assert asyncio.run(server._check_and_load_checkpoint())
             placed = _off_device(server.env, server.device, "env", set())
             placed += _off_device(server.population.q_network, server.device, "q_network", set())
-            sent.clear()  # the load announces itself; the episode messages follow
-            asyncio.run(server._run_single_episode())
+            sent = [message["type"] for message in play_episode(server)]
             placed += _off_device(server.env, server.device, "env", set())
         finally:
             asyncio.run(server.shutdown())

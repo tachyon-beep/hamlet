@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 import math
 import shutil
 from pathlib import Path
@@ -16,10 +15,14 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import mutate_level_documents, terminal_pay_terms
+from tests.test_townlet.helpers.viewer_client import AsgiWebSocket, SteppedViewer
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
-from townlet.demo.live_inference import LiveInferenceServer, WebSocketCommandError, build_agent_telemetry_payload
+from townlet.demo.live_inference import LiveInferenceServer, build_agent_telemetry_payload, parse_command
+from townlet.demo.training_feed import DEFAULT_FEED_BYTES, FeedRequest
+from townlet.demo.viewer_frames import VIEWER_PROTOCOL, ViewedLevel
+from townlet.demo.viewer_sessions import CommandRefusedError, PlayLog
 from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -33,57 +36,6 @@ class _StubPopulation:
     def build_telemetry_snapshot(self, episode_index: int | None = None) -> dict[str, Any]:
         self.calls.append(episode_index)
         return {"schema_version": TELEMETRY_SCHEMA_VERSION, "episode_index": episode_index, "agents": [{"agent_id": "a0"}]}
-
-
-class _AsgiWebSocket:
-    """Drive one ``/ws`` connection through the ASGI app directly (no network, no lifespan)."""
-
-    def __init__(self, app: Any, headers: tuple[tuple[bytes, bytes], ...] = ()) -> None:
-        self._inbound: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        self._outbound: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        scope = {
-            "type": "websocket",
-            "asgi": {"version": "3.0"},
-            "scheme": "ws",
-            "path": "/ws",
-            "raw_path": b"/ws",
-            "root_path": "",
-            "query_string": b"",
-            "headers": list(headers),
-            "server": ("127.0.0.1", 8766),
-            "client": ("127.0.0.1", 50000),
-            "subprotocols": [],
-        }
-        self._task = asyncio.create_task(app(scope, self._inbound.get, self._outbound.put))
-
-    async def connect(self) -> None:
-        assert (await self.handshake())["type"] == "websocket.accept"
-
-    async def handshake(self) -> dict[str, Any]:
-        """Offer the connection and return the server's first answer (accept, or close to refuse it)."""
-        self._inbound.put_nowait({"type": "websocket.connect"})
-        return await self._next()
-
-    async def _next(self) -> dict[str, Any]:
-        return await asyncio.wait_for(self._outbound.get(), timeout=5)
-
-    def send_text(self, text: str) -> None:
-        self._inbound.put_nowait({"type": "websocket.receive", "text": text})
-
-    def send_json(self, payload: object) -> None:
-        self.send_text(json.dumps(payload))
-
-    def send_bytes(self, data: bytes) -> None:
-        self._inbound.put_nowait({"type": "websocket.receive", "bytes": data})
-
-    async def receive_json(self) -> dict[str, Any]:
-        message = await self._next()
-        assert message["type"] == "websocket.send", f"connection did not answer: {message}"
-        return json.loads(message["text"])
-
-    async def close(self) -> None:
-        self._inbound.put_nowait({"type": "websocket.disconnect", "code": 1000})
-        await asyncio.wait_for(self._task, timeout=5)
 
 
 async def _http_headers(app: Any, method: str, headers: dict[str, str]) -> dict[str, str]:
@@ -130,9 +82,21 @@ def _serve_recordings_from(live_server: LiveInferenceServer, db: Any, *, roots: 
     return namespace
 
 
-def _replay_selection(episode_id: int, lane: int = 0, run_id: str = "viewer-test-run") -> dict[str, Any]:
-    """A ``load_replay`` command body naming one recording of the ``live_server`` fixture's run."""
-    return {"command": "load_replay", "run_id": run_id, "lane": lane, "episode_id": episode_id}
+def _show(server: LiveInferenceServer, substrate: Any) -> None:
+    """Give the server a level and a space to describe, without a world to play."""
+    _compile_for(server)
+    server.env = SimpleNamespace(substrate=substrate, get_action_label_names=dict, get_action_names=dict)
+    server.viewed = ViewedLevel(server.compiled_universe, server.level_name, substrate.describe(), action_names={})
+
+
+def _name_world(payload: dict[str, Any], world_id: str) -> None:
+    payload["metadata"]["world_id"] = world_id
+    for row in payload["steps"]:
+        row["events"]["world_id"] = world_id
+
+
+async def _plays_nothing(log: PlayLog, cursor: int) -> None:
+    """Stands in for policy play where only the messages around it matter."""
 
 
 @pytest.fixture
@@ -214,7 +178,7 @@ async def test_serving_episodes_writes_nothing_into_the_working_directory(
         await server.startup()
         server._begin_served_episode()
         (update,) = server._advance_served_episode()
-        assert len(update["q_values"]) == server.env.action_dim
+        assert len(update["entry"]["q_values"]) == server.env.action_dim
     finally:
         await server.shutdown()
     assert list(cwd.iterdir()) == []
@@ -277,34 +241,37 @@ def test_build_substrate_metadata_for_grid2d(live_server: LiveInferenceServer):
     assert metadata["rank"] == 2
 
 
-def test_build_grid_data_handles_aspatial(live_server: LiveInferenceServer):
-    live_server.env = type("Env", (), {"substrate": AspatialSubstrate()})()
+def test_a_world_without_places_has_no_grid(live_server: LiveInferenceServer):
+    _show(live_server, AspatialSubstrate())
 
-    grid_data = live_server._build_grid_data(live_server._build_substrate_metadata(), [], 0, [], agent_color="blue")
-
-    assert grid_data is None
+    assert live_server.viewed.grid([], {"EAT": []}, 0) is None
 
 
 @pytest.mark.asyncio
-async def test_broadcast_to_clients_removes_dead_connections(live_server: LiveInferenceServer):
-    class _StubClient:
-        def __init__(self, should_fail: bool = False):
-            self.should_fail = should_fail
-            self.messages: list[dict[str, Any]] = []
+async def test_news_reaches_the_other_connections_when_one_is_dead(live_server: LiveInferenceServer):
+    dead, healthy = AsgiWebSocket(live_server.app), AsgiWebSocket(live_server.app)
+    for socket in (dead, healthy):
+        await socket.connect()
+        assert (await socket.receive_json())["type"] == "connected"
 
-        async def send_json(self, message: dict[str, Any]):
-            if self.should_fail:
-                raise RuntimeError("boom")
-            self.messages.append(message)
+    async def fail(message: dict[str, Any]) -> None:
+        raise RuntimeError("boom")
 
-    healthy = _StubClient()
-    failing = _StubClient(should_fail=True)
-    live_server.clients = {healthy, failing}
+    broken = next(client for client in live_server.clients)
+    broken._websocket.send_text = fail
+    sockets = {id(client): None for client in live_server.clients}
+    assert len(sockets) == 2
 
-    await live_server._broadcast_to_clients({"type": "update"})
+    await live_server._broadcast_to_clients({"type": "auto_checkpoint_mode", "enabled": True})
 
-    assert healthy.messages == [{"type": "update"}]
-    assert failing not in live_server.clients
+    answers = await asyncio.gather(dead._next(), healthy._next())
+    assert sorted(answer["type"] for answer in answers) == ["websocket.close", "websocket.send"]
+    async with asyncio.timeout(5):
+        while broken in live_server.clients:
+            await asyncio.sleep(0.01)
+    assert len(live_server.clients) == 1
+    for socket in (dead, healthy):
+        await socket.close()
 
 
 @pytest.mark.asyncio
@@ -314,12 +281,12 @@ async def test_websocket_commands_require_the_canonical_command_field(live_serve
 
 
 @pytest.mark.asyncio
-async def test_set_speed_requires_an_explicit_positive_speed(live_server: LiveInferenceServer) -> None:
+async def test_speed_requires_an_explicit_positive_speed(live_server: LiveInferenceServer) -> None:
     with pytest.raises(ValueError, match="speed"):
-        await live_server._handle_command(object(), {"command": "set_speed"})  # type: ignore[arg-type]
+        await live_server._handle_command(object(), {"command": "speed"})  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="speed"):
-        await live_server._handle_command(object(), {"command": "set_speed", "speed": 0})  # type: ignore[arg-type]
+        await live_server._handle_command(object(), {"command": "speed", "value": 0})  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -329,15 +296,15 @@ async def test_unknown_websocket_command_fails_loudly(live_server: LiveInference
 
 
 @pytest.mark.asyncio
-async def test_rejected_command_gets_an_error_frame_and_keeps_the_connection(live_server: LiveInferenceServer) -> None:
-    """#105: an unknown or malformed command is answered with an error naming it; the client stays."""
-    socket = _AsgiWebSocket(live_server.app)
+async def test_rejected_command_is_refused_and_keeps_the_connection(live_server: LiveInferenceServer) -> None:
+    """#105: an unknown or malformed command is refused by name with a reason; the client stays."""
+    socket = AsgiWebSocket(live_server.app)
     await socket.connect()
     assert (await socket.receive_json())["type"] == "connected"
     rejected: list[tuple[str | None, object]] = [
         ("not-a-command", {"command": "not-a-command"}),
         (None, {"type": "pause"}),
-        ("set_speed", {"command": "set_speed", "speed": 0}),
+        ("speed", {"command": "speed", "value": 0}),
         (None, ["not", "an", "object"]),
         (None, "{not json"),
     ]
@@ -347,40 +314,28 @@ async def test_rejected_command_gets_an_error_frame_and_keeps_the_connection(liv
         else:
             socket.send_json(payload)
         reply = await socket.receive_json()
-        assert reply["type"] == "error"
+        assert reply["type"] == "refused"
         assert reply["command"] == command
         if command is not None:
-            assert command in reply["message"]
+            assert command in reply["reason"]
     # Still connected: the next valid command is served on the same socket.
     socket.send_json({"command": "toggle_auto_checkpoint"})
-    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "enabled": True}
+    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "protocol": VIEWER_PROTOCOL, "enabled": True}
     await socket.close()
     assert not live_server.clients
 
 
 @pytest.mark.asyncio
-async def test_manual_refresh_waits_for_suspended_episode_after_pause(live_server, monkeypatch):
-    started, finish = asyncio.Event(), asyncio.Event()
-
-    async def serve_episode():
-        started.set()
-        await finish.wait()
-
-    monkeypatch.setattr(live_server, "_serve_episode", serve_episode)
-    episode = asyncio.create_task(live_server._run_single_episode())
-    try:
-        await asyncio.wait_for(started.wait(), timeout=5)
-        await live_server._handle_command(None, {"command": "pause"})
-        refresh = asyncio.create_task(live_server._handle_command(None, {"command": "refresh_checkpoint"}))
+async def test_manual_refresh_waits_for_the_decision_being_played(live_server):
+    # Policy play holds this lock while it takes a decision.
+    async with live_server._episode_lock:
+        refresh = asyncio.create_task(live_server._handle_command(SteppedViewer(live_server).session, {"command": "refresh_checkpoint"}))
         await asyncio.sleep(0)
         assert not refresh.done()
-        # The loader must discover the directory after the episode ends.
+        # The loader must discover the directory after the decision.
         folder = run_directory(live_server.checkpoint_dir, live_server.source_run_id)
         folder.mkdir()
         (folder / "checkpoint_saveinvalid.pt").touch()
-    finally:
-        finish.set()
-        await episode
     with pytest.raises(ValueError, match="invalid checkpoint filename"):
         await asyncio.wait_for(refresh, timeout=5)
 
@@ -403,7 +358,7 @@ def _compile_for(server: LiveInferenceServer, level: str = "L0_test") -> None:
 
 
 def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_default(live_server: LiveInferenceServer) -> None:
-    _compile_for(live_server)
+    _show(live_server, AspatialSubstrate())
     meta = live_server._build_observer_metadata()
     assert meta["day_length"] is None
     assert meta["presentation"] is None, "no presentation declaration → the honest default"
@@ -418,7 +373,7 @@ def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_defaul
     assert names
     money = next(row for row in meta["meters"] if row["name"] == "money")
     assert money["bounds"]["max"] == 999999.0
-    assert live_server._affordance_icon("EAT") is None
+    assert live_server.viewed.icon("EAT") is None
 
 
 def test_observer_clock_uses_the_served_level(live_server: LiveInferenceServer) -> None:
@@ -460,11 +415,11 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
         config_dir=pack,
         level_name="L0_test",
     )
-    _compile_for(server)
+    _show(server, AspatialSubstrate())
     meta = server._build_observer_metadata()
     assert meta["presentation"]["meters"]["money"]["format"] == {"kind": "currency", "symbol": "$", "decimals": 0}
-    assert server._affordance_icon("EAT") == "E"
-    assert server._affordance_icon("SLEEP") is None, "undeclared affordances get no icon, not a guessed one"
+    assert server.viewed.icon("EAT") == "E"
+    assert server.viewed.icon("SLEEP") is None, "undeclared affordances get no icon, not a guessed one"
 
 
 def _scale_recorded_inputs(inputs: dict, factor: int) -> None:
@@ -477,29 +432,16 @@ def _scale_recorded_inputs(inputs: dict, factor: int) -> None:
 
 
 @pytest.mark.asyncio
-async def test_real_replay_prefix_and_components_project_through_actual_broadcast(live_server, tmp_path: Path) -> None:
-    from types import SimpleNamespace
-
+async def test_real_replay_prefix_and_components_project_through_the_connection(live_server, tmp_path: Path) -> None:
     import lz4.frame
     import msgpack
 
     from tests.test_townlet.utils.builders import make_test_recording_payload
     from townlet.demo.database import DemoDatabase
 
-    class CollectingClient:
-        def __init__(self):
-            self.messages = []
-
-        async def send_json(self, message):
-            # Serialize the actual observer message to catch non-JSON projections.
-            import json
-
-            self.messages.append(json.loads(json.dumps(message, allow_nan=False)))
-
-    client = CollectingClient()
-    live_server.clients = {client}
-    live_server.env = SimpleNamespace(
-        substrate=Grid2DSubstrate(
+    _show(
+        live_server,
+        Grid2DSubstrate(
             width=8,
             height=8,
             boundaries=("clamp",) * 2,
@@ -509,10 +451,12 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
             blocked=(),
         ),
     )
+    client = SteppedViewer(live_server)
     with DemoDatabase(tmp_path / "demo.db") as db:
         root = _serve_recordings_from(live_server, db)
         for episode_id in (7, 8):
             payload = make_test_recording_payload(episode_id=episode_id, completion_reason="authored_terminal")
+            _name_world(payload, "viewer-0")
             payload["steps"][0].update(time_of_day=9, interaction_progress=0.25, action_masks=[True, False, False, False, False, False])
             if episode_id == 8:
                 _scale_recorded_inputs(payload["steps"][0]["reward_inputs"], 2)
@@ -525,52 +469,38 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
             path = root / f"episode_{episode_id:06d}.msgpack.lz4"
             path.write_bytes(compressed)
             index_fixture(db, path, root=root, run_id=live_server.source_run_id, lane=0, reason="periodic")
-        await live_server._handle_load_replay(client, _replay_selection(7))
-        replay = live_server.replay_manager
-        assert replay is not None
-        loaded = client.messages[-2]
-        first = client.messages[-1]
-        assert loaded["type"] == "replay_loaded"
+        *_, source, first = await client.command("follow", kind="recording", world_id="viewer-0", episode=7)
+        assert source["type"] == "source" and source["playback"]["paused"] is True
         for key, expected in (("total_reward", 1.0), ("extrinsic_reward", 0.5), ("intrinsic_reward", 0.375), ("shaping_reward", 0.125)):
-            assert loaded["metadata"][key] == expected
             assert first["replay_metadata"][key] == expected
-        assert loaded["metadata"]["completion_reason"] == "authored_terminal"
         assert first["replay_metadata"]["completion_reason"] == "authored_terminal"
         assert first["reward"] == first["step_reward"] == 1.0
         assert first["temporal"] == {"time_of_day": 9, "interaction_progress": 0.25, "agent_age": 1, "lifetime_progress": None}
-        assert first["action_masks"] == [True, False, False, False, False, False]
+        assert first["entry"]["action_masks"] == [True, False, False, False, False, False]
+        # The recording format does not hold these. They are named as missing.
+        assert first["entry"]["observation"] is first["entry"]["q_values"] is first["resolution"]["fell_through"] is None
         assert "time_of_day" not in first and "interaction_progress" not in first
         assert first["extrinsic_reward"] == 0.5
         assert first["intrinsic_reward"] == 0.375
         assert first["shaping_reward"] == 0.125
         assert first["cumulative_reward"] == 1.0
-        replay.next_step()
-        await live_server._send_replay_step()
-        terminal = client.messages[-1]
+        # A recording without a surviving attempt history was still accepted, or it would not exist.
+        assert first["decision"]["attempt"] is None and first["decision"]["status"] == "accepted"
+        (terminal,) = await client.command("step")
         assert terminal["reward"] == terminal["step_reward"] == 0.0
         assert terminal["temporal"] == {"time_of_day": None, "interaction_progress": None, "agent_age": 2, "lifetime_progress": None}
-        assert terminal["action_masks"] == [True] * 6
+        assert terminal["entry"]["action_masks"] == [True] * 6
         assert terminal["events"]["terminal_id"] == "test_terminal"
         assert terminal["cumulative_reward"] == 1.0
-        await live_server._send_replay_step()
-        assert client.messages[-1] == terminal
-        replay.seek(0)
-        await live_server._send_replay_step()
-        assert client.messages[-1] == first
-        replay.reset()
-        await live_server._send_replay_step()
-        assert client.messages[-1] == first
-        replay.next_step()
-        replay.next_step()
-        count = len(client.messages)
-        await live_server._send_replay_step()
-        assert len(client.messages) == count
-        await live_server._handle_load_replay(client, _replay_selection(8))
-        assert client.messages[-1]["cumulative_reward"] == 2.0
-        live_server.replay_manager.unload()
-        count = len(client.messages)
-        await live_server._send_replay_step()
-        assert len(client.messages) == count
+        assert await client.command("seek", cursor=1) == [terminal]
+        assert await client.command("seek", cursor=0) == [first]
+        assert await client.command("seek", cursor=0) == [first]
+        assert await client.command("step") == [terminal]
+        with pytest.raises(CommandRefusedError, match="This source has ended"):
+            await client.command("step")
+        with pytest.raises(CommandRefusedError, match="holds decisions 0 to 1"):
+            await client.command("seek", cursor=2)
+        assert (await client.command("follow", kind="recording", world_id="viewer-0", episode=8))[-1]["cumulative_reward"] == 2.0
 
 
 @pytest.mark.asyncio
@@ -679,8 +609,6 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
 @pytest.mark.parametrize("served", [(5, 5), None, (8, 8)])
 async def test_replay_refuses_a_recording_from_another_arena_and_keeps_nothing(live_server, tmp_path: Path, served) -> None:
     """A recording from a different arena is refused even when only the walls differ."""
-    from types import SimpleNamespace
-
     import lz4.frame
     import msgpack
 
@@ -688,18 +616,10 @@ async def test_replay_refuses_a_recording_from_another_arena_and_keeps_nothing(l
     from tests.test_townlet.utils.recording_index import index_fixture
     from townlet.demo.database import DemoDatabase
 
-    class CollectingClient:
-        def __init__(self):
-            self.messages = []
-
-        async def send_json(self, message):
-            self.messages.append(message)
-
-    client = CollectingClient()
-
     if served is not None:
-        live_server.env = SimpleNamespace(
-            substrate=Grid2DSubstrate(
+        _show(
+            live_server,
+            Grid2DSubstrate(
                 width=served[0],
                 height=served[1],
                 boundaries=("clamp",) * 2,
@@ -707,27 +627,26 @@ async def test_replay_refuses_a_recording_from_another_arena_and_keeps_nothing(l
                 topology="square",
                 enable_diagonals=True,
                 blocked=((1, 1),) if served == (8, 8) else (),
-            )
+            ),
         )
+    client = SteppedViewer(live_server)
     with DemoDatabase(tmp_path / "demo.db") as db:
         root = _serve_recordings_from(live_server, db)
         payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
+        _name_world(payload, "viewer-0")
         path = root / "episode_000007.msgpack.lz4"
         path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
         index_fixture(db, path, root=root, run_id=live_server.source_run_id, lane=0, reason="periodic")
-    with pytest.raises(WebSocketCommandError, match=r"\[8, 8\]"):
-        await live_server._handle_load_replay(client, _replay_selection(7))
+    reason = "has not loaded a world" if served is None else r"\[8, 8\]"
+    with pytest.raises(CommandRefusedError, match=reason):
+        await client.command("follow", kind="recording", world_id="viewer-0", episode=7)
     assert client.messages == []
-    assert live_server.replay_manager is None
-    assert live_server.mode != "replay"
+    assert client.session.source is None
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["aspatial", "grid2d", "grid3d", "gridnd", "continuous"])
 async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live_server, tmp_path, kind):
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-
     import lz4.frame
     import msgpack
 
@@ -747,10 +666,10 @@ async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live
     }[kind]()
     description = substrate.describe()
     position = [1.0 if kind == "continuous" else 1] * description["rank"]
-    live_server.env = SimpleNamespace(substrate=substrate)
-    client = AsyncMock()
-    live_server.clients.add(client)
+    _show(live_server, substrate)
+    client = SteppedViewer(live_server)
     payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
+    _name_world(payload, "viewer-0")
     for row in payload["steps"]:
         row["position"] = list(position)
     payload["metadata"]["substrate"] = description
@@ -762,9 +681,8 @@ async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live
         path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
         index_fixture(db, path, root=root, run_id=live_server.source_run_id, lane=0, reason="periodic")
 
-    await live_server._handle_load_replay(client, _replay_selection(7))
-    loaded, frame = [call.args[0] for call in client.send_json.await_args_list]
-    assert loaded["type"] == "replay_loaded"
+    *_, source, frame = await client.command("follow", kind="recording", world_id="viewer-0", episode=7)
+    assert source["type"] == "source" and source["kind"] == "recording"
     assert frame["substrate"] == description
     assert frame["agent_meters"]["agent_0"]["meters"]
     if kind == "grid2d":
@@ -772,71 +690,27 @@ async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live
         assert frame["grid"]["agents"][0]["x"] == position[0]
     else:
         assert frame["grid"] is None
-        assert frame["affordances"][0]["type"] == "Bed"
-        if kind == "aspatial":
-            assert "x" not in frame["affordances"][0]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("new_checkpoint", [False, True])
-async def test_refresh_checkpoint_returns_replay_to_live_inference(live_server, tmp_path, monkeypatch, new_checkpoint) -> None:
-    """#106: loading or refreshing a checkpoint leaves replay mode, whether or not the checkpoint changed."""
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-
-    import lz4.frame
-    import msgpack
-
-    from tests.test_townlet.utils.builders import make_test_recording_payload
-    from townlet.demo.database import DemoDatabase
-
-    substrate = AspatialSubstrate()
-    live_server.env = SimpleNamespace(substrate=substrate)
-    client = AsyncMock()
-    live_server.clients.add(client)
-    payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
-    for row in payload["steps"]:
-        row["position"] = []
-    payload["metadata"]["substrate"] = substrate.describe()
-    payload["metadata"]["affordance_layout"] = payload["affordances"] = {"Bed": []}
-    metrics = tmp_path / "demo.db"
-    with DemoDatabase(metrics) as db:
-        root = _serve_recordings_from(live_server, db)
-        path = root / "episode_000007.msgpack.lz4"
-        path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
-        index_fixture(db, path, root=root, run_id=live_server.source_run_id, lane=0, reason="periodic")
-    await live_server._handle_load_replay(client, _replay_selection(7))
-    assert live_server.mode == "replay"
+async def test_refresh_checkpoint_returns_replay_to_policy_play(live_server, tmp_path, monkeypatch, new_checkpoint) -> None:
+    """#106: refreshing a checkpoint leaves the recording, whether or not the checkpoint changed."""
+    _publish_aspatial_recordings(live_server, tmp_path, {0: (7,)})
+    monkeypatch.setattr(live_server, "_play", _plays_nothing)
+    client = SteppedViewer(live_server)
+    await client.command("follow", kind="recording", world_id="viewer-0", episode=7)
 
     async def load_latest_checkpoint() -> bool:
         return new_checkpoint
 
-    started = asyncio.Event()
-
-    async def run_inference_loop() -> None:
-        started.set()
-
     monkeypatch.setattr(live_server, "_load_latest_checkpoint", load_latest_checkpoint)
-    monkeypatch.setattr(live_server, "_run_inference_loop", run_inference_loop)
-    client.send_json.reset_mock()
-    await live_server._handle_command(client, {"command": "refresh_checkpoint"})
+    messages = await client.command("refresh_checkpoint")
 
-    assert live_server.mode == "inference"
-    assert not live_server.replay_manager.is_loaded()
-    (changed,) = [call.args[0] for call in client.send_json.await_args_list]
-    assert changed["type"] == "mode_changed" and changed["mode"] == "inference"
-    # #112: returning to live inference resumes it; the viewer is not left paused.
-    await asyncio.wait_for(started.wait(), timeout=5)
-    assert live_server.is_running
-
-    # A replay loop still in flight ends without announcing a finished replay.
-    client.send_json.reset_mock()
-    await live_server._run_replay_loop()
-    assert client.send_json.await_args_list == []
-
-    # Replay control has nothing loaded.
-    with pytest.raises(WebSocketCommandError, match="No replay loaded"):
-        await live_server._handle_command(client, {"command": "replay_control", "action": "play"})
+    source = messages[-1]
+    assert source["type"] == "source" and source["kind"] == "fresh_policy" and source["world_id"] == "viewer-0"
+    # #112: returning to policy play resumes it; the viewer is not left paused.
+    assert source["playback"]["paused"] is False
 
 
 def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) -> None:
@@ -898,7 +772,9 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     monkeypatch.setattr(run_identity, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
     monkeypatch.setattr(live_inference, "LiveInferenceServer", lambda **kwargs: SimpleNamespace(app=object()))
     with pytest.raises(RuntimeError, match="failed to start"):
-        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), None, on_ready=print)
+        inference_worker.serve_live_viewer(
+            tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), None, "operator", None, on_ready=print
+        )
     assert hosts == ["127.0.0.1"]
 
     sessions: list[dict[str, object]] = []
@@ -919,8 +795,10 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     server._snapshot_dir = None
     server.level_name, server.total_episodes, server.inference_port = "L0", 1, 0
     server.inference_host, server.inference_extra_origins, server.run_seed = "127.0.0.1", (), None
+    assert parameters["inference_view"].default == "operator" and parameters["training_feed"].default is None
+    server.inference_view, server.training_feed = "participant", FeedRequest("w3", DEFAULT_FEED_BYTES)
     server._start_inference()
-    assert sessions == [{"host": "127.0.0.1", "extra_origins": (), "run_seed": None}]
+    assert sessions == [{"host": "127.0.0.1", "extra_origins": (), "run_seed": None, "view": "participant", "watch_world": "w3"}]
 
 
 @pytest.mark.asyncio
@@ -952,7 +830,7 @@ async def test_cors_allows_only_listed_origins_without_credentials(live_server, 
 async def test_websocket_admits_listed_origins_and_non_browser_clients(live_server, origin) -> None:
     """#111: a listed browser origin connects, and so does a client that sends no Origin (scripts, tests)."""
     headers = () if origin is None else ((b"origin", origin.encode()),)
-    socket = _AsgiWebSocket(live_server.app, headers=headers)
+    socket = AsgiWebSocket(live_server.app, headers=headers)
     await socket.connect()
     assert (await socket.receive_json())["type"] == "connected"
     await socket.close()
@@ -961,7 +839,7 @@ async def test_websocket_admits_listed_origins_and_non_browser_clients(live_serv
 @pytest.mark.asyncio
 async def test_websocket_refuses_an_unlisted_origin(live_server) -> None:
     """#111: CORS does not cover the WebSocket, so the handshake itself refuses an unlisted browser origin."""
-    socket = _AsgiWebSocket(live_server.app, headers=((b"origin", b"http://evil.example"),))
+    socket = AsgiWebSocket(live_server.app, headers=((b"origin", b"http://evil.example"),))
     answer = await socket.handshake()
     assert answer["type"] == "websocket.close"
     assert answer["code"] == 1008
@@ -981,13 +859,11 @@ def test_allowed_origins_must_be_explicit(origin: str) -> None:
     [("[1, 2]", "an array"), ('"hi"', "a string"), ("3", "a number"), ("true", "a boolean"), ("null", "null")],
 )
 def test_non_object_payload_names_its_json_kind(frame: str, kind: str) -> None:
-    from townlet.demo.live_inference import WebSocketCommandError, parse_command
-
-    with pytest.raises(WebSocketCommandError, match=f"must be a JSON object, got {kind}\\.$"):
+    with pytest.raises(CommandRefusedError, match=f"must be a JSON object, got {kind}\\.$"):
         parse_command(frame)
 
 
-# --- #112: replay selection by run, lane and episode; leaving replay; error replies ------------
+# --- #112: replay selection by world and episode; leaving replay; refusals ------------
 
 
 def _publish_aspatial_recordings(live_server: LiveInferenceServer, tmp_path: Path, lanes: dict[int, tuple[int, ...]]) -> None:
@@ -1002,7 +878,7 @@ def _publish_aspatial_recordings(live_server: LiveInferenceServer, tmp_path: Pat
     from townlet.demo.database import DemoDatabase
 
     substrate = AspatialSubstrate()
-    live_server.env = SimpleNamespace(substrate=substrate, get_action_label_names=dict, get_action_names=dict)
+    _show(live_server, substrate)
     metrics = tmp_path / "demo.db"
     with DemoDatabase(metrics) as db:
         root = _serve_recordings_from(live_server, db)
@@ -1010,6 +886,7 @@ def _publish_aspatial_recordings(live_server: LiveInferenceServer, tmp_path: Pat
             (root / f"lane-{lane}").mkdir()
             for episode_id in episodes:
                 payload = make_test_recording_payload(episode_id=episode_id, completion_reason="budget")
+                _name_world(payload, live_server.world_roster.world_ids[lane])
                 for row in payload["steps"]:
                     row["position"] = []
                     _scale_recorded_inputs(row["reward_inputs"], lane + 1)
@@ -1034,11 +911,12 @@ async def test_replay_lists_and_loads_across_every_admitted_recording_root(live_
     from townlet.demo.database import DemoDatabase
 
     substrate = AspatialSubstrate()
-    live_server.env = SimpleNamespace(substrate=substrate, get_action_label_names=dict, get_action_names=dict)
+    _show(live_server, substrate)
     with DemoDatabase(tmp_path / "demo.db") as db:
         namespace = _serve_recordings_from(live_server, db, roots=("recordings", "moved/recordings"))
         for episode_id, root in ((3, "recordings"), (5, "moved/recordings")):
             payload = make_test_recording_payload(episode_id=episode_id, completion_reason="budget")
+            _name_world(payload, "viewer-0")
             for row in payload["steps"]:
                 row["position"] = []
             payload["metadata"]["substrate"] = substrate.describe()
@@ -1047,46 +925,40 @@ async def test_replay_lists_and_loads_across_every_admitted_recording_root(live_
             path.parent.mkdir(parents=True)
             path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
             index_fixture(db, path, root=namespace, run_id=live_server.source_run_id, lane=0, reason="periodic")
-    client = _Collecting()
-    live_server.clients.add(client)
+    client = SteppedViewer(live_server)
 
-    await live_server._handle_command(client, {"command": "list_recordings"})
-    assert [row["episode_id"] for row in client.messages[-1]["recordings"]] == [5, 3]
+    (listing,) = await client.command("list_recordings")
+    assert [row["episode_id"] for row in listing["recordings"]] == [5, 3]
     for episode_id in (5, 3):
-        await live_server._handle_command(client, _replay_selection(episode_id))
-        assert live_server.replay_manager is not None and live_server.replay_manager.episode_id == episode_id
-
-
-class _Collecting:
-    def __init__(self) -> None:
-        self.messages: list[dict[str, Any]] = []
-
-    async def send_json(self, message: dict[str, Any]) -> None:
-        self.messages.append(json.loads(json.dumps(message)))
+        frame = (await client.command("follow", kind="recording", world_id="viewer-0", episode=episode_id))[-1]
+        assert frame["episode_id"] == episode_id
 
 
 @pytest.mark.asyncio
-async def test_binary_frame_gets_an_error_reply_and_keeps_the_connection(live_server: LiveInferenceServer) -> None:
-    """#112: a binary frame is answered with an error frame; the client stays connected."""
-    socket = _AsgiWebSocket(live_server.app)
+async def test_binary_frame_is_refused_and_keeps_the_connection(live_server: LiveInferenceServer) -> None:
+    """#112: a binary frame is refused; the client stays connected."""
+    socket = AsgiWebSocket(live_server.app)
     await socket.connect()
     assert (await socket.receive_json())["type"] == "connected"
     socket.send_bytes(b'{"command": "toggle_auto_checkpoint"}')
     reply = await socket.receive_json()
-    assert reply["type"] == "error" and reply["command"] is None
-    assert "binary" in reply["message"]
+    assert reply["type"] == "refused" and reply["command"] is None
+    assert "binary" in reply["reason"]
     socket.send_json({"command": "toggle_auto_checkpoint"})
-    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "enabled": True}
+    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "protocol": VIEWER_PROTOCOL, "enabled": True}
     await socket.close()
 
 
 @pytest.mark.asyncio
-async def test_bad_replay_arguments_get_error_replies_and_keep_the_connection(live_server, tmp_path: Path) -> None:
-    """#112: malformed replay arguments are answered with an error naming the command; the client stays."""
+async def test_bad_replay_arguments_are_refused_and_keep_the_connection(live_server, tmp_path: Path, monkeypatch) -> None:
+    """#112: malformed replay arguments are refused by command name; the client stays."""
     _publish_aspatial_recordings(live_server, tmp_path, {0: (7,)})
-    socket = _AsgiWebSocket(live_server.app)
+    monkeypatch.setattr(live_server, "_play", _plays_nothing)
+    socket = AsgiWebSocket(live_server.app)
     await socket.connect()
+    assert (await socket.receive_json())["type"] == "source"
     assert (await socket.receive_json())["type"] == "connected"
+    recording = {"command": "follow", "kind": "recording", "world_id": "viewer-0", "episode": 7}
     rejected: list[tuple[dict[str, Any], str]] = [
         ({"command": "list_recordings", "filters": [1]}, "filters"),
         ({"command": "list_recordings", "filters": {"limit": "10"}}, "limit"),
@@ -1094,158 +966,146 @@ async def test_bad_replay_arguments_get_error_replies_and_keep_the_connection(li
         ({"command": "list_recordings", "filters": {"min_reward": "high"}}, "min_reward"),
         ({"command": "list_recordings", "filters": {"stage": True}}, "stage"),
         ({"command": "list_recordings", "filters": {"lane": 0}}, "lane"),
-        ({"command": "load_replay", "episode_id": 7, "lane": 0}, "run_id"),
-        (_replay_selection(7) | {"lane": "0"}, "lane"),
-        (_replay_selection(7) | {"lane": -1}, "lane"),
-        (_replay_selection(7) | {"episode_id": True}, "episode_id"),
-        (_replay_selection(7) | {"episode_id": [7]}, "episode_id"),
-        (_replay_selection(7, run_id="another-run"), "another-run"),
-        (_replay_selection(9), "episode 9"),
-        ({"command": "replay_control", "action": "play"}, "No replay loaded"),
-        ({"command": "replay_control", "action": "rewind"}, "rewind"),
-        ({"command": "replay_control"}, "action"),
-        ({"command": "replay_control", "action": "seek"}, "seek_step"),
-        ({"command": "replay_control", "action": "seek", "seek_step": "1"}, "seek_step"),
-        ({"command": "leave_replay"}, "No replay is loaded"),
+        ({"command": "follow"}, "kind"),
+        ({"command": "follow", "kind": "replay", "world_id": "viewer-0"}, '"replay"'),
+        ({"command": "follow", "kind": "recording", "episode": 7}, "world_id"),
+        (recording | {"world_id": 0}, "world_id"),
+        (recording | {"world_id": "viewer-9"}, "viewer-9"),
+        (recording | {"episode": True}, "episode"),
+        (recording | {"episode": [7]}, "episode"),
+        (recording | {"episode": -1}, "episode"),
+        (recording | {"episode": 9}, "episode 9"),
+        ({"command": "seek"}, "cursor"),
+        ({"command": "seek", "cursor": "1"}, "cursor"),
+        ({"command": "seek", "cursor": 1}, "no decisions yet"),
+        ({"command": "speed", "value": True}, "value"),
+        # The commands of the previous protocol are gone.
+        ({"command": "load_replay", "episode_id": 7}, "Unknown"),
+        ({"command": "replay_control", "action": "play"}, "Unknown"),
+        ({"command": "leave_replay"}, "Unknown"),
     ]
     for payload, needle in rejected:
         socket.send_json(payload)
         reply = await socket.receive_json()
-        assert reply["type"] == "error", (payload, reply)
+        assert reply["type"] == "refused", (payload, reply)
         assert reply["command"] == payload["command"]
-        assert needle in reply["message"], (payload, reply)
-    # Once loaded, a seek outside the replay is refused the same way.
-    socket.send_json(_replay_selection(7))
-    assert (await socket.receive_json())["type"] == "replay_loaded"
-    assert (await socket.receive_json())["type"] == "state_update"
-    socket.send_json({"command": "replay_control", "action": "seek", "seek_step": 2})
+        assert needle in reply["reason"], (payload, reply)
+    # Once followed, a seek outside the recording is refused the same way.
+    socket.send_json(recording)
+    await socket.until("state_update")
+    socket.send_json({"command": "seek", "cursor": 2})
     reply = await socket.receive_json()
-    assert reply["type"] == "error" and reply["command"] == "replay_control" and "seek step 2" in reply["message"]
+    assert reply["type"] == "refused" and reply["command"] == "seek" and "Decision 2" in reply["reason"]
     # Still connected.
     socket.send_json({"command": "toggle_auto_checkpoint"})
-    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "enabled": True}
+    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "protocol": VIEWER_PROTOCOL, "enabled": True}
     await socket.close()
 
 
 @pytest.mark.asyncio
-async def test_replay_unavailable_is_an_error_reply(live_server: LiveInferenceServer, tmp_path: Path) -> None:
+async def test_replay_unavailable_is_refused_with_the_reason(live_server: LiveInferenceServer, tmp_path: Path) -> None:
     """Without the run's metrics database, or for a run that bound no recording root, replay says why."""
-    for payload in ({"command": "list_recordings"}, _replay_selection(7)):
-        with pytest.raises(WebSocketCommandError, match="Replay is not available.*--source-db"):
-            await live_server._handle_command(_Collecting(), payload)  # type: ignore[arg-type]
+    _show(live_server, AspatialSubstrate())
+    client = SteppedViewer(live_server)
+    commands = (("list_recordings", {}), ("follow", {"kind": "recording", "world_id": "viewer-0", "episode": 7}))
+    for command, fields in commands:
+        with pytest.raises(CommandRefusedError, match="Replay is not available.*--source-db"):
+            await client.command(command, **fields)
 
     from townlet.demo.database import DemoDatabase
 
     with DemoDatabase(tmp_path / "demo.db") as db:
         _serve_recordings_from(live_server, db, roots=())
-    for payload in ({"command": "list_recordings"}, _replay_selection(7)):
-        with pytest.raises(WebSocketCommandError, match="no recording root.*run.envelope.recording"):
-            await live_server._handle_command(_Collecting(), payload)  # type: ignore[arg-type]
+    for command, fields in commands:
+        with pytest.raises(CommandRefusedError, match="no recording root.*run.envelope.recording"):
+            await client.command(command, **fields)
 
 
 @pytest.mark.asyncio
-async def test_replay_lists_every_recorded_lane_and_loads_the_selected_one(live_server, tmp_path: Path) -> None:
-    """#112: replay is not hard-wired to lane 0; a recording is selected by run, lane and episode."""
+async def test_replay_lists_every_recorded_world_and_follows_the_selected_one(live_server, tmp_path: Path) -> None:
+    """#112: replay is not hard-wired to the first world; a recording is selected by world and episode."""
     _publish_aspatial_recordings(live_server, tmp_path, {0: (7,), 2: (7, 9)})
-    client = _Collecting()
-    live_server.clients.add(client)
+    client = SteppedViewer(live_server)
 
-    await live_server._handle_command(client, {"command": "list_recordings"})
-    (listing,) = client.messages
+    (listing,) = await client.command("list_recordings")
     assert listing["type"] == "recordings_list"
-    rows = [(row["run_id"], row["lane"], row["episode_id"], row["total_reward"]) for row in listing["recordings"]]
-    assert rows == [("viewer-test-run", 2, 9, 3.0), ("viewer-test-run", 0, 7, 1.0), ("viewer-test-run", 2, 7, 3.0)]
+    rows = [(row["run_id"], row["world_id"], row["lane"], row["episode_id"], row["total_reward"]) for row in listing["recordings"]]
+    run = "viewer-test-run"
+    assert rows == [(run, "viewer-2", 2, 9, 3.0), (run, "viewer-0", 0, 7, 1.0), (run, "viewer-2", 2, 7, 3.0)]
     # Every field the frontend's Recordings panel renders is on each row.
     for row in listing["recordings"]:
         assert {"run_id", "lane", "episode_id", "live_transitions", "total_reward", "recording_reason"} <= row.keys()
-    await live_server._handle_command(client, {"command": "list_recordings", "filters": {"limit": 1}})
-    assert [(row["lane"], row["episode_id"]) for row in client.messages[-1]["recordings"]] == [(2, 9)]
+    (listing,) = await client.command("list_recordings", filters={"limit": 1})
+    assert [(row["lane"], row["episode_id"]) for row in listing["recordings"]] == [(2, 9)]
 
-    client.messages.clear()
-    await live_server._handle_command(client, _replay_selection(7, lane=2))
-    loaded, frame = client.messages
-    assert (loaded["type"], loaded["run_id"], loaded["lane"], loaded["episode_id"]) == ("replay_loaded", "viewer-test-run", 2, 7)
-    assert loaded["metadata"]["total_reward"] == 3.0
-    assert frame["mode"] == "replay" and frame["step_reward"] == 3.0
-    assert live_server.replay_manager is not None and live_server.replay_manager.lane == 2
+    *_, source, frame = await client.command("follow", kind="recording", world_id="viewer-2", episode=7)
+    assert (source["kind"], source["run_id"], source["world_id"], source["lane"]) == ("recording", run, "viewer-2", 2)
+    assert (frame["episode_id"], frame["replay_metadata"]["total_reward"], frame["step_reward"]) == (7, 3.0, 3.0)
 
-    with pytest.raises(WebSocketCommandError, match=r"no episodes on lane 1; it recorded lanes \[0, 2\]"):
-        await live_server._handle_command(client, _replay_selection(7, lane=1))
-    assert live_server.replay_manager.lane == 2 and live_server.replay_manager.is_loaded()
+    with pytest.raises(CommandRefusedError, match="no recording of episode 7 in world 'viewer-1'"):
+        await client.command("follow", kind="recording", world_id="viewer-1", episode=7)
+    # The refused request leaves the connection where it was.
+    assert client.session.source is not None and client.session.source.world_id == "viewer-2"
 
 
 @pytest.mark.asyncio
 async def test_replay_steps_forward_from_the_shown_frame_and_finishes(live_server, tmp_path: Path) -> None:
-    """A step shows the next recorded frame; stepping past the last frame announces the end."""
+    """A step shows the next recorded frame; a step past the last one is refused."""
     _publish_aspatial_recordings(live_server, tmp_path, {0: (7,)})
-    client = _Collecting()
-    live_server.clients.add(client)
-    await live_server._handle_command(client, _replay_selection(7))
-    assert client.messages[-1]["replay_metadata"]["current_step"] == 0
-    await live_server._handle_command(client, {"command": "step"})
-    assert client.messages[-1]["type"] == "state_update" and client.messages[-1]["replay_metadata"]["current_step"] == 1
-    await live_server._handle_command(client, {"command": "replay_control", "action": "step"})
-    assert client.messages[-1] == {"type": "replay_finished", "episode_id": 7}
-    await live_server._handle_command(client, {"command": "reset"})
-    assert client.messages[-1]["replay_metadata"]["current_step"] == 0
+    client = SteppedViewer(live_server)
+    recording = {"kind": "recording", "world_id": "viewer-0", "episode": 7}
+    assert (await client.command("follow", **recording))[-1]["replay_metadata"]["current_step"] == 0
+    (frame,) = await client.command("step")
+    assert frame["type"] == "state_update" and frame["replay_metadata"]["current_step"] == 1
+    with pytest.raises(CommandRefusedError, match="has ended"):
+        await client.command("step")
+    (frame,) = await client.command("seek", cursor=0)
+    assert frame["replay_metadata"]["current_step"] == 0
 
-    # Played through: each frame once after the shown one, then the end.
-    live_server.step_delay = 0
-    client.messages.clear()
-    await live_server._handle_command(client, {"command": "play"})
-    assert live_server._replay_task is not None
-    await asyncio.wait_for(live_server._replay_task, timeout=5)
-    assert [message.get("replay_metadata", {}).get("current_step") for message in client.messages] == [1, None]
-    assert client.messages[-1]["type"] == "replay_finished"
+    # Played through: each frame once after the shown one, then nothing.
+    source, frame = await client.command("resume")
+    assert source["playback"]["paused"] is False and frame["replay_metadata"]["current_step"] == 1
+    assert frame["replay_metadata"]["completion_reason"] == frame["completion_reason"] == "budget"
 
 
 @pytest.mark.asyncio
-async def test_leave_replay_unloads_and_resumes_live_inference(live_server, tmp_path: Path, monkeypatch) -> None:
-    """#112: an explicit command leaves replay, unloads it, and does not leave the viewer paused."""
+async def test_leaving_a_recording_resumes_policy_play(live_server, tmp_path: Path, monkeypatch) -> None:
+    """#112: following policy play leaves the recording and does not leave the viewer paused."""
     _publish_aspatial_recordings(live_server, tmp_path, {0: (7,)})
-    started = asyncio.Event()
+    asked: list[int] = []
 
-    async def run_inference_loop() -> None:
-        started.set()
+    async def play(log: PlayLog, cursor: int) -> None:
+        asked.append(cursor)
 
-    monkeypatch.setattr(live_server, "_run_inference_loop", run_inference_loop)
-    socket = _AsgiWebSocket(live_server.app)
-    await socket.connect()
-    assert (await socket.receive_json())["mode"] == "inference"
-    socket.send_json(_replay_selection(7))
-    assert (await socket.receive_json())["type"] == "replay_loaded"
-    assert (await socket.receive_json())["type"] == "state_update"
-    assert live_server.mode == "replay" and not live_server.is_running
-    replay = live_server.replay_manager
-    assert replay is not None and replay.is_loaded()
-
-    socket.send_json({"command": "leave_replay"})
-    changed = await socket.receive_json()
-    assert changed["type"] == "mode_changed" and changed["mode"] == "inference"
-    await asyncio.wait_for(started.wait(), timeout=5)
-    assert live_server.mode == "inference" and live_server.is_running
-    assert not replay.is_loaded()
-    await socket.close()
+    monkeypatch.setattr(live_server, "_play", play)
+    client = SteppedViewer(live_server)
+    await client.command("follow", kind="recording", world_id="viewer-0", episode=7)
+    assert client.session.paused and not asked
+    source = (await client.command("follow", kind="fresh_policy", world_id="viewer-0"))[-1]
+    assert (source["kind"], source["playback"]["paused"]) == ("fresh_policy", False)
+    assert asked and isinstance(client.session.source, PlayLog)
 
 
 @pytest.mark.asyncio
-async def test_no_live_frame_follows_a_loaded_replay(live_server, tmp_path: Path, monkeypatch) -> None:
-    """A paused live episode runs on to its end; its frames must reach clients before the replay, not after."""
+async def test_no_frame_of_policy_play_follows_a_recording(live_server, tmp_path: Path, monkeypatch) -> None:
+    """A decision that was being played when the viewer chose a recording must not reach it afterwards."""
     _publish_aspatial_recordings(live_server, tmp_path, {0: (7,)})
-    client = _Collecting()
-    live_server.clients.add(client)
     started, finish = asyncio.Event(), asyncio.Event()
 
-    async def serve_episode() -> None:
+    async def play(log: PlayLog, cursor: int) -> None:
         started.set()
         await finish.wait()
-        await live_server._broadcast_to_clients({"type": "episode_end", "live": True})
+        log.append({"type": "state_update", "live": True}, {})
 
-    monkeypatch.setattr(live_server, "_serve_episode", serve_episode)
-    episode = asyncio.create_task(live_server._run_single_episode())
+    monkeypatch.setattr(live_server, "_play", play)
+    client = SteppedViewer(live_server)
+    client.session.follow(live_server._play_log("viewer-0"))
+    turn = asyncio.create_task(client.session._turn())
     await asyncio.wait_for(started.wait(), timeout=5)
-    load = asyncio.create_task(live_server._handle_command(client, _replay_selection(7)))
-    await asyncio.sleep(0)
+    await live_server._handle_command(client.session, {"command": "follow", "kind": "recording", "world_id": "viewer-0", "episode": 7})
     finish.set()
-    await asyncio.wait_for(asyncio.gather(episode, load), timeout=5)
-    assert [message["type"] for message in client.messages] == ["episode_end", "replay_loaded", "state_update"]
+    await asyncio.wait_for(turn, timeout=5)
+    while await client.session._turn() == 0.0:
+        pass
+    assert client.messages[-1]["type"] == "state_update" and client.messages[-1]["episode_id"] == 7
+    assert not any("live" in message for message in client.messages)

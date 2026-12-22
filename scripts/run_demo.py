@@ -22,8 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.demo.policy_transfer import PolicyTransfer
+from townlet.demo.training_feed import DEFAULT_FEED_BYTES, MIN_FEED_BYTES, FeedRequest
 from townlet.demo.unified_server import UnifiedServer
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST
+from townlet.demo.viewer_frames import VIEWS
 from townlet.training.transfer import ParameterPolicy, StatePolicy
 
 # Configure logging
@@ -120,6 +122,22 @@ Note:
         f"Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
     )
     parser.add_argument(
+        "--inference-view",
+        choices=VIEWS,
+        default="operator",
+        help="Who watches: operator (everything, the default) or participant (only what the agent itself may know)",
+    )
+    parser.add_argument(
+        "--watch-world",
+        metavar="WORLD_ID",
+        help="Let the viewer follow this world while it trains. Training is the same with and without it.",
+    )
+    parser.add_argument(
+        "--feed-bytes",
+        type=int,
+        help=f"Fixed size of the followed world's feed. It keeps the newest decisions (default {DEFAULT_FEED_BYTES}). Needs --watch-world.",
+    )
+    parser.add_argument(
         "--max-world-steps", type=int, help="Cumulative live transitions including the accepted save. Each vector tick must fit."
     )
     parser.add_argument("--metrics-db", type=Path, help="Metrics database selecting the run within the checkpoint root")
@@ -146,6 +164,10 @@ Note:
         parser.error(f"--max-world-steps must be positive and at most {MAX_RUN_COUNT}")
     if args.run_seed is not None and not 0 <= args.run_seed <= MAX_RUN_SEED:
         parser.error(f"--run-seed must be non-negative and at most {MAX_RUN_SEED}")
+    if args.feed_bytes is not None and args.watch_world is None:
+        parser.error("--feed-bytes needs --watch-world")
+    if args.feed_bytes is not None and args.feed_bytes < MIN_FEED_BYTES:
+        parser.error(f"--feed-bytes must be at least {MIN_FEED_BYTES}")
     missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
     if len(missing) < len(inputs):
         if missing:
@@ -233,6 +255,12 @@ def main():
             transfer=transfer,
             inference_host=args.inference_host,
             inference_extra_origins=tuple(args.inference_allow_origins),
+            inference_view=args.inference_view,
+            training_feed=(
+                None
+                if args.watch_world is None
+                else FeedRequest(args.watch_world, DEFAULT_FEED_BYTES if args.feed_bytes is None else args.feed_bytes)
+            ),
         )
         if args.run_seed is not None:
             server.select_run_seed(args.run_seed)

@@ -525,7 +525,7 @@ def test_renderer_displays_recorded_action_indices_and_full_qvector(action, with
 
 
 @pytest.mark.asyncio
-async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, monkeypatch) -> None:
+async def test_websocket_refused_recording_load_keeps_the_prior_one(tmp_path, monkeypatch) -> None:
     import asyncio
     import json
 
@@ -546,6 +546,7 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
         db.bind_run_sink_envelope({"recording": None, "output_subdir": "replay-test"}, recording_roots={Path("recordings")})
     run_identity_path(database).write_bytes(TrainingRun("replay-test", roster).encode())
     selected = namespace / "episode_000002.msgpack.lz4"
+    world = "w0"  # as recorded in the fixture
     monkeypatch.chdir(tmp_path)
     server = LiveInferenceServer(
         tmp_path / "checkpoints",
@@ -571,26 +572,24 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
     endpoint = asyncio.create_task(server.app(scope, incoming.get, outgoing.put))
     try:
         assert (await asyncio.wait_for(outgoing.get(), timeout=10))["type"] == "websocket.accept"
-        assert (await receive())["type"] == "connected"
-        send(command="load_replay", run_id="replay-test", lane=0, episode_id=1)
-        assert (await receive())["type"] == "replay_loaded"
-        assert (await receive())["step"] == 0
+        send(command="follow", kind="recording", world_id=world, episode=1)
+        while (frame := await receive())["type"] != "state_update" or frame["decision"]["attempt"] is not None:
+            pass  # policy play is shown until the recording is
+        assert (frame["episode_id"], frame["cursor"]) == (1, 0)
         selected.write_bytes(original + b"corrupt")
-        send(command="replay_control", action="play")
-        # Play advances from the frame on screen (#112): the next frame is step 1.
-        frame = await receive()
-        assert (frame["episode_id"], frame["step"]) == (1, 1)
-        send(command="load_replay", run_id="replay-test", lane=0, episode_id=2)
-        assert (await receive())["type"] == "error"
-        assert server.mode == "replay" and server.replay_playing and not server.is_running
-        assert server.replay_manager.episode_id == 1
-        # The refused load left the prior playback running on to its end.
-        assert await receive() == {"type": "replay_finished", "episode_id": 1}
+        send(command="follow", kind="recording", world_id=world, episode=2)
+        refused = await receive()
+        assert (refused["type"], refused["command"]) == ("refused", "follow")
+        # The refused request left the recording where it was. It plays on from the frame on screen (#112).
+        send(command="resume")
+        source, frame = await receive(), await receive()
+        assert source["type"] == "source" and source["playback"]["paused"] is False
+        assert (frame["episode_id"], frame["cursor"]) == (1, 1)
         selected.write_bytes(original)
-        send(command="load_replay", run_id="replay-test", lane=0, episode_id=2)
-        assert (await receive())["episode_id"] == 2
-        assert (await receive())["episode_id"] == 2
-        assert not server.replay_playing and server.replay_manager.episode_id == 2
+        send(command="follow", kind="recording", world_id=world, episode=2)
+        while (frame := await receive())["type"] != "state_update":
+            assert frame["type"] == "source" and frame["playback"]["paused"] is True
+        assert (frame["episode_id"], frame["cursor"]) == (2, 0)
     finally:
         incoming.put_nowait({"type": "websocket.disconnect", "code": 1000})
         await endpoint

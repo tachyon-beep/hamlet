@@ -19,7 +19,12 @@ from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 
+from townlet.demo.viewer_frames import View
+
 logger = logging.getLogger(__name__)
+
+#: ``serve_live_viewer``'s arguments before ``on_ready``, in order.
+_ViewerArguments = tuple[Path, Path, str, int, int, Path, str, tuple[str, ...], int | None, View, str | None]
 
 
 def serve_live_viewer(
@@ -32,12 +37,15 @@ def serve_live_viewer(
     host: str,
     extra_origins: Sequence[str],
     run_seed: int | None,
+    view: View,
+    watch_world: str | None,
     on_ready: Callable[[int], None],
 ) -> None:
     """Build and serve the viewer on ``host``; call ``on_ready`` with the bound port once it listens.
 
     ``extra_origins`` are browser origins allowed by CORS besides the frontend dev server's.
     ``run_seed`` is the training launch's explicit seed override, or None when it used the declared seed.
+    ``view`` limits what every connection receives, and ``watch_world`` is the world shown first.
     """
     import uvicorn
 
@@ -56,6 +64,8 @@ def serve_live_viewer(
         source_run_id=source_run.run_id,
         source_db_path=source_db_path,
         extra_origins=extra_origins,
+        view=view,
+        watch_world=watch_world,
     )
     if run_seed is not None:
         viewer.select_run_seed(run_seed)
@@ -75,7 +85,7 @@ def serve_live_viewer(
     asyncio.run(serve())
 
 
-def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path, str, tuple[str, ...], int | None]) -> None:
+def _child_main(connection: Connection, args: _ViewerArguments) -> None:
     def exit_with_parent() -> None:
         try:
             connection.recv()
@@ -106,8 +116,10 @@ class InferenceSession:
         host: str,
         extra_origins: Sequence[str],
         run_seed: int | None,
+        view: View,
+        watch_world: str | None,
     ):
-        self._args = (
+        self._args: _ViewerArguments = (
             Path(checkpoint_dir),
             Path(config_dir),
             level_name,
@@ -117,6 +129,8 @@ class InferenceSession:
             host,
             tuple(extra_origins),
             run_seed,
+            view,
+            watch_world,
         )
         self.process: BaseProcess | None = None
         self._connection: Connection | None = None

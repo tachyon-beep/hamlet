@@ -1,17 +1,19 @@
-"""Live inference server for multi-day demo.
+"""The viewer's server: it shows training, plays checkpoints or a fresh policy, and replays recordings.
 
-Runs inference on the latest checkpoint while training happens in background.
-Provides step-by-step visualization at human-watchable speed.
+Every connection follows its own source at its own pace (``townlet.demo.viewer_sessions``). Policy play is
+shared: a decision is played when a connection asks for one that nobody has seen yet. The view, chosen at
+launch, limits what any connection receives (``townlet.demo.viewer_frames``).
 """
 
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Mapping, Sequence
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+import os
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
 import torch
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -23,7 +25,8 @@ from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
-from townlet.demo.database import read_recording_roots, read_scoped_recordings, read_system_state
+from townlet.demo.database import read_attempt_history, read_recording_roots, read_scoped_recordings, read_system_state
+from townlet.demo.decision_record import REWARD_COMPONENTS, DecisionCapture
 from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, recorded_episode_limit
 from townlet.demo.evaluation_view import (
     DecisionStream,
@@ -36,10 +39,21 @@ from townlet.demo.evaluation_view import (
 )
 from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.demo.run_identity import read_training_run
+from townlet.demo.training_feed import FeedReader, cancel_request, feed_path, request_world
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
+from townlet.demo.viewer_frames import VIEWS, Message, ParticipantView, View, ViewedLevel, decision_status
+from townlet.demo.viewer_sessions import (
+    PLAY_LOG_BYTES,
+    CommandRefusedError,
+    Layout,
+    PlayLog,
+    RecordingSource,
+    Source,
+    TrainingSource,
+    ViewerSession,
+)
 from townlet.device import process_device
-from townlet.environment.interaction import interaction_record
-from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition, reward_inputs_for_lane
+from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.scoped_curiosity import CuriosityBank
@@ -61,26 +75,12 @@ from townlet.training.episode import CompletionReason
 from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint, run_directory
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.compilers.terminals import event_record
 
 logger = logging.getLogger(__name__)
 
 
-# Evaluation protocol identity is separate from checkpoint identity.
-LIVE_INFERENCE_SCHEMA_VERSION = "5.0.0"
-_REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping", "adjustment")
-_REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
-
-
-class WebSocketCommandError(ValueError):
-    """A client message the command protocol cannot accept.
-
-    The endpoint answers it with an ``error`` frame naming the command and keeps the connection.
-    """
-
-    def __init__(self, command: object, message: str):
-        super().__init__(message)
-        self.command = command
+#: The fastest a connection may ask to go, as a multiple of the launch's pace.
+MAX_SPEED = 1000.0
 
 
 def _json_kind(value: object) -> str:
@@ -102,7 +102,7 @@ def frame_text(message: Mapping[str, Any]) -> str:
     """The text of one received WebSocket frame, refusing a binary frame."""
     text = message.get("text")
     if not isinstance(text, str):
-        raise WebSocketCommandError(None, "WebSocket frames must be text carrying a JSON object; binary frames are not accepted.")
+        raise CommandRefusedError(None, "WebSocket frames must be text carrying a JSON object; binary frames are not accepted.")
     return text
 
 
@@ -111,18 +111,10 @@ def parse_command(text: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
-        raise WebSocketCommandError(None, f"WebSocket payload is not JSON: {error}") from None
+        raise CommandRefusedError(None, f"WebSocket payload is not JSON: {error}") from None
     if not isinstance(data, dict):
-        raise WebSocketCommandError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.")
+        raise CommandRefusedError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.")
     return data
-
-
-def _index_argument(command: str, data: Mapping[str, Any], key: str) -> int:
-    """A required nonnegative integer argument of a replay command."""
-    value = data.get(key)
-    if type(value) is not int or value < 0:
-        raise WebSocketCommandError(command, f"{command} requires a nonnegative integer {key!r}, got {json.dumps(value)}.")
-    return value
 
 
 _RECORDING_FILTERS = ("stage", "reason", "min_reward", "max_reward", "limit")
@@ -133,22 +125,22 @@ def _recording_filters(data: Mapping[str, Any]) -> dict[str, Any]:
     command = "list_recordings"
     filters = data.get("filters", {})
     if not isinstance(filters, dict):
-        raise WebSocketCommandError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.")
+        raise CommandRefusedError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.")
     unknown = sorted(set(filters) - set(_RECORDING_FILTERS))
     if unknown:
-        raise WebSocketCommandError(command, f"list_recordings has no filter {unknown[0]!r}; filters are {', '.join(_RECORDING_FILTERS)}.")
+        raise CommandRefusedError(command, f"list_recordings has no filter {unknown[0]!r}; filters are {', '.join(_RECORDING_FILTERS)}.")
     stage, reason = filters.get("stage"), filters.get("reason")
     if stage is not None and type(stage) is not int:
-        raise WebSocketCommandError(command, f"list_recordings filter 'stage' must be an integer, got {_json_kind(stage)}.")
+        raise CommandRefusedError(command, f"list_recordings filter 'stage' must be an integer, got {_json_kind(stage)}.")
     if reason is not None and not isinstance(reason, str):
-        raise WebSocketCommandError(command, f"list_recordings filter 'reason' must be a string, got {_json_kind(reason)}.")
+        raise CommandRefusedError(command, f"list_recordings filter 'reason' must be a string, got {_json_kind(reason)}.")
     for key in ("min_reward", "max_reward"):
         bound = filters.get(key)
         if bound is not None and (isinstance(bound, bool) or not isinstance(bound, int | float)):
-            raise WebSocketCommandError(command, f"list_recordings filter {key!r} must be a number, got {_json_kind(bound)}.")
+            raise CommandRefusedError(command, f"list_recordings filter {key!r} must be a number, got {_json_kind(bound)}.")
     limit = filters.get("limit", 100)
     if type(limit) is not int or limit <= 0:
-        raise WebSocketCommandError(command, "list_recordings filter 'limit' must be a positive integer.")
+        raise CommandRefusedError(command, "list_recordings filter 'limit' must be a positive integer.")
     selected = {"stage": stage, "reason": reason, "limit": limit}
     return {**selected, "min_reward": filters.get("min_reward"), "max_reward": filters.get("max_reward")}
 
@@ -159,8 +151,16 @@ class _ServedEpisode:
 
     policy_mode: str
     max_steps: int
-    agent_snapshot: dict[str, Any]
-    reward_rows: list[RewardRow]
+    agents: list[dict[str, Any]]
+    #: Names this playing of the episode. Policy play never offers its decisions to a learner.
+    attempt: str
+    #: The worlds that are shown. The others are played with them.
+    lanes: tuple[int, ...]
+    reward_rows: dict[int, list[RewardRow]]
+    captures: dict[int, DecisionCapture] = field(default_factory=dict)
+    reasons: dict[int, CompletionReason] = field(default_factory=dict)
+    offers: dict[int, list[Any]] = field(default_factory=dict)
+    steps: int = 0
 
 
 def build_agent_telemetry_payload(
@@ -179,7 +179,7 @@ def build_agent_telemetry_payload(
 
 
 class LiveInferenceServer:
-    """Runs inference on latest checkpoint with step-by-step WebSocket streaming.
+    """Serves the viewer's WebSocket and owns the worlds and policy that checkpoint play uses.
 
     Building the policy and resetting viewer worlds draw from the ambient RNG of the process
     that constructs this class, so it is isolated from training only when it owns its process
@@ -200,6 +200,9 @@ class LiveInferenceServer:
         viewer_overrides: Mapping[str, object] | None = None,
         source_db_path: Path | str | None = None,
         extra_origins: Sequence[str] = (),
+        view: View = "operator",
+        watch_world: str | None = None,
+        play_log_bytes: int = PLAY_LOG_BYTES,
     ):
         """Initialize live inference server.
 
@@ -208,17 +211,28 @@ class LiveInferenceServer:
             level_name: Which level to run. Required.
             world_roster: World identities recorded for the selected run.
             port: WebSocket port
-            step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
+            step_delay: Delay between decisions in seconds at speed 1 (0.2 = 5 decisions/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)
             config_dir: Optional config pack directory
-            source_db_path: The run's metrics database. Replay reads the run's recording index and
-                its admitted recording roots from it; without it replay is unavailable.
+            source_db_path: The run's metrics database. The training feed lies beside it, and replay reads the
+                run's recording index and admitted recording roots from it. Both need it.
             extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
+            view: Who watches. A ``participant`` receives only what the agent itself may know, and no command
+                can widen that.
+            watch_world: The world shown first, and the only one a participant can follow. By default the
+                roster's first.
+            play_log_bytes: Decisions of policy play kept for each shown world, in bytes.
         """
         self.allowed_origins = viewer_origins(extra_origins)
         if not isinstance(world_roster, WorldRosterDeclaration):
             raise ValueError("live inference requires an explicit world roster")
         self.world_roster = world_roster
+        if view not in VIEWS:
+            raise ValueError(f"view must be one of {', '.join(VIEWS)}, got {view!r}")
+        self.view: View = view
+        self.watch_world = world_roster.world_ids[0] if watch_world is None else watch_world
+        if self.watch_world not in world_roster.world_ids:
+            raise ValueError(f"This run has no world {watch_world!r} to follow. Its worlds are {', '.join(world_roster.world_ids)}.")
         self.source_run_id = check_run_id(source_run_id)
         self.viewer_overrides: dict[str, object] = {}
         if viewer_overrides is not None:
@@ -252,41 +266,33 @@ class LiveInferenceServer:
         self.declared_run_seed: int | None = None
 
         self.device = process_device()
-        self.clients: set[WebSocket] = set()
+        self.clients: set[ViewerSession] = set()
 
         # Current checkpoint tracking
         self.current_checkpoint_path: Path | None = None
         self.current_checkpoint_episode: int = 0
         self.current_epsilon: float = 0.0
+        #: Learner updates behind the served policy. A fresh one has none.
+        self.current_optimizer_updates = 0
 
         # Environment and agent
         self.env: ViewerWorld | None = None
+        self.viewed: ViewedLevel | None = None
         self.population: VectorizedPopulation | None = None
         self.curriculum: CurriculumManager | None = None
         self.exploration: ExplorationRuntime | None = None
         self.curiosity_bank: CuriosityBank | None = None
         self.serving_curiosity: ServingCuriosity | None = None
 
-        # Episode state (live inference mode)
-        self.is_running = False
+        # Policy play. The lock covers every use of the served worlds and policy.
         self._episode_lock = asyncio.Lock()
         self.current_episode = 0
-        self.current_step = 0
         self._served: _ServedEpisode | None = None
-
-        # Affordance interaction tracking (for UI display)
-        self.affordance_interactions: dict[str, int] = {}  # {affordance_name: count}
-
-        # Checkpoint auto-update mode
-        self.auto_checkpoint_mode = False  # If true, automatically check for new checkpoints after each episode
-
-        # Replay mode. A replay is selected by run, lane and episode from the source run's recording
-        # index; ``replay_manager`` is the loaded replay's lane, ``None`` until one is loaded.
-        self.mode: str = "inference"  # "inference" or "replay"
-        self.replay_manager: ReplayManager | None = None
-        self.replay_playing: bool = False
-        self._replay_task: asyncio.Task[None] | None = None
-        self._inference_task: asyncio.Task[None] | None = None
+        self._play_log_bytes = play_log_bytes
+        #: What the served policy has shown, by world. A new model starts new logs.
+        self._logs: dict[str, PlayLog] = {}
+        # If true, look for a newer checkpoint before each episode.
+        self.auto_checkpoint_mode = False
 
         @asynccontextmanager
         async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -334,19 +340,6 @@ class LiveInferenceServer:
             "presentation": presentation_payload(self.compiled_universe.presentation),
         }
 
-    def _bar_values(self, env: ViewerWorld) -> dict[str, float]:
-        """World 0's value of each drawn variable, keyed by variable id, from the bar roster."""
-        assert self.compiled_universe is not None
-        state = env.vfs_registry.agent_state()[0].cpu().tolist()
-        return {row["name"]: float(state[row["index"]]) for row in build_bar_roster(self.compiled_universe, env.level_name)}
-
-    def _affordance_icon(self, name: str) -> str | None:
-        """The declared icon for an affordance, or ``None`` when the pack declares none."""
-        if self.compiled_universe is None or self.compiled_universe.presentation is None:
-            return None
-        entry = self.compiled_universe.presentation.affordances.get(name)
-        return entry.icon if entry is not None else None
-
     def _build_substrate_metadata(self) -> SubstrateDescription | None:
         """Publish the served substrate's geometry without inferring it from a class."""
         return self.env.substrate.describe() if self.env is not None else None
@@ -365,7 +358,7 @@ class LiveInferenceServer:
 
     async def shutdown(self):
         """Cleanup on shutdown."""
-        self.is_running = False
+        self._abandon_served_episode()
         logger.info("Live inference server shut down")
 
     def select_run_seed(self, seed: int) -> None:
@@ -415,6 +408,7 @@ class LiveInferenceServer:
             training_seed=run.identity.seed,
             lane_world_ids=world_ids,
         )
+        self.viewed = ViewedLevel(compiled, self.level_name, self.env.substrate.describe(), action_names=self.env.get_action_names())
         evaluation_hash = level_meta.evaluation_hash
         assert evaluation_hash is not None
         self.evaluation_view = resolve_evaluation_view(
@@ -530,6 +524,8 @@ class LiveInferenceServer:
         if changed is None:
             return False
         latest, checkpoint = changed
+        # The new model takes over at once. An episode that the old one was playing ends where it is.
+        self._abandon_served_episode()
         await self._broadcast_to_clients(self._install_checkpoint(latest, checkpoint=checkpoint, held_out=False))
         return True
 
@@ -538,6 +534,7 @@ class LiveInferenceServer:
         assert self.compiled_universe is not None
         compiled = self.compiled_universe
         self.world_roster = compiled.evaluation_worlds.world_roster
+        self.watch_world = self.world_roster.world_ids[0]
         view = self.evaluation_view
         self.env = ViewerWorld.from_universe(
             compiled,
@@ -638,10 +635,13 @@ class LiveInferenceServer:
         self.current_checkpoint_path = latest_checkpoint
         self.current_checkpoint_episode = episode_num
         self.current_epsilon = epsilon
+        self.current_optimizer_updates = population_state["clock_ledger"]["optimizer_updates"]
+        for log in self._logs.values():
+            log.superseded = True
+        self._logs = {}
 
         return {
             "type": "model_loaded",
-            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
             "model": latest_checkpoint.stem,
             "episode": episode_num,
             "checkpoint_sequence": latest.sequence,
@@ -664,204 +664,311 @@ class LiveInferenceServer:
             await websocket.close(code=1008)
             return
         await websocket.accept()
-        self.clients.add(websocket)
-        logger.info(f"Client connected. Total clients: {len(self.clients)}")
-
-        # Send connection message with substrate metadata and action labels
-        # Before a world is loaded there is no action space to describe.
-        action_labels: dict[int, str] = {}
-        action_names: dict[int, str] = {}
-        if self.env is not None:
-            action_labels = self.env.get_action_label_names()
-            action_names = self.env.get_action_names()
-        await websocket.send_json(
-            {
-                "type": "connected",
-                "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
-                "message": "Connected to live inference server",
-                "mode": self.mode,
-                "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
-                "checkpoint_episode": self.current_checkpoint_episode,
-                "total_episodes": self.total_episodes,
-                "epsilon": self.current_epsilon,
-                "auto_checkpoint_mode": self.auto_checkpoint_mode,
-                "substrate": self._build_substrate_metadata(),
-                "action_labels": action_labels,  # Display labels; a pack may rename them
-                "action_names": action_names,  # Canonical names; the viewer keys engine actions on these
-                **self._build_observer_metadata(),
-            }
+        session = ViewerSession(
+            websocket,
+            describe=self._describe,
+            renew=self._renew,
+            audience=self._audience,
+            refusal=self._refusal,
+            delay=self.step_delay,
         )
-
+        self.clients.add(session)
+        logger.info(f"Client connected. Total clients: {len(self.clients)}")
+        first = self._first_source()
+        if first is not None:
+            session.follow(first[0], *first[1])
+        session.post(self._connected_message())
+        tasks = {asyncio.create_task(session.run()), asyncio.create_task(self._receive(websocket, session))}
         try:
-            # Handle incoming commands
-            while True:
-                message = await websocket.receive()
-                if message["type"] == "websocket.disconnect":
-                    logger.info("Client disconnected")
-                    break
-                try:
-                    await self._handle_command(websocket, parse_command(frame_text(message)))
-                except WebSocketCommandError as error:
-                    await websocket.send_json({"type": "error", "command": error.command, "message": str(error)})
-        except WebSocketDisconnect:
-            logger.info("Client disconnected")
-        except Exception as e:
-            logger.error(f"WebSocket error: {e}")
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                error = task.exception()
+                if error is not None and not isinstance(error, WebSocketDisconnect):
+                    logger.error("Viewer connection failed", exc_info=error)
+                    with suppress(RuntimeError, WebSocketDisconnect):
+                        await websocket.close(code=1011)
         finally:
-            self.clients.discard(websocket)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            self.clients.discard(session)
+            session.close()
             logger.info(f"Client removed. Total clients: {len(self.clients)}")
 
-    async def _handle_command(self, websocket: WebSocket, data: dict):
-        """Handle incoming WebSocket commands."""
+    async def _receive(self, websocket: WebSocket, session: ViewerSession) -> None:
+        """Carry out one connection's commands until it disconnects."""
+        while True:
+            await session.room()
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            command: object = None
+            try:
+                data = parse_command(frame_text(message))
+                command = data.get("command")
+                await self._handle_command(session, data)
+            except CommandRefusedError as error:
+                session.refuse(error)
+            except (OSError, RuntimeError, ValueError) as error:
+                logger.warning("Command %r failed", command, exc_info=error)
+                session.refuse(CommandRefusedError(command, str(error), private=True))
+
+    def _connected_message(self) -> Message:
+        """The served pack's static description. Before a world is loaded there is no action space to describe."""
+        return {
+            "type": "connected",
+            "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else None,
+            "checkpoint_episode": self.current_checkpoint_episode,
+            "total_episodes": self.total_episodes,
+            "epsilon": self.current_epsilon,
+            "auto_checkpoint_mode": self.auto_checkpoint_mode,
+            "substrate": self._build_substrate_metadata(),
+            "action_labels": {} if self.env is None else self.env.get_action_label_names(),  # A pack may rename these
+            "action_names": {} if self.env is None else self.env.get_action_names(),  # Canonical
+            **self._build_observer_metadata(),
+        }
+
+    def _audience(self, message: Message) -> Message:
+        """The message as this launch's view may read it."""
+        if self.view == "operator":
+            return message
+        if self.viewed is None:
+            raise RuntimeError("A participant can watch only a loaded world")
+        return ParticipantView(self.viewed, self.watch_world)(message)
+
+    def _refusal(self, error: CommandRefusedError) -> Message:
+        reason = str(error)
+        if error.private and self.view != "operator":
+            reason = "The server could not do this. Ask the operator for the reason."
+        command = error.command if isinstance(error.command, str) else None
+        return {"type": "refused", "command": command, "reason": reason}
+
+    async def _handle_command(self, session: ViewerSession, data: dict[str, Any]) -> None:
+        """Carry out one command. All but the last three change only this connection."""
         command = data.get("command")
         if not isinstance(command, str) or not command:
-            raise WebSocketCommandError(command, "WebSocket payload requires a non-empty string 'command' field.")
-
-        # Replay mode commands
-        if command == "load_replay":
-            await self._handle_load_replay(websocket, data)
-
-        elif command == "list_recordings":
-            await self._handle_list_recordings(websocket, data)
-
-        elif command == "replay_control":
-            await self._handle_replay_control(websocket, data)
-
-        elif command == "leave_replay":
-            if self.mode != "replay":
-                raise WebSocketCommandError(command, "No replay is loaded; the viewer is already serving live inference.")
-            await self._leave_replay()
-
-        # Live inference mode commands
-        elif command == "play":
-            if self.mode == "replay":
-                self._start_replay()
-            else:
-                self._start_inference()
-
+            raise CommandRefusedError(command, "WebSocket payload requires a non-empty string 'command' field.")
+        if command == "follow":
+            await self._follow(session, data)
         elif command == "pause":
-            if self.mode == "replay":
-                self.replay_playing = False
-                logger.info("Paused replay playback")
-            else:
-                self.is_running = False
-                logger.info("Paused inference loop")
-
+            session.pause()
+        elif command == "resume":
+            session.resume()
         elif command == "step":
-            # Run a single step
-            if self.mode == "replay":
-                await self._replay_single_step()
-            else:
-                if not self.is_running:
-                    asyncio.create_task(self._run_single_episode())
-
-        elif command == "reset":
-            if self.mode == "replay":
-                if self.replay_manager and self.replay_manager.is_loaded():
-                    self.replay_manager.reset()
-                    await self._send_replay_step()
-                    logger.info("Reset replay to beginning")
-            else:
-                # Reset episode
-                async with self._episode_lock:
-                    self.current_episode = 0
-                    self.current_step = 0
-                logger.info("Reset episode counter")
-
+            session.step()
+        elif command == "seek":
+            cursor = data.get("cursor")
+            if type(cursor) is not int:
+                raise CommandRefusedError(command, f"seek requires an integer 'cursor', got {_json_kind(cursor)}.")
+            session.seek(cursor)
+        elif command == "speed":
+            value = data.get("value")
+            if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value <= MAX_SPEED:
+                raise CommandRefusedError(command, f"speed requires a positive number 'value' of at most {MAX_SPEED:g}.")
+            session.set_speed(float(value))
+        elif command == "list_recordings":
+            session.post(await asyncio.to_thread(self._recordings_message, data))
         elif command == "refresh_checkpoint":
-            # Load the latest checkpoint if it changed; either way, this returns the server to live inference.
-            logger.info("Manual checkpoint refresh requested")
-            checkpoint_loaded = await self._check_and_load_checkpoint()
-            if checkpoint_loaded:
-                logger.info("New checkpoint loaded")
-            else:
-                logger.info("No new checkpoint available")
-            if self.mode == "replay":
-                await self._leave_replay()
-
+            loaded = await self._check_and_load_checkpoint()
+            logger.info("New checkpoint loaded" if loaded else "No new checkpoint available")
+            if isinstance(session.source, RecordingSource):
+                session.follow(self._play_log(session.source.world_id))
         elif command == "toggle_auto_checkpoint":
-            # Toggle auto checkpoint mode
             self.auto_checkpoint_mode = not self.auto_checkpoint_mode
-            status = "enabled" if self.auto_checkpoint_mode else "disabled"
-            logger.info(f"Auto checkpoint mode {status}")
-            # Broadcast mode change to all clients
+            logger.info(f"Auto checkpoint mode {'enabled' if self.auto_checkpoint_mode else 'disabled'}")
             await self._broadcast_to_clients({"type": "auto_checkpoint_mode", "enabled": self.auto_checkpoint_mode})
-
-        elif command == "set_speed":
-            # Update step delay (convert speed multiplier to delay)
-            # speed 1.0 = 0.2s delay (5 steps/sec)
-            # speed 10.0 = 0.02s delay (50 steps/sec)
-            speed = data.get("speed")
-            if isinstance(speed, bool) or not isinstance(speed, int | float) or speed <= 0:
-                raise WebSocketCommandError(command, "set_speed requires an explicit positive numeric 'speed' field.")
-            self.step_delay = 0.2 / speed  # Inverse relationship
-            logger.info(f"Speed set to {speed}x (delay: {self.step_delay:.3f}s)")
-
         else:
-            raise WebSocketCommandError(command, f"Unknown WebSocket command {command!r}.")
+            raise CommandRefusedError(command, f"Unknown WebSocket command {command!r}.")
 
-    async def _leave_replay(self) -> None:
-        """Return from replay to live inference, serving the installed checkpoint, and resume playing it."""
-        self.replay_playing = False
-        if self.replay_manager is not None:
-            self.replay_manager.unload()
-        self.mode = "inference"
-        logger.info("Returned to live inference")
-        await self._broadcast_to_clients(
-            {
-                "type": "mode_changed",
-                "mode": self.mode,
-                "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
-                "checkpoint_episode": self.current_checkpoint_episode,
-            }
-        )
-        self._start_inference()
+    # Sources
 
-    def _start_inference(self) -> None:
-        """Play live inference; a loop still winding down from a pause carries on rather than a second one starting."""
-        self.is_running = True
-        if self._inference_task is None or self._inference_task.done():
-            self._inference_task = asyncio.create_task(self._run_inference_loop())
-            logger.info("Started inference loop")
+    def _describe(self, source: Source, layout: Layout | None) -> Message:
+        """The operator's ``source`` message, without the connection's own playback state."""
+        assert self.viewed is not None
+        first, latest = source.range()
+        return {
+            "type": "source",
+            "source_id": source.source_id,
+            "kind": source.kind,
+            "run_id": self.source_run_id,
+            "level": self.level_name,
+            "world_id": source.world_id,
+            "lane": source.lane,
+            "view": self.view,
+            "withheld": False,
+            "worlds": list(self.world_roster.world_ids),
+            "offers": self.viewed.offers(layout),
+            "dependencies": self.viewed.dependencies,
+            "retained_range": None if latest < first else {"first": first, "last": latest},
+        }
 
-    def _start_replay(self) -> None:
-        """Play the loaded replay; a loop still winding down from a pause carries on rather than a second one starting."""
-        self.replay_playing = True
-        if self._replay_task is None or self._replay_task.done():
-            self._replay_task = asyncio.create_task(self._run_replay_loop())
-            logger.info("Started replay playback")
+    def _first_source(self) -> tuple[Source, list[Message]] | None:
+        """Training while it is running, and otherwise policy play."""
+        if self.viewed is None:
+            return None
+        return self._running_training() or (self._play_log(self.watch_world), [])
 
-    async def _run_inference_loop(self):
-        """Main inference loop - runs episodes continuously."""
-        logger.info("Inference loop started")
-
-        while self.is_running:
-            # Check for new checkpoint before each episode (if auto mode enabled)
-            if self.auto_checkpoint_mode:
-                await self._check_and_load_checkpoint()
-
-            # Run one inference episode
-            await self._run_single_episode()
-
-            # Small delay between episodes
-            await asyncio.sleep(0.5)
-
-    async def _run_single_episode(self):
-        """Run a single inference episode with step-by-step updates."""
-        async with self._episode_lock:
-            await self._serve_episode()
-
-    async def _serve_episode(self) -> None:
+    def _running_training(self) -> tuple[Source, list[Message]] | None:
         try:
-            await self._broadcast_to_clients(self._begin_served_episode())
-            while self._served is not None:
-                for message in self._advance_served_episode():
-                    await self._broadcast_to_clients(message)
-                # Delay for human viewing
-                if self._served is not None and self.is_running:
-                    await asyncio.sleep(self.step_delay)
-        finally:
+            source, history = self._open_training()
+        except CommandRefusedError:
+            return None
+        if source.ended() or (self.view != "operator" and source.world_id != self.watch_world):
+            source.close()
+            return None
+        return source, history
+
+    def _renew(self, session: ViewerSession) -> tuple[Source, list[Message]] | None:
+        """The source that has taken the place of this connection's one, if any."""
+        source = session.source
+        if isinstance(source, PlayLog):
+            if not session.chosen and self.source_db_path is not None and feed_path(self.source_db_path).exists():
+                training = self._running_training()
+                if training is not None:
+                    return training
+            return (self._play_log(source.world_id), []) if source.superseded else None
+        if isinstance(source, TrainingSource) and source.succeeded():
+            return self._running_training()
+        return None
+
+    def _open_training(self) -> tuple[TrainingSource, list[Message]]:
+        """This connection's own reader of the training feed, and the withdrawn attempts from the run's history."""
+        assert self.viewed is not None
+        if self.source_db_path is None:
+            raise CommandRefusedError(
+                "follow", "Training cannot be followed: this viewer was launched without the run's metrics database.", private=True
+            )
+        try:
+            reader = FeedReader(feed_path(self.source_db_path))
+        except FileNotFoundError:
+            raise CommandRefusedError(
+                "follow", "Training cannot be followed: the run writes no feed. Launch training with --watch-world.", private=True
+            ) from None
+        except (OSError, ValueError) as error:
+            raise CommandRefusedError("follow", f"Training cannot be followed: {error}", private=True) from None
+        identity = reader.identity
+        if (identity.run_id, identity.level) != (self.source_run_id, self.level_name):
+            reader.close()
+            raise CommandRefusedError("follow", "Training cannot be followed: the feed belongs to another run or level.", private=True)
+        source = TrainingSource(reader, self.viewed)
+        history: list[Message] = []
+        try:
+            attempts = read_attempt_history(self.source_db_path, limit=20)
+        except (OSError, ValueError) as error:
+            logger.warning("Could not read the attempt history: %s", error)
+            attempts = ()
+        for attempt in attempts:
+            if attempt.status == "withdrawn":
+                # Null cursors: this source may never have held the attempt's decisions.
+                history.append(
+                    {
+                        "type": "status",
+                        "source_id": source.source_id,
+                        "attempt": attempt.attempt_id,
+                        "status": "withdrawn",
+                        "first_cursor": None,
+                        "last_cursor": None,
+                        "totals": None,
+                    }
+                )
+        return source, history
+
+    async def _follow(self, session: ViewerSession, data: Mapping[str, Any]) -> None:
+        kind, world_id = data.get("kind"), data.get("world_id")
+        if kind not in ("training", "checkpoint", "fresh_policy", "recording"):
+            raise CommandRefusedError(
+                "follow", f"follow 'kind' must be training, checkpoint, fresh_policy or recording, got {json.dumps(kind)}."
+            )
+        if not isinstance(world_id, str):
+            raise CommandRefusedError("follow", f"follow requires a 'world_id' string, got {_json_kind(world_id)}.")
+        if self.viewed is None:
+            raise CommandRefusedError("follow", "The viewer has not loaded a world yet.")
+        if self.view != "operator" and world_id != self.watch_world:
+            raise CommandRefusedError("follow", f"This view follows only world {self.watch_world!r}.")
+        if kind != "recording" and world_id not in self.world_roster.world_ids:
+            raise CommandRefusedError("follow", f"This run has no world {world_id!r}.")
+        history: list[Message] = []
+        source: Source
+        if kind == "training":
+            source, history = self._follow_training(session, world_id)
+        elif kind == "recording":
+            source = await asyncio.to_thread(self._open_recording, data.get("episode"), world_id)
+        else:
+            served = self._play_kind()
+            if kind != served:
+                raise CommandRefusedError(
+                    "follow",
+                    (
+                        "No save has been published yet. The viewer plays the fresh policy."
+                        if served == "fresh_policy"
+                        else "The viewer has loaded a save and no longer has the fresh policy."
+                    ),
+                )
+            source = self._play_log(world_id)
+        session.chosen = True
+        session.follow(source, *history)
+        if isinstance(source, PlayLog):
+            self._make_way(source)
+
+    def _follow_training(self, session: ViewerSession, world_id: str) -> tuple[TrainingSource, list[Message]]:
+        source, history = self._open_training()
+        assert self.source_db_path is not None
+        current, ended = source.world_id, source.ended()
+        try:
+            if current == world_id:
+                cancel_request(self.source_db_path)
+                return source, history
+            if self.view != "operator":
+                raise CommandRefusedError("follow", f"Training does not show world {world_id!r} now.")
+            if ended:
+                raise CommandRefusedError("follow", f"Training has ended. Its feed shows world {current!r}.")
+            others = (client for client in self.clients if client is not session)
+            if any(isinstance(client.source, TrainingSource) and client.source.source_id == source.source_id for client in others):
+                raise CommandRefusedError(
+                    "follow", f"Another connection is following world {current!r}. Training shows one world at a time."
+                )
+            # The trainer changes at its next batch. This connection sees the new source when it does.
+            request_world(self.source_db_path, world_id)
+            return source, history
+        except BaseException:
+            source.close()
+            raise
+
+    def _play_kind(self) -> Literal["checkpoint", "fresh_policy"]:
+        return "fresh_policy" if self.current_checkpoint_path is None else "checkpoint"
+
+    def _play_log(self, world_id: str) -> PlayLog:
+        if world_id not in self._logs:
+            lane = self.world_roster.world_ids.index(world_id)
+            self._logs[world_id] = PlayLog(
+                self._play_kind(), f"play-{os.urandom(8).hex()}", world_id, lane, self._play, limit=self._play_log_bytes
+            )
+        return self._logs[world_id]
+
+    def _make_way(self, log: PlayLog) -> None:
+        """Start a new episode for a world that the open one does not show, unless somebody watches that one."""
+        served = self._served
+        if served is not None and log.lane not in served.lanes and self._watched_lanes().isdisjoint(served.lanes):
             self._abandon_served_episode()
+
+    def _watched_lanes(self) -> set[int]:
+        return {client.source.lane for client in self.clients if isinstance(client.source, PlayLog)}
+
+    async def _play(self, log: PlayLog, cursor: int) -> None:
+        """Play until ``log`` holds ``cursor``. A world joining an open episode is shown from the next one."""
+        async with self._episode_lock:
+            while not log.superseded and log.range()[1] < cursor:
+                try:
+                    if self._served is None:
+                        if self.auto_checkpoint_mode and await self._load_latest_checkpoint():
+                            return
+                        self._begin_served_episode(self._watched_lanes() | {log.lane})
+                    self._advance_served_episode()
+                except (OSError, RuntimeError, ValueError) as error:
+                    logger.exception("Policy play stopped")
+                    self._abandon_served_episode()
+                    raise CommandRefusedError(None, f"Policy play stopped: {error}", private=True) from error
+                await asyncio.sleep(0)
 
     def _abandon_served_episode(self) -> None:
         """Close an open viewer episode without completing it (pause, failure or a new reset)."""
@@ -880,8 +987,11 @@ class LiveInferenceServer:
             population.rollout_hidden, population.last_selected_q_values = hidden, scores
             raise
 
-    def _begin_served_episode(self) -> dict[str, Any]:
-        """Reset the viewer population once for a new episode and return its ``episode_start`` message."""
+    def _begin_served_episode(self, lanes: Collection[int] | None = None) -> Message:
+        """Reset the viewer population once and return the ``episode_start`` message of the first shown world.
+
+        ``lanes`` are the worlds to show, by default the one this server watches.
+        """
         if self.compiled_universe is None or self.env is None or self.population is None or self.curriculum is None:
             raise RuntimeError("Live inference requires initialized serving components")
         if self._served is not None:
@@ -889,11 +999,6 @@ class LiveInferenceServer:
         env, population = self.env, self.population
         policy_mode, max_steps = self.evaluation_view.policy_mode, self.evaluation_view.episode_cap
         self.current_episode += 1
-        self.current_step = 0
-
-        # Reset affordance interaction tracking
-        self.affordance_interactions = {name: 0 for name in env.affordance_slots}
-
         self._require_serving_curiosity()
         population.current_obs = env.begin_viewer_episode()
         for index in range(population.num_agents):
@@ -903,22 +1008,15 @@ class LiveInferenceServer:
         # Sync curriculum metrics to runtime registry
         population._sync_curriculum_metrics()
         episode_telemetry = self._build_agent_telemetry()
-        agent_snapshot = (
-            episode_telemetry["agents"][0]
-            if episode_telemetry["agents"]
-            else {
-                "curriculum_stage": 1,
-                "epsilon": self.evaluation_view.epsilon,
-            }
-        )
-        current_stage = int(agent_snapshot["curriculum_stage"])
+        shown = tuple(sorted({self.world_roster.world_ids.index(self.watch_world)} if lanes is None else lanes))
         epsilon_snapshot = self.evaluation_view.epsilon
-        self._served = _ServedEpisode(policy_mode, max_steps, agent_snapshot, [])
+        agents = episode_telemetry["agents"]
+        env.requirement_observer = None
+        self._served = _ServedEpisode(policy_mode, max_steps, agents, os.urandom(16).hex(), shown, {lane: [] for lane in shown})
 
         # Episode start with curriculum info and substrate metadata
-        return {
+        start = {
             "type": "episode_start",
-            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
             "policy_mode": policy_mode,
             "evaluation_view": self.evaluation_view.to_dict(),
             "source_run_id": self.source_run_id,
@@ -938,10 +1036,13 @@ class LiveInferenceServer:
             "checkpoint_episode": self.current_checkpoint_episode,
             "total_episodes": self.total_episodes,
             "epsilon": epsilon_snapshot,
-            "curriculum_stage": current_stage,
             "telemetry": episode_telemetry,
             "substrate": self._build_substrate_metadata(),
         }
+        messages = [
+            self._play_log(env.world_ids[lane]).note({**start, "curriculum_stage": int(agents[lane]["curriculum_stage"])}) for lane in shown
+        ]
+        return messages[0]
 
     def _served_decision(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]:
         """Select every world's action once and step the open episode: ``(actions, q_values, rewards, dones, info)``."""
@@ -964,76 +1065,100 @@ class LiveInferenceServer:
         population.current_obs = next_obs
         return actions, q_values, rewards, dones, info
 
-    def _advance_served_episode(self) -> list[dict[str, Any]]:
-        """Take one decision in the open episode; return world 0's display update and, at its end, ``episode_end``."""
+    def _capture_entry(self, served: _ServedEpisode, env: ViewerWorld, population: VectorizedPopulation) -> list[DecisionCapture]:
+        """Take the shown worlds' entry readings before the step replaces them."""
+        if not served.captures:
+            served.captures = {lane: DecisionCapture(env, lane) for lane in served.lanes}
+            for capture in served.captures.values():
+                capture.begin()
+
+            def refuse(name: str, resolving: torch.Tensor, held: torch.Tensor) -> None:
+                for capture in served.captures.values():
+                    if not capture.done:
+                        capture.refuse(name, resolving, held)
+
+            env.requirement_observer = refuse
+        live = [capture for capture in served.captures.values() if not capture.done]
+        epsilon = torch.full((env.num_agents,), self.evaluation_view.epsilon, device=env.device)
+        for capture in live:
+            capture.enter(observations=population.current_obs, epsilon=epsilon, optimizer_updates=self.current_optimizer_updates)
+        return live
+
+    def _advance_served_episode(self) -> list[Message]:
+        """Take one decision in the open episode. Return the shown worlds' ``state_update`` messages and, at its end,
+        their ``episode_end``."""
+        served, env, population = self._served, self.env, self.population
+        if served is None or env is None or population is None or self.viewed is None:
+            raise RuntimeError("No served episode is open; reset first")
+        captures = self._capture_entry(served, env, population)
         actions, q_values, rewards, dones, info = self._served_decision()
-        served, env = self._served, self.env
-        assert served is not None and env is not None
-
-        # Track successful interactions (only count if interaction actually succeeded)
-        successful_interactions = info.get("successful_interactions", {})
-        if 0 in successful_interactions:
-            affordance_name = successful_interactions[0]
-            self.affordance_interactions[affordance_name] += 1
-
-        done = bool(dones[0].item())
+        served.steps += 1
+        updates: list[tuple[int, Message, Layout]] = []
         metric = self.evaluation_view.reward_metric
-        delivered = float(rewards[0].item())
-        components = {name: float(info["reward_components"][name][0].item()) for name in _REWARD_COMPONENTS}
-        score = delivered if metric == "total" else components[metric]
-        served.reward_rows.append(
-            (delivered, components["extrinsic"], components["intrinsic"], components["shaping"], components["adjustment"])
-        )
-        total, extrinsic, intrinsic, shaping, adjustment = accumulate_rows(served.reward_rows)
-        totals = {
-            "extrinsic": extrinsic,
-            "intrinsic": intrinsic,
-            "shaping": shaping,
-            "adjustment": adjustment,
-            "composition": derive_composition(total, extrinsic, intrinsic, shaping, adjustment),
-        }
-        metric_total = total if metric == "total" else totals[metric]
-        self.current_step += 1
+        for capture in captures:
+            lane = capture.lane
+            record = capture.leave(
+                actions=actions, q_values=q_values[lane], rewards=rewards, observations=population.current_obs, dones=dones, info=info
+            )
+            served.offers[lane] = list(record["offers"])
+            components, rows = record["components"], served.reward_rows[lane]
+            rows.append(
+                (record["reward"], components["extrinsic"], components["intrinsic"], components["shaping"], components["adjustment"])
+            )
+            total, totals = self._reward_totals(rows)
+            if capture.done:
+                served.reasons[lane] = "authored_terminal"
+            elif served.steps >= served.max_steps:
+                served.reasons[lane] = "cap"
+            update = self.viewed.decision(
+                {**record, "episode_reward": total},
+                run_id=self.source_run_id,
+                attempt=served.attempt,
+                status="observed",
+                stage=int(served.agents[lane]["curriculum_stage"]),
+            )
+            # The viewer displays the selected metric. The delivered ledger is separate.
+            update.update(
+                reward_metric=metric,
+                step_reward=record["reward"] if metric == "total" else components[metric],
+                cumulative_reward=total if metric == "total" else totals[metric],
+                completion_reason=served.reasons.get(lane),
+                checkpoint_sequence=self.checkpoint_sequence,
+                checkpoint_episode=self.current_checkpoint_episode,
+                total_episodes=self.total_episodes,
+            )
+            update["temporal"]["lifetime_progress"] = served.steps / served.max_steps
+            updates.append((lane, update, record["layout"]))
 
-        # The viewer still displays the selected metric. Publish the delivered ledger separately.
-        terminal_id = env.terminal_for_lane(0)
-        reason: CompletionReason | None = None
-        if done:
-            reason = "authored_terminal"
-        elif self.current_step >= served.max_steps:
-            reason = "cap"
-        update = self._state_update_message(
-            metric_total,
-            int(actions[0].item()),
-            q_values[0],
-            score,
-            terminal_id=terminal_id,
-            completion_reason=reason,
-            action_masks=info["entry_action_masks"][0].tolist(),
-            entry_hour=info["entry_time_of_day"],
-        )
-        update.update(
-            reward=delivered,
-            cumulative_total_reward=total,
-            reward_metric=metric,
-            events=event_record(info["events"], 0),
-            reward_inputs=reward_inputs_for_lane(info, env.level.reward_program, 0),
-            successor_action_masks=info["successor_action_masks"][0].tolist(),
-            interaction=interaction_record(info["interaction"], 0),
-            active_effects=env.effect_records_for_lane(0),
-            measurements=None,
-            **{f"{name}_reward": value for name, value in components.items()},
-        )
-        if reason is None:
-            return [update]
+        finished = set(served.reasons) == set(served.lanes)
+        measurements = measure_episode(env.level, env, self._endings(served, env)) if finished else None
+        messages = []
+        for lane, update, layout in updates:
+            if measurements is not None:
+                update["measurements"] = measurements.for_lane(lane)
+            messages.append(self._play_log(env.world_ids[lane]).append(update, layout))
+        if finished:
+            ends = [
+                self._episode_end(served, env, lane, None if measurements is None else measurements.for_lane(lane)) for lane in served.lanes
+            ]
+            messages += [self._play_log(env.world_ids[lane]).note(end) for lane, end in zip(served.lanes, ends, strict=True)]
+            self._abandon_served_episode()
+            logger.info(f"Episode {self.current_episode} complete: {served.steps} steps")
+        return messages
 
-        # Live display follows lane zero. Other unfinished worlds are cut if it stops early.
+    @staticmethod
+    def _reward_totals(rows: Sequence[RewardRow]) -> tuple[float, dict[str, float]]:
+        total, extrinsic, intrinsic, shaping, adjustment = accumulate_rows(rows)
+        composition = derive_composition(total, extrinsic, intrinsic, shaping, adjustment)
+        return total, dict(zip(REWARD_COMPONENTS, (extrinsic, intrinsic, shaping, adjustment, composition), strict=True))
+
+    @staticmethod
+    def _endings(served: _ServedEpisode, env: ViewerWorld) -> list[WorldEnding]:
+        """How each world ended. A world that is not shown can be cut before its own end."""
         endings = []
         for lane, (world_id, duration) in enumerate(zip(env.world_ids, env.step_counts.tolist(), strict=True)):
             events = env.events_for_lane(lane, steps=duration)
-            selected = None
-            if events:
-                selected = events[-1]["terminal_id"]
+            selected = events[-1]["terminal_id"] if events else None
             closure: CompletionReason
             if selected is not None:
                 closure = "authored_terminal"
@@ -1042,220 +1167,46 @@ class LiveInferenceServer:
             else:
                 closure = "shutdown"
             endings.append(WorldEnding(world_id, closure, selected, duration))
-        measurements = measure_episode(env.level, env, endings)
-        if measurements is not None:
-            update["measurements"] = measurements.for_lane(0)
+        return endings
 
-        agent_snapshot = served.agent_snapshot
-        final_telemetry = self._build_agent_telemetry()
-        final_agent_snapshot = final_telemetry["agents"][0] if final_telemetry["agents"] else agent_snapshot
-        final_stage = int(final_agent_snapshot["curriculum_stage"])
-        final_epsilon = self.evaluation_view.epsilon
-
-        # Prepare affordance stats for episode summary
-        affordance_stats = [
-            {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
-        ]
-
-        # The drawn variables' final values for the episode summary.
-        final_meters = self._bar_values(env)
-
-        # Get agent age and progress toward the viewer's episode cap for episode summary
-        agent_age = int(env.step_counts[0].item())
-        lifetime_progress = float(agent_age / served.max_steps)
-
-        end = {
+    def _episode_end(self, served: _ServedEpisode, env: ViewerWorld, lane: int, measurements: Any) -> Message:
+        assert self.viewed is not None
+        metric, steps = self.evaluation_view.reward_metric, len(served.reward_rows[lane])
+        total, totals = self._reward_totals(served.reward_rows[lane])
+        telemetry = self._build_agent_telemetry()
+        ticks = [{"name": offer["name"], "count": offer["interaction_ticks"]} for offer in served.offers[lane]]
+        return {
             "type": "episode_end",
-            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
             "evaluation_identity": self.evaluation_view.evaluation_identity,
             "checkpoint_sequence": self.checkpoint_sequence,
             "episode": self.current_episode,
-            "steps": self.current_step,
+            "steps": steps,
             "total_reward": total,
             "reward_metric": metric,
-            "reward_metric_total": metric_total,
+            "reward_metric_total": total if metric == "total" else totals[metric],
             **{f"{name}_reward": value for name, value in totals.items()},
-            "reason": reason,
-            "terminal_id": terminal_id,
-            "measurements": update["measurements"],
-            "events": list(env.events_for_lane(0, steps=self.current_step)),
-            "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
+            "reason": served.reasons[lane],
+            "terminal_id": env.terminal_for_lane(lane),
+            "measurements": measurements,
+            "events": list(env.events_for_lane(lane, steps=steps)),
+            "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else None,
             "checkpoint_episode": self.current_checkpoint_episode,
             "total_episodes": self.total_episodes,
-            "epsilon": final_epsilon,
-            "curriculum_stage": final_stage,
-            "telemetry": final_telemetry,
-            "affordance_stats": affordance_stats,  # Include affordance usage for episode summary
-            "final_meters": final_meters,  # Final meter states
-            "agent_age": agent_age,  # Live transitions
-            "lifetime_progress": lifetime_progress,  # 0.0-1.0 progress toward the episode cap
-        }
-        self._abandon_served_episode()
-        logger.info(f"Episode {self.current_episode} complete: {self.current_step} steps, reward: {total:.2f}")
-        return [update, end]
-
-    def _state_update_message(
-        self,
-        cumulative_reward: float,
-        last_action: int,
-        q_values: torch.Tensor,
-        step_reward: float,
-        *,
-        terminal_id: str | None,
-        completion_reason: CompletionReason | None,
-        action_masks: list[bool],
-        entry_hour: int | None,
-    ) -> dict[str, Any]:
-        """Build the display state for the decision just taken from its recorded Q-values."""
-        # Ensure environment and population are initialized
-        assert self.env is not None, "Environment must be initialized before broadcasting state"
-        assert self.population is not None, "Population must be initialized before broadcasting state"
-
-        # Get agent position (substrate-agnostic)
-        # agent_pos is a list of length substrate.position_dim
-        # - 2D: [x, y]
-        # - 3D: [x, y, z]
-        # - Aspatial: []
-        agent_pos = self.env.positions[0].cpu().tolist()
-
-        # Use the predecessor mask already verified for this decision.
-        expected_actions = self.env.action_dim
-        if len(action_masks) != expected_actions:
-            raise ValueError(
-                f"Action mask length ({len(action_masks)}) does not match action_dim ({expected_actions}); "
-                "config must explicitly enumerate all actions."
-            )
-
-        meters = self._bar_values(self.env)
-
-        # Convert Q-values to list for JSON serialization (enforce full action space)
-        q_values_list = q_values.cpu().tolist()
-
-        # Prepare affordance interaction counts (sorted by count descending)
-        affordance_stats = [
-            {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
-        ]
-
-        agent_age = int(self.env.step_counts[0].item())
-        return {
-            **self._frame_state(
-                substrate=self.env.substrate.describe(),
-                position=agent_pos,
-                affordance_layout=self.env.affordance_map_for_world(lane=0),
-                last_action=last_action,
-                meters=meters,
-                q_values=q_values_list,
-                action_masks=action_masks,
-                step=self.current_step,
-                step_reward=step_reward,
-                cumulative_reward=cumulative_reward,
-                epsilon=self.evaluation_view.epsilon,
-                affordance_stats=affordance_stats,
-                time_of_day=entry_hour,
-                interaction_progress=(
-                    self.env.interaction_progress_fraction(lane=0)
-                    if self.env.vtc_interaction_progress_program.has_multi_tick_affordances()
-                    else None
-                ),
-                agent_age=agent_age,
-                lifetime_progress=agent_age / self.evaluation_view.episode_cap,
-                terminal_id=terminal_id,
-                completion_reason=completion_reason,
-            ),
-            "checkpoint_sequence": self.checkpoint_sequence,
-            "checkpoint_episode": self.current_checkpoint_episode,
-            "total_episodes": self.total_episodes,
-            "_debug_total_episodes": self.total_episodes,
-            "telemetry": self._build_agent_telemetry(),
+            "epsilon": self.evaluation_view.epsilon,
+            "curriculum_stage": int(telemetry["agents"][lane]["curriculum_stage"]),
+            "telemetry": telemetry,
+            "affordance_stats": sorted(ticks, key=lambda row: row["count"], reverse=True),
+            "final_meters": self.viewed.meter_values(env.vfs_registry.agent_state()[lane].tolist()),
+            "agent_age": steps,
+            "lifetime_progress": steps / served.max_steps,
         }
 
-    def _frame_state(
-        self,
-        *,
-        substrate: SubstrateDescription,
-        position: list[int | float],
-        affordance_layout: Mapping[str, list[int | float]],
-        last_action: int,
-        meters: dict[str, float],
-        q_values: list[float],
-        action_masks: list[bool],
-        step: int,
-        step_reward: float,
-        cumulative_reward: float,
-        epsilon: float,
-        affordance_stats: list[dict[str, Any]],
-        time_of_day: int | None,
-        interaction_progress: float | None,
-        agent_age: int,
-        lifetime_progress: float | None,
-        terminal_id: str | None,
-        completion_reason: CompletionReason | None,
-    ) -> dict[str, Any]:
-        """Publish one viewer frame shape, independent of where the sample came from."""
-        axes = {2: ("x", "y"), 3: ("x", "y", "z")}.get(substrate["rank"], ())
-        affordances = [
-            {"type": name, "icon": self._affordance_icon(name), **dict(zip(axes, coordinates[: len(axes)], strict=True))}
-            for name, coordinates in affordance_layout.items()
-        ]
-        agent_color = "blue" if self.mode == "replay" else "#4CAF50"
-        grid = self._build_grid_data(substrate, position, last_action, affordances, agent_color=agent_color)
-        frame = {
-            "type": "state_update",
-            "mode": self.mode,
-            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
-            "step": step,
-            "terminal_id": terminal_id,
-            "completion_reason": completion_reason,
-            "cumulative_reward": cumulative_reward,
-            "step_reward": step_reward,
-            "epsilon": epsilon,
-            "substrate": substrate,
-            "grid": grid,
-            "last_action": last_action,
-            "agent_meters": {"agent_0": {"meters": meters}},
-            "q_values": q_values,
-            "action_masks": action_masks,
-            "affordance_stats": affordance_stats,
-            "temporal": {
-                "time_of_day": time_of_day,
-                "interaction_progress": interaction_progress,
-                "agent_age": agent_age,
-                "lifetime_progress": lifetime_progress,
-            },
-        }
-        if grid is None:
-            frame["affordances"] = affordances
-        return frame
+    async def _broadcast_to_clients(self, message: Message) -> None:
+        """Give every connection news that concerns all of them. Each delivers it when its client reads."""
+        for client in self.clients:
+            client.announce(message)
 
-    @staticmethod
-    def _build_grid_data(
-        substrate: SubstrateDescription | None, agent_pos: list, last_action: int, affordances: list, *, agent_color: str
-    ) -> dict | None:
-        """Project the renderable geometry into a frame for the 2-D viewer."""
-        if substrate is None or substrate["kind"] != "grid" or substrate["rank"] != 2:
-            return None
-        width, height = substrate["sizes"]
-        return {
-            "width": width,
-            "height": height,
-            "blocked": substrate["blocked"],
-            "agents": [{"id": "agent_0", "x": agent_pos[0], "y": agent_pos[1], "color": agent_color, "last_action": last_action}],
-            "affordances": affordances,
-        }
-
-    async def _broadcast_to_clients(self, message: dict):
-        """Broadcast message to all connected clients."""
-        dead_clients = set()
-        # Iterate over a copy to avoid "Set changed size during iteration" error
-        for client in list(self.clients):
-            try:
-                await client.send_json(message)
-            except Exception as e:
-                logger.warning(f"Failed to send to client: {e}")
-                dead_clients.add(client)
-
-        # Remove dead clients
-        self.clients -= dead_clients
+    # Recordings
 
     def _require_replay_source(self, command: str) -> tuple[Path, Path]:
         """The run's metrics database and the base its recording locators are relative to.
@@ -1266,20 +1217,22 @@ class LiveInferenceServer:
         Read per request: a run still training may bind its first root after the viewer starts.
         """
         if self.source_db_path is None:
-            raise WebSocketCommandError(
+            raise CommandRefusedError(
                 command,
                 "Replay is not available: this viewer was launched without the run's metrics database "
                 "(--source-db), which records where the run's recordings live.",
+                private=True,
             )
         try:
             roots = read_recording_roots(self.source_db_path)
         except (OSError, ValueError) as error:
-            raise WebSocketCommandError(command, f"Replay is not available: {error}") from None
+            raise CommandRefusedError(command, f"Replay is not available: {error}", private=True) from None
         if not roots:
-            raise WebSocketCommandError(
+            raise CommandRefusedError(
                 command,
                 f"Replay is not available: run {self.source_run_id!r} has no recording root in {self.source_db_path}; "
                 "it was trained without run.envelope.recording.",
+                private=True,
             )
         return self.source_db_path, run_directory(self.checkpoint_dir.absolute(), self.source_run_id)
 
@@ -1292,220 +1245,62 @@ class LiveInferenceServer:
         """The lanes the served run recorded, from its recording index."""
         return sorted({row["lane"] for row in read_scoped_recordings(source[0], run_id=self.source_run_id, lane=None)})
 
-    async def _handle_load_replay(self, websocket: WebSocket, data: dict):
-        """Load one recording, selected by run, lane and episode, and enter replay mode."""
-        command = "load_replay"
-        run_id = data.get("run_id")
-        if not isinstance(run_id, str) or not run_id:
-            raise WebSocketCommandError(command, f"load_replay requires the recording's 'run_id' string, got {_json_kind(run_id)}.")
-        lane = _index_argument(command, data, "lane")
-        episode_id = _index_argument(command, data, "episode_id")
-        if run_id != self.source_run_id:
-            raise WebSocketCommandError(
-                command, f"This viewer serves run {self.source_run_id!r}; it cannot replay a recording of run {run_id!r}."
+    def _open_recording(self, episode: object, world_id: str) -> RecordingSource:
+        """Read and verify one recording, named by its episode and world."""
+        assert self.viewed is not None
+        if type(episode) is not int or episode < 0:
+            raise CommandRefusedError(
+                "follow", f"Following a recording requires a nonnegative integer 'episode', got {json.dumps(episode)}."
             )
-        source = self._require_replay_source(command)
-        replay = self._replay_lane(source, lane)
-
-        # Keep the installed view and playback running until validation succeeds.
+        source = self._require_replay_source("follow")
+        rows = read_scoped_recordings(source[0], run_id=self.source_run_id, lane=None)
+        lanes = [row["lane"] for row in rows if row["episode_id"] == episode and json.loads(row["metadata_json"])["world_id"] == world_id]
+        if len(lanes) != 1:
+            found = "no recording" if not lanes else f"{len(lanes)} recordings"
+            raise CommandRefusedError("follow", f"This run has {found} of episode {episode} in world {world_id!r}.")
         try:
-            candidate = replay.read_episode(episode_id)
-        except UnsupportedRecordingFormatError as exc:
-            raise WebSocketCommandError(command, str(exc)) from None
-        if candidate is None:
-            try:
-                lanes: list[int] | None = self._recorded_lanes(source)
-            except OSError, ValueError:
-                lanes = None  # The reader's own refusal has been logged.
-            if lanes is not None and lane not in lanes:
-                raise WebSocketCommandError(
-                    command,
-                    f"Run {run_id!r} recorded no episodes on lane {lane}; it recorded lanes {lanes}. "
-                    "A run records only the world declared by run.envelope.recording.lane.",
-                )
-            raise WebSocketCommandError(command, f"Failed to load episode {episode_id} of lane {lane}")
-        recorded = candidate["metadata"]["substrate"]
-        served = self._build_substrate_metadata()
+            recording = self._replay_lane(source, lanes[0]).read_episode(episode)
+        except UnsupportedRecordingFormatError as error:
+            raise CommandRefusedError("follow", str(error), private=True) from None
+        if recording is None:
+            raise CommandRefusedError("follow", f"The recording of episode {episode} in world {world_id!r} could not be verified.")
+        recorded, served = recording["metadata"]["substrate"], self.viewed.substrate
         if recorded != served:
-            raise WebSocketCommandError(command, f"Episode {episode_id} arena {recorded} does not match the served arena {served}.")
-
-        # A paused live episode runs on to its end: let it finish before the first replay frame,
-        # so no live frame follows the replay onto the clients.
-        self.is_running = False
-        async with self._episode_lock:
-            replay.install(episode_id, candidate)
-            self.replay_manager = replay
-            self.replay_playing = False
-            self.mode = "replay"
-            metadata = candidate["metadata"]
-            await self._broadcast_to_clients(
-                {
-                    "type": "replay_loaded",
-                    "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
-                    "run_id": run_id,
-                    "lane": lane,
-                    "episode_id": episode_id,
-                    "metadata": {
-                        "live_transitions": metadata["live_transitions"],
-                        "total_reward": metadata["total_reward"],
-                        "extrinsic_reward": metadata["extrinsic_reward"],
-                        "intrinsic_reward": metadata["intrinsic_reward"],
-                        "shaping_reward": metadata["shaping_reward"],
-                        "adjustment_reward": metadata["adjustment_reward"],
-                        "composition_reward": metadata["composition_reward"],
-                        "completion_reason": metadata["completion_reason"],
-                        "terminal_id": metadata["terminal_id"],
-                        "measurements": metadata["measurements"],
-                        "curriculum_stage": metadata["curriculum_stage"],
-                        "timestamp": metadata["timestamp"],
-                    },
-                    "total_steps": replay.get_total_steps(),
-                }
+            raise CommandRefusedError(
+                "follow", f"Episode {episode} arena {recorded} does not match the served arena {served}.", private=True
             )
-            # Send first step
-            await self._send_replay_step()
-        logger.info("Loaded replay: run %r, lane %d, episode %d", run_id, lane, episode_id)
+        standing = [
+            attempt
+            for attempt in read_attempt_history(source[0], limit=None)
+            if attempt.batch_episode == episode and attempt.status != "withdrawn"
+        ]
+        return RecordingSource(
+            recording,
+            self.viewed,
+            run_id=self.source_run_id,
+            world_id=world_id,
+            lane=lanes[0],
+            attempt=standing[0].attempt_id if standing else None,
+            status=decision_status(standing[0].status) if standing else "accepted",
+        )
 
-    async def _handle_list_recordings(self, websocket: WebSocket, data: dict):
-        """List the served run's recordings on every lane it recorded, newest episode first."""
+    def _recordings_message(self, data: Mapping[str, Any]) -> Message:
+        """The served run's recordings of every world it recorded, newest episode first."""
         command = "list_recordings"
         filters = _recording_filters(data)
         source = self._require_replay_source(command)
         try:
             lanes = self._recorded_lanes(source)
+            if self.view != "operator":
+                lanes = [lane for lane in lanes if self.world_roster.world_ids[lane] == self.watch_world]
             recordings = [row for lane in lanes for row in self._replay_lane(source, lane).list_recordings(**filters)]
         except UnsupportedRecordingFormatError as exc:
-            raise WebSocketCommandError(command, str(exc)) from None
+            raise CommandRefusedError(command, str(exc), private=True) from None
         except (OSError, ValueError) as exc:
             logger.warning("Could not list selected recordings: %s", exc)
-            raise WebSocketCommandError(command, "Selected recording history could not be verified") from None
+            raise CommandRefusedError(command, "Selected recording history could not be verified") from None
         recordings.sort(key=lambda row: (-row["episode_id"], row["lane"]))
-        await websocket.send_json(
-            {"type": "recordings_list", "schema_version": LIVE_INFERENCE_SCHEMA_VERSION, "recordings": recordings[: filters["limit"]]}
-        )
-
-    async def _handle_replay_control(self, websocket: WebSocket, data: dict):
-        """Handle replay_control command."""
-        command = "replay_control"
-        action = data.get("action")
-        if action not in ("play", "pause", "step", "seek"):
-            raise WebSocketCommandError(
-                command, f"replay_control 'action' must be one of play, pause, step or seek, got {json.dumps(action)}."
-            )
-        if action == "seek":
-            seek_step = _index_argument(command, data, "seek_step")
-        if self.replay_manager is None or not self.replay_manager.is_loaded():
-            raise WebSocketCommandError(command, "No replay loaded")
-
-        if action == "play":
-            self._start_replay()
-        elif action == "pause":
-            self.replay_playing = False
-        elif action == "step":
-            await self._replay_single_step()
-        else:
-            if not self.replay_manager.seek(seek_step):
-                total = self.replay_manager.get_total_steps()
-                raise WebSocketCommandError(command, f"Invalid seek step {seek_step}: the replay has steps 0..{total - 1}.")
-            await self._send_replay_step()
-
-    async def _run_replay_loop(self):
-        """Advance the loaded replay one recorded frame per step delay; the frame on screen is the current one."""
-        logger.info("Replay loop started")
-
-        while self.replay_playing and self.replay_manager is not None and self.replay_manager.next_step() is not None:
-            await self._send_replay_step()
-            await asyncio.sleep(self.step_delay)
-
-        # End of replay (an unloaded replay has no end to announce)
-        if self.replay_manager is not None and self.replay_manager.is_loaded() and self.replay_manager.is_at_end():
-            await self._announce_replay_finished()
-
-    async def _replay_single_step(self):
-        """Advance the loaded replay one frame and show it; stepping past the last frame finishes the replay."""
-        if self.replay_manager is None or not self.replay_manager.is_loaded():
-            return
-        if self.replay_manager.next_step() is not None:
-            await self._send_replay_step()
-        else:
-            await self._announce_replay_finished()
-
-    async def _announce_replay_finished(self) -> None:
-        assert self.replay_manager is not None
-        self.replay_playing = False
-        await self._broadcast_to_clients({"type": "replay_finished", "episode_id": self.replay_manager.episode_id})
-        logger.info("Replay finished")
-
-    async def _send_replay_step(self):
-        """Send current replay step to all clients."""
-        if not self.replay_manager or not self.replay_manager.is_loaded():
-            return
-
-        step_data = self.replay_manager.get_current_step()
-        if step_data is None:
-            return
-
-        metadata = self.replay_manager.get_metadata()
-        affordances = self.replay_manager.get_affordances()
-
-        assert metadata is not None
-        cumulative_reward = self.replay_manager.get_current_cumulative_reward()
-        epsilon = step_data["epsilon"]
-        state_update = {
-            **self._frame_state(
-                substrate=metadata["substrate"],
-                position=step_data["position"],
-                affordance_layout=affordances,
-                last_action=step_data["action"],
-                meters=dict(zip(metadata["state_names"], step_data["state"], strict=True)),
-                q_values=step_data["q_values"] or [],
-                action_masks=step_data["action_masks"],
-                step=step_data["step"],
-                step_reward=step_data["reward"],
-                cumulative_reward=cumulative_reward,
-                epsilon=metadata["epsilon"] if epsilon is None else epsilon,
-                affordance_stats=[],
-                time_of_day=step_data["time_of_day"],
-                interaction_progress=step_data["interaction_progress"],
-                agent_age=step_data["step"] + 1,
-                lifetime_progress=None,  # The recording stores the actual duration.
-                terminal_id=metadata["terminal_id"] if step_data["done"] else None,
-                completion_reason=metadata["completion_reason"] if step_data["step"] + 1 == metadata["live_transitions"] else None,
-            ),
-            "episode_id": metadata["episode_id"],
-            "events": step_data["events"],
-            "interaction": step_data["interaction"],
-            "active_effects": step_data["active_effects"],
-            "successor_action_masks": step_data["successor_action_masks"],
-            "reward_inputs": step_data["reward_inputs"],
-            "measurements": metadata["measurements"] if step_data["step"] + 1 == metadata["live_transitions"] else None,
-            "reward": step_data["reward"],
-            "reward_metric": "total",
-            "cumulative_total_reward": cumulative_reward,
-            **{f"{name}_reward": step_data[f"{name}_reward"] for name in _REWARD_COMPONENTS},
-            "replay_metadata": {
-                "total_steps": self.replay_manager.get_total_steps(),
-                "current_step": self.replay_manager.get_current_step_index(),
-                "events": (
-                    [row["events"] for row in self.replay_manager.steps if row["events"]["matched"]]
-                    if step_data["step"] + 1 == metadata["live_transitions"]
-                    else None
-                ),
-                "live_transitions": metadata["live_transitions"],
-                "total_reward": metadata["total_reward"],
-                "extrinsic_reward": metadata["extrinsic_reward"],
-                "intrinsic_reward": metadata["intrinsic_reward"],
-                "shaping_reward": metadata["shaping_reward"],
-                "adjustment_reward": metadata["adjustment_reward"],
-                "composition_reward": metadata["composition_reward"],
-                "completion_reason": metadata["completion_reason"],
-                "terminal_id": metadata["terminal_id"],
-                "measurements": metadata["measurements"],
-                "curriculum_stage": metadata["curriculum_stage"],
-            },
-        }
-
-        await self._broadcast_to_clients(state_update)
+        return {"type": "recordings_list", "recordings": recordings[: filters["limit"]]}
 
 
 def run_server(
@@ -1521,6 +1316,8 @@ def run_server(
     viewer_overrides: Mapping[str, object] | None = None,
     host: str = LOOPBACK_HOST,
     extra_origins: Sequence[str] = (),
+    view: View = "operator",
+    watch_world: str | None = None,
 ):
     """Run live inference server; replay serves the recordings ``source_db_path`` binds.
 
@@ -1536,6 +1333,8 @@ def run_server(
             it trained on the declared seed
         host: Interface to listen on; loopback unless a caller explicitly asks for another
         extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
+        view: ``operator`` sends everything, ``participant`` only what the agent itself may know
+        watch_world: World shown first, and the only one a participant can follow
     """
     import uvicorn
 
@@ -1559,6 +1358,8 @@ def run_server(
         total_episodes=total_episodes,
         config_dir=config_dir,
         extra_origins=extra_origins,
+        view=view,
+        watch_world=watch_world,
     )
     if run_seed is not None:
         server.select_run_seed(run_seed)
@@ -1605,6 +1406,13 @@ def main(argv: Sequence[str] | None) -> None:
     )
     parser.add_argument("--step-delay", type=float, default=0.2)
     parser.add_argument(
+        "--view",
+        choices=VIEWS,
+        default="operator",
+        help="Who watches: operator (everything, the default) or participant (only what the agent itself may know)",
+    )
+    parser.add_argument("--watch-world", help="World to show first, and the only one a participant can follow (default: the first)")
+    parser.add_argument(
         "--episodes", type=int, help="Override the viewer's progress scale. By default it follows the recorded training launch."
     )
     parser.add_argument("--viewer-episode-cap", type=int)
@@ -1635,6 +1443,8 @@ def main(argv: Sequence[str] | None) -> None:
         viewer_overrides=overrides,
         host=args.host,
         extra_origins=tuple(args.allow_origins),
+        view=args.view,
+        watch_world=args.watch_world,
     )
 
 

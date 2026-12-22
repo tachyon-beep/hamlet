@@ -574,7 +574,9 @@ def test_viewer_child_selects_the_launch_seed(tmp_path, monkeypatch):
     )
     for seed in (None, SEED):
         with pytest.raises(RuntimeError, match="failed to start"):
-            inference_worker.serve_live_viewer(tmp_path, tmp_path, LEVEL, 1, 0, tmp_path / "run.db", "127.0.0.1", (), seed, on_ready=print)
+            inference_worker.serve_live_viewer(
+                tmp_path, tmp_path, LEVEL, 1, 0, tmp_path / "run.db", "127.0.0.1", (), seed, "operator", None, on_ready=print
+            )
     assert selected == [SEED]
 
 

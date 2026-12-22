@@ -6,7 +6,6 @@ import hashlib
 import random
 import shutil
 from pathlib import Path
-from unittest.mock import AsyncMock
 
 import numpy as np
 import pytest
@@ -14,6 +13,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
+from tests.test_townlet.helpers.viewer_client import play_episode
 from tests.test_townlet.regressions.bac.test_pw_backend_factory import ACTION_DIM, OBS_DIM, _policy
 from townlet.demo.evaluation_view import EvaluationRunView, ServingCuriosity
 from townlet.demo.live_inference import LiveInferenceServer
@@ -94,7 +94,6 @@ def _server(donor, **overrides):
     server = LiveInferenceServer(
         models, config_dir=pack, level_name=LEVEL, world_roster=roster, source_run_id=run_id, viewer_overrides=overrides
     )
-    server._broadcast_to_clients = AsyncMock()
     server._initialize_components()
     return server
 
@@ -129,7 +128,7 @@ def test_viewer_world_selection_and_private_snapshot_clone(donor):
             _load(server)
         assert server.serving_curiosity is None and server.current_checkpoint_path is None
         with pytest.raises(RuntimeError, match="loaded checkpoint"):
-            asyncio.run(server._run_single_episode())
+            play_episode(server)
 
     # A reversed binding detects any row-position (lane0) selection.
     server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=["w1", "w0"])
@@ -158,8 +157,7 @@ def test_viewer_world_selection_and_private_snapshot_clone(donor):
     assert codec.same(serving.snapshot("w1"), _expected_clone(sources["w0"], policy))
     assert second is not first
 
-    asyncio.run(server._run_single_episode())
-    start = next(c.args[0] for c in server._broadcast_to_clients.await_args_list if c.args[0]["type"] == "episode_start")
+    start = next(message for message in play_episode(server) if message["type"] == "episode_start")
     assert start["curiosity_scope"] == "per_world"
     assert start["curiosity_initialization"] == "source_snapshot"
     assert start["curiosity_source_world_ids"] == ["w0", "w0"]
@@ -191,8 +189,7 @@ def test_serving_curiosity_does_not_mutate_training(donor, update_policy, monkey
         return result
 
     monkeypatch.setattr(server.env, "step_viewer_episode", step)
-    asyncio.run(server._run_single_episode())
-    start = next(c.args[0] for c in server._broadcast_to_clients.await_args_list if c.args[0]["type"] == "episode_start")
+    start = next(message for message in play_episode(server) if message["type"] == "episode_start")
     assert start["curiosity_update_policy"] == update_policy
     effective = {"read_only": "read_only", "reward_statistics_only": "reward_statistics_updates", "local_learning": "local_learning"}
     assert start["curiosity_effective_update"] == effective[update_policy]
