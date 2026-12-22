@@ -235,17 +235,36 @@ def _altering_functions(level: CompiledUniverse.LevelMetadata) -> str:
     return f"{'Function' if len(names) == 1 else 'Functions'} {', '.join(names)}"
 
 
-def _step_over_advice(level: CompiledUniverse.LevelMetadata) -> str | None:
-    """Reach is compared with one standard move. A function can ask for a longer one."""
+def _step_over_advice(level: CompiledUniverse.LevelMetadata) -> tuple[str, str] | None:
+    """Where to report that agents can pass a target between two stops, and why. One report covers both causes."""
     space = level.substrate
-    altering = _altering_functions(level)
-    if not altering or not isinstance(space, ContinuousGeometry) or not level.settings.enabled_affordances:
+    actions = [action for action in level.runtime_action_space.actions if action.enabled]
+    if (
+        not isinstance(space, ContinuousGeometry)
+        or not level.settings.enabled_affordances
+        or all(action.name != "INTERACT" for action in actions)
+    ):
         return None
-    return (
-        f"{altering} can lengthen a move. INTERACT reaches {space.interaction_radius:g} units and a standard move is {space.stride:g}, "
-        "so an agent can pass over a target when its move is longer than twice the reach. "
-        "Run check for the longest moves it samples."
-    )
+    reach, stride = space.interaction_radius, space.stride
+    altering = _altering_functions(level)
+    covered = reach
+    if space.dimensions == 1:
+        covered *= 2  # Reach from both stops closes the gap between them. With more axes a target can lie off the path.
+    if stride > covered and any(action.delta is not None and any(action.delta) for action in actions):
+        advice = (
+            f"INTERACT reaches {reach:g} units and a standard move is {stride:g}, "
+            "so an agent can pass over a target without stopping in reach."
+        )
+        if altering:
+            advice += f" {altering} can lengthen a move further. Run check for the longest moves it samples."
+        return "stratum:substrate.continuous.interaction_radius", advice
+    if altering:
+        return f"levels/{level.level_name}/movement", (
+            f"{altering} can lengthen a move. INTERACT reaches {reach:g} units and a standard move is {stride:g}, "
+            "so an agent can pass over a target when its move is longer than twice the reach. "
+            "Run check for the longest moves it samples."
+        )
+    return None
 
 
 def _spatial_disclosures(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
@@ -346,7 +365,8 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
     if travel := _grid_travel_advice(level):
         yield message(ErrorCode.GRID_TRAVEL, travel, f"{prefix}level:enabled_actions")
     if passing := _step_over_advice(level):
-        yield message(ErrorCode.STEP_OVER_TARGET, passing, f"{prefix}movement")
+        key, explanation = passing
+        yield message(ErrorCode.STEP_OVER_TARGET, explanation, key)
     for key, explanation in _spatial_disclosures(universe, level):
         yield message(ErrorCode.SPATIAL_DISCLOSURE, explanation, key)
     if level.reward_program.potentials and not level.reward_program.identity_delivery:

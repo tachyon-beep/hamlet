@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
-
 import torch
 
 from townlet.config.arena_config import Boundary
@@ -52,13 +50,6 @@ class ContinuousGeometry(SpatialSubstrate):
         if interaction_radius <= 0:
             raise ValueError(f"interaction_radius must be positive, got {interaction_radius}")
         validate_continuous_geometry(bounds, movement_delta, interaction_radius)
-        if interaction_radius < movement_delta:
-            warnings.warn(
-                f"interaction_radius ({interaction_radius}) < movement_delta ({movement_delta}). "
-                "Agent may step over affordances without interaction. "
-                "This may be intentional for challenge, but verify configuration.",
-                UserWarning,
-            )
         self.dimensions = len(bounds)
         self.bounds = bounds
         self.boundary: Boundary = boundary

@@ -114,10 +114,10 @@ class TestContinuousInitialization:
         with pytest.raises(ValueError, match="range.*< interaction_radius"):
             make_cont1d(max_x=0.5, movement_delta=0.1, interaction_radius=1.0)
 
-    def test_initialization_warns_small_interaction_radius(self):
-        """Warn if interaction_radius < movement_delta."""
-        with pytest.warns(UserWarning, match="interaction_radius.*< movement_delta"):
-            make_cont1d(movement_delta=1.0, interaction_radius=0.5)
+    @pytest.mark.filterwarnings("error")
+    def test_initialization_accepts_a_reach_shorter_than_a_step(self):
+        """The compiler reports it at its line (STEP_OVER_TARGET). The substrate raises no warning of its own."""
+        assert make_cont1d(movement_delta=1.0, interaction_radius=0.5).interaction_radius == 0.5
 
 
 class TestContinuousPositionInitialization:

@@ -68,7 +68,7 @@ class RecordingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     output_dir: str = Field(min_length=1, description="Relative output directory for recordings.")
-    max_queue_size: int = Field(gt=0, description="Queue size for recording writer.")
+    max_queue_size: StrictInt = Field(gt=0, description="Queue size for recording writer.")
     compression: Literal["lz4", "none"] = Field(description="Encoding for recorded MessagePack episodes.")
     criteria: RecordingCriteriaConfig = Field(description="Episode selection criteria.")
     lane: StrictInt = Field(
@@ -102,7 +102,7 @@ class RecordingConfig(BaseModel):
 class RunEnvelopeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    checkpoint_interval: int = Field(gt=0)
+    checkpoint_interval: StrictInt = Field(gt=0)
     recording: RecordingConfig | None = Field(description="Declare the recording sink and selection, or null to disable recording.")
     output_subdir: str
 

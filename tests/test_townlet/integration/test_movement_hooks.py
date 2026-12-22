@@ -32,9 +32,10 @@ from townlet.demo.runner import DemoRunner
 from townlet.demo.trial_inputs import input_sites
 from townlet.substrate.base import MoveRequestError
 from townlet.training.checkpoint_utils import load_checkpoint_publication
+from townlet.universe.authoring import compile_result
 from townlet.universe.behavior_check import check
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import compilation_advisories
+from townlet.universe.errors import CompilationMessage, compilation_advisories
 from townlet.universe.inspection import execution_lines, execution_summary, possible_writers
 from townlet.vfs.functions import FunctionProgram
 from townlet.world.expression.domain import ExpressionDomainError
@@ -494,6 +495,57 @@ def test_a_continuous_level_is_told_when_a_function_can_carry_an_agent_past_a_ta
     assert ErrorCode.STEP_OVER_TARGET not in _advice(pack)
     attach(pack, move("dash", "move * 5.0"), rows=[("all", "dash", None)])
     assert "Function dash can lengthen a move" in _advice(pack)[ErrorCode.STEP_OVER_TARGET]
+
+
+def _line_pack(tmp_path: Path, **stratum: Any) -> Path:
+    pack = Path(copytree(ROOT / "configs/test/action_space/continuous1d", tmp_path / "pack", ignore=ignore_patterns(".compiled")))
+    edit_yaml(pack / "stratum.yaml", lambda d: d["stratum"]["substrate"]["continuous"].update(stratum))
+    return pack
+
+
+def _step_over(pack: Path) -> list[CompilationMessage]:
+    result = compile_result(pack, cache="off")
+    assert result.universe is not None, result.diagnostics
+    return [issue for issue in result.diagnostics if issue.code == ErrorCode.STEP_OVER_TARGET]
+
+
+def test_a_reach_too_short_for_a_step_is_reported_once_at_the_line_that_sets_it(tmp_path, recwarn):
+    pack = _line_pack(tmp_path, movement_delta=1.0, interaction_radius=0.25)
+    path = pack / "stratum.yaml"
+    line = next(number for number, text in enumerate(path.read_text().splitlines(), start=1) if "interaction_radius" in text)
+    (found,) = _step_over(pack)
+    assert (found.location, found.field_path) == (f"{path}:{line}", "stratum:substrate.continuous.interaction_radius")
+    assert found.message.startswith("[L0] INTERACT reaches 0.25 units and a standard move is 1, so an agent can pass over a target")
+    # A function that can lengthen the move joins that report. It does not add a second one.
+    attach(pack, move("dash", "move * 5.0"), rows=[("all", "dash", None)])
+    (both,) = _step_over(pack)
+    assert both.location == found.location and "Function dash can lengthen a move further" in both.message
+    assert not [str(warning.message) for warning in recwarn if "interaction_radius" in str(warning.message)]
+
+
+def test_a_short_reach_is_silent_where_no_target_can_be_passed(tmp_path):
+    # Along a line, a reach of half a step leaves no gap between two stops.
+    pack = _line_pack(tmp_path, movement_delta=1.0, interaction_radius=0.5)
+    assert _step_over(pack) == []
+    edit_yaml(pack / "stratum.yaml", lambda d: d["stratum"]["substrate"]["continuous"].update(interaction_radius=0.25))
+    level = pack / "levels/L0/level.yaml"
+    for actions, count in ((["RIGHT", "WAIT", "INTERACT"], 1), (["WAIT", "INTERACT"], 0), (["RIGHT", "WAIT"], 0)):
+        edit_yaml(level, lambda d, names=actions: d["level"].update(enabled_actions={"custom": names}))
+        assert len(_step_over(pack)) == count, actions
+
+
+def test_a_reach_shorter_than_a_step_can_miss_a_target_beside_the_path(tmp_path):
+    bins = {"num_directions": 8, "num_magnitudes": 3}
+    pack = _line_pack(tmp_path, dimensions=2, movement_delta=1.0, interaction_radius=0.6, action_discretization=bins)
+
+    def plane(document: dict) -> None:
+        document["arena"]["bounds"] = [[0.0, 10.0], [0.0, 10.0]]
+        document["arena"]["placement"]["affordances"]["Bed"]["at"] = [0, 0]
+
+    edit_yaml(pack / "levels/L0/arena.yaml", plane)
+    assert len(_step_over(pack)) == 1
+    edit_yaml(pack / "stratum.yaml", lambda d: d["stratum"]["substrate"]["continuous"].update(interaction_radius=1.0))
+    assert _step_over(pack) == []
 
 
 def test_check_reports_the_longest_moves(pack, capsys):

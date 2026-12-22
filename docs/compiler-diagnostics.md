@@ -185,10 +185,16 @@ Leaving out `after_move` is a schema error. Write `after_move: null` if nothing 
 
 ## Step-over target
 
-`STEP_OVER_TARGET` says that a function can lengthen a move in continuous space. An agent that travels
-further than twice `interaction_radius` in one tick can pass over a target without stopping
-in reach. Run `python -m townlet.universe check` to see the longest moves that it samples. A deliberate
-dash remains valid.
+`STEP_OVER_TARGET` says that an agent in continuous space can pass over a target without stopping
+in reach. There are two causes, and each level has at most one report.
+
+- `interaction_radius` is shorter than `movement_delta`, or shorter than half of it on a single axis.
+  The report points to `interaction_radius`. Widen the reach or shorten the step.
+- A function can lengthen a move. The report points to `movement`. A move longer than twice
+  `interaction_radius` can pass over a target. Run `python -m townlet.universe check` to see the longest
+  moves that it samples.
+
+A short reach or a deliberate dash remains valid. A level is silent if it deploys no target or leaves out `INTERACT`.
 
 ## Observation clipping
 

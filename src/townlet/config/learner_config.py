@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, ValidationInfo, field_validator, model_validator
 
 from townlet.config.intrinsic_config import IntrinsicStrategyConfig
 from townlet.config.reward_transform_config import RewardTransformConfig
@@ -14,9 +14,9 @@ class _LearnerModel(BaseModel):
 
 class DQNConfig(_LearnerModel):
     type: Literal["dqn"]
-    gamma: float = Field(ge=0, le=1)
+    gamma: StrictFloat = Field(ge=0, le=1)
     double: bool
-    target_sync_updates: int = Field(gt=0)
+    target_sync_updates: StrictInt = Field(gt=0)
 
 
 class ConstantScheduleConfig(_LearnerModel):
@@ -25,19 +25,19 @@ class ConstantScheduleConfig(_LearnerModel):
 
 class ExponentialScheduleConfig(_LearnerModel):
     type: Literal["exponential"]
-    gamma: float = Field(gt=0, lt=1)
+    gamma: StrictFloat = Field(gt=0, lt=1)
 
 
 class StepDecayScheduleConfig(_LearnerModel):
     type: Literal["step_decay"]
-    step_size: int = Field(gt=0)
-    gamma: float = Field(gt=0, lt=1)
+    step_size: StrictInt = Field(gt=0)
+    gamma: StrictFloat = Field(gt=0, lt=1)
 
 
 class CosineScheduleConfig(_LearnerModel):
     type: Literal["cosine"]
-    t_max: int = Field(gt=0)
-    eta_min: float = Field(ge=0)
+    t_max: StrictInt = Field(gt=0)
+    eta_min: StrictFloat = Field(ge=0)
 
 
 ScheduleConfig = Annotated[
@@ -46,8 +46,8 @@ ScheduleConfig = Annotated[
 
 
 class _OptimizerConfig(_LearnerModel):
-    learning_rate: float = Field(gt=0)
-    weight_decay: float = Field(ge=0)
+    learning_rate: StrictFloat = Field(gt=0)
+    weight_decay: StrictFloat = Field(ge=0)
     schedule: ScheduleConfig
 
     @field_validator("schedule")
@@ -59,9 +59,9 @@ class _OptimizerConfig(_LearnerModel):
 
 
 class _AdamConfig(_OptimizerConfig):
-    adam_beta1: float = Field(ge=0, lt=1)
-    adam_beta2: float = Field(ge=0, lt=1)
-    adam_eps: float = Field(gt=0)
+    adam_beta1: StrictFloat = Field(ge=0, lt=1)
+    adam_beta2: StrictFloat = Field(ge=0, lt=1)
+    adam_eps: StrictFloat = Field(gt=0)
 
 
 class AdamConfig(_AdamConfig):
@@ -74,7 +74,7 @@ class AdamWConfig(_AdamConfig):
 
 class SGDConfig(_OptimizerConfig):
     type: Literal["sgd"]
-    sgd_momentum: float = Field(ge=0, le=1)
+    sgd_momentum: StrictFloat = Field(ge=0, le=1)
     sgd_nesterov: bool
 
     @model_validator(mode="after")
@@ -86,8 +86,8 @@ class SGDConfig(_OptimizerConfig):
 
 class RMSpropConfig(_OptimizerConfig):
     type: Literal["rmsprop"]
-    rmsprop_alpha: float = Field(ge=0, lt=1)
-    rmsprop_eps: float = Field(gt=0)
+    rmsprop_alpha: StrictFloat = Field(ge=0, lt=1)
+    rmsprop_eps: StrictFloat = Field(gt=0)
 
 
 OptimizerConfig = Annotated[AdamConfig | AdamWConfig | SGDConfig | RMSpropConfig, Field(discriminator="type")]
@@ -99,7 +99,7 @@ class MSELossConfig(_LearnerModel):
 
 class HuberLossConfig(_LearnerModel):
     type: Literal["huber"]
-    huber_delta: float = Field(gt=0)
+    huber_delta: StrictFloat = Field(gt=0)
 
 
 class SmoothL1LossConfig(_LearnerModel):
@@ -114,9 +114,9 @@ class _ReplayCapacityConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    capacity: int = Field(gt=0, description="Replay buffer capacity")
-    batch_size: int = Field(gt=0, description="Training batch size")
-    min_size: int = Field(
+    capacity: StrictInt = Field(gt=0, description="Replay buffer capacity")
+    batch_size: StrictInt = Field(gt=0, description="Training batch size")
+    min_size: StrictInt = Field(
         gt=0, description="Warmup threshold in retained eligible transitions; backend sampleability is checked separately"
     )
 
@@ -142,8 +142,8 @@ class UniformReplayConfig(_ReplayCapacityConfig):
 class _PriorityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    priority_alpha: float = Field(ge=0, le=1, description="Prioritization exponent")
-    priority_beta: float = Field(ge=0, le=1, description="Initial importance sampling exponent")
+    priority_alpha: StrictFloat = Field(ge=0, le=1, description="Prioritization exponent")
+    priority_beta: StrictFloat = Field(ge=0, le=1, description="Initial importance sampling exponent")
     priority_beta_annealing: bool = Field(description="Anneal beta to 1.0 over the declared training horizon")
     sampling_mode: SamplingMode
 
@@ -187,16 +187,16 @@ ReplayBufferConfig = Annotated[
 
 
 class LearnerUpdateConfig(_LearnerModel):
-    train_frequency: int = Field(gt=0)
-    max_grad_norm: float = Field(gt=0)
-    sequence_length: int | None = Field(gt=0)
+    train_frequency: StrictInt = Field(gt=0)
+    max_grad_norm: StrictFloat = Field(gt=0)
+    sequence_length: StrictInt | None = Field(gt=0)
 
 
 class EpsilonGreedyConfig(_LearnerModel):
     type: Literal["epsilon_greedy"]
-    start: float = Field(ge=0, le=1)
-    end: float = Field(ge=0, le=1)
-    decay: float = Field(gt=0, lt=1)
+    start: StrictFloat = Field(ge=0, le=1)
+    end: StrictFloat = Field(ge=0, le=1)
+    decay: StrictFloat = Field(gt=0, lt=1)
 
     @field_validator("end")
     @classmethod

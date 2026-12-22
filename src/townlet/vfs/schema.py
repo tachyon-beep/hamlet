@@ -14,7 +14,17 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Protocol
 
 import numpy as np
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 __all__ = [
     "NormalizationSpec",
@@ -119,7 +129,7 @@ def _numeric_bound_pair(value: Any) -> Any:
     return value
 
 
-Bounds = Annotated[tuple[float, float], BeforeValidator(_numeric_bound_pair)]
+Bounds = Annotated[tuple[StrictFloat, StrictFloat], BeforeValidator(_numeric_bound_pair)]
 """An inclusive ``[low, high]`` pair of numbers; ``check_bounds`` holds the rest of the contract."""
 
 
@@ -221,46 +231,46 @@ class NormalizationSpec(BaseModel):
     ] = Field(description="Normalization method from the VFS v1.1 vocabulary")
 
     # MinMax parameters (can be scalar or list)
-    min: float | list[float] | None = Field(
+    min: StrictFloat | list[StrictFloat] | None = Field(
         default=None,
         description="Minimum value(s) for minmax/log-scaled normalization",
     )
-    max: float | list[float] | None = Field(
+    max: StrictFloat | list[StrictFloat] | None = Field(
         default=None,
         description="Maximum value(s) for minmax/log-scaled normalization",
     )
 
     # Z-score parameters (can be scalar or list)
-    mean: float | list[float] | None = Field(
+    mean: StrictFloat | list[StrictFloat] | None = Field(
         default=None,
         description="Mean value(s) for zscore normalization",
     )
-    std: float | list[float] | None = Field(
+    std: StrictFloat | list[StrictFloat] | None = Field(
         default=None,
         description="Standard deviation(s) for zscore normalization",
     )
 
-    period: float | int | None = Field(
+    period: StrictFloat | StrictInt | None = Field(
         default=None,
         description="Positive period for cyclical_sin_cos normalization",
     )
 
-    categories: int | None = Field(
+    categories: StrictInt | None = Field(
         default=None,
         description="Category count for one_hot normalization",
     )
 
-    threshold: float | None = Field(
+    threshold: StrictFloat | None = Field(
         default=None,
         description="Threshold for binary normalization",
     )
 
-    mask_value: float | None = Field(
+    mask_value: StrictFloat | None = Field(
         default=None,
         description="Sentinel value replaced by masked_value normalization",
     )
 
-    fill_value: float | None = Field(
+    fill_value: StrictFloat | None = Field(
         default=None,
         description="Replacement value for masked_value normalization",
     )
@@ -372,7 +382,7 @@ class NormalizationSpec(BaseModel):
 
 # priority_write stores the ordering key in a signed torch.long tensor.
 MAX_WRITE_PRIORITY = 2**63 - 1
-WritePriority = Annotated[int, Field(strict=True, ge=0, le=MAX_WRITE_PRIORITY)]
+WritePriority = Annotated[StrictInt, Field(ge=0, le=MAX_WRITE_PRIORITY)]
 
 
 class WriteSpec(BaseModel):
