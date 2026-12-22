@@ -558,6 +558,8 @@ drive:
 measures:
   reached:
     source: {terminal: reached_ten, stat: rate}
+    select: "true"
+    perspective: actor
     aggregate: {over: worlds, by: mean}
     better: higher
     empty: null
