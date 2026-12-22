@@ -308,11 +308,10 @@ permission. Event-triggered capture with bounded lead-up is a proposal.
 **[Decision 4 · Explore space](../../openspec/recovery/visualisation-review.md#find-the-worker-in-space).**
 Today only rank-two grids carry a drawable grid and support video export.
 Aspatial worlds use an event and meter dashboard. Other spaces have no
-map renderer. The frame builder drops the agent position when `grid`
-is null and emits named target coordinates only for ranks two and three.
-Check the original recording before reporting a missing coordinate.
-Before exit, preserve the complete permitted coordinates for supported
-spaces even without a renderer. Keep an aspatial participant mapless.
+map renderer. Every decision still carries the agent's full position and each
+offer's coordinates where a renderer is missing. A 4D pack sends its
+position with `grid` set to null, and the viewer lists the numbers.
+An aspatial participant has no position.
 Later, show lines and planes, movable 3D views and slices. At higher rank
 select displayed axes and name the fixed coordinates or aggregation on
 the others. A graph layout must preserve authored connections and costs.

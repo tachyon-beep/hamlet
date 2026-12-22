@@ -86,19 +86,19 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | # | Stage | What it does | Where |
 | --- | --- | --- | --- |
 | 0 | Preflight | The pack directory exists; discover and classify every declaration (wrapper, scope, duplicates, symlinks); derive the content-addressed cache name; return a fresh cached artifact if there is one | `loaders/preflight.py:15`; `declarations.py:166`; `compiler.py:111-148`, `757-784` |
-| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the level clock-period reference | `raw_configs_v21.py:96` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
+| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the level clock-period reference | `parsed_pack.py` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
 | 2 | Limits | Check representation and allocation bounds, including the cost of the declared batch. See [resource estimates](../config-schemas/declarations.md#resource-estimates). | [limits](../../src/townlet/universe/validation/limits.py) |
 | 3 | Semantics | Build each level’s substrate. Check vocabularies, deployments, placement, reachability and agreement between brain, learner and run. Multi-tick work is independent of the day clock. | [semantics](../../src/townlet/universe/validation/semantics.py) |
 | 4 | Symbols | Register variables, actions, affordances and items; refuse duplicates | `validation/references.py:15`; `symbol_table.py` |
 | 5 | Resolve | Walk cross-declaration references; type-check every expression in its read context (§4); resolve presentation references; check static write targets | `validation/references.py:48`; `compilers/expressions.py:101`; `compiler.py:300-339`; `validation/static_access.py:89` |
 | 6 | Shared | Compile world and group variables into VFS profiles, collect history requirements and build effect catalog metadata | `compiler.py`, `compilers/vfs.py` |
 | 7 | Levels | Derive the group table and build the action space, legality, token spec, VFS hashes, transition schedule, family hashes, interaction programs, terminals, item spawn program and reward program | `compiler.py`, `dto/group_table.py` |
-| 8 | Emit | With caching enabled, rediscover and refuse changed inputs. Build the `CompiledUniverse` and publish any requested cache write atomically. | [Emission](../../src/townlet/universe/compiler.py#L294) |
+| 8 | Emit | With caching enabled, rediscover and refuse changed inputs. Build the `CompiledUniverse` and publish any requested cache write atomically. | [Emission](../../src/townlet/universe/compiler.py) |
 
 A cache hit at preflight still requires discovery and validation of
 the stored artifact (§8.2). On a rebuild `use_cache` controls the final
-rediscovery even when writes are disabled. [`validate` and `check`](../../src/townlet/universe/__main__.py#L464)
-and [`compile --no-cache`](../../src/townlet/universe/__main__.py#L216)
+rediscovery even when writes are disabled. [`validate` and `check`](../../src/townlet/universe/__main__.py)
+and [`compile --no-cache`](../../src/townlet/universe/__main__.py)
 describe the inputs captured during discovery. They skip that final
 comparison. The shared stage prepares effect metadata. After lowering the
 levels, the compiler finishes the shared effect catalog against the
@@ -181,7 +181,7 @@ type checker (`world/expression/type_checker.py:45`):
   against its owner, checks the allowed member groups and validates fixed slots.
 - **Types and shapes.** Operand types, vector widths, index ranges, literal ranges (a float
   literal beyond float32 is refused), the boolean type of predicates, and
-  [expression rows](../../src/townlet/vfs/vtc.py#L2466) against their target scope.
+  [expression rows](../../src/townlet/vfs/vtc.py) (`_write_shape_refusal`) against their target scope.
 - **Facts about the pack.** Whether the substrate is aspatial (position functions refused),
   which affordances exist and which are deployed per level.
 - **Location.** Each problem is reported at the expression's authored `file:line`, with a code
@@ -190,9 +190,9 @@ type checker (`world/expression/type_checker.py:45`):
 
 **Limits of that guarantee.** A valid expression row alone cannot prove
 the destination has the required storage axes. For [occupancy claims](VFS.md#64-occupancy-claims)
-the [operation](../../src/townlet/vfs/vtc.py#L1192) needs an additional
+the [operation](../../src/townlet/vfs/vtc.py) (`_apply_affordance_capacity_claim`) needs an additional
 slot axis. A scalar affordance member has only world and affordance
-axes. The [reference validator](../../src/townlet/vfs/vtc.py#L675) also
+axes. The [reference validator](../../src/townlet/vfs/vtc.py) (`REFERENCE_WRITE_COMPOSITIONS`) also
 restricts composition. Require the same slot, payload and count proof at
 the authored write on fresh compilation and on reconstruction. An empty
 action mask cannot make an invalid write valid. Keep checks for live
@@ -416,7 +416,7 @@ match gives `verified` locations.
 ### 8.3 One artifact per pack
 
 q35 settles the unit of compilation. Select the level at launch. There
-is no primary level. [Inspection](../../src/townlet/universe/inspection.py#L127)
+is no primary level. [Inspection](../../src/townlet/universe/inspection.py) (`execution_summary`)
 shows the optional pack baseline (`pack_brain_hash`) alongside the
 effective `level.brain_hash`. Use the selected level’s interface and
 brain for admission. A level can replace the pack brain and
@@ -646,7 +646,7 @@ replaced by an availability predicate.
 Five [normalisation kinds](VFS.md#52-normalisation) reach the parser
 but fail at exposure, their only permitted use. A [direct Q head](BAC.md#22-brain-slots)
 is a different case. It compiles with three required settings which
-[inspection](../../src/townlet/universe/inspection.py#L138) reports as
+[inspection](../../src/townlet/universe/inspection.py) reports as
 `identity_only`. Keep their effect on compatibility visible for this
 revision.
 

@@ -48,17 +48,21 @@ makes every step cheaper during training.
 
 ## Project status
 
-**Pre-release alpha · 20 December 2026.** Most of this vision is still ahead of us.
+**Pre-release alpha · 23 December 2026.** Most of this vision is still ahead of us.
 The design is changing quickly. The full no-code sandbox, reusable template
 libraries and a trainable handoff to your game are goals.
 
 Today you use YAML files to describe a world, how an agent learns and what counts
 as success. Hamlet's compiler checks that description and turns it into an
 experiment you can run. You train agents and compare their behaviour from the
-command line.
+command line. A pack can now [move a learner between lessons](docs/config-schemas/practice.md)
+and back, [keep the model with the best training result](docs/config-schemas/candidate.md)
+and [decide what every move does](docs/config-schemas/movement.md), such as falling or
+gliding. You can [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
 
 The [gap analysis](GAP_ANALYSIS.md) compares the design with 0.2.1 and tracks
-recovery work. Packs and checkpoints can break between versions. Check the
+recovery work. The check that would end recovery is under way. Packs and
+checkpoints can break between versions. Check the
 [changelog](CHANGELOG.md) before upgrading.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name

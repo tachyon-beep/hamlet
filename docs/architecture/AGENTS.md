@@ -17,7 +17,7 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
-| One agent per world, N worlds per batch (S1) | Built | [Agent capacity](../../src/townlet/config/groups_config.py#L131) and [world isolation](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure) |
+| One agent per world, N worlds per batch (S1) | Built | [Agent capacity](../../src/townlet/config/groups_config.py) and [world isolation](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure) |
 | Agent state as `agent`-scope variables, one row per world | Built | `vfs/registry.py:188`; RUNTIME.md §3 table |
 | Agent position | Built, but as substrate state, not an agent variable | `environment/vectorized_env.py:578-589`; STRATA.md §8 |
 | One brain (network, learner, replay) shared across all worlds of the level | Built | `population/vectorized.py:399-470` |

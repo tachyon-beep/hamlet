@@ -10,14 +10,13 @@ the declared evidence warrants it.
 
 | Scope | What it means |
 | --- | --- |
-| Available today | One selected level, per-world progress samples and optional curiosity annealing. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
-| [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | One learner advances, holds and retreats between two compatible stages. Practice and VFS replay eligibility follow the plan and survive resume. |
+| Available today | One selected level, per-world progress samples and optional curiosity annealing. One learner advances, holds and retreats between compatible stages. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
 The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) specify
-the first increment and extend the design. The proposed plan structure
-below is independent of the eventual YAML spelling.
+the first increment and extend the design. The full plan structure
+below goes further than the [`practice`](../config-schemas/practice.md) declaration.
 
 ## 1. Why a subsystem
 

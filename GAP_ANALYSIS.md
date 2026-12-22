@@ -16,6 +16,12 @@ retains. The report covers a Schoolyard shift and a stream of transactions.
 It also lists the [pack and save formats](openspec/recovery/repairs-4-to-6.md#format-changes)
 that changed after 0.2.1.
 
-See [what still blocks exit](openspec/recovery/recovery-exit.md#the-exit-decision).
+Repairs 7 and 8 restored [lessons and a kept model](openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
+and [watching real training](openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened).
+Packs also declare their [execution limits](docs/config-schemas/effects.md#execution-limits)
+and [movement functions](docs/config-schemas/movement.md).
+
+**Exit check · 23 December 2026.** The check is under way and its findings are
+being corrected. See [what decides exit](openspec/recovery/recovery-exit.md#the-exit-decision).
 [Two workers in one world](openspec/recovery/README.md#first-milestone-after-recovery)
 is the first milestone after recovery.

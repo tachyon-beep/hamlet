@@ -4,12 +4,21 @@
 
 For the later static comparison against `2ce7dbc0e27`, see the
 [VFS gaps and remediation plan](vfs-remediation.md). The findings below
-describe the original baseline.
+describe the original baseline, except where one says otherwise.
+
+**Built since the baseline · 23 December 2026.** The [eight repairs](recovery-exit.md#repair-order)
+are built. A stop no longer carries a verdict and a [measure](../../docs/config-schemas/measures.md)
+can leave its preference null. The trainer [changes lessons](../../docs/config-schemas/practice.md)
+in both directions, [keeps a candidate](../../docs/config-schemas/candidate.md) and shows
+[one world while it trains](../../docs/architecture/VISUALISATION.md#the-training-feed).
+Packs declare [execution limits](../../docs/config-schemas/effects.md#execution-limits)
+and [movement functions](../../docs/config-schemas/movement.md). The exit check is
+under way and its findings are being corrected.
 
 **[One worker runs](uac-gap-analysis.md#one-worker-from-declarations-to-training).**
-The author can vary wages, visibility and opening hours. Even with one
-worker, the compiler requires a verdict for every declared terminal and
-a preference for each measure. An [aspatial bank agent](uac-gap-analysis.md#a-stream-with-no-verdict)
+The author can vary wages, visibility and opening hours. On the baseline,
+even with one worker, the compiler required a verdict for every declared
+terminal and a preference for each measure. An [aspatial bank agent](uac-gap-analysis.md#a-stream-with-no-verdict)
 trained without declaring either. The compiler rejects a second worker before any
 question of competition, teaching or shared resources arises.
 
@@ -133,7 +142,7 @@ steps North, Central and South in three independent worlds. The
 count from the world count. A collection can hold another object,
 but the object gains no policy call, legal actions, reward or episode state.
 
-**What would close this gap.** Follow [the authorised first step](../../docs/architecture/AGENTS.md#L301-L324).
+**What would close this gap.** Follow [the authorised first step](../../docs/architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
 Declare one shared brain, reserve capacity and change only the active
 count from one to two. Each worker needs its own observation, acting
 memory, legal choices, reward and termination within one world. Keep
@@ -170,7 +179,7 @@ checks the first free slot. [Current claims](../../src/townlet/vfs/vtc.py#L1149-
 select a **slot** for one claimant per world. Selecting a **claimant**
 from simultaneous requests is the missing operation in this example.
 
-Keep the world boundary. [Q38](../../docs/architecture/CHANGES.md#L346-L346)
+Keep the world boundary. [Q38](../../docs/architecture/CHANGES.md#open-questions-for-john-grouped-52-here-66-with-the-updates-above-all-66-decided)
 calls for a declared, seeded and recorded tie-break. Group requests by
 world and target. Resolve once, then let the author apply the result to
 stock, pay and tiredness. Check the case where the same holder asks again.
@@ -244,7 +253,7 @@ leave the author unable to run those packs.
 
 **A compatible encoder alone cannot make the policy portable.** In both
 [grid](../../src/townlet/substrate/gridnd.py#L116-L139) and
-[continuous](../../src/townlet/substrate/continuousnd.py#L295-L318)
+[continuous](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/substrate/continuousnd.py#L295-L318)
 worlds, action 8 becomes movement on the fifth axis. Preserve the action
 meaning checks when transferring a policy. A feature that still has the
 same meaning may be reusable independently.
@@ -380,7 +389,7 @@ source selection. One recorded action cannot recover a discarded proposal.
 #### When the reward changes during a run
 
 **EX2, EX5, EX7, BR2, TR1 · Approved · Missing for rescoring old experience.**
-The [curriculum ruling](../../docs/architecture/CHANGES.md#L78-L78)
+The [curriculum ruling](../../docs/architecture/OPEN_QUESTIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026)
 lets the author change the weight of a reward term during training.
 This differs from changing [how strongly to imitate a teacher](bac-review.md#changing-the-balance-during-training)
 or starting a [new learner under a different reward](#e-what-can-travel-between-runs).
@@ -405,7 +414,7 @@ earned 1. Assume zero curiosity and shaping.
 
 The old subtotals cannot distinguish the two contributions. Preserve the
 reward actually paid and retain enough information per declared term to
-rescore both experiences. [Q55's safeguards](../../docs/architecture/CAC.md#L192-L208)
+rescore both experiences. [Q55's safeguards](../../docs/architecture/CAC.md#scheduled-reward-changes)
 keep the term list fixed and judge progress by a separate measure.
 Record the gradual change over completed batch episodes in episodic runs.
 In continuing worlds, [decision 6](execution-review.md#a-reward-change-without-an-episode-ending)
@@ -474,7 +483,7 @@ physical reading became 0.5 instead of 1. All six action scores changed.
 **TR3 · Approved · Partial. TR4 · Approved · Missing for the documented
 handoff.** The [transfer record](../../src/townlet/training/transfer.py#L108-L168)
 identifies token types, action meanings, groups and the effective brain.
-The [receiving path](../../src/townlet/demo/policy_transfer.py#L35-L51)
+The [receiving path](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/policy_transfer.py#L35-L51)
 uses a compiled Hamlet pack. I found slot indices and token context in
 the donor network's buffers that were absent from its saved parameter
 dictionary. The [encoder](../../src/townlet/agent/networks.py#L194-L230)

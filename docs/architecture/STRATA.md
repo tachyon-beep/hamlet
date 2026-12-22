@@ -25,7 +25,7 @@ December design reviews at `07b865072` or `00f971ec`.
 | Boundary modes `clamp`, `wrap`, `bounce`, `sticky`, per axis on grids | Built | `arena_config.py:9`, per-substrate `apply_movement` |
 | Blocked cells and character maps (grids only) | Built | `arena_config.py:78-105, 115-118`; `substrate/grid_geometry.py:89-93, 117-127` |
 | Zones for placement and spawn | Built | [Current arena](../../src/townlet/config/arena_config.py). Expressions cannot yet read a zone. |
-| Spatial queries, weighted starts and per-actor movement, reach and sensing rules in VFS | Target | [Experiment values](VFS.md#experiment-values), §§2, 6 and 7.3 |
+| Spatial queries, weighted starts and per-actor reach and sensing rules in VFS | Target | [Experiment values](VFS.md#experiment-values), §§2, 6 and 7.3 |
 | Partial visibility on every spatial family | Built | `SpatialSubstrate.visible` (`substrate/base.py:419`) |
 | 0-D (`aspatial`) stratum | Built | `substrate/aspatial.py`; runnable pack `configs/aspatial_test` |
 | `temporal_support` | Current switch | Separately permits delayed commands and participates in the legacy clock wiring (§9). |
@@ -49,7 +49,7 @@ December design reviews at `07b865072` or `00f971ec`.
 | **UAC**, Universe as Code | *What exists, and how does it change?* | the rest of the world declarations | `UAC.md` |
 | **VFS** | *What is the typed state and what does the agent see?* | Compiled from `variables`, `groups` and other declarations | `VFS.md` |
 | **BAC**, Brain as Code | *How does a brain decide and learn?* | `brain`, `drive`, `learner` | `BAC.md` |
-| **CAC**, Curriculum as Code | *What changes as practice progresses?* | Curriculum program and record (target) | [CAC](CAC.md) |
+| **CAC**, Curriculum as Code | *What changes as practice progresses?* | `practice`, `candidate` | [CAC](CAC.md) |
 | **Compiler** | *Is the pack coherent, and what is its identity?* | (all of the above) | `COMPILER.md` |
 
 The action and observation compilers both query the level's substrate.
@@ -62,8 +62,8 @@ sight. Read the compiled level before transferring a policy.
 **Settings tier.** In the three-tier model (define / operator config / user settings, see
 `EXPERIMENTS.md`), `stratum` and `arena` are defines. A
 [lesson](CAC.md) can select a declared task without changing the
-geometry. A live VFS reading can change a requested movement within
-that geometry in the target design.
+geometry. A [move function](#61-move-functions) can change a requested
+movement within that geometry from live VFS readings.
 
 **Built in 0.2.1 (q46, q62).** The four space-and-time facts in
 [`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
@@ -156,7 +156,7 @@ offers drawing from {A, B} then {B, C}, the six rankings yield (A, B)
 once, (A, C) twice and (B, C) three times. Drawing each offer uniformly
 from its remaining candidates would change this experiment.
 
-The [grid capacity check](../../src/townlet/universe/validation/semantics.py#L213-L233)
+The [grid capacity check](../../src/townlet/universe/validation/semantics.py) (`_validate_grid_capacity`)
 rejects an order that can leave a required draw with no free cell.
 For example, drawing first from {A, B} then from {B} can strand the
 second participant. The existence of the assignment (A, B) alone
@@ -321,11 +321,11 @@ arenas declare one mode.
   a sticky interval ending at 10 stays at 9.75 and is masked.
 
 **Mixed grid example.** An outward clamp component vetoes the whole
-move. Otherwise a [nonzero wrap or bounce component](../../src/townlet/substrate/grid_geometry.py#L221-L239)
+move. Otherwise a [nonzero wrap or bounce component](../../src/townlet/substrate/grid_geometry.py) (`mask_blocked_moves`)
 counts as movement for the sticky check even if it returns to its
 origin. A diagonal crossing a one-cell wrap axis and overshooting a
 sticky edge can therefore be legal with zero displacement. Blocked
-targets still fail. For [signed grid offsets](../../src/townlet/substrate/grid_geometry.py#L253-L264),
+targets still fail. For [signed grid offsets](../../src/townlet/substrate/grid_geometry.py) (`cell_displacement`),
 half-period ties go negative. On a four-cell wrap axis, 0 to 2 and
 2 to 0 both give −2.
 
@@ -392,16 +392,18 @@ A world that can wait or interact can be valid even with no enabled
 movement. [Legality](../config-schemas/enabled_actions.md) checks for a
 possible choice at compile time and a real choice in each live state.
 
-**Current limits.** Continuous step size and reach are fixed by the
-stratum. An `in_range` condition can narrow eligibility once a target
-is reachable. It cannot make the actor reach past a prior geometric
-rejection. [Movement masks](../../src/townlet/environment/action_mask_builder.py)
+**Current limits.** The stratum fixes reach and the length of one standard
+move. A [move function](#61-move-functions) can already change how far and
+which way an actor goes from its VFS state. An `in_range` condition can
+narrow eligibility once a target is reachable. It cannot make the actor
+reach past a prior geometric rejection. [Movement masks](../../src/townlet/environment/action_mask_builder.py)
 lack a general per-choice condition like a custom action's `when`.
 
-**Target.** Bind direction, magnitude, duration, reach and
-movement eligibility to the actor's [VFS values](VFS.md#experiment-values).
-Loading a worker's bag can reduce their stride on the next decision.
-A vehicle can instead keep the magnitude captured at departure. Vary
+A function that reads the load in a worker's bag can shorten their stride on
+the next decision. A vehicle can instead keep the magnitude stored at departure.
+
+**Target.** Bind duration, reach and movement eligibility to the actor's
+[VFS values](VFS.md#experiment-values). Vary
 legality within the compiled vocabulary. Evaluate reach with the bound
 value when Strata tests contact. Strata resolves boundaries, obstruction
 and movement, including any declared mapping to lattice steps. Preserve
@@ -709,4 +711,4 @@ modelled as a movement request under q31 in the proposed design.
 - `SpatialSubstrate.describe()` (`substrate/description.py`): the geometry contract shared by
   the viewer and recordings. Grid descriptions carry `boundaries` in coordinate order and
   `blocked` cells; continuous descriptions carry one `boundary` mode. See the
-  [viewer protocol](../manual/REPLAY_USAGE.md#state-updates).
+  [viewer protocol](../manual/REPLAY_USAGE.md#decisions).

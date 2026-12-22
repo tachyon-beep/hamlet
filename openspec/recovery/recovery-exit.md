@@ -5,6 +5,10 @@ renaming a file changed the job a worker took. Naming a calculation
 changed the answer. Extending one world changed a frozen policy’s next
 decision in another. Any one of these can invalidate a comparison.
 
+**Status, 23 December 2026.** All eight repairs are built. The exit check is
+under way and its findings are being corrected. The [exit decision](#the-exit-decision)
+is still open.
+
 **John’s ruling, 20 December 2026.** Fix the defects we find and restore
 demonstrably lost author and operator capabilities before exit. Skip
 work a replacement will overtake. Keep the replacement responsible for
@@ -12,9 +16,10 @@ the outcome. Previously unwired designs and extensions can follow unless
 a current experiment needs them. [Two workers in one world](README.md#first-milestone-after-recovery)
 come first after exit.
 
-**Also required before exit.** Restore a trainer that can move one
-learner forward and back through [compiled stages](#7-restore-lost-training-controls).
-Check that the lesson changes and the learner can resume from the new stage.
+**Also required before exit.** A trainer must move one learner forward and
+back through [compiled stages](#7-restore-lost-training-controls). This was
+built on 22 December. Check again on the exit candidate that the lesson changes
+and the learner can resume from the new stage.
 
 [Repair order](#repair-order) · [Recovered capabilities](#what-we-need-to-get-back) ·
 [Candidate checks](#the-exit-decision) · [All 60 capabilities](recovery-scope.md) ·
@@ -64,7 +69,7 @@ with each repair. The detailed sections below link back to the evidence.
 concern isolation (3), replacement timing and draws, effect counters (4)
 and interaction reporting (6 and 8). All six were [repaired on 22 December](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 Check them again on the exit candidate. [Training controls and observation](vfs-remediation.md#4-restore-training-controls-and-observation-in-parallel)
-can proceed in parallel. The wider library design remains outside the
+were built alongside them. The wider library design remains outside the
 exit criteria unless a current capability depends on it.
 
 ### Working on the first three repairs in parallel
@@ -126,8 +131,8 @@ governs the next decision and any learning target that uses it.
    together on one revision and identify any unverified path.
 
 [Training controls](#7-restore-lost-training-controls) and
-[watching real training](#8-let-a-spectator-see-what-happened) remain
-separate exit obligations.
+[watching real training](#8-let-a-spectator-see-what-happened) were built
+afterwards, on 22 December. Check them separately on the exit candidate.
 
 ### 1. Run the declarations the author meant
 
