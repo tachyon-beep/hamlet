@@ -35,8 +35,8 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import TOKEN_TYPE_FILLER_KIND, TokenSpec, identity_table_keys
 
-_TOKEN_SET = Path("configs/test/bac_remediation/token_set")
-_RECURRENT = Path("configs/test/bac_remediation/recurrent")
+_TOKEN_SET = Path("configs/test/brain_variants/token_set")
+_RECURRENT = Path("configs/test/brain_variants/recurrent")
 _LEVEL = "L1_full_observability"
 
 

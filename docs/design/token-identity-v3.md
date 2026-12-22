@@ -664,7 +664,7 @@ shrinks to two sentences and a link.
 | `token_transfer_a/b/c` | linear + mean, `none`, `health: 0.9` | interaction_mlp (hidden 16) + mean, `learned`; `health: 1.0`. They exercise carry by key |
 | Benchmark templates, feedforward ×2 and recurrent ×2 | `none`, linear | `learned` + interaction_mlp, each keeping its aggregator and memory (666, extended) |
 | `separate_meter_twins` | 2 call sites [measured]: `test_bac_telemetry.py:59`, `test_static_epistemic_checkpoint_identity.py:86` | deleted. `test_bac_telemetry._TOKEN` declares `learned`; the other uses the `token_feedforward_mean` template and follows it |
-| `bac_remediation` ×10, `token_set_smoke` ×2, `affordance_yield` ×2 | `learned` | unchanged but for the root field |
+| `brain_variants` ×10, `token_set_smoke` ×2, `affordance_yield` ×2 | `learned` | unchanged but for the root field |
 | default_curriculum | flat | unchanged but for the root field |
 | New `test/effect_twins` | | two observable effects equal in scope, duration and reapply policy, different commands; `token_set` + `learned` |
 | New `test/token_none_distinct` | | three exposed variables that differ in kind (a [0, 1] gauge, a log-scaled counter, a cyclical clock), binding `token_set` + `none`. After this migration it is the only shipped `none` level that is not degraded |

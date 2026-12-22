@@ -35,7 +35,7 @@ runner_pack = test_population_restore.pack
 def per_compiled(tmp_path_factory: pytest.TempPathFactory) -> Any:
     root = Path(__file__).resolve().parents[4]
     config = tmp_path_factory.mktemp("native-per") / "config"
-    shutil.copytree(root / "configs/test/bac_remediation/feedforward", config)
+    shutil.copytree(root / "configs/test/brain_variants/feedforward", config)
     enable_per(config)
     return UniverseCompiler().compile(config, use_cache=False)
 

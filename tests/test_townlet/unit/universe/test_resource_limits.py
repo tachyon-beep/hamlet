@@ -187,7 +187,7 @@ def test_the_storage_list_matches_the_tensors_an_environment_holds(pack, name):
     ("pack", "name"),
     [
         *STORED_PACKS,
-        ("configs/test/bac_remediation/recurrent", "L0_0_minimal"),
+        ("configs/test/brain_variants/recurrent", "L0_0_minimal"),
         ("configs/test/token_set_smoke", None),
         ("configs/test/trait_roles_a", None),
     ],

@@ -1,6 +1,6 @@
 # Variable & Feature System (VFS): the state, observation and transition ABI
 
-**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#later-amendments)
 · [Field reference](../config-schemas/variables.md) · [Release scope](../../README.md)
 
 VFS supplies the common language for definitions, the typed state of
@@ -1514,7 +1514,7 @@ ambiguous grant before it can widen or remove access.
 
 ## 12. Known gaps and open questions
 
-[Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) distinguish
+[Recovery decisions](OPEN_QUESTIONS.md#later-amendments) distinguish
 the implemented changes from the remaining work.
 
 - **Shared worlds.** Preserve isolation between worlds while adding

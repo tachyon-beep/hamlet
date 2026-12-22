@@ -148,7 +148,7 @@ def _relocate(checkpoint: dict, directory: Path, label: str) -> dict:
 @pytest.fixture(scope="module")
 def current_transport(tmp_path_factory):
     pack = tmp_path_factory.mktemp("recurrent-priority") / "pack"
-    shutil.copytree(Path("configs/test/bac_remediation/recurrent"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants/recurrent"), pack, ignore=shutil.ignore_patterns(".compiled"))
     level = "L0_0_minimal"
     level_dir = pack / "levels" / level
     documents = read_level_documents(level_dir)

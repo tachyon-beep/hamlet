@@ -43,7 +43,7 @@ def _prepare(payload: dict[str, Any], target: Any, *, mode: Any) -> Any:
 
 def test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path: Path) -> None:
     pack = tmp_path / "pack"
-    shutil.copytree(Path("configs/test/bac_remediation/feedforward"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants/feedforward"), pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels/L0_0_minimal"
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 2

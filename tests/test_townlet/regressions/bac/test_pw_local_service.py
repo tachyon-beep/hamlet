@@ -466,7 +466,7 @@ def test_shared_runner_checkpoint_still_roundtrips(
 
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
-    shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(root / "configs/test/brain_variants" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
     brain_path = pack / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
     assert brain["memory"]["type"] == ("lstm" if architecture == "recurrent" else "none")

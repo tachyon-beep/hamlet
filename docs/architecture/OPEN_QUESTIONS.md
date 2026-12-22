@@ -1,6 +1,6 @@
 # Hamlet design decisions
 
-Start with the [recovery decisions](#recovery-decisions) for the amendments
+Start with the [recovery decisions](#later-amendments) for the amendments
 to q1–q66 and the [eight decisions from the audits](#decisions-from-the-three-audits)
 for the latest authoring rules. [CHANGES](CHANGES.md) retains the original
 numbering and reasoning. The original entries below are dated. Later rulings
@@ -85,7 +85,7 @@ Leftover parts not covered by the accepted defaults (all accepted since):
 - **Accepted 12 Dec 2026.** q15: may operator config live outside the pack? (Lean: yes, since it describes the machine rather than the experiment, with every value recorded in the run record.)
 - **Accepted 12 Dec 2026.** q18: remove the affordance and item hidden defaults before the hash move, or with it? (Lean: with it, so packs break once.)
 - **Accepted 12 Dec 2026.** q22: add an A-against-B pair and an items-and-effects experiment to the yardstick? (Lean: yes to the pair.)
-- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.) **Timing revised on 20 December.** See [q25 during recovery](#recovery-decisions).
+- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.) **Timing revised on 20 December.** See [q25 during recovery](#later-amendments).
 - **Accepted 12 Dec 2026.** RUNTIME.md §14 q1: should the world roster stay a separate file from `run.identity.worlds`? (Lean: no, keep it in the run.)
 
 ---
@@ -355,7 +355,7 @@ that resolves the gap.
 [The authoring test](PRIMITIVES.md#2-what-a-primitive-is) applies to the
 language, examples and any future libraries. The author needs no Python.
 
-## Recovery decisions
+## Later amendments
 
 **20–21 December 2026.** These entries index the decisions in the
 [OpenSpec recovery reviews](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md). The linked

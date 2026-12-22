@@ -27,5 +27,5 @@ These tasks implement the [three contracts](proposal.md#capabilities). Follow th
 
 ## 5. Follow one retained history
 
-- [x] 5.1 Run the [boundary example](../../../../docs/design/execution-and-training.md#one-decision-through-recovery) with controlled samples and ordinary training. Compare retained model, tasks, candidate, decisions, samples, updates and draws with identical interventions and with no spectators.
+- [x] 5.1 Run the [boundary example](../../../../docs/design/execution-and-training.md#one-decision-through-a-restart) with controlled samples and ordinary training. Compare retained model, tasks, candidate, decisions, samples, updates and draws with identical interventions and with no spectators.
 - [x] 5.2 Repeat with shutdown before acceptance and interruption before publication. Match the surviving history across training, candidate records, recordings and reconnected spectators. Account for dropped frames and retained storage.

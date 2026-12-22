@@ -25,7 +25,7 @@ RECORDING = {
 @pytest.fixture
 def authored_pack(tmp_path: Path) -> Path:
     """Copy YAML DATA only, retaining one complete authored level."""
-    source = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/feedforward"
+    source = Path(__file__).resolve().parents[4] / "configs/test/brain_variants/feedforward"
     pack = tmp_path / "pack"
     for document in source.rglob("*"):
         if not document.is_file() or document.suffix not in {".yaml", ".yml"}:

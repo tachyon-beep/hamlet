@@ -1,7 +1,7 @@
 # Runtime: how one training run executes
 
 **20 December 2026.** The current path below describes `2ce7dbc0e27`.
-The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
+The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) include
 [six execution commitments](../design/execution-and-training.md#decisions-from-this-review).
 [Recovery scope](../roadmap.md)
 sets their order. The [repair report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
@@ -281,7 +281,7 @@ the [next lesson](../config-schemas/practice.md) or the
 [candidate](../config-schemas/candidate.md). On restart all three return to
 the admitted save, and the [feed](VISUALISATION.md#the-training-feed) reports
 the discarded attempts as withdrawn, including accepted work lost since
-publication. [One decision through recovery](../design/execution-and-training.md#one-decision-through-recovery)
+publication. [One decision through recovery](../design/execution-and-training.md#one-decision-through-a-restart)
 follows a retry, promotion and rewind.
 
 **Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py) (`_handle_shutdown`)

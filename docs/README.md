@@ -4,7 +4,7 @@ Start with the root [README](../README.md) for what Townlet is and how to run it
 says where everything else is and how far to rely on it.
 
 For the design, start with the [architecture overview](architecture/HLD.md) and
-[later decisions](architecture/OPEN_QUESTIONS.md#recovery-decisions).
+[later decisions](architecture/OPEN_QUESTIONS.md#later-amendments).
 The chapters distinguish working features, agreed targets and proposals.
 The [change history](architecture/CHANGES.md) keeps the original numbering and reasoning
 of the earlier rulings.

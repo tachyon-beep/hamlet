@@ -39,7 +39,7 @@ learning rules in detail.
 Jump to [test coverage](#what-the-trial-established),
 [checkpoint results](#can-a-run-continue-across-the-upgrade),
 [GPU timings](#results-on-the-proposed-runtime),
-[recovery examples](#what-the-recovery-requirements-imply)
+[recovery examples](#what-the-requirements-imply)
 or [delivery sequence](#recommended-delivery-sequence).
 
 ## What changes in the toolchain
@@ -342,7 +342,7 @@ launch. Keep executable caches local and trusted. Make an explicit
 choice at preparation time for unsupported shapes. Recompiling in the
 middle of a long experiment can introduce cost and numerical changes.
 
-### What the recovery requirements imply
+### What the requirements imply
 
 | Requirement being rebuilt | What the compiler can prepare | What must survive |
 | --- | --- | --- |

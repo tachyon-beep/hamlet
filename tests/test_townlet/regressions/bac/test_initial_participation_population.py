@@ -668,7 +668,7 @@ def test_reset_prepublication_state_mutation_fails_closed_without_an_activation(
 
 @pytest.fixture(scope="module")
 def recurrent_compiled() -> Any:
-    return UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/brain_variants/recurrent"), use_cache=False)
 
 
 @pytest.mark.parametrize("owned", (False, True))

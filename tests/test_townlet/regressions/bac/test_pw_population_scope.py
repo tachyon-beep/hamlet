@@ -24,7 +24,7 @@ IDS = ("w0", "w1")
 
 def _pack(directory: Path, episodes: int) -> Path:
     pack = directory / "pack"
-    shutil.copytree(Path("configs/test/bac_remediation/feedforward"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants/feedforward"), pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels/L0_0_minimal"
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 2

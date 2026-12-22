@@ -14,7 +14,7 @@ the declared evidence warrants it.
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
 The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
-The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) specify
+The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) specify
 the first increment and extend the design. The full plan structure
 below goes further than the [`practice`](../config-schemas/practice.md) declaration.
 
@@ -135,7 +135,7 @@ layout. No policy transfer occurs. A future plan spanning levels must
 identify the governing run and compatible effective products for every
 stage before the compiler can admit it.
 
-The [worked recovery example](../design/execution-and-training.md#one-decision-through-recovery)
+The [worked recovery example](../design/execution-and-training.md#one-decision-through-a-restart)
 follows this worker through a retry, both lesson changes and a save
 selected on an earlier task.
 

@@ -9,7 +9,7 @@ below replace the predictions. Source links in this section show the earlier cod
 
 ## Goals / Non-Goals
 
-Start with one level, one learner, an episode boundary and the [two-task example](../../../../docs/design/execution-and-training.md#one-decision-through-recovery). Preserve flat and sequential replay, optional reporting and current admission rules. Leave new learning algorithms, reward ramps and transferring to another level outside this change.
+Start with one level, one learner, an episode boundary and the [two-task example](../../../../docs/design/execution-and-training.md#one-decision-through-a-restart). Preserve flat and sequential replay, optional reporting and current admission rules. Leave new learning algorithms, reward ramps and transferring to another level outside this change.
 
 ## Decisions
 

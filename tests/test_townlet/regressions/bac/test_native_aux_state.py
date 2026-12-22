@@ -179,7 +179,7 @@ def test_real_registry_plan_stages_without_publication(compiled):
 
 @pytest.fixture(scope="module")
 def persistent_compiled(tmp_path_factory):
-    source = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/feedforward"
+    source = Path(__file__).resolve().parents[4] / "configs/test/brain_variants/feedforward"
     pack = tmp_path_factory.mktemp("native_aux_config") / "pack"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "variables.yaml"

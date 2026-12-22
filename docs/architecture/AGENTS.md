@@ -4,7 +4,7 @@
 world has one agent. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
 adds a second worker in the same world with the same brain. Several
 brains, arbitrary bindings and the communication designs below come later.
-Read the [amended rulings](OPEN_QUESTIONS.md#recovery-decisions) alongside
+Read the [amended rulings](OPEN_QUESTIONS.md#later-amendments) alongside
 q1–q66. Older line references identify `07b865072` or `00f971ec`.
 
 This document owns the agent model. VFS.md owns the storage and reductions underneath it,
@@ -356,7 +356,7 @@ See [a skipped turn](../design/schoolyard.md#a-skipped-turn).
 lifetime, decision, controller copy, head and draw purpose where
 applicable. An absent worker consumes no selection draw. A shared
 tie-break belongs to the contest. Store the draw positions with the
-[accepted history](../design/execution-and-training.md#one-decision-through-recovery).
+[accepted history](../design/execution-and-training.md#one-decision-through-a-restart).
 Check [world isolation](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure)
 under fixed actions and selection under fixed observations, memory
 and weights. Changing one worker’s action can change a neighbour’s
@@ -387,7 +387,7 @@ original authoring cost estimate.
 5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** (CHANGES.md q3) Was: Does each agent's reward stay its own (step B), and does each brain optimise only its own
    agents' reward (step A)?
 6. ~~Step A or step B first?~~ Decided 11 Dec 2026: step B, several agents per world, first (§5).
-7. **Contention** (12 December 2026, q38, [amended](OPEN_QUESTIONS.md#recovery-decisions)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
+7. **Contention** (12 December 2026, q38, [amended](OPEN_QUESTIONS.md#later-amendments)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
 8. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): as q8: only declared exposure, filtered by the stratum's vision.** (CHANGES.md q39) Was: What does an agent observe of the other agents in its world: everything, a declared subset, or
    only what its stratum's vision allows?
 9. **Cooperating brains** (12 December 2026, q40). Support a declared shared team reward first, then a reward per brain or a shared term plus individual terms.

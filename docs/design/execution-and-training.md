@@ -1,4 +1,4 @@
-# Execution and training recovery review
+# Designing execution and training
 
 **20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-audience-matrix.md)
 · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md)
@@ -355,7 +355,7 @@ If the compiler cannot make that composition efficient,
 investigate the [smallest reusable operation](authoring-from-primitives.md#when-a-primitive-is-missing)
 that removes the cost.
 
-### One decision through recovery
+### One decision through a restart
 
 **Example for [repairs 7 and 8](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
 This example connects the [curriculum](../architecture/CAC.md#two-tasks-in-one-run),

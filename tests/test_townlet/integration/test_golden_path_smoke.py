@@ -1,8 +1,6 @@
-"""Golden-path smoke test for the post-dormancy rescue.
+"""Golden-path smoke test.
 
-Named regression baseline from the 2026-05 recovery work.
-
-Asserts the minimum viable Hamlet pipeline still works:
+Asserts the minimum viable Hamlet pipeline works:
 `configs/default_curriculum` → `UniverseCompiler.compile(..., use_cache=False)` →
 level `L1_full_observability` →
 `VectorizedHamletEnv.from_universe(num_agents=2, device="cpu")` → `reset()` →
@@ -30,7 +28,7 @@ NUM_AGENTS = 2
 NUM_STEPS = 5
 
 
-def _compile_rescue_universe():
+def _compile_default_universe():
     return UniverseCompiler().compile(
         CONFIG_DIR,
         use_cache=False,
@@ -38,7 +36,7 @@ def _compile_rescue_universe():
 
 
 def _reset_manual_environment():
-    universe = _compile_rescue_universe()
+    universe = _compile_default_universe()
     world_ids = ("smoke-A", "smoke-B")
     seed = universe.get_level(LEVEL_NAME).run.identity.seed
     env = VectorizedHamletEnv.from_universe(
@@ -54,8 +52,8 @@ def _reset_manual_environment():
 
 
 def test_compile_l0_0_minimal_no_cache():
-    """Stage A: the rescue config compiles with cache disabled."""
-    universe = _compile_rescue_universe()
+    """Stage A: the default curriculum compiles with cache disabled."""
+    universe = _compile_default_universe()
 
     assert universe is not None
     assert universe.all_levels is not None

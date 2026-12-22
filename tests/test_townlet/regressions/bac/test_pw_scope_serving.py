@@ -24,7 +24,7 @@ from townlet.training.checkpoint_utils import load_checkpoint_for_mode
 from townlet.training.load_modes import select_latest_checkpoint
 
 LEVEL = "L0_0_minimal"
-PACK = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/token_set"
+PACK = Path(__file__).resolve().parents[4] / "configs/test/brain_variants/token_set"
 WORLDS = ("w0", "w1")
 
 

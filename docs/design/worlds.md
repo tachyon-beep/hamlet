@@ -1,4 +1,4 @@
-# Universe as Code recovery review
+# Designing a world
 
 **20 December 2026** · [Capability map](capability-map.md#world) · [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-audience-matrix.md)
 · [What runs in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md)

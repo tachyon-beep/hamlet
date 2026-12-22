@@ -1,4 +1,4 @@
-# Compiler recovery review
+# Designing the compiler
 
 **20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-audience-matrix.md)
 · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md)

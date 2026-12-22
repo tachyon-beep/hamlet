@@ -38,7 +38,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 LEVEL = "L0_0_minimal"
 REPO = Path(__file__).resolve().parents[4]
-PACKS = REPO / "configs/test/bac_remediation"
+PACKS = REPO / "configs/test/brain_variants"
 FAMILIES = ("feedforward", "recurrent")
 EPISODES = 4
 CAP = 4

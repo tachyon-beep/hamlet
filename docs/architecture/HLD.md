@@ -3,9 +3,9 @@
 **Recovery closed on 23 December 2026.** Behaviour described here was
 checked at `2ce7dbc0e27` (21 December) unless a section says otherwise.
 Most other chapters name their own date or commit at the top. The
-[changelog](../../CHANGELOG.md) and the [architecture changes](CHANGES.md#recovery-amendments)
+[changelog](../../CHANGELOG.md) and the [architecture changes](CHANGES.md#amendments-after-021)
 cover later work. See the [README](../../README.md) for release
-status. The [decision log](OPEN_QUESTIONS.md#recovery-decisions) links the
+status. The [decision log](OPEN_QUESTIONS.md#later-amendments) links the
 numbered rulings to later owner decisions. Use those decisions for intent,
 and the implementation and tests for what a revision actually does.
 A proposal or an example alone settles neither question.
@@ -167,7 +167,7 @@ The compiler refuses invalid inputs and reports predictable consequences.
 Trainer preflight repeats relevant warnings for the effective launch.
 `check` adds a sample for one level, seed and tick budget. A terminal
 missed in that sample may still be reachable. See [compiler diagnostics](COMPILER.md)
-and the [q25 amendment](OPEN_QUESTIONS.md#recovery-decisions).
+and the [q25 amendment](OPEN_QUESTIONS.md#later-amendments).
 
 ### 3.2 Identity
 
@@ -209,7 +209,7 @@ that followed. Their [format table](https://github.com/tachyon-beep/hamlet/blob/
 covers the versions those repairs changed. [VFS](VFS.md) gives the
 current declaration, artifact, token and checkpoint numbers.
 
-[Follow one decision through recovery](../design/execution-and-training.md#one-decision-through-recovery)
+[Follow one decision through recovery](../design/execution-and-training.md#one-decision-through-a-restart)
 to see how a payment, a useful policy and the next task can share one
 accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
 built [repairs 7 and 8](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#repair-order).
@@ -239,7 +239,7 @@ experiment. Use these chapters for the systems around them.
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
 | [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
-| [Decisions](OPEN_QUESTIONS.md#recovery-decisions) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
+| [Decisions](OPEN_QUESTIONS.md#later-amendments) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
 
 Use [configuration references](../config-schemas/) for fields,
 [the project vision](../vision.md) for product context and

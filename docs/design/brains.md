@@ -1,4 +1,4 @@
-# Brain as Code recovery review
+# Designing a brain
 
 **20 December 2026 · [Architecture review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md) · [Capability map](capability-map.md#brains)**
 
@@ -63,7 +63,7 @@ These decisions describe planned capabilities.
 
 - [Decisions to preserve](#decisions-to-preserve) include an owner requirement
   that vanished from the guide, plus rulings obscured by older wording.
-- [Experiments to recover for discussion](#experiments-to-recover-for-discussion)
+- [Experiments to recover for discussion](#experiments-for-discussion)
   use earlier ideas to test what authors can express with the recovered design.
 - [Learning and transfer](#learning-and-transfer) identifies differences that
   a general promise to train, resume or export can conceal.
@@ -1985,7 +1985,7 @@ memory with East does not transfer a trained predictor to C. Nor does
 write access to B's predictor. Sharing predictors across independent
 learners would need its own declaration. Q59 establishes no such sharing.
 
-## Experiments to recover for discussion
+## Experiments for discussion
 
 [Q9](../architecture/OPEN_QUESTIONS.md) (135) retired the three-layer
 brain architecture. Keep the [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)

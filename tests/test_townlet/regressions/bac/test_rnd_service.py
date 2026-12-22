@@ -269,7 +269,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
 
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
-    shutil.copytree(root / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(root / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels/L0_0_minimal"
     doc = read_level_documents(level_dir)
     doc["learner"]["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1000, "gamma": 0.5}

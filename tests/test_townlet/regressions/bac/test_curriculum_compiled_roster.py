@@ -221,7 +221,7 @@ def test_authored_roster_edit_moves_cache_fingerprint_not_run_policy(pack):
 
 
 def test_fresh_current_recurrent_authoring_replaces_obsolete_runtime_success_claim(pack, tmp_path):
-    brain = yaml.safe_load((ROOT / "configs/test/bac_remediation/recurrent/brain.yaml").read_text())["brain"]
+    brain = yaml.safe_load((ROOT / "configs/test/brain_variants/recurrent/brain.yaml").read_text())["brain"]
     edit(pack / "brain.yaml", lambda p: p["brain"].update(brain))
     edit(
         pack / "levels/L0_test/learner.yaml",

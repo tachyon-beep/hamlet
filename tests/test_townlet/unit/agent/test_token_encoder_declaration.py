@@ -11,7 +11,7 @@ CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 
 @pytest.mark.parametrize(
     "pack",
-    ["test/token_set_smoke", "test/bac_remediation/recurrent"],
+    ["test/token_set_smoke", "test/brain_variants/recurrent"],
 )
 def test_token_brains_require_one_encoder_variant(pack):
     declaration = yaml.safe_load((CONFIGS / pack / "brain.yaml").read_text())["brain"]

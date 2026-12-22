@@ -1,4 +1,4 @@
-# Visualisation recovery review
+# Designing the viewer
 
 **20 December 2026** · [Capability map](capability-map.md#observation-and-comparison)
 · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md)
@@ -71,7 +71,7 @@ change a declared lesson. Record interventions as such.
 
 ### Three spectators and a retry
 
-Follow [one decision through recovery](execution-and-training.md#one-decision-through-recovery)
+Follow [one decision through recovery](execution-and-training.md#one-decision-through-a-restart)
 in the [training feed](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
 Select the second lane by its world identity. The first spectator
 pauses on a completed decision with a provisional payment. The second

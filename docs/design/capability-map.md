@@ -283,7 +283,7 @@ world model’s parameters and optimiser state stay fixed.
 One brain can [choose a new goal and act on it in the same tick](brains.md#choosing-a-goal-and-acting-on-it)
 using its current observation. A separate cooperating brain reads that
 choice one tick later. An [arbiter choosing between rivals](brains.md#can-a-learned-arbiter-see-the-current-proposals)
-can inspect the proposals they just made. The [BAC review](brains.md#experiments-to-recover-for-discussion)
+can inspect the proposals they just made. The [BAC review](brains.md#experiments-for-discussion)
 also covers the experiments still under discussion.
 Authors can vary [foresight](brains.md#configurable-foresight)
 and choose [how each brain predicts the world](brains.md#learned-and-authored-world-models).

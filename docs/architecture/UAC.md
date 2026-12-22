@@ -1,6 +1,6 @@
 # Universe as Code (UAC)
 
-**Implementation at `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#recovery-decisions)
+**Implementation at `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#later-amendments)
 · [Authoring reference](../config-schemas/declarations.md) · [Release scope](../../README.md)
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
@@ -803,7 +803,7 @@ supplies the spatial queries.
 
 ## 12. Open questions for John (collected)
 
-The [rulings and amendments](OPEN_QUESTIONS.md#recovery-decisions)
+The [rulings and amendments](OPEN_QUESTIONS.md#later-amendments)
 settle ownership of reward and stopping (§1), the starter goal (q17),
 explicit settings (q18), refusal of inert fields (q25), raw thresholds
 (q26) and optional meter exposure (q28). The current resource warning
@@ -823,4 +823,4 @@ policies in VFS, directly or through [libraries](PRIMITIVES.md).
 - Agents, brain binding and scoping: `AGENTS.md`. Measures, done, comparison, settings tiers:
   `EXPERIMENTS.md`. Environment, effects and items runtime, custody: `RUNTIME.md`. Worked
   experiments: `REFERENCE_EXPERIMENTS.md`.
-- [Release scope](../../README.md) and [design decisions](OPEN_QUESTIONS.md#recovery-decisions)
+- [Release scope](../../README.md) and [design decisions](OPEN_QUESTIONS.md#later-amendments)

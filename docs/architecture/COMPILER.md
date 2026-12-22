@@ -6,7 +6,7 @@ artifact. Each consumer checks the contract relevant to its operation.
 A reusable [local cache](#82-cache) and a [published experiment](#sharing-an-experiment)
 answer different questions.
 
-This chapter includes the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+This chapter includes the [recovery decisions](OPEN_QUESTIONS.md#later-amendments)
 and the source at `2ce7dbc0e27`. Historical line references below identify
 `07b865072` or, where indicated, `00f971ec`. Follow the linked source and
 current configuration references for implementation details.

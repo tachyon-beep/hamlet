@@ -255,7 +255,7 @@ def test_curriculum_load_state_refuses_population_size_mismatch(receiver_size):
 
 TOKEN_BRAINS = pytest.mark.parametrize(
     "pack,family",
-    [("test/token_set_smoke", "token_set"), ("test/bac_remediation/recurrent", "recurrent")],
+    [("test/token_set_smoke", "token_set"), ("test/brain_variants/recurrent", "recurrent")],
 )
 
 

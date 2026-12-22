@@ -1,6 +1,6 @@
 # Strata: the space subsystem
 
-**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#later-amendments)
 · [Declaration contract](../config-schemas/declarations.md#level-arenas)
 
 Strata defines space, resolves movement and supplies the geometry used by

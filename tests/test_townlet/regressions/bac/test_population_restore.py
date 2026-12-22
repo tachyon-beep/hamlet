@@ -19,7 +19,7 @@ from townlet.population.vectorized import VectorizedPopulation
 @pytest.fixture
 def pack(tmp_path):
     target = tmp_path / "pack"
-    shutil.copytree(Path("configs/test/bac_remediation/feedforward"), target, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants/feedforward"), target, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = target / "levels/L0_0_minimal"
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2

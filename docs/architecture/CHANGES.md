@@ -1,8 +1,8 @@
 # Architecture change history
 
-## Recovery amendments
+## Amendments after 0.2.1
 
-Start with the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions),
+Start with the [recovery decisions](OPEN_QUESTIONS.md#later-amendments),
 which amend q1–q66. This page keeps the original numbering and reasoning,
 and records how each ruling was reached. Later rulings change only the
 points they address.
@@ -117,7 +117,7 @@ preserve the recovery schedule and describe work still to implement.
   extends the example to two requests and one delivery under an authored
   rule. [Two implementation questions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
   about typed holders and indirect command writes led to the five repairs above.
-- The [recovery example](../design/execution-and-training.md#one-decision-through-recovery)
+- The [recovery example](../design/execution-and-training.md#one-decision-through-a-restart)
   links proposed training controls, candidate selection and observation.
   The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
   settles how authors control reuse across the two lessons.
@@ -141,7 +141,7 @@ cover type information, diagnostics, execution cost, libraries and reuse.
 These additions describe target behaviour. The recovery revision above
 still parses concrete settings before resolving general expressions.
 
-### Earlier recovery amendments
+### Earlier amendments
 
 - The [six pillars](HLD.md#2-the-six-pillars-and-the-kit-around-them)
   include CAC (q45). UAC owns facts and stopping, BAC binds the reward

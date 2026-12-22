@@ -38,7 +38,7 @@ IDS = ("outcome-A", "outcome-B", "outcome-C", "outcome-D", "outcome-E", "outcome
 
 @pytest.fixture(scope="module")
 def install_pack(tmp_path_factory):
-    source = Path("configs/test/bac_remediation/feedforward")
+    source = Path("configs/test/brain_variants/feedforward")
     pack = tmp_path_factory.mktemp("install-outcomes") / "pack"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels/L0_0_minimal"

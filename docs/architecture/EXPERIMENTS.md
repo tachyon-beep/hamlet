@@ -15,7 +15,7 @@ it even when a learner has been paid to do something else.
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
 See the [owner rulings](OPEN_QUESTIONS.md) and
-[recovery amendments](OPEN_QUESTIONS.md#recovery-decisions) for decisions.
+[recovery amendments](OPEN_QUESTIONS.md#later-amendments) for decisions.
 A reference experiment illustrates a question. Its settings and predicted
 strategies need measurement before anyone treats them as evidence.
 

@@ -1,4 +1,4 @@
-# Strata recovery review
+# Designing a space
 
 **20 December 2026** · [Capability map](capability-map.md#world)
 · [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md)

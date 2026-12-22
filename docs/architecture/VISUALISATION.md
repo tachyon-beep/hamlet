@@ -2,7 +2,7 @@
 
 **22 December 2026.** The training feed, server and viewer described below use viewer
 protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
-The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
+The [recovery decisions](OPEN_QUESTIONS.md#later-amendments) include
 [six commitments for visualisation](../design/visualisation.md#decisions-from-this-review).
 [Recovery scope](../roadmap.md)
 separates what recovery had to restore from the longer design.
@@ -101,7 +101,7 @@ tell the two apart. Every change of standing names the world episode and, for th
 operator, why an attempt was withdrawn. A connection that joins training is told of the last 20
 withdrawn attempts, and a gap without cursors says if there were more. `totals` places the episode's delivered payment under one
 standing at a time and leaves withdrawn payment out. See
-[one decision through recovery](../design/execution-and-training.md#one-decision-through-recovery).
+[one decision through recovery](../design/execution-and-training.md#one-decision-through-a-restart).
 
 ## 2. Follow one decision
 

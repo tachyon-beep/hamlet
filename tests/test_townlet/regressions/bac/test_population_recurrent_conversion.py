@@ -21,7 +21,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 @pytest.fixture
 def recurrent_packs(tmp_path: Path) -> tuple[Any, Any]:
-    source = Path("configs/test/bac_remediation/recurrent")
+    source = Path("configs/test/brain_variants/recurrent")
     destination = tmp_path / "recurrent_per"
     shutil.copytree(source, destination)  # Authored configuration data only.
     prioritize_level(

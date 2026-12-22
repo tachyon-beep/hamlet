@@ -3,7 +3,7 @@
 **21 December 2026 · source at `2ce7dbc0e27`.** Start with the
 [primitive test](#2-what-a-primitive-is) and the worked examples of
 [inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
-discussion. The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+discussion. The [recovery decisions](OPEN_QUESTIONS.md#later-amendments)
 extend q10 and q11. The [experiment values decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
 applies throughout the catalogue. The versioned template mechanism in §4
 remains a design. Earlier file references describe `07b865072` or the

@@ -37,7 +37,7 @@ def _last_update_loss(population) -> float:
     return float(learner.last[learner.fields.index("loss")])
 
 
-PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "bac_remediation"
+PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "brain_variants"
 LEVEL = "L0_0_minimal"
 LAWS = ("successive_without_replacement", "independent_with_replacement")
 

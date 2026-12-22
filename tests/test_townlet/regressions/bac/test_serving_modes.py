@@ -24,7 +24,7 @@ from townlet.training.checkpoint_utils import load_checkpoint_for_mode, persist_
 from townlet.training.load_modes import checkpoint_path, select_latest_checkpoint
 
 LEVEL = "L0_0_minimal"
-PACKS = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation"
+PACKS = Path(__file__).resolve().parents[4] / "configs/test/brain_variants"
 FAMILIES = ("feedforward", "dueling", "recurrent", "token_set")
 
 

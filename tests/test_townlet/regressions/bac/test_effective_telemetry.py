@@ -25,7 +25,7 @@ LEVEL = "L0_0_minimal"
 def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     repository = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
-    shutil.copytree(repository / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(repository / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels" / LEVEL
     level_path = level_dir / "level.yaml"
     level_doc = yaml.safe_load(level_path.read_text())

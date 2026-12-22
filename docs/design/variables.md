@@ -1,4 +1,4 @@
-# Variable and Feature System recovery review
+# Designing variables and rules
 
 **20 December 2026** · [Capability map](capability-map.md#world)
 · [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md)

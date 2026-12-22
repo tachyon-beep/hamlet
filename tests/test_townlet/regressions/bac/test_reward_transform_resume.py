@@ -30,7 +30,7 @@ def _scale(learner):
     [("fixed_full", [12], [0, 4, 11, 13]), ("adaptive_prefix", [4, 8, 12], [0, 3, 13])],
 )
 def test_scale_count_matches_the_replay_window_and_local_update_clock(mode, valid, invalid):
-    path = Path("configs/test/bac_remediation/recurrent/levels/L0_0_minimal/learner.yaml")
+    path = Path("configs/test/brain_variants/recurrent/levels/L0_0_minimal/learner.yaml")
     data = yaml.safe_load(path.read_text())["learner"]
     _scale(data)
     data["intrinsic"] = {"strategy": "none"}
@@ -52,7 +52,7 @@ def test_scale_count_matches_the_replay_window_and_local_update_clock(mode, vali
 
 
 def test_scale_count_is_measured_from_the_update_where_the_scale_began():
-    data = yaml.safe_load(Path("configs/test/bac_remediation/feedforward/levels/L0_0_minimal/learner.yaml").read_text())["learner"]
+    data = yaml.safe_load(Path("configs/test/brain_variants/feedforward/levels/L0_0_minimal/learner.yaml").read_text())["learner"]
     _scale(data)
     data["replay"].update(batch_size=2)
     learner = LearnerConfig.model_validate(data)
