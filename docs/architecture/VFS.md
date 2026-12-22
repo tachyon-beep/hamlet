@@ -1146,8 +1146,8 @@ The [checkpoint gate](../../src/townlet/training/checkpoint_utils.py)
 checks the selected `level_name`, format, brain, VFS, interface and
 resume families. `groups` participates in resume. The join setting
 enters `brain_hash`. The expression semantics version
-`consumer-snapshot-v3` distinguishes current reads, parallel branch snapshots and exact
-[effect counters](../config-schemas/effects.md#effect-counters) from older semantics even when the
+`consumer-snapshot-v4` distinguishes current reads, parallel branch snapshots, exact
+[effect counters](../config-schemas/effects.md#effect-counters) and `agent_id` as a reference from older semantics even when the
 expression text is unchanged.
 [Compiler identity](COMPILER.md#9-identity-and-hashes) separates those
 contracts. On a supported episode-boundary resume, persistent variables

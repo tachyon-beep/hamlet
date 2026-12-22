@@ -1285,7 +1285,7 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
             f"Expression semantics are now {EXPRESSION_SEMANTICS_VERSION!r}: each `parallel` branch reads the values its group "
             "was entered with, not an earlier sibling's writes, and an effect hook reads `elapsed_ticks` and `duration_remaining` "
-            "as exact ints. "
+            "as exact ints, and `agent_id` is a reference and not a number. "
             f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
             "and one random replacement tries one position. "
             "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "

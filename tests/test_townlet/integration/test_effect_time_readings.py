@@ -236,7 +236,7 @@ def test_an_artifact_with_float_counters_is_refused(reading_pack: Path, monkeypa
         _use_float_counters(earlier)
         earlier.setattr(compiled_module, "COMPILED_SCHEMA_VERSION", "1.99")
         payload = compile_pack(reading_pack).to_dict()
-    with pytest.raises(ValueError, match="schema mismatch.*consumer-snapshot-v3.*`elapsed_ticks` and `duration_remaining` as exact ints"):
+    with pytest.raises(ValueError, match="schema mismatch.*consumer-snapshot-v4.*`elapsed_ticks` and `duration_remaining` as exact ints"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -254,6 +254,6 @@ def test_a_checkpoint_with_float_counters_is_refused(reading_pack: Path, monkeyp
     assert checkpoint_utils.assert_checkpoint_identity(current, universe, LEVEL)
     moved = {key for key, value in current.items() if prior[key] != value}
     assert moved == {"vfs_hash", "expression_semantics", "effects_hash"}
-    reason = "'consumer-snapshot-v2' are incompatible.*'consumer-snapshot-v3'.*`elapsed_ticks` and `duration_remaining` as exact ints"
+    reason = "'consumer-snapshot-v2' are incompatible.*'consumer-snapshot-v4'.*`elapsed_ticks` and `duration_remaining` as exact ints"
     with pytest.raises(ValueError, match=reason):
         checkpoint_utils.assert_checkpoint_identity(prior, universe, LEVEL)

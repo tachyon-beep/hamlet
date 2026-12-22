@@ -239,7 +239,7 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
             "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
             f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
             "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
-            "`elapsed_ticks` and `duration_remaining` as exact ints. "
+            "`elapsed_ticks` and `duration_remaining` as exact ints, and `agent_id` is a reference and not a number. "
             f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
             "and one random replacement tries one position. "
             "Use the matching version to inspect the original run. Please retrain from scratch."
@@ -258,6 +258,7 @@ def _validate_expression_semantics(checkpoint: Mapping[str, Any]) -> None:
         raise ValueError(
             f"Checkpoint expression semantics {recorded!r} are incompatible. Expected {EXPRESSION_SEMANTICS_VERSION!r}. "
             "The same declarations now evaluate differently: an effect hook reads `elapsed_ticks` and `duration_remaining` as exact ints, "
+            "`agent_id` is a reference and not a number, "
             "and each `parallel` branch reads the values its group was entered with. Continue this run with the release that wrote it."
         )
 
