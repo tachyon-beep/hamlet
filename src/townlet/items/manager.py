@@ -792,9 +792,10 @@ class ItemManager:
         poisson always spends one draw u in [0, 1) from `world`'s stream and admits when
         u < 1 - exp(-rate). `expm1` keeps the probability of a small rate, which the
         subtraction would round away, and the comparison is in double precision. A double
-        draw is a multiple of 2**-53 on the CPU. CUDA draws 53 random bits in (0, 1] and
-        PyTorch returns an exact 1 as 0. So a probability is realised to about 2**-53, and one
-        that rounds to 1 (a rate above about 37) admits every draw.
+        draw is a multiple of 2**-53 on the CPU. Measured on CUDA, it is an odd multiple of
+        2**-54 below one half and a multiple of 2**-52 from there up. So a probability is
+        realised to about 2**-53, and one that rounds to 1 (a rate above about 37) admits
+        every draw.
         """
         schedule = rule.schedule
         if isinstance(schedule, TimeWindowSchedule):

@@ -7,8 +7,9 @@ The [proposal](proposal.md) follows a static review of `2ce7dbc0e27`. The
 assigns R1–R6 to the six findings. These are predicted consequences of source
 paths. None was reproduced in that review. On 21 December 2026 John
 [approved the R2 and R3 outcomes](../../recovery/vfs-remediation.md#retry-timing-and-candidate-count)
-and required both policies to be authorable in VFS. Implementation remains
-pending. The existing completed changes retain their own evidence and status.
+and required both policies to be authorable in VFS. The repairs were built
+and run on 22 December. The [results](#what-the-evidence-established) below
+replace the predictions. Source links in the decisions show the earlier code.
 
 ## Goals / Non-Goals
 
@@ -154,6 +155,77 @@ labelled by their own meanings. Compare the [console summary](../../../src/townl
 and any authorised recording only for matching worlds and intervals.
 Discard uncommitted contributions on rewind. No report may change a
 reward, ending, learning update or draw.
+
+## What the evidence established
+
+**CPU gate at `c77a8b473e0`, 22 December 2026.** Python 3.14.10 with the dev
+and recording extras: 16,800 passed, 326 skipped and none failed. Ruff,
+Black, mypy, the no-defaults lint, the function table and pack validation
+were clean.
+
+**CUDA checks at the same revision.** One process on one 16 GB card shared
+with another program: 2,273 passed, 8 skipped and none failed. The skipped
+cases in `test_replay_cuda_activation.py` need two visible cards and were
+not run. Performance tests were not run on either device. Later edits
+changed only documentation and one docstring.
+
+All six findings reproduced on the earlier source before they were repaired.
+
+| Finding | Observed before | Now |
+| --- | --- | --- |
+| R1 | A waiting world's zero divisor failed the batch when its neighbour was due. | Only the world making the attempt can fail, with the rule, tick and world. One evaluation still serves every world due on a tick. |
+| R2 | A full group, cooldown or occupied cell was retried on every tick. | Attempts fall at 5 and 10 for every kind of refusal. |
+| R3 | `spawn_count: 0` never replaced anything and `spawn_count: 3` tried three positions. | One replacement tries one random position. A spent limit makes no check or draw. |
+| R4 | Rate 10 admitted every attempt without a draw. A float32 draw also admitted a rate of 1e-8 about six times too often. | One float64 draw per gate against `−expm1(−rate)`. |
+| R5 | A hook testing for 16,777,216 also matched 16,777,217. | Both counters are exact, fresh and loaded. Passing the int64 maximum fails before either moves. |
+| R6 | Four ticks in two abandoned attempts read as one completion. | The summary reports 4/2/0, then 7/2/1 after a restart that finishes. |
+
+An independent review compared about 55,000 world snapshots from 440 random
+packs. Each world matched itself alone and in two batch orders, random
+streams included. The review found no scheduling defect. It found that the
+new reachability check refused an inert rule when an effect removed some
+other item, which was corrected with the test gaps it named.
+
+[One integrated test](../../../tests/test_townlet/integration/test_lifecycle_outcomes.py)
+combines replacements, a timed effect that creates objects and an interrupted
+job. A world plays identically alone, reordered and reloaded, beside a
+neighbour with an invalid value. A run resumed from its save makes the same
+choices, payments and weights as an uninterrupted one.
+
+### What changed on purpose
+
+- `vfs_hash` and `resume_gate_hash` move in all 58 shipped packs through
+  expression semantics `consumer-snapshot-v3`. `effects_hash` moves in nine and
+  `items_appearance_hash`, now including `spawn-attempts-v1`, in six.
+- Compiled format 1.101 refuses older artifacts. Checkpoint format 40 keeps its
+  shape. The semantics in the checkpoint refuse an older run.
+- Three shipped packs declare a periodic schedule: `reference/model_pack`,
+  `test/item_profile_rows` and `test/items_smoke`. None relied on an attempt
+  between intervals. The six packs with appearance rules kept their positions,
+  timers, refusals and random states over 2,000 ticks in three worlds.
+- No shipped pack uses a Poisson schedule. Such a pack diverges on the same seed
+  from its first admission, because the draw is now float64.
+- A bare counter written to a float variable no longer compiles. The refusal says
+  to multiply it by 1.0. `2 ** -elapsed_ticks` compiles but fails on the second
+  tick, so use a float base.
+
+### What remains uncertain or limited
+
+- A departure restarts the shared deadline. A type that keeps departing faster
+  than its schedule is never replaced. This was so before.
+- A time window already open at level start holds nothing back, so a refused batch
+  there leaves one replacement. A window that opens later keeps the whole batch.
+- Reachability assumes that conditions hold and that a list holds any type it
+  admits. An empty rule naming fixed cells in a pocket is still refused.
+- When several worlds are invalid on one tick the error names the first.
+- Float64 CUDA draws were measured on one RTX 4060 Ti with PyTorch 2.15. In four
+  million draws, those below one half were odd multiples of 2⁻⁵⁴ and the rest
+  multiples of 2⁻⁵². CPU draws are multiples of 2⁻⁵³. Other devices and versions
+  were not checked.
+- The cost of the added per-step counting was not measured.
+- Next-tick retries and several candidates per replacement remain to be authored
+  under [I3](../../recovery/uac-review.md#authoring-retries-and-placement-candidates).
+  The refusal reason and the next deadline are already separate values.
 
 ## Risks / Trade-offs
 

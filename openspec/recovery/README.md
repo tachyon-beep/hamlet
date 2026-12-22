@@ -22,7 +22,7 @@ first shared-world milestone remain in place.
 **VFS implementation review · 21 December 2026.** The
 [remediation plan](vfs-remediation.md) compares the amended design with
 `2ce7dbc0e27`. Start with the [six correctness risks](vfs-remediation.md#1-correct-existing-behaviour)
-and their [proposed repair](../changes/correct-vfs-lifecycle-outcomes/proposal.md).
+and their [repair of 22 December](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 The [retry and placement decisions](vfs-remediation.md#retry-timing-and-candidate-count)
 settle the current forms. Authors must ultimately be able to
 [change either rule independently in VFS](uac-review.md#authoring-retries-and-placement-candidates).

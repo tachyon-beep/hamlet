@@ -121,11 +121,10 @@ Utils and jsdom with synthetic inputs at the revision above.
   ones with zero visits. Distinguish occupying a place, arriving, trying
   to use it and completing a transaction.
 * **Completions.** The [training log](../../src/townlet/demo/runner.py)
-  divides interaction ticks by duration. Two interrupted two-tick attempts
-  at a three-tick job would count as one completion. [Live activity](../../src/townlet/demo/live_inference.py#L973)
-  counts interaction ticks. The [proposed reporting repair](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
-  counts four ticks, two interruptions and zero completions. Use
-  committed outcomes for the resolved offer in the selected world.
+  [counts committed outcomes](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md).
+  Two interrupted two-tick attempts at a three-tick job read as four ticks,
+  two interruptions and zero completions. [Live activity](../../src/townlet/demo/live_inference.py#L973)
+  still counts interaction ticks. Use committed outcomes for the resolved offer in the selected world.
 * **Alerts.** The browser suppresses repeated alerts for the same meter
   for five seconds of wall time. Keep notifications, threshold crossings
   and qualifying simulation ticks distinct. Changing playback speed or

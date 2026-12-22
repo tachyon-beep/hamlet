@@ -62,9 +62,8 @@ with each repair. The detailed sections below link back to the evidence.
 
 **Follow-up on `2ce7dbc0e27`.** The [six VFS risks](vfs-remediation.md#1-correct-existing-behaviour)
 concern isolation (3), replacement timing and draws, effect counters (4)
-and interaction reporting (6 and 8). Reconcile the [proposed scenarios](../changes/correct-vfs-lifecycle-outcomes/proposal.md)
-with the candidate and correct demonstrated defects under the existing
-ruling. [Training controls and observation](vfs-remediation.md#4-restore-training-controls-and-observation-in-parallel)
+and interaction reporting (6 and 8). All six were [repaired on 22 December](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+Check them again on the exit candidate. [Training controls and observation](vfs-remediation.md#4-restore-training-controls-and-observation-in-parallel)
 can proceed in parallel. The wider library design remains outside the
 exit criteria unless a current capability depends on it.
 

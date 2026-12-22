@@ -44,7 +44,7 @@ in each affected change.
 ## 7. Check the integrated result
 
 - [x] 7.1 Compare a run combining scheduled objects, effects and interrupted interactions across fresh compilation, reload, world reordering and supported save boundaries. Match subsequent choices and payments for corresponding retained decisions and confirm unrelated worlds remain bitwise identical at fixed actions.
-- [ ] 7.2 Reconcile the [six findings](../../recovery/vfs-remediation.md#1-correct-existing-behaviour) against the resulting revision. Distinguish observed failures, corrected outcomes, intentional identity changes and remaining uncertainties. Preserve separate recovery exit evidence.
+- [x] 7.2 Reconcile the [six findings](../../recovery/vfs-remediation.md#1-correct-existing-behaviour) against the resulting revision. Distinguish observed failures, corrected outcomes, intentional identity changes and remaining uncertainties. Preserve separate recovery exit evidence.
 
 ## Follow-on VFS work
 

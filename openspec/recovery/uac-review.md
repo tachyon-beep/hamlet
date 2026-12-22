@@ -178,7 +178,7 @@ same condition that ends an episode. In this example both read the
 same committed value. Authors can also [save an earlier answer](design-review.md#reuse-a-named-predicate-or-save-its-answer)
 for use later in the turn. Preserve a shared draw when the predicate
 depends on a seeded value.
-A different brain can ignore it. The [bank example](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
+A different brain can ignore it. The [bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 shows three choices. Pay when an ending is selected, while a condition
 holds, or each time it becomes true. These can give different rewards.
 
@@ -345,7 +345,7 @@ and order within the world. The engine may index pending work by deadline.
 
 ### Authoring retries and placement candidates
 
-**Owner decision · 21 December 2026 · WO6.** The [current repair](vfs-remediation.md#retry-timing-and-candidate-count)
+**Owner decision · 21 December 2026 · WO6.** The [repair built on 22 December](vfs-remediation.md#retry-timing-and-candidate-count)
 keeps periodic retries on their declared interval and requests one random
 placement candidate for a single scheduled replacement. The target VFS
 design must let authors write both rules themselves, vary either one

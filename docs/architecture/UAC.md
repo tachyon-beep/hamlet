@@ -323,10 +323,10 @@ separates three questions.
    [restart example](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
    needs no calendar.
 
-**Reporting gap.** The [current summary](../../src/townlet/demo/runner.py#L2487)
-divides successful ticks by duration. Two interrupted two-tick attempts
-at a three-tick job have zero completions. The [planned correction](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
-counts completion events on the resolved subject.
+**Reporting.** Since 22 December 2026 the training summary
+[counts completion events](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+on the resolved subject. Two interrupted two-tick attempts at a
+three-tick job read as four ticks, two interruptions and no completion.
 
 The [step record](../config-schemas/affordances.md#interaction-selection)
 identifies the attempted action, resolved subject, elapsed work, completion
@@ -522,11 +522,9 @@ takes literals for spawn intensity and item quantity. Selecting an
 affordance for an effect requires an integer row expression in level
 order. A [delay](../config-schemas/effects.md#delayed-work) takes an
 expression and retains entity bindings. A command's local `let` ends
-with its list. Effect hooks currently read elapsed and remaining ticks
-as [float32](../../src/townlet/effects/executor.py#L844-L845), which loses the
-distinction between 16,777,216 and 16,777,217.
-The [exact hook time change](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md)
-is planned. Reordering offers can also change which one an integer
+with its list. Effect hooks read elapsed and remaining ticks as
+[exact integers](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md),
+so 16,777,216 and 16,777,217 stay distinct. Reordering offers can also change which one an integer
 row selects. The first eligible offer and the intended recipient of
 an effect are separate decisions.
 

@@ -671,8 +671,9 @@ encoder. Type-specific actions may still distinguish them in the action mask.
 admits the attempt when `u < 1 - exp(-rate)`, before `when:` is checked. The level-start batch
 spends none. The draw and the probability are double precision. On the CPU a draw is a multiple
 of 2⁻⁵³ (about 1.1e-16), so that is the smallest probability it can tell apart, and a rate of
-1e-8 is admitted about once in 1e8 ticks. CUDA also draws 53 random bits. Rate 10 still refuses
-about 1 tick in 22,000. Above a rate of about 37 the probability rounds to 1 and every draw is
+1e-8 is admitted about once in 1e8 ticks. On CUDA (measured with PyTorch 2.15) a draw below one
+half is an odd multiple of 2⁻⁵⁴, and from one half up it is a multiple of 2⁻⁵². Rate 10 still
+refuses about 1 tick in 22,000. Above a rate of about 37 the probability rounds to 1 and every draw is
 admitted, but the draw is still spent.
 
 **Walled grids.** `random` and `grid` rules are refused at compile and on load with
