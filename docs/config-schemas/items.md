@@ -287,11 +287,11 @@ items_appearance:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `item_type` | string | yes | Item type ID from catalog. One rule per item type |
-| `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
+| `spawn_count` | int | yes | Size of the level-start batch only (0 = no batch). A later replacement is always for one item. A `scripted` rule must declare `0`: its script places its items |
 | `placement` | object | yes | Where items go; one of the placement modes below |
 | `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
 | `when` | string \| null | yes | Boolean expression gating spawn (e.g., `energy > 0.5`) or `null` for no condition |
-| `max_total` | int \| null | yes | Maximum successful spawns including initial spawns, at least 1, or `null` for no cumulative limit |
+| `max_total` | int \| null | yes | Maximum items this rule may place in one world and episode, counting its batch, script and replacements, at least 1, or `null` for no cumulative limit |
 
 Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
 A missing field, another mode's field, or an unknown mode is refused at parse.
@@ -305,9 +305,9 @@ A missing field, another mode's field, or an unknown mode is refused at parse.
 
 | Schedule `type` | Fields | Meaning |
 |-----------------|--------|---------|
-| `periodic` | `period`: int >= 1 | Respawn `period` ticks after a despawn |
+| `periodic` | `period`: int >= 1 | Try a replacement `period` ticks after a despawn, and every `period` ticks after a refusal |
 | `time_window` | `start_tick`: int >= 0; `end_tick`: int >= 0 or `null`, `start_tick <= end_tick` | Spawn only inside the inclusive window; `end_tick: null` never closes it (the key is still required) |
-| `poisson` | `rate`: float > 0 | After a despawn, respawn each tick with probability `1 - exp(-rate)` |
+| `poisson` | `rate`: float > 0 | After a despawn, try a replacement each tick with probability `1 - exp(-rate)` |
 | `normal` | `mean`, `std_dev`: float > 0 | Respawn a normally drawn delay (rounded, at least 1 tick) after a despawn |
 
 **One rule per item type.** Respawn timers are keyed by item type, so a second rule for the same
@@ -387,6 +387,17 @@ For example, store `count(bag)` in an agent expression variable with
 the instant's expressions at reset and respawn. See
 [expression timing](variables.md#transition-phases-and-evaluation-order).
 
+A world consults `when` only on a tick when it is about to place something for that rule. That is
+its level-start batch, an open deferred batch, a due script event or a due replacement that has
+passed its schedule. Every rule and world reads the same committed values on that tick, since
+placing an item changes no variable. A calculation outside its domain, such as `1.0 / hunger`
+at zero, fails the run only when the world holding that value consults the rule. The error names
+the item type, the tick and the world:
+
+```text
+Expression at spawn predicate for coin at tick 6 is outside its domain in worlds (1,)
+```
+
 ### Advanced Spawn Rules Examples
 
 Each example is one rule (one item type) of an `items_appearance.items` list.
@@ -464,7 +475,11 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 ```
 
 Notes:
-- `max_total` counts all successful spawns (initial and respawn) and stops further spawns when reached.
+- `max_total` counts the items the rule placed itself. A refused attempt and an item made by a
+  `spawn_item` command count for nothing. Once the limit is reached the rule stops: it checks no
+  predicate, makes no draw and drops its remaining script events.
+- A batch larger than the limit draws random positions only for the successes left. If one of
+  those candidates is refused, the batch goes on with the rest of its `spawn_count`.
 
 ---
 
@@ -623,17 +638,49 @@ encoder. Type-specific actions may still distinguish them in the action mask.
   holds. Every schedule spawns this batch at once (a `poisson` or `normal` schedule times
   respawns, never the level-start batch), except `time_window`, which holds the batch until
   `start_tick` and drops it if the window has closed
-- A world whose `when:` refuses the batch arms the rule's respawn timer instead
+- A world whose `when:` refuses the batch gives it up and arms the rule's respawn timer for **one**
+  item instead. A batch held back by a `time_window` stays whole: it waits inside the window for
+  `when:` to hold, then tries all `spawn_count` items once. A window already open at level start
+  (`start_tick: 0`) holds nothing back, so a refusal there leaves one item too
+- `spawn_count: 0` makes no batch. Nothing is checked, drawn or armed at level start
 - Allocates an arena row and initializes it from the group's declared member values
 
 **Respawn** (during episode):
 - When an item despawns, its rule's `schedule` arms a respawn timer **relative to the despawn
   tick**: `periodic` at `+ period`; `normal` at `+ max(1, round(N(mean, std_dev)))`; `poisson`
-  at `+ 1`, then each tick admits the spawn with probability `1 - exp(-rate)`; `time_window` at
-  the next tick inside the window. `schedule: null` arms nothing
-- ItemManager.process_respawns() checks timers each tick and spawns one item when a timer
-  fires; it retries on the schedule when placement, capacity or cooldown refuses it
-- Timers are per world and per item type (hence one rule per item type)
+  at `+ 1`; `time_window` at the next tick inside the window. `schedule: null` arms nothing.
+  It does not matter what created the item, so a rule with `spawn_count: 0` replaces an item
+  that a command made
+- Timers are per world and per item type (hence one rule per item type). A newer departure
+  replaces the pending deadline: with period 5, departures at ticks 1 and 3 give one attempt at 8.
+  Departures that keep coming faster than the schedule keep putting the attempt off
+- ItemManager.process_respawns() checks timers each tick. A due timer asks for one item, whatever
+  the `spawn_count`. `random` tries one position. `fixed` and `grid` search their cells in order
+  for a free one
+- An attempt refused by `when:`, a full group or world, a cooldown or the lack of a free cell sets
+  the next deadline from the tick of the refusal:
+
+| Schedule | Next attempt after a refusal at tick `t` |
+| --- | --- |
+| `periodic` | `t + period`. With period 5, a departure at 0 and a cooldown until 7, the attempts are at 5 and 10 |
+| `normal` | `t` plus a newly drawn delay |
+| `poisson` | `t + 1`, with a new admission draw |
+| `time_window` | `t + 1`, until the window closes and the request ends |
+
+**Poisson admission.** Each due tick spends one draw `u` from the world's own item stream and
+admits the attempt when `u < 1 - exp(-rate)`, before `when:` is checked. The level-start batch
+spends none. The draw and the probability are double precision. On the CPU a draw is a multiple
+of 2⁻⁵³ (about 1.1e-16), so that is the smallest probability it can tell apart, and a rate of
+1e-8 is admitted about once in 1e8 ticks. CUDA also draws 53 random bits. Rate 10 still refuses
+about 1 tick in 22,000. Above a rate of about 37 the probability rounds to 1 and every draw is
+admitted, but the draw is still spent.
+
+**Walled grids.** `random` and `grid` rules are refused at compile and on load with
+`ARENA_INVALID` if they could put an item in a pocket the agent's spawn cannot reach. A rule with
+`spawn_count: 0` is held to this once a command in the level can create its item, the item can
+depart and the rule has a schedule. The error names the cell, the placement and that command.
+Conditions are not evaluated, so a creation behind `if: "false"` still counts. A list counts as
+holding every type its `holds` admits, and an effect target written as an expression as any item.
 
 **Scripted placement** (`mode: scripted`):
 - The script is the rule's only spawn list and only timing, so a scripted rule declares
@@ -641,7 +688,7 @@ encoder. Type-specific actions may still distinguish them in the action mask.
 - On each event's tick, **every** due event places one item at its cell (two events on one tick
   place two items), in every world whose `when:` holds. Events fire in tick order whatever
   their authored order
-- An event refused by `when:`, an occupied cell, ground capacity or `max_total` is **dropped,
+- An event refused by `when:`, an occupied cell, capacity, cooldown or `max_total` is **dropped,
   not retried**: its tick is when it happens, not a lower bound
 - A scripted item that despawns is not respawned: no respawn timer is armed for it
 

@@ -19,7 +19,7 @@ from townlet.config.effects_config import EffectsConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.groups_config import GroupsConfig, WorldVariablesConfig
-from townlet.config.items_config import AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
 from townlet.config.measures_config import MeasuresConfig
@@ -208,6 +208,8 @@ class Family[M: BaseModel]:
     dto_wrapper: bool = False
     pack_field: str | None = None
     project_identity: Callable[[M, HashContext], object | None] | None = None
+    # Names how the engine carries out this declaration, when that can change while the text stays.
+    semantics: str | None = None
     verify_on_export: bool = False
     validate: Callable[[Decl[M], DeclarationStore], None] | None = None
     lower: (
@@ -258,9 +260,11 @@ class Family[M: BaseModel]:
             projected = getattr(value, self.key)
         if projected is None:
             return None
-        if isinstance(projected, ResolvedValue):
-            return identity(projected)
-        return identity(resolve_value(projected, site=scoped, operands=operands))
+        if not isinstance(projected, ResolvedValue):
+            projected = resolve_value(projected, site=scoped, operands=operands)
+        if self.semantics is not None:
+            projected = (self.semantics, projected)
+        return identity(projected)
 
     def input_value(self, payload: Mapping[str, Any]) -> Mapping[str, Any]:
         return {self.key: payload} if self.dto_wrapper else dict(payload)
@@ -632,6 +636,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         # One appearance rule per item type: respawn timers, rule cursors and the despawn
         # re-arm are keyed by item type, so a second rule could never govern respawn.
         aliases={"items": _field("item_type")},
+        semantics=SPAWN_SEMANTICS_VERSION,
     ),
 )
 

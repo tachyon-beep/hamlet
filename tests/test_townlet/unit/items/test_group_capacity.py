@@ -57,9 +57,9 @@ def test_initial_spawn_and_step_report_count_each_group_refusal(monkeypatch) -> 
     assert step(wait).info["item_group_capacity_refusals"] == ()
     manager.worlds[1].respawn_timers["apple"] = 0
     result = step(wait)
-    # A respawn has three candidate positions. All three are refused for world 1 alone.
-    assert result.info["item_group_capacity_refusals"] == ({"world": 1, "group": "apple", "count": 3},)
-    assert manager.capacity_refusals() == {(0, "apple"): 1, (1, "apple"): 4}
+    # One replacement asks for one candidate, although the level starts with three. World 1 alone is refused.
+    assert result.info["item_group_capacity_refusals"] == ({"world": 1, "group": "apple", "count": 1},)
+    assert manager.capacity_refusals() == {(0, "apple"): 1, (1, "apple"): 2}
 
 
 def test_get_matches_only_eligible_programs_in_a_narrow_collection(tmp_path: Path) -> None:

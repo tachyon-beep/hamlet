@@ -21,7 +21,7 @@ from townlet.config.drive_config import DriveConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig, ClockReference, LevelConfig
 from townlet.config.measures_config import MeasureConfig
@@ -279,6 +279,7 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.100 stores the declared execution limits in the effects declaration. An older artifact
 # ran under engine constants, so rebuild it from a pack that declares them.
 # 1.101 types an effect hook's elapsed and remaining ticks as int. An older hook was checked against floats.
+# It also binds the spawn attempt rules into items_appearance_hash.
 COMPILED_SCHEMA_VERSION = "1.101"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
@@ -1230,6 +1231,8 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
             f"Expression semantics are now {EXPRESSION_SEMANTICS_VERSION!r}: each `parallel` branch reads the values its group "
             "was entered with, not an earlier sibling's writes, and an effect hook reads `elapsed_ticks` and `duration_remaining` "
             "as exact ints. "
+            f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
+            "and one random replacement tries one position. "
             "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
             "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."

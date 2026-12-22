@@ -31,7 +31,14 @@ __all__ = [
     "GridItemPlacement",
     "ScriptedItemPlacement",
     "ScriptedSpawnEvent",
+    "SPAWN_SEMANTICS_VERSION",
 ]
+
+# How the same appearance rules turn into attempts and draws. v1 waits a whole period after a
+# refused periodic replacement, asks for one candidate per random replacement whatever the
+# initial count, ends a rule that has spent max_total, and spends a double-precision draw at
+# every Poisson gate. It is part of `items_appearance_hash`, so a change here gates resume.
+SPAWN_SEMANTICS_VERSION = "spawn-attempts-v1"
 
 
 class GroundSource(BaseModel):

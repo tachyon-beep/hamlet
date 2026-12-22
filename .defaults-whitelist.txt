@@ -196,7 +196,6 @@ src/townlet/items/manager.py::ItemManager::_index_position:CALL001
 src/townlet/items/manager.py::ItemManager::find_spawn_location:DEF001
 src/townlet/items/manager.py::ItemManager::spawn_item:DEF001
 src/townlet/items/manager.py::ItemManager::_fire_script::cursor:CALL001
-src/townlet/items/manager.py::ItemManager::_process_world_respawns::current_total:CALL001
 
 # Accumulate history and dependency lists, choose the checked scope and
 # shape, and retain the expression text as compiled metadata.

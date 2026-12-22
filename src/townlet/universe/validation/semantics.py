@@ -31,6 +31,7 @@ from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.validation.grid_routes import first_intersection, isolated_boxes, isolated_lattice, isolated_placement
 from townlet.universe.validation.grid_visibility import local_overflow
+from townlet.universe.validation.item_supply import replaceable_creations
 from townlet.world.expression.checked import Expr
 
 
@@ -405,6 +406,7 @@ def validate_level_actions(
 
     if level.items_appearance is None:
         return
+    creations = replaceable_creations(raw, level)
     for rule in level.items_appearance.items:
         placement = rule.placement
         raw_cells: list[Any] = []
@@ -423,13 +425,22 @@ def validate_level_actions(
                 )
                 return
         # Random items can use any free cell. Grid items use their spacing lattice.
-        if rule.spawn_count == 0 or placement.mode not in ("random", "grid"):
+        if placement.mode not in ("random", "grid"):
             continue
+        supply = ""
+        if rule.spawn_count == 0:
+            # An empty rule places nothing until a created object departs under its schedule.
+            if rule.schedule is None or rule.item_type not in creations:
+                continue
+            supply = (
+                f" The rule starts with none, but the command at {locate(raw.source_map, creations[rule.item_type])} can create "
+                f"one, and the {rule.schedule.type} schedule replaces it when it departs."
+            )
         first = isolated_lattice(pockets, placement.grid_spacing if placement.mode == "grid" else 1)
         if first is not None:
             errors.add(
-                f"Free cell {list(first)} is unreachable from spawn cell {list(anchor)}, and random or grid item "
-                "placement may put an item there. Mark the enclosed cells blocked or open a path to them.",
+                f"Free cell {list(first)} is unreachable from spawn cell {list(anchor)}, and the {placement.mode} placement of "
+                f"item '{rule.item_type}' may put one there.{supply} Mark the enclosed cells blocked or open a path to them.",
                 code=ErrorCode.ARENA_INVALID,
                 location=location,
             )

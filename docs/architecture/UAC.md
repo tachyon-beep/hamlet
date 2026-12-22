@@ -632,29 +632,22 @@ starts a cooldown for that type across spawn sources in its world.
 [Appearance rules](../config-schemas/items.md#appearance-configuration)
 provide four schedule kinds and one rule per type. A window can defer
 the initial batch. Scripted events have their own timing and drop
-refused attempts. The [current dispatcher](../../src/townlet/items/manager.py#L923-L1007)
-passes all live rows to `when` when one reaches the check. Whether an
-invalid waiting row can fail another world's attempt needs investigation.
-Physical refusal can leave a periodic timer overdue. An initial count
-of zero can suppress a later replacement and a larger initial count
-can trigger several random placement candidates.
+refused attempts. Each world consults `when` only for its own attempt, so
+an invalid value waiting in another world cannot fail it.
 
-**Static finding at `2ce7dbc0e27`.** The [documented Poisson schedule](../config-schemas/items.md#L629-L635)
-admits an attempt with probability `1 − exp(−rate)`. The [item manager](../../src/townlet/items/manager.py#L778-L783)
-returns true without drawing once that probability reaches 0.9999.
-At rate 10 this removes a small but real chance of refusal and changes
-which draw the next operation consumes. The cutoff remains in the code.
-
-**Approved repairs, pending.** The [attempt contract](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
+**Built 22 December 2026.** The [attempt contract](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
 keeps a refused periodic replacement on its cadence. A refusal at
-tick 5 with period 5 makes the next attempt due at 10. A single random
-replacement requests one candidate regardless of the initial quantity.
-Fixed-position search retains its declared order.
-The same change addresses due predicates, exhausted limits and the
-Poisson draw. These repairs preserve one set of behaviours. The
+tick 5 with period 5 makes the next attempt due at 10. The initial count
+sizes only the opening batch, and a single random replacement requests one
+candidate. Fixed-position search retains its declared order. A spent
+`max_total` ends the rule before any check or draw. The
+[Poisson schedule](../config-schemas/items.md#spawning) admits an attempt
+with probability `1 − exp(−rate)` and always spends one draw.
+
+These repairs preserve one set of behaviours. The
 [authored alternatives](../../openspec/recovery/uac-review.md#authoring-retries-and-placement-candidates)
 also allow a computed retry deadline and multiple candidates for a
-single request.
+single request. They are still to be built.
 
 **Target.** Allocate a live identity independently of placement.
 Give VFS the admission result, any new instance, lifecycle events and

@@ -31,6 +31,8 @@ transition, token and layout hash stays.
 Against 9d6d5e5f4f0, artifact 1.101 and expression semantics ``consumer-snapshot-v3``
 move ``compiled_schema_version``, ``vfs_hash`` and ``resume_gate_hash`` in all 58 packs.
 Exact effect counters also move ``effects_hash`` in the nine packs with effect hooks.
+The spawn attempt rules move ``items_appearance_hash`` in the six packs that declare
+appearance rules.
 """
 
 from __future__ import annotations
@@ -56,8 +58,8 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "default_curriculum": "af675e14a2019330305f9af9eac6d080b45e89318b976e9ab1e81b43c1deaad2",
     "reference/dispatch_a": "c3d9612a1f11f5fdb1bfecd03cb2d8b1ec46c5b73c7b3932981db13aa96069ba",
     "reference/dispatch_b": "a3b5dd856100969067ff57538ace81fe5889da092b4ca1aaae1dba8ee0fd8d43",
-    "reference/lunchbox": "deaacd18e521a3ff97ce253d2aba6d66340cde4ba0ca18db3c16917a48fa92d8",
-    "reference/model_pack": "b9b8f0707bbbfe95dc9a8c0c29d8f6c85a0f4e3f7268b3d25c4d8f8aa4acba8a",
+    "reference/lunchbox": "058e45814f047995461c4fd69a47a3fe7c9eeb4977bd4a31728564898ee2da6d",
+    "reference/model_pack": "22c20648b19aec95c99cb1635a8be979b54cb7af5131856b0e1b5702598b3bec",
     "reference/orbital_foundry": "bc3b5710969ce751324898fb3cc74d28eca921426810b671fd9c10563ce38ce5",
     "reference/workshop": "a5d02acbaf0cfc87974123bd4c035bc844b598bb7cb05865a1b826b3d4f2c691",
     "reference/zyjkl": "e1ae3f53ef55ab639c790b6913746f2d6b6a58fb56b1bd16a5ce373601e23289",
@@ -79,8 +81,8 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "test/effects_smoke": "229a110f3415f5aae8c02d3ad8cf9bb150918ae0c2b1cc71b925c73a1a0ee252",
     "test/episode_lanes": "faf7bcd8fcd85b51c43a8a61a1c973812b972ac95c5aa521d65d90a6c4ca9366",
     "test/gridnd_4d_pack": "dc2bea32539342578d14e3bd4ac6d14765a3e0f63fd6b0f0d060c179a50b39e9",
-    "test/item_profile_rows": "67e5d70961bfc43f76a58b75979d0132ca84fb9f04f2c723534101538bf2c052",
-    "test/items_smoke": "e99adfcd0216aea949b181a625980160e9061e3d4fa3d754aad753ba7b88a432",
+    "test/item_profile_rows": "e4c3b3882d5a52e941f737fa96046c3d07449e7261bf52d8c641c7165c8b87b8",
+    "test/items_smoke": "7eb382a9064404350ea1dea107c4dbbaf37807f1b3d0221038592192c8ed1df4",
     "test/legality_trade": "9a4d721a8586a39c0b493da283778551e688dcb29d483f20514640f56c836dee",
     "test/meters_fixtures/colocated_gate": "2a05638d8aac353097cc35837de588a025f4054f73badc164471a3349ab6e706",
     "test/meters_fixtures/hours_exposed": "c3327c147f2315dca3de4fbf8e89d757eb3b2e7f56a5df319c1ce99e27578c53",
@@ -99,7 +101,7 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "test/token_set_smoke": "65d063112b7a9ac4f9efb92c9bd7b8c67d0fad803d8a1c586152dabed4365ade",
     "test/token_sums_only": "c1e47920763c184335acc1da7a7190c023171398ac1c3d10b45dc8a4bdda5de4",
     "test/token_transfer_a": "83ae566de3134e7dc3e8e001605d3dff6b74da9d9c23260ae67d11ebb40d7141",
-    "test/token_transfer_b": "d700a795505625ce79b8290ab59b17c770fbec11dbe5dc67b00eea7a0d3ec8e5",
+    "test/token_transfer_b": "d163757e77b9b3fbacf604d06962bfb1f0aa7197917688bbfa1e5712bf26db0b",
     "test/token_transfer_c": "331c41c8bc1abc371309611fcb4565743c2f4885ba7e30d7efc240edf313e524",
     "test/trait_roles_a": "6fb201dc703fdbc9aa756cde2d340ac90eeca4f8e9e76809a6a25d64ee90a4ad",
     "test/trait_roles_b": "56dd15b7dfa0ddc416f4507d2fcc8b35959ab59f5864c8a2c3fa8428b29b6673",
@@ -108,7 +110,7 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "test/vfs_bar_access": "8edaef1ad935a419418aa33d223854b85a06fba606952ea88151433a8c213bf3",
     "test/vfs_dependency_chain": "fc32700fafbd0f927e971d84a4712cd5b3dfe98cecb8dedcf32bab80b1c137d1",
     "trial002_money_log_gdp": "44fc38460867d529134c55f4b952f20214f4e2f64ae904ff9efc07777f3ac828",
-    "trial_k_cold": "47be59053d9d0cb451aa6d3b0baa7f7aacd285f46e2a2ee234038c2f6e3305d1",
+    "trial_k_cold": "9784f6660ed8cdc9335c42967b1a8372f906fe79a9180010c99ced202ead57f1",
 }
 
 #: One digest per stamp field, over every pack and level that carries the field.
@@ -126,7 +128,7 @@ EXPECTED_STAMP_DIGESTS: dict[str, str] = {
     "evaluation_worlds_hash": "163ee9b07bdda3762c0c52d9cd3fa167659f962366ceb80a31860706695192c0",
     "experiment_hash": "a286aa515555460cc292555e97dd5376b6be094ac63c03018876ed256c874895",
     "groups_hash": "b262ec04c933a784612b58cfe602b6f212d4efb0e1de0d32b18b9fea234aa5b3",
-    "items_appearance_hash": "ef366c1bb85d75656cbc2f4ea1cf6846a01b7160a41508908145d6d91377925b",
+    "items_appearance_hash": "a1edd1e37fc0d9efe443b7ac6ca5c70e13bbcc20a4d21039d2044dd376a528ba",
     "items_hash": "1efdc6a576ae395791ce581806a9cf1baabf13f47f08478ffbe32e3db6f340a3",
     "layout_hash": "7576cfb3e72cd944ed253e1a3c114f93c3f85b714e48a613759ca26d99fff92e",
     "learner_hash": "2b9dda722c1aea88e4ad193d0602362686bc78808ef05242534f4a2ff59a8155",
@@ -134,7 +136,7 @@ EXPECTED_STAMP_DIGESTS: dict[str, str] = {
     "measures_hash": "d4ddf7f40af5816dafc3f82d873d037da6c3884222abe99c0a7388880fd31f73",
     "observation_schema_hash": "8206579560e40b77331afbb8757bc3bde75d1b25c552495323db03e784448b57",
     "pack_brain_hash": "6838fcbe16780d46abe5da69e3b1f791f6a8c826cbf0e098c3a1d73d36cd785c",
-    "resume_gate_hash": "0aaff5903c3af224ea679f5cbbf56f31d793b01e613122ff6d19b2c62a5b3463",
+    "resume_gate_hash": "062e5fbac7964b99282aa4b414f5ae188ce79b7b404b7e7518a950d352a0f62c",
     "rules_hash": "a85483a4299da55a5233742acf95f6493248413e96fb1090de7047ab53fb4b09",
     "run_hash": "127a531f7decc217081d6e97310b438fdcc5264670df0fa257d672671b3717dc",
     "stratum_hash": "42e3cc8825c6555c65f3f7d602bfd88e4557369b9cc22bf4b91a771f0ef4932c",

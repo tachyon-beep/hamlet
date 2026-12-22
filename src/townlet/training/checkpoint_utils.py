@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict
 import torch
 
 from townlet.config.exploration_policy import EXPLORATION_RUNTIME_SCHEMA, ExplorationRuntime, PreparedExplorationRestore
+from townlet.config.items_config import SPAWN_SEMANTICS_VERSION
 from townlet.config.run_config import RecordingConfig, RunIdentityConfig
 from townlet.config.world_roster import (
     WorldRosterDeclaration,
@@ -234,6 +235,8 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
             f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
             "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
             "`elapsed_ticks` and `duration_remaining` as exact ints. "
+            f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
+            "and one random replacement tries one position. "
             "Use the matching version to inspect the original run. Please retrain from scratch."
         )
 
@@ -597,6 +600,8 @@ def _require_family_matches(
             raise ValueError(f"Universe missing {field.key}; recompile the config pack.")
         family_name = field.family.key
         description = f"The {family_name} configuration" if level else f"The pack-scope {family_name} declaration"
+        if field.family.semantics is not None:
+            description += f" or how it runs (now {field.family.semantics!r})"
         _require_hash_match(checkpoint, field.key, current, description)
 
 

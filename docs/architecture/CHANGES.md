@@ -23,6 +23,25 @@ tick length. The first amends the movement-cost part of q31. Position
 stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions) and
 the [proposed change](../../openspec/changes/attach-move-functions/proposal.md).
 
+### Six corrected lifecycle outcomes · 22 December 2026
+
+Built from John's [ruling on retries and candidates](../../openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+of 21 December and the review's four other findings.
+
+- A world consults an appearance rule's `when` only for its own attempt.
+- A refused periodic replacement waits a whole period, and one random
+  replacement tries one position whatever `spawn_count` says.
+- A Poisson schedule always spends one double precision draw and can refuse
+  at any rate. The same seed gives different Poisson arrivals.
+- Effect hooks read `elapsed_ticks` and `duration_remaining` as exact ints.
+  Write `1.0 * elapsed_ticks` to put a count in a float variable.
+- Training reports count completions and interruptions from the resolved
+  decisions and no longer divide ticks by a duration.
+
+Compiled format 1.101 and expression semantics `consumer-snapshot-v3` refuse older
+artifacts and checkpoints. `items_appearance_hash` now includes the spawn attempt
+rules. See the [evidence](../../openspec/changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+
 ### Declared execution limits, starters and templates · 22 December 2026
 
 John ruled that the limits able to stop command execution are declared
