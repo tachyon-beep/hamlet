@@ -1,6 +1,6 @@
 # Curriculum as Code (CAC): the drift plan
 
-**21 December 2026.** CAC controls how an experiment changes during a run.
+**22 December 2026.** CAC controls how an experiment changes during a run.
 [UAC](UAC.md) defines the world. [BAC](BAC.md) defines how a brain acts
 and learns. [Experiments](EXPERIMENTS.md) supplies the measures by which
 an author can judge progress. CAC gives a learner different practice when
@@ -10,7 +10,8 @@ the declared evidence warrants it.
 
 | Scope | What it means |
 | --- | --- |
-| Available today | One selected level, a static stage, per-world progress samples and optional curiosity annealing. The compiler already builds every level in one artifact. |
+| Available today | One selected level, per-world progress samples and optional curiosity annealing. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). The compiler checks both, the world applies a stage it is given and evaluation plays a named stage. |
+| Not connected yet | Training does not choose a stage, so a level with a plan cannot train yet. No candidate is selected or saved. |
 | [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | One learner advances, holds and retreats between two compatible stages. Practice and VFS replay eligibility follow the plan and survive resume. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
@@ -47,7 +48,7 @@ authored date, counting elapsed ticks and judging learning progress are
 three different operations.
 
 A run of [default_curriculum](../../configs/default_curriculum/) selects
-one level. [StaticCurriculum](../../src/townlet/curriculum/static.py)
+one level. It declares no practice plan. [StaticCurriculum](../../src/townlet/curriculum/static.py)
 stays at stage zero. The [completion clock](../config-schemas/measures.md#measure-progress)
 tracks the previous sample, signed improvement, running total and count
 for each world with a selected directed measure. An eligible authored
@@ -55,9 +56,23 @@ stop or time cap can supply a reading. In a retained batch, each lane
 cut short by the budget supplies none. Shutdown discards the open batch.
 Adaptive curiosity can use accepted samples while the lesson stays fixed.
 
-## 2. The drift plan (target, not built)
+<a id="2-the-drift-plan-target-not-built"></a>
+## 2. The drift plan
 
-A proposed plan names **stages** and **controls**. A stage describes an
+**What exists.** A [`practice` declaration](../config-schemas/practice.md) names the
+stages of one learner on one level, the world settings each stage fixes, a window of
+progress samples and the ordered conditions that move between stages. It also holds
+the replay rules of §6. The compiler lowers it to a
+[program](../../src/townlet/curriculum/practice_program.py) that evaluates these rules
+and keeps no state. At reset the world receives a stage, writes its settings before
+anything reads them and holds them for the episode. Every world of a batch gets the
+same stage.
+
+**What does not.** The training runner gathers no window, asks for no transition and
+records none. The rest of this section describes the target for that work and for
+plans beyond the first case.
+
+A full plan names **stages** and **controls**. A stage describes an
 allowed configuration. A control names the learner, evidence, VFS
 condition, boundary and change. The plan makes any sharing of progress
 between learners explicit. One learner advancing must never silently
@@ -94,7 +109,8 @@ recorded seed. Selection of a useful training save is a
 
 ### Two tasks in one run
 
-**Proposed first case.** Use one level, one learner and one worker
+**First case.** The pack [practice_counters](../../configs/test/practice_counters/)
+declares it, and its inspection names the counter each stage opens. Use one level, one learner and one worker
 in each world. Place two service counters, one near the start and one
 farther away. The author declares a practice selection with two possible
 values. Each counter has a fixed VFS availability predicate that reads
@@ -122,7 +138,15 @@ The [worked recovery example](../../openspec/recovery/execution-review.md#one-de
 follows this worker through a retry, both lesson changes and a save
 selected on an earlier task.
 
-## 3. What can drift: the limits (target, not built)
+<a id="3-what-can-drift-the-limits-target-not-built"></a>
+## 3. What can drift: the limits
+
+**What exists.** A stage can set only declared global variables that last one episode.
+Vision, exposure, clocks, geometry and capacities take literal values, so no stage can
+reach them.
+
+**What does not.** No stage changes the number of present instances or a drive term's
+weight. Those rows below, and plans that span levels, are the target.
 
 A plan is a user setting. Q47 and q51 apply together. A control must
 stay within the compiled limits, preserve the brain's contract and
@@ -198,7 +222,19 @@ such as `sums_only` as groups grow. Report risks when known at compilation
 and again with actual launch limits. A correct but expensive experiment
 can proceed within the declared budget and technical constraints.
 
-## 5. The compiler checks every stage (target, not built)
+<a id="5-the-compiler-checks-every-stage-target-not-built"></a>
+## 5. The compiler checks every stage
+
+**What exists.** On one level the compiler checks each stage's settings against the
+declared variables and refuses any other write to them. It refuses a transition to an
+unknown stage or to its own stage, a stage that no transition can reach and two
+transitions from one stage with the same order. Each condition can read only its
+training record. A name or formula in a fixed field is refused there, with the path from
+the setting through each formula. Inspection lists every reader of a setting. Loading an
+artifact repeats these checks.
+
+**What does not.** Stages that span levels, capacity derived across stages, several
+controls at once, manual entry and lessons supplied later are the target described below.
 
 [Compilation](COMPILER.md) already emits one `CompiledUniverse` with all
 levels addressable by name. Separate successful level compilations give
@@ -240,7 +276,18 @@ For lessons supplied later, the compiler can check the contract in
 advance and check the material when it arrives (§7). No change may bypass
 the existing compiler or checkpoint checks.
 
-## 6. Provenance, resume and comparison (target, not built)
+<a id="6-provenance-resume-and-comparison-target-not-built"></a>
+## 6. Provenance, resume and comparison
+
+**What exists.** `practice_hash` gates resume. `candidate_hash` is recorded and does not.
+A plan must say which examples are eligible after a change, and what happens to
+priorities and the reward scale where the learner has them. Each world's episode
+reservation carries its stage. An [evaluation](../config-schemas/evaluation.md) records the
+stage it played with its settings. A [comparison](../config-schemas/comparison.md) pairs
+two results only when both match.
+
+**What does not.** The training runner applies no replay rule, logs no transition, saves
+no practice history and selects no candidate. The rest of this section is the target.
 
 Record the learner, measure, reading, rule, boundary, prior and resulting
 stage. Preserve any history needed by the next condition, schedule

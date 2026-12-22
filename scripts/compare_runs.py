@@ -44,8 +44,25 @@ def _protocol(report: dict[str, Any]) -> dict[str, Any]:
         "expression_semantics": report["comparison_contract"]["expression_semantics"],
         "level": report["comparison_contract"]["level"],
         "vision": report["comparison_contract"]["vision"],
+        "practice": report["comparison_contract"]["practice"],
         **{f"execution_limits.{name}": value for name, value in report["comparison_contract"]["execution_limits"].items()},
     }
+
+
+def _played(practice: dict[str, Any] | None) -> str:
+    if practice is None:
+        return "a level without a practice plan"
+    return f"stage {practice['stage']!r} with {json.dumps(practice['settings'], sort_keys=True)}"
+
+
+def _protocol_mismatches(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
+    """Each differing field by name. Different stages are different tasks, so that refusal says what each side played."""
+    reasons = [name for name in _differences(a, b) if name != "practice"]
+    if a["practice"] != b["practice"]:
+        reasons.append(
+            f"practice differs, so the tasks differ. Run a played {_played(a['practice'])}. Run b played {_played(b['practice'])}"
+        )
+    return reasons
 
 
 def _measure_unit(declaration: dict[str, Any] | None) -> str | None:
@@ -240,7 +257,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     differences = _differences(a["run"]["family_hashes"], b["run"]["family_hashes"])
     publications = _differences(runs["a"]["publication"], runs["b"]["publication"])
     protocol = runs["a"]["protocol"]
-    reasons = list(_differences(protocol, runs["b"]["protocol"]))
+    reasons = _protocol_mismatches(protocol, runs["b"]["protocol"])
     if declaration != runs["b"]["measure_declaration"]:
         reasons.append(f"Different declarations for measure {name!r}")
     if treatment == "information":
@@ -260,7 +277,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     else:
         worlds, episodes, difference = _paired_scores(a, b, name, MeasureConfig.model_validate(declaration))
     return {
-        "schema": "run-comparison-v3",
+        "schema": "run-comparison-v4",
         "treatment": treatment,
         "qualification": "Descriptive comparison of two checkpoints. Repeated plays share the same weights.",
         "same_source_run": same_run,
@@ -292,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--measure", required=True)
     parser.add_argument("--treatment", choices=("reward", "information"), default="reward")
     parser.add_argument("--episodes", type=int, required=True)
+    parser.add_argument("--practice-stage", help="the declared stage both sides play, required exactly when the levels declare practice")
     parser.add_argument("--curiosity-source-world-ids", nargs="+", help="shared per-world snapshot source mapping, in held-out order")
     args = parser.parse_args(argv)
     overrides = {}
@@ -301,7 +319,12 @@ def main(argv: list[str] | None = None) -> int:
     for side, (pack, level, checkpoint) in (("a", args.a), ("b", args.b)):
         try:
             report = evaluate_policy(
-                config=Path(pack), level=level, checkpoint=Path(checkpoint), episodes=args.episodes, overrides=overrides
+                config=Path(pack),
+                level=level,
+                checkpoint=Path(checkpoint),
+                episodes=args.episodes,
+                overrides=overrides,
+                practice_stage=args.practice_stage,
             )
         except (CompilationError, ValueError, OSError) as exc:
             parser.error(f"Run {side} ({pack}, {level}, {checkpoint}) failed. {exc}")

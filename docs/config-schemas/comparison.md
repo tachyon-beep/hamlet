@@ -63,6 +63,12 @@ curiosity settings, reward metric and declared baselines. For per-world
 `source_snapshot` curiosity, supply `--curiosity-source-world-ids` with one
 training ID per held-out world in order. The mapping applies to both runs.
 
+When the levels declare [practice](practice.md), pass `--practice-stage` with the
+stage both sides play. Two results pair only when the stage name and its
+settings match, because a different stage is a different task. The plans can
+differ. To compare a plan with fixed practice, give the fixed pack a plan with
+that one stage and `transitions: []`.
+
 `--measure` selects the same declaration on both sides, including eligibility,
 perspective, aggregation, empty value and direction. Other reporting
 measures can differ. The default `--treatment reward` compares the same
@@ -144,13 +150,14 @@ generation depends on other state, a condition or competing writes.
 
 ## Read the JSON
 
-In `run-comparison-v3` check `paired` first. On a mismatch,
+In `run-comparison-v4` check `paired` first. On a mismatch,
 `mismatches` identifies the differences, `runs.a` and `runs.b` keep their
 own scores and world records, and `mean_a_minus_b` is null. The command
 still succeeds when both evaluations are valid. An invalid publication,
 duplicate or measure missing from both sides is an input error.
 A changed limit appears by name, such as `execution_limits.max_delay_ticks`.
 Read each side's value in `runs.a.protocol` and `runs.b.protocol`.
+For different [practice stages](practice.md) it says what each side played.
 
 - Each run identifies the training seed, evaluation seed, checkpoint,
   parameter digest, reward, published inputs and binding warnings.
