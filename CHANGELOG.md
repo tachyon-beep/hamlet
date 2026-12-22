@@ -6,73 +6,52 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
+You can now decide what every move does, move one learner between lessons, keep its best model
+and watch a world while it trains. We also did a lot of repair work. Renaming a file or
+naming a calculation no longer changes an experiment, and one world no longer affects another.
+
 ### Breaking changes
 
-- Every pack with space declares [`movement`](docs/config-schemas/movement.md). It attaches
-  one move function to each command, and an after-move function or `null`. To keep
-  a pack moving as before, copy the standard function from that page.
-- `stride` is a reserved name. Rename a variable that uses it.
-- `agent_id` is an [`agent_ref`](docs/config-schemas/variables.md), not a number. Arithmetic on it and
-  comparison with a number are refused.
-- A pack that runs commands declares [`effects.execution_limits`](docs/config-schemas/effects.md#execution-limits).
-  Its four settings bound what one world may do in a tick. The engine has no values of its own.
-- Every grid arena declares [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas).
-  `whole_region` reports a wall as before. `local` reports only how the visible cells connect.
-- Every effect declares [`subject_disclosure`](docs/config-schemas/effects.md): `visible` or `hidden` for an
-  observable item or affordance effect, otherwise `null`.
-- A [drive](docs/config-schemas/drive.md) declares its `id`, `novelty` and `delivery`. `delivery` is
-  the final calculation of the reward, so `"combined"` pays the sum and
-  `"min(combined, 2.0)"` caps it. Every term declares `weight`, and every `step` term `eligibility`.
-  A brain names its drive in `reward`.
-- [Terminals](docs/config-schemas/terminals.md) list the events that end an episode in `stops`.
-  Remove `outcome`. Each [measure](docs/config-schemas/measures.md) declares `select` and `perspective`,
-  and an outcome rate becomes an expression.
-- A list split across files needs a [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order)
-  in each file. Renaming a file no longer changes the order.
-- A variable used as a clock period has `type: int`.
-- Number fields refuse `true`, `false` and quoted numbers, and integer fields refuse `64.0`.
-  Write `1e-4` as `1.0e-4`. See [numbers](docs/config-schemas/declarations.md#numbers).
-- Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
-- Recordings move to format 11, which stores where each episode began. Older recordings are refused.
-  Record those episodes again to replay or export them.
+**Every 0.2.1 pack needs edits.** Make the ones below, then run
+`python -m townlet.universe validate <pack>` until it passes. Each refusal names the file and line.
 
-What a 0.2.1 pack must add:
-
-| Declaration | Add |
+| Declaration | What to change |
 | --- | --- |
-| `movement`, `functions` | Both, in a pack with space |
-| `effects` | `execution_limits` if the pack has a command, and `subject_disclosure` on each effect |
-| `arena` | `structure_disclosure` on a grid |
-| `drive` | `id`, `novelty` and `delivery`, `weight` on each term, `eligibility` on each `step` term |
-| `brain` | `reward` |
-| `terminals` | `stops`, in place of each `outcome` |
-| `measures` | `select` and `perspective` on each measure |
-| Lists split across files | `fragment_order` in each file |
+| `movement`, `functions` | Add both to a pack with space. [Copy the standard pair](docs/config-schemas/movement.md) to move as before. |
+| `arena` | Add [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas) on a grid. `whole_region` works as before. |
+| `effects` | Add [`execution_limits`](docs/config-schemas/effects.md#execution-limits) if the pack runs any command, and [`subject_disclosure`](docs/config-schemas/effects.md#subject_disclosure-required) to each effect. |
+| `drive` | Add [`id`, `novelty` and `delivery`](docs/config-schemas/drive.md#1-shape), `weight` on each `step` and `terminal` term, and `eligibility` on each `step` term. `continuing`, `"combined"` and `"1.0"` pay as before. |
+| `brain` | Add [`reward`](docs/config-schemas/brain.md#bind-a-reward), the `id` of its drive. |
+| `terminals` | List the events that end an episode in [`stops`](docs/config-schemas/terminals.md). Remove each `outcome`. |
+| `measures` | Add [`select` and `perspective`](docs/config-schemas/measures.md#choose-what-to-count). An `outcome` rate becomes a terminal rate or an expression. |
+| `presentation` | Add [`color`](docs/config-schemas/presentation.md#schema), which can be `null`, to each affordance. |
+| `variables` | Give the [clock](docs/config-schemas/declarations.md#clock-period-reference) that `day_length` names `type: int`. Rename anything called `stride`, now a reserved name. |
+| Lists split across files | Add [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order) in each file. |
+
+- [Number fields](docs/config-schemas/declarations.md#numbers) refuse `true`, `false` and quoted numbers, and integer
+  fields refuse `64.0`. Write `1e-4` as `1.0e-4`.
+- `agent_id` is a [reference](docs/config-schemas/variables.md#references), not a number. You cannot calculate with it or
+  compare it with a number, and [`for_each`](docs/config-schemas/effects.md#for_each-command) no longer takes a number as an agent.
+- `tick`, `elapsed_ticks` and `duration_remaining` are [integers](docs/config-schemas/effects.md#effect-counters).
+  Write `1.0 * tick` to store one in a `scalar`.
+- The same seed can play differently. Branches of [`parallel`](docs/config-schemas/effects.md#independent-branches) no
+  longer see each other's changes, and random draws in commands and [item replacements](docs/config-schemas/items.md) fall differently.
+- Start new training runs. Compiled packs, checkpoints, metrics databases and recordings from 0.2.1 are refused.
+- [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
+  and failure rates with the measures you declare.
 
 ### Added
 
-- Name a calculation once with [`functions`](docs/config-schemas/functions.md) and call
-  it from any expression. A function that writes lists every variable it can change.
-- Build vectors with `vector(...)`, add and subtract them, scale them by a number and round
-  each element. See [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic).
-- Test an integer code against a fixed set with [`one_of(code, 2, 5, 1000003)`](docs/config-schemas/expressions.md#logic-and-masks).
-  Storage follows the number of members, not the largest code.
-- Move one learner between lessons, forward and back, with a [`practice`](docs/config-schemas/practice.md) plan.
-- Keep the model with the best training result with a [`candidate`](docs/config-schemas/candidate.md),
-  and play it with `evaluate_policy.py --candidate`. Resume still uses the latest save.
-- Watch one world while it trains with `run_demo.py --watch-world w0`. See the
-  [server guide](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
-- Move more than one cell in a tick. The agent stops at the first wall on its path.
-- Fall, glide and land in the [side view example](examples/side_view/README.md).
-- The viewer's **Possible causes** name the variables that each possible writer reads.
+- [Movement functions](docs/config-schemas/movement.md), for [falling and gliding](examples/side_view/README.md) or moves of several cells.
+- [`practice`](docs/config-schemas/practice.md) moves a learner between lessons, forward and back.
+- [`candidate`](docs/config-schemas/candidate.md) keeps the model with the best training result.
+- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains.
+- Expressions gain your own [`functions`](docs/config-schemas/functions.md), [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic)
+  and [`one_of`](docs/config-schemas/expressions.md#logic-and-masks).
 
-### Fixed
+### Changed
 
-- Playing a recording shows ticks occupied and arrivals for each offer, as live training does.
-- The participant view no longer names offers, item variables or walls that the agent has not observed.
-- Following a long recording or a long episode of policy play no longer slows down as it goes on.
-- A reach shorter than a step in continuous space is reported as
-  [`STEP_OVER_TARGET`](docs/compiler-diagnostics.md#step-over-target) at its own line, for each level it affects.
+- Most fixed size limits are now [one memory check](docs/config-schemas/declarations.md#resource-estimates) at launch.
 
 ## [0.2.1] - 2026-12-20
 

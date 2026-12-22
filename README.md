@@ -48,22 +48,34 @@ makes every step cheaper during training.
 
 ## Project status
 
-**Pre-release alpha · 23 December 2026.** Most of this vision is still ahead of us.
-The design is changing quickly. The full no-code sandbox, reusable template
-libraries and a trainable handoff to your game are goals.
+**Pre-release alpha · 23 December 2026.** The design is changing quickly, and packs and
+saved runs can break between versions. Check the [changelog](CHANGELOG.md) before upgrading.
 
-Today you use YAML files to describe a world, how an agent learns and what counts
-as success. Hamlet's compiler checks that description and turns it into an
-experiment you can run. You train agents and compare their behaviour from the
-command line. A pack can now [move a learner between lessons](docs/config-schemas/practice.md)
-and back, [keep the model with the best training result](docs/config-schemas/candidate.md)
-and [decide what every move does](docs/config-schemas/movement.md), such as falling or
-gliding. You can [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
+**What works today.** You write an experiment as a folder of YAML files and run it from
+the command line. Hamlet's compiler checks the files first. If something is wrong, it tells
+you where. You can
 
-The [gap analysis](GAP_ANALYSIS.md) compares the design with 0.2.1 and tracks
-recovery work. The check that would end recovery has run, and the decision is open. Packs and
-checkpoints can break between versions. Check the
-[changelog](CHANGELOG.md) before upgrading.
+- describe a world with or without a map, with its own rules, objects, rewards and endings
+- [decide what every move does](docs/config-schemas/movement.md), such as falling or gliding
+- choose the [brain](docs/config-schemas/brain.md) and [how it learns](docs/config-schemas/learner.md)
+- train in many copies of the world at once, on a CPU or an NVIDIA GPU
+- [move a learner between lessons](docs/config-schemas/practice.md) and back, and
+  [keep the model with the best training result](docs/config-schemas/candidate.md)
+- [compare two trained agents](docs/config-schemas/comparison.md) in the same worlds
+- [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows),
+  replay recorded episodes and [export them as video](docs/manual/VIDEO_EXPORT_USAGE.md).
+
+**What is still a goal.** Most of the vision is ahead of us.
+
+- Each world holds one agent. Two workers in one world is the [next milestone](openspec/recovery/README.md#first-milestone-after-recovery).
+- You need a text editor and a command line. There is no visual editor.
+- There are no template libraries yet, so you write each construction yourself.
+- You can't yet export a trained brain and keep training it in your own game.
+- We don't claim that agents learn well in the example worlds. See
+  [what we've measured](#held-out-learning-check).
+
+The [gap analysis](GAP_ANALYSIS.md) compares the design with what is built. Hamlet is still
+in the recovery period it describes.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name
 Townlet in commands and documentation.
@@ -136,7 +148,7 @@ in the [live viewer](frontend/README.md#prerequisites).
 ### Held-out learning check
 
 Did training help? On the easiest level in the
-[December survival study](docs/experiments/learning-0.2.1.md), trained agents
+[December survival study](docs/experiments/learning-0.2.1.md) of 0.2.1, trained agents
 lasted much longer than an agent that always waited. On two harder levels, they
 spent almost all their time waiting. A [follow-up experiment](docs/experiments/teaching-quality-213.md)
 showed that a simple hand-written strategy could do better on both.

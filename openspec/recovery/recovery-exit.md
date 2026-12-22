@@ -6,8 +6,9 @@ changed the answer. Extending one world changed a frozen policy’s next
 decision in another. Any one of these can invalidate a comparison.
 
 **Status, 23 December 2026.** All eight repairs are built. The exit check
-[found further defects](#what-the-exit-check-found), which are corrected and
-checked on CPU and CUDA. The [exit decision](#the-exit-decision) is John’s.
+[found further defects](#what-the-exit-check-found), which are corrected. That
+section says what was tested and on which commit. The [exit decision](#the-exit-decision)
+is John’s and is still open.
 
 **John’s ruling, 20 December 2026.** Fix the defects we find and restore
 demonstrably lost author and operator capabilities before exit. Skip
@@ -396,35 +397,37 @@ cannot predict speedups. Give recurring work priority over [startup scans](compi
 
 ## What the exit check found
 
-The check ran on `b8667226900` on 23 December 2026. The four candidate
-exercises below completed. These defects turned up on the way and are
-corrected.
+The check ran on `b8667226900` on 23 December 2026. All four
+[candidate exercises](#the-exit-decision) completed. They exposed these
+defects, which are corrected.
 
 | Area | What was wrong | What happens now |
 | --- | --- | --- |
 | Integer codes | Testing a code against a sparse set needed storage up to the largest code. | [`one_of`](../../docs/config-schemas/expressions.md#logic-and-masks) stores only the members. |
-| Independent worlds | `agent_id` read as a number, so a world's position in the batch could change its play. | It is a reference. A pack can compare it with another reference and cannot calculate with it. |
-| Numbers | `true` in a number field became 1. | Every number field [refuses Booleans and quoted numbers](../../docs/config-schemas/declarations.md#numbers) at its own line. |
+| Independent worlds | `agent_id` read as a number, so a world's position in the batch could change its play. | It is a [reference](../../docs/config-schemas/variables.md#references). A pack can store it or compare it with another, but cannot calculate with it. |
+| Numbers | `true` in a number field became 1. | Number fields [refuse Booleans and quoted numbers](../../docs/config-schemas/declarations.md#numbers) at their own line. |
 | Size limits | Fixed ceilings refused worlds that the device could hold. | A launch [compares declared storage with free memory](../../docs/config-schemas/declarations.md#resource-estimates). |
-| Transfer | A changed movement function or trait went unreported. | A changed move is refused as a different action. Other changed meanings are listed. |
-| Migration | The 0.2.0 converter refused every pack. | It writes the converted pack and lists what the author must settle. |
-| Paired comparison | Trials of different lengths were refused. A random value caused by an action passed as a shared input. | [Shared decisions are compared](../../docs/config-schemas/comparison.md#which-random-values-must-match) and draws that play can change are named. |
+| Transfer | A changed movement function or trait went unreported. | A changed move is refused as a different action. Other [changed meanings](../../docs/config-schemas/brain.md#read-the-plan-before-installation) are listed. |
+| Migration | The 0.2.0 converter refused every pack. | It writes the converted pack and [lists what the author must settle](../../scripts/migration_0_2_1/README.md#what-the-full-conversion-writes-and-what-it-leaves-to-you). |
+| Paired comparison | Trials of different lengths were refused. A random value caused by an action passed as a shared input. | [Shared decisions are compared](../../docs/config-schemas/comparison.md#which-random-values-must-match), and draws that play can change are named. |
 | Watching | Checkpoint play could not be reached from training. A finished run looked like a lost connection. | Both work, and a refusal gives its reason. |
 | Recordings | Playback had no occupancy, and the participant view named offers the agent had not seen. | Recordings store where each episode began, so every arrival is counted. Unseen names are withheld. |
 
-Three things from the check stay as they are. A formula with no declared
-bounds still gives no clipping warning, because its range is unknown.
-Recording and replay copies were small beside a CPU run. On a GPU, saving
-every episode of a six-batch run made no measurable difference (47 seconds
-with it, 45 and 48 without). A space with ten or more axes prints a Python warning
-about its number of actions.
+**Left as it is.** A formula with no declared bounds gives no clipping warning,
+because its range is unknown. A space with ten or more axes prints a Python
+warning about its number of actions.
 
-**What ran on the corrected code.** The full CPU suite and the CUDA suite ran
-on `513b2e4b601`. They found three test files that still expected the old rules.
-Those pass on `52a6ab9d358`, which changes only tests. The local gate and the
-README quick start pass there too, and the dispatcher comparison ran on CUDA.
-A CUDA launch declaring 186 GB of replay was refused at its own line before
-allocating anything. Three recordings exported to MP4 with one frame per step.
+**What ran on the corrected code.**
+
+- The full CPU suite and the CUDA suite ran on `513b2e4b601`, as single-process
+  parts and not as one `-n auto` run. Three test files still expected the old
+  rules. They pass on `52a6ab9d358`, which changes only tests. Six other tests failed
+  because of how the run was set up, and pass when run again.
+- The rest of the local gate and the README quick start pass on `52a6ab9d358`.
+- On CUDA, the dispatcher comparison ran. A launch declaring 186 GB of replay was
+  refused at its own line before allocating anything. Saving every episode of a six-batch
+  run made no measurable difference (47 seconds with it, 45 and 48 without).
+- Three recordings exported to MP4 with one frame per step.
 
 ## The exit decision
 
