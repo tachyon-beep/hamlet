@@ -1,0 +1,59 @@
+experiment:
+  version: "1.0"
+  experiment_name: side_view
+  metadata: {name: Side view, description: "Fall, glide and walk to the nest."}
+
+stratum:
+  substrate:
+    type: grid
+    grid: {topology: square, distance_metric: manhattan, diagonals: false}
+  temporal_support: disabled
+
+actions:
+  version: "1.0"
+  custom_actions:
+    - name: WAIT
+      source_affordance: null
+      writes: []
+      when: "true"
+      description: "Let the world move you"
+      commands: []
+  labels: {preset: gaming}
+
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+
+affordances:
+  version: "1.0"
+  traits: {}
+  affordances:
+    - name: Nest
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start: [{modify: home, value: "1.0"}]
+        per_tick: []
+        on_completion: []
+
+terminals:
+  stops: [reached_home]
+  conditions:
+    - {id: reached_home, when: "home >= 1.0"}
+
+measures:
+  reached:
+    source: {terminal: reached_home, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
+    better: higher
+    empty: null

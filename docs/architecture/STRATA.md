@@ -32,7 +32,7 @@ December design reviews at `07b865072` or `00f971ec`.
 | Time of day and dates | Authored with VFS | Current window and display consumers still depend on the level period (§9). |
 | Walls in the observation (`structure` token) | Built | Whole regions or local fragments (§7.4) |
 | Discrete line | Core design, pending | Grids start at two axes today (§3). |
-| One author-written [move function](#61-move-functions-target-not-built) per command | Accepted design, pending | Movement steps come from a fixed table today (§6.1). |
+| One author-written [move function](#61-move-functions) per command, and a second that sees the result | Built | [`movement`](../config-schemas/movement.md), `SpatialSubstrate.resolve_move`, runnable pack `examples/side_view` (§6.1) |
 | Direct continuous control and authored responses along a path | Core design, pending | The current policy selects from a finite menu (§6). |
 | Location per instance, exposed read-only (q31) | Accepted design, pending | Strata retains movement authority (§8). |
 | Several agents per world and participants without a location in a spatial world | Accepted design, pending | One agent per world today (§10). |
@@ -422,7 +422,7 @@ and a bounce can cross the same point twice. Keep the order and distance
 needed by the declared readers. Avoid sampling every intermediate point
 when no reader asks about the path.
 
-### 6.1 Move functions (target, not built)
+### 6.1 Move functions
 
 > **John's rulings (22 Dec 2026):** the author attaches exactly one move
 > function to every command. The command sets the vector, the function
@@ -434,10 +434,21 @@ A function returns a request. Strata resolves it against edges, walls and
 the lattice and owns the resulting position. Gravity, wind or a heavy load
 can therefore act on an agent, and no function can assign a coordinate.
 
+A pack attaches the functions with [`movement`](../config-schemas/movement.md).
+A command that does not move sends a zero vector through the same hook, so
+an agent that waits in mid-air keeps falling. A pack with no physics
+attaches a function that returns its input.
+
+The vector counts standard moves, one cell or one `movement_delta`. On a
+grid Strata applies the edge rule to the whole vector, then walks it one
+connection at a time and stops in the last free cell before a wall. A grid
+accepts whole cells only. The author chooses the rounding. A second
+function can see the asked, decided and travelled vectors. It can write VFS
+state and cannot change the move.
+
 `acted_movement()` still reports that the agent chose to move. An author
-who wants distance to cost something charges for it with an ordinary rule.
-The [change](../../openspec/changes/attach-move-functions/design.md) proposes how to resolve moves longer
-than one cell and how a second hook reports the distance travelled.
+who wants distance to cost something records it and charges for it with an
+ordinary rule. Reach is judged where the agent ended up.
 
 ---
 
@@ -598,7 +609,7 @@ exposes it as a read-only agent variable to permitted rules and observations.
 Only the stratum's movement rules change it. This rules out the earlier
 proposal for direct registry writes. An authored lift can request a move
 subject to the same capacity and timing rules as any other journey.
-A [move function](#61-move-functions-target-not-built) requests a move in
+A [move function](#61-move-functions) requests a move in
 the same way. The 22 December amendment to q31 leaves this authority alone
 and gives the author the job of charging for distance.
 The read-only variable and instance axis remain pending.

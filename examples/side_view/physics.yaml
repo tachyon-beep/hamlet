@@ -1,0 +1,115 @@
+# How anything moves in this world. Every number and formula here is yours to change.
+variables:
+  version: "1.0"
+  traits: {}
+  declarations:
+    # The length of one tick, declared once. Nothing can write it, and the functions take it as an argument.
+    - id: tick_seconds
+      expression: null
+      type: scalar
+      lifetime: persistent
+      readable_by: [engine]
+      writable_by: []
+      exposed_to: []
+      initial_value: 0.5
+      bounds: null
+    - id: gravity  # metres per second, gained every second
+      expression: null
+      type: scalar
+      lifetime: persistent
+      readable_by: [engine]
+      writable_by: []
+      exposed_to: []
+      initial_value: 4.0
+      bounds: null
+    - id: drag  # 0 is a vacuum
+      expression: null
+      type: scalar
+      lifetime: persistent
+      readable_by: [engine]
+      writable_by: []
+      exposed_to: []
+      initial_value: 0.005
+      bounds: null
+    - id: lift  # 0 is a stone
+      expression: null
+      type: scalar
+      lifetime: persistent
+      readable_by: [engine]
+      writable_by: []
+      exposed_to: []
+      initial_value: 0.5
+      bounds: null
+
+functions:
+  version: "1.0"
+  functions:
+    # Plain formulas. Speeds are metres per second and one cell is one metre.
+    - name: pulled
+      parameters: {speed: scalar, pull: scalar, seconds: scalar}
+      returns: scalar
+      writes: []
+      body:
+        - {return: "speed + pull * seconds"}
+    - name: with_lift
+      parameters: {speed: scalar, sideways: scalar, strength: scalar, seconds: scalar}
+      returns: scalar
+      writes: []
+      body:
+        - {return: "speed - strength * sideways * sideways * seconds"}
+    - name: with_drag
+      parameters: {speed: scalar, strength: scalar, seconds: scalar}
+      returns: scalar
+      writes: []
+      body:
+        - {return: "speed - strength * speed * abs(speed) * seconds"}
+
+    # Keep the move the agent asked for, before anything changes it.
+    - name: record_asked
+      parameters: {move: vector}
+      returns: null
+      writes: [asked_move]
+      body:
+        - {modify: asked_move, value: "move"}
+
+    # A grid moves in whole cells. Round, and carry the rest into the next tick.
+    - name: whole_cells
+      parameters: {move: vector}
+      returns: vector
+      writes: [carry]
+      body:
+        - {let: total, value: "move + carry"}
+        - {let: cells, value: "round(total)"}
+        - {modify: carry, value: "total - cells"}
+        - {return: "cells"}
+
+    # Runs on every tick, whatever the agent chose. The second axis points down.
+    - name: glide
+      parameters: {move: vector}
+      returns: vector
+      writes: [asked_move, fall_speed, carry]
+      body:
+        - {call: "record_asked(move)"}
+        - {let: sideways, value: "gather(move, 0) * stride / tick_seconds"}
+        - {let: falling, value: "pulled(fall_speed, gravity, tick_seconds)"}
+        - {let: lifted, value: "with_lift(falling, sideways, lift, tick_seconds)"}
+        - {modify: fall_speed, value: "with_drag(lifted, drag, tick_seconds)"}
+        - {return: "whole_cells(move + vector(0.0, fall_speed * tick_seconds / stride))"}
+
+    # Runs once the world has stopped the move. Falling less far than decided means the agent landed.
+    - name: land
+      parameters: {asked: vector, decided: vector, travelled: vector}
+      returns: null
+      writes: [fall_speed, carry]
+      body:
+        - {let: landed, value: "gather(travelled, 1) < gather(decided, 1)"}
+        - {modify: fall_speed, value: "where(landed, 0.0, fall_speed)"}
+        - {modify: carry, value: "where(landed, vector(0.0, 0.0), carry)"}
+
+# Which functions run for which command. `all` includes waiting, so an agent in mid-air keeps falling.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: glide
+      after_move: land

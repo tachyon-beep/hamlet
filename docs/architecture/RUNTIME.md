@@ -137,8 +137,12 @@ those about to finish. A completed world still occupies a physical row.
 
 **Resolve and commit.**
 
-4. Run `before_movement`, execute movement including custom commands
-   and object programs, then run `after_movement`. A custom command
+4. Run `before_movement`, then the [move function](STRATA.md#61-move-functions)
+   attached to each live agent's command. Strata resolves the vector it
+   returns and the attached after-move function sees the result. Each
+   distinct function runs once over the batch, and each of the two hooks commits once.
+   Execute custom commands and object programs, then run
+   `after_movement`. A custom command
    sees an action write from the first phase. Rules and action writes
    within a phase read one snapshot. A later phase sees the committed
    result. An ordered command list has its own sequential reads.

@@ -488,8 +488,9 @@ The cost half is superseded for move functions. A long move is free unless
 the author charges for it. [q24](VFS.md#43-engine-dynamics-that-write-around-the-check)
 had already made movement costs ordinary authored rules.
 
-The [change](../../openspec/changes/attach-move-functions/proposal.md) is not built. Its [design](../../openspec/changes/attach-move-functions/design.md)
-marks the engineering choices that remain proposed.
+Built. See the [`functions`](../config-schemas/functions.md) and [`movement`](../config-schemas/movement.md)
+references and the [side view example](../../examples/side_view/README.md). The [design](../../openspec/changes/attach-move-functions/design.md)
+gives the reasons for the engineering choices.
 
 ### Experiment values and level overrides
 

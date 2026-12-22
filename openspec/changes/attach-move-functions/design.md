@@ -294,10 +294,15 @@ landing, and `decided` alone cannot say that it landed.
 ### Order within a tick
 
 1. Commit the `before_movement` phase.
-2. Run each live agent's attached function on its command's vector. Commit.
-3. Strata resolves the result and updates position and velocity.
+2. Run each live agent's attached function on its command's vector.
+3. Strata resolves the result. Commit what the function wrote, then update
+   position and velocity.
 4. Run the attached `after_move` function. Commit.
 5. Run item and custom command lists, then `after_movement`, as today.
+
+The function's writes wait for Strata to accept the move. The first draft
+committed them before that, so a refused move would have left its writes
+behind.
 
 Interactions resolve after all of this, so reach is judged where the agent
 ended up. A worker blown away from a job mid-shift is interrupted under the

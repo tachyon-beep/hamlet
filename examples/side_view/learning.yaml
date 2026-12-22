@@ -1,0 +1,41 @@
+drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
+  extrinsic:
+    - {id: home_pay, kind: terminal, weight: "1.0", terminal: reached_home, when: "true", value: "1.0"}
+  shaping: []
+
+brain:
+  reward: reward
+  description: Small Q-network
+  encoder: {type: flat_mlp, hidden: [64], activation: relu, dropout: 0.0, layer_norm: false}
+  memory: {type: none}
+  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
+
+learner:
+  intrinsic: {strategy: none}
+  reward_transform: {type: none}
+  algorithm: {type: dqn, gamma: 0.99, double: true, target_sync_updates: 100}
+  optimizer:
+    type: adam
+    learning_rate: 0.001
+    weight_decay: 0.0
+    schedule: {type: constant}
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_eps: 1.0e-08
+  loss: {type: smooth_l1}
+  replay: {type: uniform, capacity: 10000, batch_size: 64, min_size: 500}
+  update: {train_frequency: 4, max_grad_norm: 10.0, sequence_length: null}
+  behaviour: {type: epsilon_greedy, start: 1.0, end: 0.05, decay: 0.995}
+
+evaluation_worlds: {world_ids: [eval0, eval1]}
+evaluation:
+  baselines: {random: {kind: uniform_legal}, wait: {kind: constant, action: WAIT}}
+  seed: 1042
+  epsilon: 0.05
+  policy_mode: greedy_eval
+  reward_metric: extrinsic
+  curiosity_initialization: fresh
+  curiosity_update_policy: reward_statistics_only

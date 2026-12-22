@@ -20,8 +20,11 @@ John ruled that each command attaches exactly one author-written move
 function, which decides the real movement before Strata resolves it. He
 accepted four defaults on longer moves, legal moves, helper writes and
 tick length. The first amends the movement-cost part of q31. Position
-stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions) and
-the [proposed change](../../openspec/changes/attach-move-functions/proposal.md).
+stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions).
+
+Built with authored [`functions`](../config-schemas/functions.md), vector
+arithmetic in expressions and the required [`movement`](../config-schemas/movement.md)
+declaration. Every spatial pack now attaches a function that returns its input.
 
 ### Lessons, useful models and live training · 22 December 2026
 

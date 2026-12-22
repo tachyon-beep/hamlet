@@ -1,0 +1,51 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: fall_speed  # metres per second, downwards
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [-20.0, 20.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: -20.0, max: 20.0}
+        - id: asked_move
+          type: vec2f
+          lifetime: episode
+          expression: null
+          initial_value: [0.0, 0.0]
+          bounds: null
+          readable_by: [engine]
+          writable_by: [engine]
+          exposed_to: []
+        - id: carry  # the part of a cell not yet moved
+          type: vec2f
+          lifetime: episode
+          expression: null
+          initial_value: [0.0, 0.0]
+          bounds: null
+          readable_by: [engine]
+          writable_by: [engine]
+          exposed_to: []
+        - id: home
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 1.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    - {name: Nest, kind: affordance, capacity: 1, identity: observed, members: []}

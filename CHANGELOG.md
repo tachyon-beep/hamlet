@@ -6,7 +6,22 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Nothing yet.
+### Breaking changes
+
+- Every pack with space declares [`movement`](docs/config-schemas/movement.md). It attaches
+  one move function to each command, and an after-move function or `null`. To keep
+  a pack moving as before, copy the standard function from that page.
+- `stride` is a reserved name. Rename a variable that uses it.
+- Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
+
+### Added
+
+- Name a calculation once with [`functions`](docs/config-schemas/functions.md) and call
+  it from any expression. A function that writes lists every variable it can change.
+- Build vectors with `vector(...)`, add and subtract them, scale them by a number and round
+  each element. See [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic).
+- Move more than one cell in a tick. The agent stops at the first wall on its path.
+- Fall, glide and land in the [side view example](examples/side_view/README.md).
 
 ## [0.2.1] - 2026-12-20
 

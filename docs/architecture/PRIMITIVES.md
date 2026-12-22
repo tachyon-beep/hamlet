@@ -381,6 +381,7 @@ Candidate first templates, chosen by what the reference experiments need:
 | `std/needs` | bounded variables with per-tick decay, rule writes and an optional stop and a separate measure | Schoolyard, the survival demonstration |
 | `std/inventory` | an object array on the agent group, pick-up / use / drop actions, a capacity rule | packs with authored collections |
 | `std/time` | time of day and date as ordinary VFS values derived from the exact `tick`: an hour from `tick % period`, an ordinal day, a smooth day cycle from [`phase_sin` and `phase_cos`](../config-schemas/expressions.md#temporal), and windows for opening hours or shifts ([clocks and dates](#clocks-and-dates)) | packs with opening hours, shifts or a day and night cycle |
+| `std/physics` | gravity, drag, lift, whole-cell rounding and landing as ordinary [move functions](STRATA.md#61-move-functions). The tick length comes from the pack. The [side view example](../../examples/side_view/README.md) holds the same declarations today | packs seen from the side or with momentum |
 | `std/starter/*` | brain, learner, evaluation and run values (EXPERIMENTS.md §5.3) | every experiment |
 
 Templates and starters may help meet the [20-minute authoring target](HLD.md#11-three-users).

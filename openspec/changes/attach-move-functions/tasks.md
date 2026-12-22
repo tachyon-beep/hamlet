@@ -30,10 +30,10 @@ failing test first in each task.
 
 ## 4. Resolve longer moves in Strata
 
-- [ ] 4.1 Add a resolver beside `apply_movement` that returns the new position and the travelled vector for a float vector counted in standard moves. Leave `apply_movement` alone for [item placement](../../../src/townlet/items/manager.py#L385) and masks. Assert equality with `apply_movement` for every one-cell move, edge mode and mixed-edge grid in the existing substrate tests, and for every continuous step including long wrapped ones. Cover a zero move from the upper end of a wrapped continuous axis, which `INTERACT` stores as the lower end today and `WAIT` leaves alone.
-- [ ] 4.2 Walk multi-cell grid paths as [the design](design.md#strata-resolves-the-result) orders them. Cover the thin wall, the gap, the corner, the wrap seam, a sticky edge, a bounce that meets a wall and a grid too large to index. Assert with random arenas that no path reaches a region [arena validation](../../../src/townlet/universe/validation/grid_routes.py) calls disconnected.
+- [x] 4.1 Add a resolver beside `apply_movement` that returns the new position and the travelled vector for a float vector counted in standard moves. Leave `apply_movement` alone for [item placement](../../../src/townlet/items/manager.py#L385) and masks. Assert equality with `apply_movement` for every one-cell move, edge mode and mixed-edge grid in the existing substrate tests, and for every continuous step including long wrapped ones. Cover a zero move from the upper end of a wrapped continuous axis, which `INTERACT` stores as the lower end today and `WAIT` leaves alone.
+- [x] 4.2 Walk multi-cell grid paths as [the design](design.md#strata-resolves-the-result) orders them. Cover the thin wall, the gap, the corner, the wrap seam, a sticky edge, a bounce that meets a wall and a grid too large to index. Assert with random arenas that no path reaches a region [arena validation](../../../src/townlet/universe/validation/grid_routes.py) calls disconnected.
 - [x] 4.3 Refuse a fractional, non-finite or unrepresentable grid vector with the function, world, tick and value. Assert that nothing from the failed step reaches replay, a recording or a checkpoint.
-- [ ] 4.4 Bound the walk for wrap and bounce arenas. Assert that a move of a million cells in a small walled wrap arena finishes with work limited by the arena and not by the vector.
+- [x] 4.4 Bound the walk for wrap and bounce arenas. Assert that a move of a million cells in a small walled wrap arena finishes with work limited by the arena and not by the vector.
 
 ## 5. Run the hooks
 
@@ -57,13 +57,13 @@ failing test first in each task.
 
 ## 8. Show physics as ordinary declarations
 
-- [ ] 8.1 Add a side-view example pack with a recorder, gravity, drag, lift, a whole-cell carry and a landing function. Declare the tick length once as a global with `writable_by: []`. Assert the rows 1, 3, 6 and 7 from the design and a fall speed of 0 on landing.
-- [ ] 8.2 Replace drag with a hand-written function, and separately remove lift, by editing declarations only. Assert that no engine file changes and that each path differs as calculated.
-- [ ] 8.3 Reuse one of the pure functions in a rule and in a continuous pack, to show that nothing is specific to falling.
+- [x] 8.1 Add a side-view example pack with a recorder, gravity, drag, lift, a whole-cell carry and a landing function. Declare the tick length once as a global with `writable_by: []`. Assert the rows 1, 3, 6 and 7 from the design and a fall speed of 0 on landing.
+- [x] 8.2 Replace drag with a hand-written function, and separately remove lift, by editing declarations only. Assert that no engine file changes and that each path differs as calculated.
+- [x] 8.3 Reuse one of the pure functions in a rule and in a continuous pack, to show that nothing is specific to falling.
 
 ## 9. Document and close
 
-- [ ] 9.1 Add configuration references for `functions` and `movement`. The architecture documents already record the rulings as targets. Bring their status and wording up to what was built in [VFS §7](../../../docs/architecture/VFS.md#7-expressions), [Strata §6](../../../docs/architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions), [Compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality), [Runtime §5](../../../docs/architecture/RUNTIME.md#5-one-tick-end-to-end) and the [template list](../../../docs/architecture/PRIMITIVES.md#41-the-standard-library-target-not-built), adding `std/physics`.
-- [ ] 9.2 Check the finished behaviour against each [move function ruling](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions), including the amended part of q31. Record any proposed choice that changed during implementation in [the design](design.md) with the reason.
+- [x] 9.1 Add configuration references for `functions` and `movement`. The architecture documents already record the rulings as targets. Bring their status and wording up to what was built in [VFS §7](../../../docs/architecture/VFS.md#7-expressions), [Strata §6](../../../docs/architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions), [Compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality), [Runtime §5](../../../docs/architecture/RUNTIME.md#5-one-tick-end-to-end) and the [template list](../../../docs/architecture/PRIMITIVES.md#41-the-standard-library-target-not-built), adding `std/physics`.
+- [x] 9.2 Check the finished behaviour against each [move function ruling](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions), including the amended part of q31. Record any proposed choice that changed during implementation in [the design](design.md) with the reason.
 - [ ] 9.3 Measure steps per second at the parent and head for the standard function and for the physics pack, at one world and at the default batch, on CPU and on CUDA where available. Report the device and any change beyond noise.
 - [ ] 9.4 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full with all extras. Record the revision, counts and skipped CUDA cases, and update the [W3 row](../../recovery/vfs-remediation.md#a-clock-becomes-a-shift-system) with what is now built and what is still missing.
