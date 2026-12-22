@@ -744,9 +744,8 @@ outside the source. Replace the two example paths before running the command.
 python -m scripts.migration_0_2_1 --from-schema 4 packs/old packs/new
 ```
 
-The tool covers the 0.2.1 conversion. Review the [current declarations](declarations.md)
-and specify the stops, reward binding and delivery, sample selections and
-disclosure choices. Then run `python -m townlet.universe validate packs/new`.
+The tool ends by listing the fields that the [current declarations](declarations.md)
+require and the pack lacks, by file, line and field. Settle them. Then run `python -m townlet.universe validate packs/new`.
 
 The [migration guide](../../scripts/migration_0_2_1/README.md#item-actions-and-collections)
 describes how the tool converts the former hooks into programs and writes

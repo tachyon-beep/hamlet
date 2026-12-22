@@ -175,7 +175,7 @@ def _convert_file(text: str, fragments: list[Family], header: Row | None, holds:
         if header is not None:
             data.update(header)
             header = None
-        for item in explicit_fields._rows(data, "item_types"):
+        for item in explicit_fields.rows(data, "item_types"):
             item.pop("exclusive")
 
     text = explicit_fields.convert_fields(text, fields)

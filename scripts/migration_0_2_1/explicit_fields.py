@@ -18,7 +18,7 @@ _OLD_PRIORITY = TypeAdapter(NonNegativeInt)
 _INTERACTIONS = ("on_pickup", "on_use", "on_drop", "local_commands", "inventory_commands")
 
 
-def _rows(parent: Row, key: str) -> Iterator[Row]:
+def rows(parent: Row, key: str) -> Iterator[Row]:
     """Copy only the path being upgraded. Aliased data in other declarations must not change."""
     values = parent.get(key)
     if isinstance(values, list):
@@ -55,10 +55,10 @@ def _same(left: Any, right: Any) -> bool:
 
 def _upgrade(family: str, fields: Row) -> None:
     if family == "variables":
-        for variable in _rows(fields, "declarations"):
+        for variable in rows(fields, "declarations"):
             variable.setdefault("expression", None)
     elif family == "items":
-        for item in _rows(fields, "item_types"):
+        for item in rows(fields, "item_types"):
             item.pop("tags", None)
             item.setdefault("duration", None)
             item.setdefault("cooldown", None)
@@ -71,21 +71,45 @@ def _upgrade(family: str, fields: Row) -> None:
                             raise ValueError(f"Provide at least one effect for {name} command {command.get('name')!r}")
     elif family == "items_appearance":
         fields.setdefault("items", [])
-        for appearance in _rows(fields, "items"):
+        for appearance in rows(fields, "items"):
             if appearance.pop("when_ast", None) is not None:
                 raise ValueError("Remove the compiler-owned when_ast and supply its predicate in when before migration")
             appearance.setdefault("max_total", None)
             appearance.setdefault("when", None)
+    elif family == "effects":
+        for effect in rows(fields, "effect_definitions"):
+            # The other effects have a subject. Its author decides whether a policy may see which one it is.
+            if effect.get("observable") is False or str(effect.get("scope")).lower() in ("agent", "global"):
+                effect.setdefault("subject_disclosure", None)
+    elif family == "terminals":
+        # Every terminal ended the episode. The first in the list won.
+        conditions = fields.get("conditions")
+        if isinstance(conditions, list) and all(isinstance(row, dict) and "id" in row for row in conditions):
+            fields.setdefault("stops", [row["id"] for row in conditions])
+    elif family == "drive":
+        # A step that a terminal ended paid no step term and no novelty. Nothing rescaled the sum.
+        fields.setdefault("delivery", "combined")
+        fields.setdefault("novelty", "continuing")
+        for ledger in ("extrinsic", "shaping"):
+            for term in rows(fields, ledger):
+                if term.get("kind") == "step":
+                    term.setdefault("eligibility", "continuing")
+                if term.get("kind") in ("step", "terminal"):
+                    term.setdefault("weight", "1.0")
+    elif family == "arena":
+        if "axes" in fields or "map" in fields:
+            # Each structure row stood for a whole wall.
+            fields.setdefault("structure_disclosure", "whole_region")
     elif family in ("rules", "actions"):
         rules = family == "rules"
-        for row in _rows(fields, "rules" if rules else "custom_actions"):
+        for row in rows(fields, "rules" if rules else "custom_actions"):
             if rules:
                 row.setdefault("priority", None)
                 _normalize_priority(row)
             else:
                 row.setdefault("source_affordance", None)
                 row.setdefault("writes", [])
-            for write in _rows(row, "writes"):
+            for write in rows(row, "writes"):
                 _normalize_priority(write)
                 if write.get("composition") in ("clamp", "last_write_wins"):
                     write["composition"] = "overwrite"

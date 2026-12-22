@@ -27,7 +27,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Use the [migration tool](scripts/migration_0_2_1/README.md)
 to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
-Validate each converted pack, recompile it and start a new training run.
+The tool ends by listing the fields you still have to settle in each pack. Settle them,
+validate each converted pack, recompile it and start a new training run.
 
 ### Breaking changes
 

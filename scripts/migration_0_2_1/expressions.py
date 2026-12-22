@@ -9,15 +9,14 @@ import yaml
 from pyparsing import ParseBaseException
 
 from scripts.validate_compiler_cli import iter_config_dirs
-from townlet.config.level_config import LevelConfig
-from townlet.config.stratum_config import StratumConfig
 from townlet.universe.declarations import DeclarationStore, config_documents, is_hidden
 from townlet.universe.errors import CompilationError
-from townlet.universe.families import typed_decl
 from townlet.vfs.namespace import TRANSITION_RULE, Namespace
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression import Constant, ExpressionParser, TypeChecker, TypeCheckError
 
+from .current import authored, declarations
+from .explicit_fields import rows
 from .yaml_edit import render_flow_value
 
 # Match calls in authored expression fields only, never in descriptions or quoted
@@ -107,23 +106,29 @@ class _Pack:
     def verify_periods(self) -> None:
         if not self.windows:
             return
-        try:
-            parsed, resolved = DeclarationStore.discover(self.root).load()
-        except CompilationError as exc:
-            raise ValueError(str(exc)) from exc
-        stratum = typed_decl(parsed[None, "stratum"], StratumConfig).value.stratum
+        # The pack still lacks what this version requires. Read only the clocks, and which level replaces what.
+        store = authored(self.root)
+        stratum = store.raw_decl("stratum", None)
+        periods = {
+            row.get("id"): (row.get("normalization") or {}).get("period")
+            for _, family, fields in declarations(self.root)
+            if family == "variables" and isinstance(fields, dict)
+            for row in rows(fields, "declarations")
+        }
         for path, line, family, period in self.windows:
             relative = path.relative_to(self.root)
             scope = relative.parts[1] if relative.parts[0] == "levels" else None
-            for (level, key), settings in resolved.items():
-                if key != "level" or (scope is not None and scope != level):
-                    continue
-                if scope is None and (level, family) in parsed and parsed[level, family].scope is not None:
+            for level in store.level_names if scope is None else (scope,):
+                if scope is None and store.raw_decl(family, level) is not None:
                     continue  # This level replaces the pack declaration.
-                level_settings = typed_decl(settings, LevelConfig).value
-                if stratum.temporal_support != "enabled" or not level_settings.active_temporal:
+                settings = store.raw_decl("level", level)
+                if stratum is None or settings is None:
+                    raise ValueError(f"{path}:{line}: Cannot check a time window without stratum and level {level!r} settings")
+                if stratum.value.get("temporal_support") != "enabled" or not settings.value.get("active_temporal"):
                     raise ValueError(f"{path}:{line}: A time window needs an active clock and day_length in level {level!r}")
-                clock = level_settings.day_length
+                clock = settings.value.get("day_length")
+                if isinstance(clock, dict):
+                    clock = periods.get(clock.get("period_of"))
                 if period != clock:
                     raise ValueError(f"{path}:{line}: Window period {period} disagrees with day_length {clock} in level {level!r}")
 
