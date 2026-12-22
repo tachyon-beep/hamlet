@@ -722,7 +722,6 @@ no stored value while the transition phases run, so a write reading it refuses a
 with `lifetime: episode` named. To redraw weather every four ticks, add this entry to `variables.declarations`.
 
 ```yaml
-# doc-guard: skip
 - id: weather
   type: scalar
   lifetime: episode
@@ -784,7 +783,6 @@ the function registry (every function whose `requires` names temporal history).
   the SLEEP affordance.
 
   ```yaml
-  # doc-guard: skip
   - id: time_since_last_sleep
     type: scalar
     lifetime: episode
@@ -856,7 +854,6 @@ Write the calculation directly in the reduction. For example, the following
 entry in `variables.declarations` uses each agent's stored energy.
 
 ```yaml
-# doc-guard: skip
 - id: lowest_energy
   type: scalar
   lifetime: episode

@@ -9,7 +9,7 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices. Historical file and line references at
 `07b865072` and `00f971ec` describe earlier designs.
 
-The current formats are declaration contract 8.0.0, compiled artifact 1.104,
+The current formats are declaration contract 8.0.0, compiled artifact 1.105,
 token 2.2 and native checkpoint 42. Contract 7.0.0 added the declared
 [execution limits](../config-schemas/effects.md#execution-limits) and 8.0.0 the
 [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md)
