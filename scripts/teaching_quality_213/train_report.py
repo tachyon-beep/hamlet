@@ -45,10 +45,12 @@ def evaluation_identity(report: dict) -> str:
     """Recompute the evaluator's identity including any greedy epsilon override."""
     from townlet.config.world_roster import canonical_hash
 
+    candidate = report["policy"]["candidate"]
     return canonical_hash(
         {
-            "schema": "held-out-evaluation-v3",
+            "schema": "held-out-evaluation-v4",
             "practice": report["comparison_contract"]["practice"],
+            "candidate_rule": candidate and candidate["rule_hash"],
             "randomness": report["randomness"],
             "world_identity": report["run"]["world_identity"],
             "reward_identity": report["reward_identity"],

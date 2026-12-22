@@ -195,7 +195,7 @@ def _reset_compiled_env(compiled, level_name, world_ids):
     )
     authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
     release = env.install_boundary_release(authority.bootstrap())
-    env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
+    env.reset(reservation=env.prepare_episode(batch_episode=0, release=release, practice_stage=0))
     return env
 
 

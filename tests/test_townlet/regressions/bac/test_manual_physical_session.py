@@ -91,7 +91,7 @@ def retire_initially(rig, retired):
 def begin_with_retirement(rig, retired):
     release = rig.authority.bootstrap()
     rig.release = rig.env.install_boundary_release(release)
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     reset = rig.env.reset(reservation=reservation)
     rig.manual_reset_reading = reset.observation
     rig.accepted = reset.accepted
@@ -293,7 +293,7 @@ def test_unactivated_reset_and_empty_participation_cannot_advance(compiled):
     rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.release = rig.env.install_boundary_release(rig.authority.bootstrap())
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     reset = rig.env.reset(reservation=reservation)
     rig.accepted = reset.accepted
     rig.manual_reset_reading = reset.observation
@@ -689,7 +689,7 @@ class LocalTemporalController:
         authority = self.env.bind_boundary_authority(owner=self, role_owners=roles)
         self.session = self.env.bind_manual_execution(population_owner=self)
         release = self.env.install_boundary_release(authority.bootstrap())
-        reservation = self.env.prepare_episode(batch_episode=0, release=release)
+        reservation = self.env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
         reset = self.env.reset(reservation=reservation)
         self.accepted, self.reset_reading = reset.accepted, reset.observation
         self.env.activate_episode(

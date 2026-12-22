@@ -185,7 +185,7 @@ def test_real_bank_install_and_component_journal(compiled, manual):
     assert rig.env.world_phase == "bootstrap-ready"
     equal(rig.bank.checkpoint_state(), rig.bank_state)
     assert rig.env.accepted_binding_batches() == ()
-    reservation = rig.env.prepare_episode(batch_episode=release.next_batch_episode, release=release)
+    reservation = rig.env.prepare_episode(batch_episode=release.next_batch_episode, release=release, practice_stage=0)
     rig.env.reset(reservation=reservation)
     with pytest.raises(ValueError):
         rig.env.accepted_binding_batches()

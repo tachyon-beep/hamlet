@@ -44,7 +44,55 @@ network's weights to every save.
 The model is the one held when the batch was accepted. The batch's score belongs to the stage
 it practised, even when the same batch moves practice on.
 
-The score comes from training episodes, with exploration. It is not a held-out result. Use
-[evaluation](evaluation.md) for that.
+The score comes from training episodes, with exploration. It is not a held-out result.
+
+## Play the candidate
+
+[Evaluation](evaluation.md#running-a-policy) plays the learner in a checkpoint. Add `--candidate` to
+play the held model of the same checkpoint in the held-out worlds.
+
+```bash
+uv run scripts/evaluate_policy.py --config configs/test/practice_counters --level L0_counters \
+    --checkpoint "$CHECKPOINT" --episodes 2 --practice-stage near --candidate
+```
+
+With `compare_within: run` that is the only held model, whatever stage you play. With `stage` it
+is the model of the played stage. The command refuses when the checkpoint holds none, or when the
+pack now declares another rule or measure than the one that chose it.
+
+## After a restart
+
+A checkpoint has two roles, and both are recovered from the same file.
+
+| Role | Recovered by |
+| --- | --- |
+| The latest learner | Starting the run again. It continues from the latest save, with that save's replay, clocks and practice stage |
+| The candidate | Evaluating a save with `--candidate`. The run also keeps comparing new scores with it |
+
+A run never resumes from a candidate. A selection made after the last save is lost with its batch
+when a run is interrupted, and repeated when that batch is played again. Rewinding to an
+older save brings back the candidates of that save.
+
+Changing the rule or the measure starts a new selection. The earlier models stay in the
+checkpoint as `closed` history. They take no part in later comparisons, and `--candidate` does not
+play them. To play one, evaluate a save from before the change with the declarations of that time.
+
+## What each batch records
+
+The `candidate` entry of the [batch receipt](practice.md#what-each-batch-records) is null without
+a declaration. Otherwise it holds
+
+| Field | Meaning |
+| --- | --- |
+| `learner`, `measure` | The level that trained and the measure compared |
+| `evidence` | Always `in_sample`: the score comes from training |
+| `stage` | The practice stage this batch scored, null without a plan |
+| `score`, `samples` | The batch's result. The score is null without an eligible sample |
+| `outcome` | `selected`, `kept`, `no_score`, or `not_due` between two decisions |
+| `held` | Every held model after this batch, without its weights |
+
+Each held model names its `batch_episode`, `stage`, `score`, `samples`, `measure`,
+`optimizer_updates`, `rule_hash`, the `reason` it was chosen (`first_score` or `rule`) and the
+`replaced_batch` whose model it replaced.
 
 `candidate_hash` is recorded with the run and never gates resume.

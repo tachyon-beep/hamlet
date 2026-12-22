@@ -248,7 +248,7 @@ def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
 def test_bound_identity_must_match_the_physical_reservation(tmp_path, damage):
     parent = _population(tmp_path)
     pop = parent.population
-    reservation = parent.env.prepare_episode(batch_episode=1, release=parent.release)
+    reservation = parent.env.prepare_episode(batch_episode=1, release=parent.release, practice_stage=0)
     worlds, sequences = reservation.world_ids, reservation.world_episode_seqs
     if damage == "roster_order":
         worlds = tuple(reversed(worlds))
@@ -406,7 +406,7 @@ def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, part
     assert _shared_native(parent)["measure_history"] == [2, 5]
     # A fresh physical reset needs the completed BANK and parent release.
     with pytest.raises((RuntimeError, ValueError)):
-        parent.env.prepare_episode(batch_episode=2, release=parent.release)
+        parent.env.prepare_episode(batch_episode=2, release=parent.release, practice_stage=0)
     parent.complete()
     # The cut lanes ended by an external reason, which is not a survival reading.
     assert _shared_native(parent)["measure_history"] == [2, 5]
@@ -444,7 +444,7 @@ def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
     assert pop.clock_ledger.vector_ticks == old_reading.vector_ticks + 1
     assert old_reading.vector_ticks == 7
     parent.complete()
-    reservation = pop.env.prepare_episode(batch_episode=3, release=parent.release)
+    reservation = pop.env.prepare_episode(batch_episode=3, release=parent.release, practice_stage=0)
     pop.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
     before = _clocks(pop)
     with pytest.raises(ValueError, match="reused"):

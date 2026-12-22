@@ -108,7 +108,7 @@ def test_a_level_without_a_plan_has_only_stage_zero(pack):
     with pytest.raises(ValueError, match="declares no practice"):
         reset_manual_episode(_env(universe), training_seed=42, practice_stage=FAR)
     env = _env(universe)
-    _start(env, None)
+    _start(env, NEAR)
     assert env.practice_stage == 0
 
 
@@ -117,7 +117,7 @@ def test_stage_values_equal_to_the_declared_start_change_no_bit(pack):
     planned = compile_pack(pack)
     plain = _without_plan(pack)
     traces = []
-    for universe, stage in ((planned, NEAR), (plain, None)):
+    for universe, stage in ((planned, NEAR), (plain, NEAR)):
         env = _env(universe)
         observation, step = _start(env, stage)
         trace = [_bits(observation), _bits(env.get_action_masks())]

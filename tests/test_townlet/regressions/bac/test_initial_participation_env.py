@@ -164,7 +164,7 @@ class ComponentPopulation:
         self.authority = self.env.bind_boundary_authority(owner=self, role_owners=self.roles)
         release = self.authority.bootstrap()
         self.env.install_boundary_release(release)
-        self.reservation = self.env.prepare_episode(batch_episode=0, release=release)
+        self.reservation = self.env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
         self.env.validate_episode_reservation(self.reservation)
         self.reset = self.env.reset(reservation=self.reservation)
         self.accepted = self.reset.accepted
@@ -737,6 +737,44 @@ def test_pending_decision_refuses_duplicate_reset_reentry(compiled: Any, monkeyp
     assert_unchanged(rig, before)
     rig.publish(prepared)
     assert refused == [True]  # No deferred mask callback after the publication cut.
+
+
+def test_the_window_lets_its_mask_draw_and_still_refuses_every_writer(compiled: Any, monkeypatch: Any) -> None:
+    """A draw is a reading. The operations that change the world stay outside until the decision is published."""
+    rig = ComponentPopulation(compiled)
+    env, build = rig.env, rig.env.action_mask_builder.build
+    everyone = torch.ones(len(IDS), dtype=torch.bool)
+    writers = {
+        "reset": env._reset_world_state,
+        "tick": env._publish_engine_tick,
+        "profiles": env._evaluate_vfs_profiles,
+        "rules": lambda: env._run_tick_phase(everyone),
+    }
+    refused: list[str] = []
+    drawn: list[torch.Tensor] = []
+
+    def draw() -> None:
+        drawn.append(env._vfs_draws().stream("probe", (len(IDS),)).uniform("uniform", torch.tensor(0.0)))
+
+    def read(**kwargs: Any) -> Any:
+        draw()
+        for name, write in writers.items():
+            with pytest.raises(ValueError, match="current operation window"):
+                write()
+            refused.append(name)
+        return build(**kwargs)
+
+    monkeypatch.setattr(env.action_mask_builder, "build", read)
+    before = witness(rig)
+    prepared = prepare(rig)
+    assert refused == list(writers)
+    assert_unchanged(rig, before)
+    rig.publish(prepared)
+    draw()
+    equal(*drawn)
+    monkeypatch.setattr(env, "_world_restore_terminal", True)
+    with pytest.raises(ValueError, match="terminal after failed restore"):
+        draw()
 
 
 def test_live_empty_candidate_mask_refuses_before_publication(compiled: Any, monkeypatch: Any) -> None:
@@ -1318,7 +1356,7 @@ def test_frozen_close_refuses_reading_without_consuming_sink_handles(compiled: A
 def test_new_genuine_reset_invalidates_prior_reading_identity(compiled: Any) -> None:
     rig = reading_phase(compiled, "released-completed")
     old_participation, old_accepted = rig.participation, rig.accepted
-    reservation = rig.env.prepare_episode(batch_episode=rig.release.next_batch_episode, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=rig.release.next_batch_episode, release=rig.release, practice_stage=0)
     reset = rig.env.reset(reservation=reservation)
     rig.reservation, rig.reset, rig.accepted, rig.current_obs = reservation, reset, reset.accepted, reset.observation
     rig.participation = rig.activation = None

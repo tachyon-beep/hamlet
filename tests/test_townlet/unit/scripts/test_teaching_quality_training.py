@@ -166,6 +166,7 @@ def complete_long_report(monkeypatch):
                 "checkpoint": {"sha256": "sha42", "training_epsilon": 0.15, "next_episode": 1},
                 "mode": "greedy_eval",
                 "baseline": None,
+                "candidate": None,
             },
             "measure_declarations": {"episode_length": study.DECLARATION},
             "episode_measures": measures,

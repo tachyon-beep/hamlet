@@ -216,7 +216,9 @@ def test_artifact_rejects_clock_period_overwrite_with_matching_hash() -> None:
 def test_presentation_survives_msgpack_round_trip(tmp_path: Path, test_config_pack_path: Path) -> None:
     pack = tmp_path / "pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "display.yaml").write_text('presentation:\n  version: "1.0"\n  meters: {}\n  affordances:\n    EAT: {label: Eat, icon: "E"}\n')
+    (pack / "display.yaml").write_text(
+        'presentation:\n  version: "1.0"\n  meters: {}\n  affordances:\n    EAT: {label: Eat, icon: "E", color: null}\n'
+    )
     original = UniverseCompiler().compile(pack, use_cache=False)
     assert original.presentation is not None
 

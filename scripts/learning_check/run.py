@@ -411,12 +411,13 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
     ):
         raise ValueError(f"Wrong source checkpoint for {arm} seed {seed} {policy}")
     if (
-        report["schema"] != "policy-evaluation-v13"
+        report["schema"] != "policy-evaluation-v14"
         or run["level"] != level
         or report["episodes"] != results["eval_episodes"]
         or report["seeds"] != {"training": seed, "evaluation": 1042}
         or report["overrides"]
         or report["policy"]["baseline"] != baseline
+        or report["policy"]["candidate"] is not None
         or report["policy"]["mode"] != ("greedy_eval" if baseline is None else baseline["kind"])
         or report["epsilon"] != (0.01 if baseline is None else None)
         or run["training_world_ids"] != summary["training_world_ids"]

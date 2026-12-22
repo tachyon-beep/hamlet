@@ -269,19 +269,42 @@ def _assert_reported(reported: list[dict[str, bool]], masked: list[tuple[dict[st
     assert len({tuple(row.values()) for row in reported}) > 1, "nothing was drawn"
 
 
-#: The engine draws a level's first mask inside a window that refuses every draw, watched or not.
-_FIRST_MASK = pytest.mark.xfail(
-    strict=True, raises=ValueError, reason="training refuses a pack that draws in available_when, at its first reset"
-)
-
-
-@_FIRST_MASK
 def test_training_reports_the_drawn_availability_that_the_entry_mask_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pack = _pack(tmp_path / "run")
     _draw_availability(pack)
     masked = _entry_masks(monkeypatch, 1)
     train(pack, tmp_path, level=OFFER_LEVEL, follow="w1", max_episodes=1)
     _assert_reported([{offer["name"]: offer["available"] for offer in entry["offers"]} for entry in read_feed(tmp_path)[1]], masked)
+
+
+def test_a_world_draws_the_same_availability_alone_and_beside_neighbours(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From the mask that opens an episode on, world w0 reads the same draws whatever the others do."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    build = VectorizedHamletEnv._build_action_masks
+    drawn: dict[int, dict[tuple[int, int], list[bool]]] = {1: {}, 3: {}}
+    windows = []
+
+    def read(env: VectorizedHamletEnv) -> torch.Tensor:
+        if not bool(env.dones[0]):
+            now = env.vfs_randomness.context.world_episode_seqs[0], env.global_tick
+            offers = [bool(env._affordance_open_mask(name)[0]) for name in env.affordance_slots]
+            # Every mask of one instant reads one draw, inside the opening window and after it.
+            assert drawn[env.num_agents].setdefault(now, offers) == offers
+            windows.append((now[1], env._participation_busy))
+        return build(env)
+
+    monkeypatch.setattr(VectorizedHamletEnv, "_build_action_masks", read)
+    for worlds in drawn:
+        pack = _pack(tmp_path / f"run{worlds}", episodes=3)
+        _draw_availability(pack)
+        edit_yaml(pack / "levels" / OFFER_LEVEL / "run.yaml", lambda doc, n=worlds: doc["run"]["identity"].update(worlds=n))
+        train(pack, tmp_path / f"run{worlds}", level=OFFER_LEVEL, follow=None)
+    alone, beside = drawn[1], drawn[3]
+    shared = alone.keys() & beside.keys()
+    assert {(episode, 0) for episode in (1, 2, 3)} <= shared and len(shared) > 12
+    assert {now: alone[now] for now in shared} == {now: beside[now] for now in shared}
+    assert len({tuple(offers) for offers in alone.values()}) > 1, "nothing was drawn"
+    assert {tick for tick, busy in windows if busy} == {0}
 
 
 def test_policy_play_reports_the_drawn_availability_that_the_entry_mask_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -296,7 +319,7 @@ def test_policy_play_reports_the_drawn_availability_that_the_entry_mask_used(tmp
     _assert_reported([{offer["name"]: offer["available"] for offer in frame["offers"]} for frame in frames], masked)
 
 
-@pytest.mark.parametrize("family", ["transactions", "offers", pytest.param("lottery", marks=_FIRST_MASK)])
+@pytest.mark.parametrize("family", ["transactions", "offers", "lottery"])
 def test_training_is_bitwise_the_same_whoever_watches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, family: str) -> None:
     """The learner's inputs, draws, samples, updates and results do not move for any reader or feed failure."""
     if family == "transactions":

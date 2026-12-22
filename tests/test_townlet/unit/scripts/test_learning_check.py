@@ -151,6 +151,7 @@ def example_report(level, policy, checkpoint):
         },
         "policy": {
             "baseline": baselines[policy],
+            "candidate": None,
             "mode": "greedy_eval" if policy == "trained" else baselines[policy]["kind"],
             "checkpoint": {
                 "next_episode": 1,
@@ -472,6 +473,7 @@ def test_resume_refuses_a_changed_pack(completed_experiment):
         ("run", "world_ids", ["w0", "eval1"]),
         ("run", "world_identity", "other"),
         ("policy", "baseline", None),
+        ("policy", "candidate", {"batch_episode": 0}),
         ("seeds", "evaluation", 1234),
         ("behaviour", "illegal_actions", 1),
         ("behaviour", "low_threshold", 0.3),
