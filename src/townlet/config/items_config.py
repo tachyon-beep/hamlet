@@ -143,9 +143,8 @@ class _ObjectCatalog(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     version: Literal["1.0"]
-    max_items_in_world: StrictInt = Field(ge=0, le=1000)
-    # Keep the largest previously supported per-world arena independent of member sizes.
-    arena_capacity: StrictInt = Field(ge=0, le=1010)
+    max_items_in_world: StrictInt = Field(ge=0)
+    arena_capacity: StrictInt = Field(ge=0)
     projection: str | None
     actions: list[ObjectAction]
 

@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import torch
+
 from townlet.config.arena_config import GridArena
 from townlet.config.stratum_config import BASE_POSITION_WIDTH
 from townlet.config.variables_config import VariableBody
@@ -17,9 +19,9 @@ from townlet.universe.dto.token_spec import token_identities
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationMessage
 from townlet.universe.families import WORLD_VARIABLES
+from townlet.universe.storage import learner_storage, replay_row_bytes, world_storage
 from townlet.vfs.collections import CollectionLayout
 from townlet.vfs.history import walk
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable
 
 if TYPE_CHECKING:
@@ -150,9 +152,18 @@ def _resource_estimate(universe: CompiledUniverse, level: CompiledUniverse.Level
         _, pairs, width = layout.shape(worlds=worlds)
         text += (
             f" Collection storage uses {worlds} × {pairs} × {width} = {worlds * pairs * width} elements "
-            f"(limit {MAX_TENSOR_ELEMENTS}), {worlds * pairs * width * 8} tensor bytes including owner references. "
+            f"({worlds * pairs * width * 8} tensor bytes including owner references). "
             f"Largest collection has {max(c.capacity for c in table.collections)} slots."
         )
+    policy = universe.exploration_policy_for_level(level.level_name)
+    # Every replay row is counted, as a run that fills the buffer would hold them.
+    learner = learner_storage(level, policy, worlds=worlds, transitions=capacity, device=torch.device("cpu"))
+    learning = ", ".join(f"{need.what.lower()} {need.bytes}" for need in learner)
+    held = sum(need.bytes for need in world_storage(universe, level, worlds=worlds))
+    text += (
+        f" All declared storage totals {held + sum(need.bytes for need in learner)} bytes: worlds {held}, {learning}. "
+        "A launch compares what it will use with the memory its device has free."
+    )
     return text
 
 
@@ -187,8 +198,10 @@ def _resource_warning(universe: CompiledUniverse, level: CompiledUniverse.LevelM
     for collection in table.collections:
         if collection.capacity > 256:
             reasons.append(f"{collection.path} reserves {collection.capacity} slots per eligible owner")
-    row_bytes = 8 * spec.total_dims + 4 * RewardLayout.compile(level.reward_program).width + actions + 4
-    replay_bytes = row_bytes * level.learner.replay.capacity
+    world_bytes = sum(need.bytes for need in world_storage(universe, level, worlds=worlds))
+    if world_bytes >= 2**30:
+        reasons.append(f"{world_bytes} bytes of world storage")
+    replay_bytes = replay_row_bytes(level) * level.learner.replay.capacity
     if replay_bytes >= 2**30:
         reasons.append(f"at least {replay_bytes} replay payload bytes at capacity")
     if not reasons:

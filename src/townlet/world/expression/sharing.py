@@ -31,6 +31,7 @@ from townlet.world.expression.ast_nodes import (
 from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_RANDOM, SHAPE_AGENT_REDUCTION, number_literal
 from townlet.world.expression.references import COLLECTION_OPERANDS
 
+DEPTH_REASON = "The compiler follows an expression by recursion. Bracket a long sum or product into groups to make it shallower"
 MAX_EXPANSION_NODES = 1 << 14
 """Distinct calculations one expression may hold after its calls expand."""
 
@@ -80,7 +81,7 @@ class SharedNodes:
         operands = children(node)
         depth = 1 + max((0, *(self._depths[id(operand)] for operand in operands)))
         if depth > self.max_depth:
-            raise ExpansionLimitError(f"exceeds the AST depth limit of {self.max_depth} after its function calls expand")
+            raise ExpansionLimitError(f"exceeds the AST depth limit of {self.max_depth} after its function calls expand. {DEPTH_REASON}")
         drawing = any((_is_draw(node), *(id(operand) in self._drawing for operand in operands)))
         if not drawing:
             # Equal text from another place keeps its own node, so a failure names the right line.
@@ -88,7 +89,10 @@ class SharedNodes:
             if key in self._interned:
                 return self._interned[key]
         if len(self._held) >= MAX_EXPANSION_NODES:
-            raise ExpansionLimitError(f"holds more than {MAX_EXPANSION_NODES} calculations after its function calls expand")
+            raise ExpansionLimitError(
+                f"holds more than {MAX_EXPANSION_NODES} calculations after its function calls expand. "
+                "A helper that calls another twice doubles its work"
+            )
         if not drawing:
             self._interned[key] = node
         self._reference[id(node)] = len(self._held)

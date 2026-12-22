@@ -1254,9 +1254,8 @@ An [item token](../config-schemas/items.md) participates in four distinct lookup
    `variable_element` rows. Only a visible instance of that member's group
    publishes a present row. For slot `s` its member's `owner_slot` and the item's
    `item_slot` carry the same float32 `s / N` (q53a). Match present rows in
-   the same world. The [current arena](../../src/townlet/config/items_config.py#L139-L141)
-   holds at most 1,010 rows. Adjacent keys differ by at least 1/1,010
-   before rounding, well above float32 spacing near one. A capacity
+   the same world. A level [compiles at most 2^20 slots](../../src/townlet/universe/validation/limits.py),
+   so adjacent keys differ by at least 2^-20, well above float32 spacing near one. A capacity
    change can still rescale the same slot. A member's learned key is
    shared across all these slots.
 3. **Which collection slot, if any?** The item's own `owner_slot`

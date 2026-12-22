@@ -7,8 +7,10 @@ import logging
 import math
 import os
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Set
 from dataclasses import dataclass, field
+from heapq import heappop, heappush
+from itertools import chain
 from typing import TYPE_CHECKING, Any, Literal
 
 import torch
@@ -149,6 +151,37 @@ class SpawnChecks:
         return evaluator, result, holds, invalid
 
 
+class FreeRows(Set[int]):
+    """One world's unoccupied arena rows, lowest first. A row never used costs nothing to hold."""
+
+    def __init__(self, start: int, stop: int) -> None:
+        self._next, self._stop = start, stop  # Every row from _next on has never been taken.
+        self._returned: list[int] = []
+
+    def __contains__(self, row: object) -> bool:
+        return isinstance(row, int) and (self._next <= row < self._stop or row in self._returned)
+
+    def __iter__(self) -> Iterator[int]:
+        return chain(sorted(self._returned), range(self._next, self._stop))
+
+    def __len__(self) -> int:
+        return len(self._returned) + self._stop - self._next
+
+    def add(self, row: int) -> None:
+        heappush(self._returned, row)
+
+    def take_lowest(self) -> int:
+        if self._returned:
+            return heappop(self._returned)
+        self._next += 1
+        return self._next - 1
+
+    def copy(self) -> FreeRows:
+        copied = FreeRows(self._next, self._stop)
+        copied._returned = self._returned.copy()
+        return copied
+
+
 @dataclass
 class WorldItemState:
     """One world's item lifecycle (S1: the batch is independent single-agent worlds).
@@ -159,10 +192,12 @@ class WorldItemState:
     globally unique and effect/expression row keys stay valid without a world beside them.
     """
 
-    free_rows: set[int]
+    free_rows: FreeRows
     next_instance_ordinal: int
     capacity_refusals: Counter[str]
     by_row: dict[int, ItemInstance]  # every live instance, including unplaced objects
+    #: The same instances counted by item type, so comparing by_row already compares this.
+    live: Counter[str] = field(metadata={"runtime": True})
     attachments: dict[int, SpatialParent]  # child instance ID to its current spatial parent
     active: dict[int, ItemInstance] = field(default_factory=dict)  # placed, by instance id in placement order
     position_index: dict[tuple[int, ...] | tuple[float, ...], set[int]] = field(default_factory=dict)
@@ -263,10 +298,11 @@ class ItemManager:
     def _fresh_world(self, world: int) -> WorldItemState:
         base = world * self.items_per_world
         return WorldItemState(
-            free_rows=set(range(base, base + self.items_per_world)),
+            free_rows=FreeRows(base, base + self.items_per_world),
             next_instance_ordinal=0,
             capacity_refusals=Counter(),
             by_row={},
+            live=Counter(),
             attachments={},
         )
 
@@ -487,8 +523,7 @@ class ItemManager:
         if item_def is None:
             raise KeyError(f"Unknown item type: {item_type}")
         # One row per live object, however many references point to it.
-        live = sum(item.item_type == item_type for item in state.by_row.values())
-        if live >= item_def.capacity:
+        if state.live[item_type] >= item_def.capacity:
             state.capacity_refusals[item_type] += 1
             return None
 
@@ -510,10 +545,9 @@ class ItemManager:
             coordinates = self.find_spawn_location(world, position.strategy, position.origin, position.explicit)
         else:
             coordinates = self._position_key(position)
-        # Row selection depends only on available membership. set.pop() keeps
-        # a hidden cursor which a refused effect cascade cannot restore.
-        vfs_index = min(state.free_rows)
-        state.free_rows.remove(vfs_index)
+        # Row selection depends only on available membership, which a refused
+        # effect cascade can restore.
+        vfs_index = state.free_rows.take_lowest()
 
         # Initialize item VFS state from profile defaults + initial_state overrides
         if self.vfs_registry is not None and item_def.item_profile:
@@ -544,6 +578,7 @@ class ItemManager:
 
         state.active[instance.instance_id] = instance
         state.by_row[instance.vfs_index] = instance
+        state.live[item_type] += 1
         self.live_items[instance.instance_id] = instance
         self.collections.register(instance)
         self._index_position(state, instance)
@@ -627,6 +662,7 @@ class ItemManager:
                 del state.attachments[child]
         del self.live_items[instance_id]
         del state.by_row[item.vfs_index]
+        state.live[item.item_type] -= 1
 
         # Unregister item instance from VFS registry
         if self.vfs_registry is not None:

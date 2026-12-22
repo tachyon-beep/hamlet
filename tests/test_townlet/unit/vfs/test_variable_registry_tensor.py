@@ -30,42 +30,6 @@ def test_variable_registry_initializes_tensor_defaults():
     assert torch.allclose(tensor, torch.ones((4, 2, 3)))
 
 
-def test_variable_registry_tensor_guardrail(monkeypatch):
-    var_def = VariableDef(
-        computed=False,
-        bounds=None,
-        id="huge",
-        scope=VariableScope.AGENT,
-        type="tensor2d",
-        shape=[1024, 1024],
-        initial_value_mode="zeros",
-        lifetime="episode",
-        readable_by=["engine"],
-        writable_by=["engine"],
-        default=None,
-    )
-
-    # Float variables share a backing slab. A rejected shape must never
-    # allocate that slab first and only then fail during initialisation.
-    zeros = torch.zeros
-
-    def checked_zeros(size, *args, **kwargs):
-        assert size != (1, 1024 * 1024)
-        return zeros(size, *args, **kwargs)
-
-    monkeypatch.setattr(torch, "zeros", checked_zeros)
-    try:
-        VariableRegistry(
-            variables=[var_def],
-            num_agents=1,
-            device=torch.device("cpu"),
-        )
-    except ValueError as exc:
-        assert "exceeds max supported elements" in str(exc)
-    else:
-        raise AssertionError("Expected guardrail to reject oversized tensor")
-
-
 def test_variable_registry_tensor_explicit_default_broadcasts_batch():
     var_def = VariableDef(
         computed=False,

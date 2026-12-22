@@ -38,7 +38,7 @@ from townlet.world.expression.functions import (
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
 from townlet.world.expression.proofs import calls_requiring
 from townlet.world.expression.references import ITEM_PREDICATES
-from townlet.world.expression.sharing import written_out
+from townlet.world.expression.sharing import DEPTH_REASON, written_out
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 from townlet.world.expression.types import VectorWidthError
 
@@ -102,7 +102,7 @@ class ExpressionCheckError(TypeCheckError):
         super().__init__("; ".join(message for _, message in self.problems))
 
 
-# All subsequent tree consumers can safely use bounded recursion.
+# Every later reader of the tree recurses, and Python's own recursion limit stops them a little past 200 levels.
 MAX_EXPRESSION_DEPTH = 128
 
 
@@ -112,9 +112,8 @@ def _check_depth(ast: ASTNode, origin: Origin, text: str) -> None:
     while pending:
         node, depth = pending.pop()
         if depth > MAX_EXPRESSION_DEPTH:
-            raise ExpressionCheckError(
-                origin, text, [("EXPRESSION-DEPTH", f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH}")], refused=frozenset()
-            )
+            problem = f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH}. {DEPTH_REASON}"
+            raise ExpressionCheckError(origin, text, [("EXPRESSION-DEPTH", problem)], refused=frozenset())
         pending.extend((child, depth + 1) for child in children(node))
 
 

@@ -16,7 +16,6 @@ from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.vfs.collection_reads import CandidateCollectionReads
 from townlet.vfs.history import walk
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 from townlet.vfs.namespace import SymbolKind, bind_reads
 from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.affordance_layout import AffordanceLayout
@@ -49,6 +48,8 @@ __all__ = ["ItemActionHandler", "ObjectSelection"]
 
 # Bound temporary evaluator rows independently of the arena and world batch.
 _CANDIDATE_BATCH_SIZE = 4096
+# A wide predicate evaluates fewer rows at once. The split never changes a choice.
+_CANDIDATE_BATCH_ELEMENTS = 1_000_000
 type _Candidates = dict[int, ItemInstance | ExpressionDomainError]
 
 
@@ -103,7 +104,9 @@ class _PredicateBatch:
             else:
                 return None
         width = max(width, prod(axes))
-        return cls(tuple(world), tuple(item), positions, REQUIRES_VARIABLE_BOUNDS in requirements, max(1, MAX_TENSOR_ELEMENTS // width))
+        return cls(
+            tuple(world), tuple(item), positions, REQUIRES_VARIABLE_BOUNDS in requirements, max(1, _CANDIDATE_BATCH_ELEMENTS // width)
+        )
 
 
 @dataclass(frozen=True, slots=True)

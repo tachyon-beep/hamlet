@@ -289,33 +289,61 @@ run. Resuming a current checkpoint reproduces its own layout sequence.
 Read `RESOURCE_ESTIMATE` in the compiler report. `RESOURCE_WARNING` flags
 large expansions during compilation and again before the trainer opens
 its outputs. Costs include the declared batch size and replay capacity.
-These estimates cover the named tensors. Leave room for the brain,
-optimiser, training batches, temporary storage and device overhead.
+These estimates cover the named tensors.
 
 - Each grid or axis-controlled continuous dimension adds two moves.
   Continuous 2-D uses `num_directions × (num_magnitudes − 1)` moves.
+  Directions are evenly spaced from +x, so 1 moves only along +x, 2 adds −x
+  and 4 gives the axis moves. Magnitudes are evenly spaced speeds from 0 to 1.
+  Speed 0 adds no action, so 2 magnitudes give one speed and 1 is refused.
   For 64 directions, seven magnitudes, INTERACT and WAIT, that gives 386
   actions. The direction table has 772 entries. Every saved successor
   mask takes 386 bytes. Disabled actions still have slots.
 - A 100-axis grid with two cells per axis, INTERACT and WAIT has 202
   actions. Its direction table contains 20,200 int64 entries, or 161,600
   bytes. Empty volume alone costs no rows. Each grid size must fit int64.
-- The current simulation budget is one million elements **per checked
-  allocation**. Checks cover movement tables, live masks, offer positions,
-  individual state fields, pooled item state, effects, local structure
-  publication, history rings and collection references. For example,
-  three item types sharing 13 rows, with at most two state columns per
-  item and four worlds, use `4 × 13 × 2 = 104` item state elements.
-  The grid partition, affordance names, VFS declarations, storage profiles
-  and item catalog each have a separate index budget of one million entries.
-  A refusal names the operation and its required size. Reducing world count
-  can shrink a batch. The movement table and name indexes stay the same.
-- The warning thresholds include eight axes, 300 actions, 64 effect or
-  structure slots, 256 history or collection entries, 100 affordances,
-  200 VFS declarations, item types or storage profiles, and replay payloads
-  of at least 1 GiB. A VFS declaration counts once per variable or named
-  collection. Exceeding a threshold never silently truncates a
-  declaration. A collection declared for three members still holds three.
+- `All declared storage totals` adds up the worlds, the replay buffer at capacity, the
+  network with its target and optimiser copies, and the curiosity predictors. World
+  storage covers the movement table, masks, positions, observations, every state field,
+  history rings, pooled item state, collection references and recurrent state. For
+  example, three item types sharing 13 rows, with at most two state columns per item
+  and four worlds, use `4 × 13 × 2 = 104` item state elements.
+
+There is no fixed limit on that total. A pack compiles to the same result on
+every machine, however much memory it needs. A launch adds up the same list for
+the worlds and transitions it will really use, and compares it with the memory
+free on its device. If the device has too little, the launch stops before it
+opens its outputs or allocates anything:
+
+```text
+Level 'L0' declares 16384000000681652 bytes of storage and cpu has 25081769984 bytes available.
+The largest: History of money 4096 × 1000000000000 × 4 bytes = 16384000000000000 bytes
+(was.expression, groups.yaml:74). Reduce these declarations or the number of worlds.
+```
+
+Each entry gives the shape, the bytes, the declaration that sets the size and its
+line. A replay buffer on CPU counts only the transitions the run can collect. On
+CUDA a flat replay buffer counts at full capacity, because it is reserved at once.
+Passing the check does not promise that a run fits, because training batches,
+temporary results and device overhead come on top.
+
+Some limits remain because of how a value is held:
+
+| Limit | Reason |
+| --- | --- |
+| 1,048,576 observation slots and actions in one level | The compiled pack holds a separate record for each, at 1 to 4 KB. Slots are item rows, effect slots for every owner, affordances, structure regions and exposed values. |
+| A grid axis of 2^63 − 1 cells | Positions are int64. |
+| A grid move below 16,777,216 cells | Moves are float32, which cannot tell larger whole numbers apart. |
+| A zone partition of 1,000,000 coordinates | Overlapping boxes split each other on every axis, so a few boxes can multiply into very many regions. |
+| 128 levels of nesting in an expression | The compiler follows an expression by recursion, and Python stops it a little past 200 levels. Bracket a long sum into groups to make it shallower. |
+| 16,384 calculations in an expression and 4,096 steps in a function | A helper that calls another twice doubles the work each time. |
+
+Warnings start above eight axes, 300 actions, 64 effect or structure slots,
+256 history or collection entries, 100 affordances, 200 VFS declarations, item
+types or storage profiles, and replay payloads or world storage of at least 1
+GiB. A VFS declaration counts once per variable or named collection. Exceeding
+a threshold never silently truncates a declaration. A collection declared for
+three members still holds three.
 
 ### Grid travel
 

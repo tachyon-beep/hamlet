@@ -1,9 +1,8 @@
-"""Guardrail tests for config size limits."""
+"""What a large declaration costs, what the compiled form cannot hold and what a device cannot."""
 
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,14 +13,14 @@ from tests.test_townlet.helpers.config_builder import copy_config_pack, prepare_
 from tests.test_townlet.helpers.group_declarations import agent_members, group, object_catalog, simple_behavior
 from tests.test_townlet.helpers.item_catalog import collection_manager
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
+from townlet.agent.networks import QNetwork
+from townlet.config.brain_config import BrainConfig
 from townlet.demo.runner import DemoRunner
+from townlet.universe import storage
 from townlet.universe.authoring import compile_result
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.universe.parsed_pack import ParsedPack
-from townlet.universe.validation import limits
 from townlet.vfs.collections import CollectionSpec
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 
 ITEMS_PACK = Path("configs/test/items_smoke")
 DEVICES = ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA"))]
@@ -35,26 +34,6 @@ def _write_items(config_dir: Path, count: int) -> None:
     path.write_text(yaml.safe_dump(groups, sort_keys=False))
     items = object_catalog([simple_behavior(name) for name in names], ground=50, arena=50, projection=None)
     (config_dir / "items.yaml").write_text(yaml.safe_dump({"items": items}))
-
-
-@pytest.mark.parametrize("count", [200, 201])
-def test_each_catalog_index_reports_its_own_budget_and_source(tmp_path, monkeypatch, count):
-    pack = prepare_config_dir(tmp_path)
-    _write_items(pack, count)
-    raw = ParsedPack.from_experiment_dir(pack)
-    monkeypatch.setattr(limits, "MAX_INDEX_ENTRIES", 200)
-    with pytest.raises(CompilationError) as caught:
-        limits.validate_pack_limits(raw, pack, raw.source_map)
-    messages = {issue.code: issue for issue in caught.value.issues}
-    profile = messages["CONFIG_LIMIT_EXCEEDED"]
-    assert f"Storage profile index needs {count+1} entries" in profile.message
-    assert profile.location.startswith(str(pack / "groups.yaml"))
-    if count == 200:
-        assert len(messages) == 1
-    else:
-        catalog = messages["ITEM_TYPES_LIMIT_EXCEEDED"]
-        assert "Item catalog index needs 201 entries" in catalog.message and "index budget 200" in catalog.message
-        assert catalog.location.startswith(str(pack / "items.yaml"))
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -74,7 +53,7 @@ def test_catalog_and_profile_counts_warn_but_a_small_pool_still_runs(tmp_path: P
     assert len(env.vfs_registry.item_profiles) == count
 
 
-def test_small_catalog_with_expensive_item_state_is_checked_before_allocation(tmp_path, monkeypatch):
+def test_pooled_item_state_is_estimated_at_the_size_it_takes(tmp_path):
     pack = copy_config_pack(ITEMS_PACK, tmp_path)
     result = compile_result(pack, cache="off")
     assert result.universe is not None, result.diagnostics
@@ -87,31 +66,17 @@ def test_small_catalog_with_expensive_item_state_is_checked_before_allocation(tm
         and f"Pooled item state uses 4 × 13 × 2 = {storage.numel()} elements ({storage.nbytes} bytes" in d.message
         for d in result.diagnostics
     )
-    raw = ParsedPack.from_experiment_dir(pack)
-    # Isolate this budget from the larger effect rows in the example.
-    raw = replace(raw, family_values={**raw.family_values, "effects": None})
-    # Two columns in the widest item profile. All three types use the same pool.
-    worlds = raw.levels["L0_smoke"].run.identity.worlds
-    size = worlds * 13 * 2
-    monkeypatch.setattr(limits, "MAX_TENSOR_ELEMENTS", size)
-    limits.validate_pack_limits(raw, pack, raw.source_map)
-    monkeypatch.setattr(limits, "MAX_TENSOR_ELEMENTS", size - 1)
-    with pytest.raises(CompilationError, match="item state") as caught:
-        limits.validate_pack_limits(raw, pack, raw.source_map)
-    (issue,) = caught.value.issues
-    assert f"{worlds} × 13 × 2 = {size}" in issue.message
-    assert issue.location.startswith(str(pack / "items.yaml"))
 
 
-def test_oversized_field_identifies_the_variable_and_shape_before_launch(tmp_path):
-    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+def _wide_field(pack: Path, shape: int) -> str:
+    """Declare one hidden vector of ``shape`` values and return its source location."""
     path = pack / "groups.yaml"
     doc = yaml.safe_load(path.read_text())
     agent_members(doc).append(
         {
-            "id": "wide_history",
+            "id": "wide_field",
             "type": "tensor1d",
-            "shape": [250_001],
+            "shape": [shape],
             "initial_value_mode": "zeros",
             "expression": None,
             "lifetime": "episode",
@@ -122,12 +87,165 @@ def test_oversized_field_identifies_the_variable_and_shape_before_launch(tmp_pat
         }
     )
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    result = compile_result(pack, cache="off")
-    assert result.universe is None
-    (issue,) = [d for d in result.diagnostics if d.code == "CONFIG_LIMIT_EXCEEDED"]
-    assert "wide_history" in issue.message and "4 × 250001 = 1000004" in issue.message
-    line = next(i for i, text in enumerate(path.read_text().splitlines(), 1) if "id: wide_history" in text)
-    assert issue.location == f"{path}:{line}"
+    line = next(i for i, text in enumerate(path.read_text().splitlines(), 1) if "id: wide_field" in text)
+    return f"{path}:{line}"
+
+
+def test_a_field_past_a_million_elements_compiles_and_runs(tmp_path):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    _wide_field(pack, 300_000)
+    env = create_world_environment(
+        UniverseCompiler().compile(pack, use_cache=False), level="L0_smoke", worlds=("a", "b", "c", "d"), device="cpu"
+    )
+    start_manual_episode(env)
+    assert env.vfs_registry.get("wide_field", reader="engine").shape == (4, 300_000)
+
+
+def test_a_launch_is_refused_when_its_total_storage_exceeds_the_device(tmp_path, monkeypatch):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    location = _wide_field(pack, 1000)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    needs = storage.world_storage(universe, universe.get_level("L0_smoke"), worlds=4)
+    total = sum(need.bytes for need in needs)
+    assert total > max(need.bytes for need in needs) == 4 * 1000 * 4
+
+    def launch():
+        return create_world_environment(universe, level="L0_smoke", worlds=("a", "b", "c", "d"), device="cpu")
+
+    monkeypatch.setattr(storage, "available_bytes", lambda device: total)
+    launch()
+    monkeypatch.setattr(storage, "available_bytes", lambda device: total - 1)
+    allocated = []
+    monkeypatch.setattr(torch, "zeros", lambda *args, **kwargs: allocated.append(args))
+    with pytest.raises(storage.StorageRefusalError) as caught:
+        launch()
+    message = str(caught.value)
+    assert f"declares {total} bytes of storage and cpu has {total - 1} bytes available" in message
+    assert f"State of wide_field 4 × 1000 × 4 bytes = 16000 bytes (wide_field, {location})" in message
+    assert not allocated
+
+
+@pytest.mark.parametrize("size", [10**12, 10**20])
+def test_a_mistyped_size_compiles_and_the_trainer_refuses_it_before_opening_outputs(tmp_path, size):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    location = _wide_field(pack, size)
+    outputs = tmp_path / "outputs"
+    outputs.mkdir()
+    with pytest.raises(storage.StorageRefusalError, match=f"× {size} × 4 bytes") as caught:
+        with DemoRunner(
+            config_dir=pack, level_name="L0_smoke", db_path=outputs / "run.db", checkpoint_dir=outputs / "saves", max_episodes=1
+        ) as runner:
+            runner.run()
+    assert location in str(caught.value)
+    assert list(outputs.iterdir()) == []
+
+
+def test_the_trainer_counts_replay_and_network_with_the_worlds(tmp_path):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    level = universe.get_level("L0_smoke")
+    policy = universe.exploration_policy_for_level("L0_smoke")
+
+    def rows(transitions, device):
+        needs = storage.learner_storage(level, policy, worlds=4, transitions=transitions, device=torch.device(device))
+        return next(need for need in needs if need.what == "Replay").shape[0]
+
+    capacity = level.learner.replay.capacity
+    assert level.learner.replay.type == "uniform"
+    # A host fills reserved pages as rows arrive. An accelerator takes the whole buffer at once.
+    assert (rows(10, "cpu"), rows(capacity + 10, "cpu"), rows(10, "cuda")) == (10, capacity, capacity)
+
+
+STORED_PACKS = [
+    ("configs/test/items_smoke", "L0_smoke"),
+    ("configs/test/effects_smoke", "L0_effects"),
+    ("configs/test/action_space/continuous1d", "L0"),
+    ("configs/default_curriculum", "L3_temporal_mechanics"),
+]
+
+
+@pytest.mark.parametrize(("pack", "name"), STORED_PACKS)
+def test_the_storage_list_matches_the_tensors_an_environment_holds(pack, name):
+    universe = UniverseCompiler().compile(Path(pack), use_cache=False, write_cache=False)
+    listed = {need.what: need for need in storage.world_storage(universe, universe.get_level(name), worlds=3)}
+    env = create_world_environment(universe, level=name, worlds=("a", "b", "c"), device="cpu")
+    observed, _ = start_manual_episode(env)
+    held = {
+        "Observations": observed,
+        "Legal action masks": env.get_action_masks(),
+        "Affordance positions": env.affordance_positions,
+        **{f"State of {v.id}": env.vfs_registry.get(v.id, reader="engine") for v in universe.get_level(name).vfs_variables},
+    }
+    if env.item_manager is not None:
+        held["Item state"] = env.vfs_registry.item_vfs
+        held["Collection references"] = env.item_manager.collections.snapshot()._cells
+    for what, tensor in held.items():
+        assert listed[what].bytes == tensor.nbytes, what
+
+
+@pytest.mark.parametrize(
+    ("pack", "name"),
+    [
+        *STORED_PACKS,
+        ("configs/test/bac_remediation/recurrent", "L0_0_minimal"),
+        ("configs/test/token_set_smoke", None),
+        ("configs/test/trait_roles_a", None),
+    ],
+)
+@pytest.mark.parametrize("change", ["declared", "six_layers", "dueling", "linear"])
+def test_parameter_count_is_the_network_that_is_built(pack, name, change):
+    universe = UniverseCompiler().compile(Path(pack), use_cache=False, write_cache=False)
+    level = universe.get_level(name or next(iter(universe.all_levels)))
+    data = level.brain.model_dump()
+    if change == "six_layers":
+        data["memory"] = {"type": "lstm", "hidden_size": 12, "num_layers": 6, "dropout": 0.1}
+    elif change != "declared":
+        hidden = [7, 5] if change == "dueling" else []
+        stream = {"hidden": hidden, "activation": "relu"}
+        data["head"] = {"type": "dueling_q", "value_stream": stream, "advantage_stream": stream, "layer_norm": True}
+        if change == "linear" and data["encoder"]["type"] == "flat_mlp":
+            data["encoder"]["hidden"] = []
+    brain = BrainConfig.model_validate(data)
+    actions = len(level.runtime_action_space.actions)
+    network = QNetwork(brain, obs_dim=level.token_spec.total_dims, action_dim=actions, token_spec=level.token_spec)
+    assert storage.parameter_count(brain, level.token_spec, actions) == sum(p.numel() for p in network.parameters())
+
+
+@pytest.mark.parametrize("family", ["items", "effects"])
+def test_a_mistyped_row_count_is_refused_from_the_declaration_alone(tmp_path, family):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    path = pack / f"{family}.yaml"
+    doc = yaml.safe_load(path.read_text())
+    if family == "items":
+        doc["items"]["arena_capacity"] = 10**12
+        doc["items"]["max_items_in_world"] = 10**12
+    else:
+        doc["effects"]["max_active_effects"] = {"global": 0, "agent": 10**12, "item": 0, "affordance": 0}
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    with pytest.raises(CompilationError, match="holds a separate record for each") as caught:
+        UniverseCompiler().compile(pack, use_cache=False)
+    (issue,) = caught.value.issues
+    assert issue.code == "CONFIG_LIMIT_EXCEEDED" and str(10**12) in issue.message
+    assert issue.location.startswith(str(pack / "effects.yaml") if family == "effects" else str(pack))
+
+
+def test_a_pack_of_two_thousand_items_runs(tmp_path):
+    pack = copy_config_pack(ITEMS_PACK, tmp_path)
+    for path, change in (
+        (pack / "items.yaml", lambda doc: doc["items"].update(arena_capacity=2005, max_items_in_world=2005)),
+        (pack / "groups.yaml", lambda doc: [g.update(capacity=2005) for g in doc["groups"]["groups"] if g["kind"] == "item"]),
+        (pack / "levels/L0_smoke/items.yaml", lambda doc: doc["items_appearance"]["items"][0].update(spawn_count=2000)),
+        (pack / "levels/L0_smoke/arena.yaml", lambda doc: doc["arena"].update(axes=[{"size": 64, "boundary": "clamp"}] * 2)),
+    ):
+        doc = yaml.safe_load(path.read_text())
+        change(doc)
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    env = create_world_environment(universe, level="L0_smoke", worlds=("a",), device="cpu")
+    _, step = start_manual_episode(env)
+    rows = [item.vfs_index for item in env.item_manager.live_items.values()]
+    assert len(rows) >= 2000 and sorted(rows) == list(range(len(rows)))
+    step(torch.tensor([env.action_ids["WAIT"]]))
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -155,7 +273,7 @@ def test_large_collection_roster_preserves_all_columns_and_warns_again_before_la
 
 
 @pytest.mark.parametrize("device", DEVICES)
-def test_large_offer_roster_checks_real_position_storage(tmp_path, monkeypatch, device):
+def test_large_offer_roster_warns_and_places_every_offer(tmp_path, device):
     pack = copy_config_pack(ITEMS_PACK, tmp_path)
     level = pack / "levels/L0_smoke"
     names = ["energy_station", *(f"station_{i}" for i in range(100))]
@@ -177,15 +295,12 @@ def test_large_offer_roster_checks_real_position_storage(tmp_path, monkeypatch, 
     env = create_world_environment(result.universe, level="L0_smoke", worlds=("a", "b", "c", "d"), device=device)
     start_manual_episode(env)
     assert env.affordance_positions.shape == (4, 101, 2)
-    monkeypatch.setattr(limits, "MAX_TENSOR_ELEMENTS", env.affordance_positions.numel() - 1)
-    with pytest.raises(CompilationError, match="4 × 101 × 2 = 808"):
-        UniverseCompiler().compile(pack, use_cache=False)
 
 
 EFFECTS_PACK = Path(__file__).resolve().parents[4] / "configs" / "test" / "effects_smoke"
 
 
-@pytest.mark.parametrize("budget", [64, 65, 5_000_000])
+@pytest.mark.parametrize("budget", [64, 65])
 def test_effect_slots_charge_the_actual_observation_batch(tmp_path: Path, budget: int) -> None:
     config_dir = copy_config_pack(EFFECTS_PACK, tmp_path)
     path = config_dir / "effects.yaml"
@@ -193,12 +308,6 @@ def test_effect_slots_charge_the_actual_observation_batch(tmp_path: Path, budget
     data["effects"]["max_active_effects"]["agent"] = budget
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     result = compile_result(config_dir, cache="off")
-    if budget > MAX_TENSOR_ELEMENTS:
-        (issue,) = [d for d in result.diagnostics if d.code == "CONFIG_LIMIT_EXCEEDED"]
-        assert result.universe is None and "max_active_effects" in issue.message
-        assert f"× {budget} × 6" in issue.message and str(MAX_TENSOR_ELEMENTS) in issue.message
-        assert issue.location.startswith(str(path))
-        return
     universe = result.universe
     assert universe is not None
     level = universe.get_level("L0_effects")
@@ -213,7 +322,7 @@ def test_effect_slots_charge_the_actual_observation_batch(tmp_path: Path, budget
 
 
 @pytest.mark.parametrize("count", [294, 295])
-def test_object_actions_contribute_to_the_actual_mask_and_movement_table(tmp_path: Path, count: int, monkeypatch) -> None:
+def test_object_actions_contribute_to_the_actual_mask_and_movement_table(tmp_path: Path, count: int) -> None:
     pack = copy_config_pack(ITEMS_PACK, tmp_path)
     path = pack / "items.yaml"
     document = yaml.safe_load(path.read_text())
@@ -228,37 +337,6 @@ def test_object_actions_contribute_to_the_actual_mask_and_movement_table(tmp_pat
     assert env.get_action_masks().shape == (4, 6 + count)
     assert any(f"{6 + count} actions including 4 moves" in d.message for d in result.diagnostics)
     assert any(d.code == "RESOURCE_WARNING" and "movement entries" in d.message for d in result.diagnostics) == (6 + count > 300)
-    monkeypatch.setattr(limits, "MAX_TENSOR_ELEMENTS", 4 * (6 + count) - 1)
-    with pytest.raises(CompilationError, match="legal action mask") as caught:
-        UniverseCompiler().compile(pack, use_cache=False)
-    assert any(issue.location.startswith(str(path)) and f"4 × {6 + count}" in issue.message for issue in caught.value.issues)
-
-
-def test_collections_share_the_vfs_declaration_limit_and_cite_the_excess_member(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(limits, "MAX_INDEX_ENTRIES", 200)
-    pack = copy_config_pack(ITEMS_PACK, tmp_path)
-    raw = ParsedPack.from_experiment_dir(pack)
-    available = limits.MAX_INDEX_ENTRIES - len(raw.variables.declarations) - len(raw.groups.collections)
-    path = pack / "groups.yaml"
-    document = yaml.safe_load(path.read_text())
-    members = agent_members(document)
-    for index in range(available):
-        members.append({"id": f"list_{index}", "type": "collection", "capacity": 1, "holds": ["coin"]})
-    path.write_text(yaml.safe_dump(document, sort_keys=False))
-    raw = ParsedPack.from_experiment_dir(pack)
-    limits.validate_pack_limits(raw, pack, raw.source_map)
-
-    # A member of an item counts once, regardless of how many owners may be live.
-    medkit = next(group for group in document["groups"]["groups"] if group["name"] == "medkit")
-    medkit["members"].append({"id": "extras", "type": "collection", "capacity": 2, "holds": ["apple"]})
-    path.write_text(yaml.safe_dump(document, sort_keys=False))
-    line = next(index for index, text in enumerate(path.read_text().splitlines(), 1) if "id: extras" in text)
-    with pytest.raises(CompilationError, match="VFS declaration index") as caught:
-        UniverseCompiler().compile(pack, use_cache=False)
-    (issue,) = caught.value.issues
-    assert issue.location == f"{path}:{line}"
-    assert issue.code == "CONFIG_LIMIT_EXCEEDED"
-    assert f"{limits.MAX_INDEX_ENTRIES + 1} entries (index budget {limits.MAX_INDEX_ENTRIES})" in issue.message
 
 
 @pytest.mark.parametrize("slots", [256, 257])
@@ -294,36 +372,22 @@ def test_collection_tensor_counts_only_the_widest_dynamic_group_plus_static_memb
         if owner["kind"] == "item":
             owner["members"].append({"id": "bounded", "type": "collection", "capacity": 256, "holds": ["coin"]})
     groups.write_text(yaml.safe_dump(document, sort_keys=False))
-    run = pack / "levels" / "L0_smoke" / "run.yaml"
-    settings = yaml.safe_load(run.read_text())
     # Three static slots. A dynamic row holds one owner pair and 256 slots shared
     # by all possible item groups. Every slot holds two tensor elements.
     elements = 2 * (3 + 13 * (1 + 256))
-    worlds = MAX_TENSOR_ELEMENTS // elements
-    settings["run"]["identity"]["worlds"] = worlds
-    run.write_text(yaml.safe_dump(settings, sort_keys=False))
-    raw = ParsedPack.from_experiment_dir(pack)
-    limits.validate_pack_limits(raw, pack, raw.source_map)
-    settings["run"]["identity"]["worlds"] += 1
-    run.write_text(yaml.safe_dump(settings, sort_keys=False))
-    line = next(index for index, text in enumerate(run.read_text().splitlines(), 1) if "worlds:" in text)
-    with pytest.raises(CompilationError, match="Collection storage") as caught:
-        UniverseCompiler().compile(pack, use_cache=False)
-    (issue,) = caught.value.issues
-    assert issue.location == f"{run}:{line}"
-    assert issue.code == "CONFIG_LIMIT_EXCEEDED"
-    assert f"{elements * (worlds + 1)} elements" in issue.message
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    needs = storage.world_storage(universe, universe.get_level("L0_smoke"), worlds=5)
+    (references,) = (need for need in needs if need.what == "Collection references")
+    assert references.bytes == 5 * elements * 8
+    assert ".bounded.capacity" in references.field and universe.source_map.lookup(references.key).startswith(f"{groups}:")
 
 
-def test_runtime_collection_budget_uses_actual_worlds_and_charges_only_dynamic_members_for_arena_rows() -> None:
+def test_collection_storage_uses_actual_worlds_and_charges_only_dynamic_members_for_arena_rows() -> None:
     # The two-world fixture uses eight rows per world. Static lists are allocated
-    # once per world and fit, while the same lists per arena row would overflow.
+    # once per world.
     specs = tuple(CollectionSpec("reader", "agent", f"list_{index}", 256, ("pass",)) for index in range(125))
     manager = collection_manager(specs=specs, projection=None)
     assert manager.collections.counts("list_124", group=None, owner_group=None).tolist() == [0, 0]
-    # At most four binders, however many pooled items exist. Four now fit.
+    # At most four binders, however many pooled items exist.
     dynamic = tuple(CollectionSpec("binder", "item", spec.name, spec.capacity, spec.holds) for spec in specs)
     assert collection_manager(specs=dynamic, projection=None).collections.snapshot()._cells.numel() == 2 * 4 * (1 + 125 * 256) * 2
-    dynamic += tuple(CollectionSpec("binder", "item", f"more_{i}", 256, ("pass",)) for i in range(125))
-    with pytest.raises(ValueError, match="Collection storage"):
-        collection_manager(specs=dynamic, projection=None)

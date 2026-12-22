@@ -79,8 +79,8 @@ apple's `take` program needs no change.
 
 | Setting | Range | What it limits in each world |
 | --- | --- | --- |
-| `items.max_items_in_world` | 0–1000, at most `arena_capacity` | A spawn needs a free ground place. |
-| `items.arena_capacity` | 0–1010 | Live instances across all item groups. Each gets one arena row. |
+| `items.max_items_in_world` | 0 or more, at most `arena_capacity` | A spawn needs a free ground place. |
+| `items.arena_capacity` | 0 or more | Live instances across all item groups. Each gets one arena row and one [compiled slot](declarations.md#resource-estimates). |
 | `capacity` on an item group | 1 through the arena size | Live instances in that group, including attached and unplaced ones. |
 
 The group limits may sum to more than the arena size. Each group draws

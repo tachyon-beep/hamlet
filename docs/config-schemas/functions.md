@@ -120,5 +120,6 @@ hash of every declaration that calls or attaches it.
 expansion, reads, writes and line, and shows what every calling expression became.
 
 One expression can hold up to 128 levels of nesting after expansion, and one writing
-function can take up to 4,096 steps with everything it calls. See the
+function can take up to 4,096 steps with everything it calls. [Resource estimates](declarations.md#resource-estimates)
+gives the reason for each limit. See the
 [diagnostics](../compiler-diagnostics.md#functions) for each refusal.

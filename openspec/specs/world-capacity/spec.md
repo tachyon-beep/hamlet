@@ -42,7 +42,7 @@ Hamlet SHALL charge item-owned collection capacity to eligible live owners and a
 
 #### Scenario: One eligible bag per world
 - **WHEN** four worlds each allow 512 pooled rows, one bag holding 256 coins and three static reference slots
-- **THEN** four such bags fit the existing one-million-integer collection guard
+- **THEN** each world reserves 520 integers of collection storage
 - **AND** increasing unrelated coin capacity alone does not multiply reserved bag contents
 
 #### Scenario: The same operations on a queue

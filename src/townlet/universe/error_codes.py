@@ -42,7 +42,6 @@ class ErrorCode(StrEnum):
 
     # --- Stage 2: safety limits ---
     CONFIG_LIMIT_EXCEEDED = "CONFIG_LIMIT_EXCEEDED"
-    ITEM_TYPES_LIMIT_EXCEEDED = "ITEM_TYPES_LIMIT_EXCEEDED"
     GRID_SIZE_LIMIT_EXCEEDED = "GRID_SIZE_LIMIT_EXCEEDED"
 
     # --- Stage 3: cross-validate semantics ---

@@ -10,9 +10,6 @@ from pydantic_core import InitErrorDetails
 from townlet.config.measures_config import Identifier
 from townlet.config.run_config import MAX_RUN_COUNT
 
-MAX_PRACTICE_STAGES = 1024
-"""Replay eligibility is decided once for every pair of stages when the pack compiles."""
-
 SettingValue = bool | int | float
 Formula = Annotated[str, Field(min_length=1)]
 
@@ -51,7 +48,7 @@ class PracticeReplay(_Declaration):
 
 class PracticeConfig(_Declaration):
     initial: Identifier
-    stages: list[PracticeStage] = Field(min_length=1, max_length=MAX_PRACTICE_STAGES)
+    stages: list[PracticeStage] = Field(min_length=1)
     window: PracticeWindow
     transitions: list[PracticeTransitionConfig]
     replay: PracticeReplay

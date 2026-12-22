@@ -73,15 +73,12 @@ class TemporalHistory:
 
     def seed(self, values: Mapping[str, torch.Tensor]) -> None:
         """Fill every ring with each key's pre-evaluation value (the episode-start value)."""
-        from townlet.vfs.limits import check_history_storage
-
         if self._buffers:
             raise RuntimeError("Engine defect: history seeded twice in one episode; reset() starts an episode")
         for key, depth in self.history_spec.items():
             value = history_value(key, values)
             if value.dim() != 1:
                 raise RuntimeError(f"Engine defect: history key '{key}' has shape {tuple(value.shape)}; rows must be [N]")
-            check_history_storage(key, value.shape[0], depth)
         for key, depth in self.history_spec.items():
             value = history_value(key, values).to(self.device)
             self._buffers[key] = value.unsqueeze(1).expand(value.shape[0], depth).clone()
@@ -118,14 +115,14 @@ class TemporalHistory:
         if current.is_floating_point():
             total = prior.sum(dim=1, dtype=torch.float64) + current.double()
         else:
-            # The sum of int64 values may exceed int64. At the ring budget
-            # even a million 32-bit parts sum exactly in 53 bits. Convert the
-            # two totals only after adding the current sample, so opposite
-            # signs can cancel down to a single tick without losing it.
+            # The sum of int64 values may exceed int64. Sum the 32-bit halves
+            # apart and carry the low total into the high one. Convert only after
+            # adding the current sample, so opposite signs can cancel down to a
+            # single tick without losing it, however long the window.
             mask = (1 << 32) - 1
             high = (prior >> 32).sum(dim=1) + (current >> 32)
             low = (prior & mask).sum(dim=1) + (current & mask)
-            total = high.double() * (1 << 32) + low.double()
+            total = (high + (low >> 32)).double() * (1 << 32) + (low & mask).double()
         return (total / window).float()
 
     def ema(self, key: str, alpha: float, current: torch.Tensor) -> torch.Tensor:

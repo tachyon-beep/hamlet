@@ -207,6 +207,20 @@ def _preparation(method: Callable[..., Any]) -> Callable[..., Any]:
     return invoke
 
 
+def predictor_bytes(policy: ResolvedExplorationPolicy, *, observation_dim: int, action_dim: int) -> tuple[int, int, int]:
+    """One predictor's model, its gradients with optimiser state, and its queue when full."""
+    d, a = observation_dim, action_dim
+    if policy.strategy in ("rnd", "adaptive_rnd"):
+        e = policy.provider_parameters["feature_dim"]
+        p = d * 256 + 256 + 256 * 128 + 128 + 128 * e + e
+        return 8 * p, 12 * p + 24, 4 * d * policy.max_pending_rows
+    if policy.strategy == "icm":
+        h, f = policy.provider_parameters["hidden_dim"], policy.provider_parameters["feature_dim"]
+        p = sum(x * y + y for x, y in ((d, h), (h, f), (2 * f, h), (h, a), (f + a, h), (h, f)))
+        return 4 * p, 12 * p + 48, policy.max_pending_rows * (8 * d + 8)
+    return 0, 0, 0
+
+
 def _allocation_estimate(
     policy: ResolvedExplorationPolicy,
     descriptor: WorldCuriosityDescriptor,
@@ -215,20 +229,11 @@ def _allocation_estimate(
     participants: int,
     outcome_bytes: int,
 ) -> AllocationEstimate:
-    d, a = descriptor.observation_dim, descriptor.action_dim
     if policy.curiosity_scope == "per_world":
         k = len(descriptor.world_ids)
     else:
         k = 1
-    model = gradients = queue = 0
-    if policy.strategy in ("rnd", "adaptive_rnd"):
-        e = policy.provider_parameters["feature_dim"]
-        p = d * 256 + 256 + 256 * 128 + 128 + 128 * e + e
-        model, gradients, queue = 8 * p, 12 * p + 24, 4 * d * policy.max_pending_rows
-    elif policy.strategy == "icm":
-        h, f = policy.provider_parameters["hidden_dim"], policy.provider_parameters["feature_dim"]
-        p = sum(x * y + y for x, y in ((d, h), (h, f), (2 * f, h), (h, a), (f + a, h), (h, f)))
-        model, gradients, queue = 4 * p, 12 * p + 48, policy.max_pending_rows * (8 * d + 8)
+    model, gradients, queue = predictor_bytes(policy, observation_dim=descriptor.observation_dim, action_dim=descriptor.action_dim)
     components: tuple[tuple[str, int], ...] = (
         ("eager_model_copy_peak", (k + 1) * model + k * queue),
         ("trained_reserve", k * (model + gradients + queue)),

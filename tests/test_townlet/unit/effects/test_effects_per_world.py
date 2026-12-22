@@ -613,12 +613,6 @@ def test_an_item_ref_must_name_a_row_of_its_own_world() -> None:
         registry.write_item("p", "other", 1.0, 5, writer="engine")
 
 
-def test_the_item_arena_is_guarded_like_every_other_tensor(items_universe) -> None:
-    profiles = items_universe.compiled_vfs_profiles.item_profiles
-    with pytest.raises(ValueError, match="Item arena .* exceeds max supported elements"):
-        VariableRegistry(variables=[], num_agents=4096, items_per_world=1000, device=torch.device("cpu"), item_profiles=profiles)
-
-
 def test_each_worlds_item_stream_is_its_own() -> None:
     """Extra random placements in world 0 never move world 1's (the cross-world RNG leak)."""
     from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager

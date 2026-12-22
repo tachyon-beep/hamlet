@@ -170,9 +170,8 @@ to edit membership and [`for_each`](effects.md#for_each-command) to
 visit the occupied slots. Choose a single agent member for
 [slot metadata](items.md#item-observations) or set `items.projection: null`.
 
-The compiler counts variables and collection members together against
-the limit of 200 declarations. The collection tensor has a budget
-of 1,000,000 integers across the batch. A reference uses two integers.
+The [resource estimate](declarations.md#resource-estimates) reports the
+size of the collection tensor across the batch. A reference uses two integers.
 Agent and affordance slots have one copy per world. An item owner
 also needs one reference to identify the live instance. The compiler
 compares separate blocks for scarce owners with shared blocks for
