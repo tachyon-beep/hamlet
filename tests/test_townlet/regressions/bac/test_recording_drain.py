@@ -89,9 +89,9 @@ class _Harness:
                 # An uncaught writer error is evidence, never a successful receipt.
                 self.loop_errors.append(error)
 
-        def observed_write(writer, metadata):
+        def observed_write(writer, metadata, start):
             try:
-                return original_write(writer, metadata)
+                return original_write(writer, metadata, start)
             finally:
                 self.write_finished.set()
 
@@ -153,7 +153,7 @@ def harness_factory(tmp_path, monkeypatch):
 
 def _step(recorder, step, done, *, episode=7):
     if step == 0:
-        recorder.begin_episode(episode)
+        recorder.begin_episode(episode, start=torch.tensor([0, 0]), position_dtype=torch.long)
     return recorder.record_bound_step(**_capture_args(step, done))
 
 
@@ -572,7 +572,7 @@ def test_bound_frame_ticket_requires_real_binding_and_resolves_with_end(harness_
     recorder = harness.recorder
     with pytest.raises(ValueError):
         recorder.record_bound_step(**_capture_args(0, False))
-    recorder.begin_episode(7)
+    recorder.begin_episode(7, start=torch.tensor([0, 0]), position_dtype=torch.long)
     frame_ticket = recorder.record_bound_step(**_capture_args(0, False))
     second_ticket = _step(recorder, 1, False)
     with pytest.raises(ValueError):
@@ -655,7 +655,7 @@ def test_publication_requires_committed_binding_and_retains_failed_association(t
 
 def _queue_repeat(recorder, total, *, episode=7):
     frames = []
-    recorder.begin_episode(episode)
+    recorder.begin_episode(episode, start=torch.tensor([0, 0]), position_dtype=torch.long)
     for step in (0, 1):
         capture = _capture_args(step, False)
         capture.update(
@@ -680,7 +680,8 @@ def _assert_immutable(receipt, total, *, episode=7):
     assert path.is_absolute() and path.is_file()
     raw = path.read_bytes()
     payload = msgpack.unpackb(lz4.frame.decompress(raw), raw=False)
-    assert set(payload) == {"version", "metadata", "steps", "affordances"} and payload["version"] == RECORDING_FORMAT_VERSION
+    assert set(payload) == {"version", "metadata", "start_position", "steps", "affordances"}
+    assert payload["version"] == RECORDING_FORMAT_VERSION
     assert payload["metadata"]["episode_id"] == episode and payload["metadata"]["total_reward"] == total
     assert len(payload["steps"]) == 2 and sum(frame["reward"] for frame in payload["steps"]) == total
     return raw

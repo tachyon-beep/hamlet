@@ -150,10 +150,10 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
         observed.published.extend((event, _outcome_snapshot(event)) for event in events)
         return real_insert(db, batch)
 
-    def gated_write(writer, metadata):
+    def gated_write(writer, metadata, start):
         # Barrier: no selected episode is written until ordinary shutdown has begun.
         assert release_writer.wait(WATCHDOG_SECONDS), "drain barrier never opened"
-        return real_write(writer, metadata)
+        return real_write(writer, metadata, start)
 
     def drain(recorder):
         if not release_writer.is_set():

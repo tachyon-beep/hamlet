@@ -812,7 +812,7 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
 
     from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for
     from townlet.demo.database import DemoDatabase
-    from townlet.recording.replay import inclusive_recording_reward_prefix
+    from townlet.environment.reward_ledger import RunningTotal
 
     values = [float(2**60), 1.0, float(-(2**60))]
     with recorded_vfs_runner(values, amplify=False) as runner:
@@ -824,7 +824,11 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
     decoded = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)
     steps = decoded["steps"]
     assert [step["reward"] for step in steps] == values
-    assert [inclusive_recording_reward_prefix(steps, index) for index in range(3)] == [values[0], values[0], 1.0]
+    total, prefixes = RunningTotal(()), []
+    for step in steps:
+        total = total.plus(step["reward"])
+        prefixes.append(total.value)
+    assert prefixes == [values[0], values[0], 1.0]
     assert episode["total_reward"] == recording["total_reward"] == decoded["metadata"]["total_reward"] == 1.0
     assert episode["extrinsic_reward"] == recording["extrinsic_reward"] == decoded["metadata"]["extrinsic_reward"] == 1.0
     (lane,) = runner.population.completed_outcomes

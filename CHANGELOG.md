@@ -13,6 +13,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
   a pack moving as before, copy the standard function from that page.
 - `stride` is a reserved name. Rename a variable that uses it.
 - Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
+- Recordings move to format 11, which stores where each episode began. Older recordings are refused.
+  Record those episodes again to replay or export them.
 
 ### Added
 
@@ -27,7 +29,6 @@ compatibility promises between versions; see the [README](README.md#project-stat
 ### Fixed
 
 - Playing a recording shows ticks occupied and arrivals for each offer, as live training does.
-  It says why when the recording cannot tell.
 - The participant view no longer names offers, item variables or walls that the agent has not observed.
 - Following a long recording or a long episode of policy play no longer slows down as it goes on.
 

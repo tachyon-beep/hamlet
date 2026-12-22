@@ -118,6 +118,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
             }
@@ -235,6 +236,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
             }
@@ -340,6 +342,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
             }
@@ -438,6 +441,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
             }
@@ -543,6 +547,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
             }
@@ -638,6 +643,7 @@ class TestReplayManager:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
             }
@@ -685,7 +691,7 @@ def test_recording_refuses_retired_checkpoint_ending(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown"])
-def test_current_recording_preserves_components_completion_and_selected_prefix(tmp_path: Path, reason: str) -> None:
+def test_current_recording_preserves_components_completion_and_selected_step(tmp_path: Path, reason: str) -> None:
     from townlet.demo.database import DemoDatabase
     from townlet.recording.replay import ReplayManager
 
@@ -700,20 +706,15 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
         assert row["recording_reason"] == "periodic"
         assert row["completion_reason"] == reason
         assert row["shaping_reward"] == 0.125
-        prefix = getattr(replay, "get_current_cumulative_reward", None)
-        assert callable(prefix), "ReplayManager must project the canonical selected-index prefix"
-        assert prefix() == 1.0
-        assert replay.next_step()["reward"] == 0.0
-        assert prefix() == 1.0
-        assert prefix() == 1.0
+        assert replay.get_current_step()["reward"] == 1.0
+        assert replay.next_step()["reward"] == replay.get_current_step()["reward"] == 0.0
         assert replay.seek(0)
-        assert prefix() == 1.0
+        assert replay.get_current_step()["reward"] == 1.0
+        assert replay.next_step()["reward"] == 0.0
         replay.reset()
-        assert prefix() == 1.0
+        assert replay.get_current_step()["reward"] == 1.0
         replay.next_step()
-        assert replay.next_step() is None
-        with pytest.raises(ValueError, match="selected"):
-            prefix()
+        assert replay.next_step() is None and replay.get_current_step() is None
         next_payload = make_test_recording_payload(episode_id=8, completion_reason="budget")
         for key in ("reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
             next_payload["steps"][0][key] *= 2
@@ -723,10 +724,9 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
         next_payload["steps"][0]["reward_inputs"] = step_facts(0, False, 2.0, intrinsic=0.75, shaping=0.25)["reward_inputs"]
         _index_raw_recording(db, tmp_path, next_payload)
         assert replay.load_episode(8)
-        assert prefix() == 2.0
+        assert replay.get_current_step()["reward"] == 2.0
         replay.unload()
-        with pytest.raises(ValueError, match="selected"):
-            prefix()
+        assert replay.get_current_step() is None
 
 
 _INVALID_RECORDINGS = [

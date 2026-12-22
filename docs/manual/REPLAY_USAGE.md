@@ -190,14 +190,13 @@ Each decision is one `state_update`. This one comes from a recording and is shor
 ```
 
 In training and policy play, `observation` is a list of `{name, value}` and `fell_through` is a list of
-`{offer, reason}`. Recording format 10 holds neither, nor which offers were available or the learner
+`{offer, reason}`. Recording format 11 holds neither, nor which offers were available or the learner
 updates. Those fields are `null`, which means not recorded. A participant's `fell_through` is always `null`.
 
 `offers` counts since the start of the world's episode. `occupied_ticks` counts the decisions that ended at the offer
 and `arrivals` those of them that began elsewhere. A recording gives the same counts as the live feed, worked out from its
-recorded positions. It does not hold where the episode began. If its first decision ended at an offer, that decision may
-or may not have arrived there, so that offer's `arrivals` is `null` for the whole episode. Both counts are `null` in a
-world without places. `uncounted` then gives the reason, and is `null` otherwise. `totals` holds the episode's delivered payment once,
+recorded start and positions. Both counts are `null` in a world without places. `uncounted` then gives the reason, and
+is `null` otherwise. `totals` holds the episode's delivered payment once,
 under its present standing. `reward` and `cumulative_total_reward` are what the brain received.
 `step_reward` and `cumulative_reward` follow the evaluation's `reward_metric` in policy play and the delivered total elsewhere.
 `reward_inputs` gives each term's ID, ledger, eligibility, value, weight and contribution. Novelty includes its
@@ -294,13 +293,18 @@ ws.send(JSON.stringify({command: "resume"}));
 ### Storage Format
 
 - Recordings contain MessagePack. The default `compression: lz4` writes `episode_{id:06d}.msgpack.lz4`. Set `compression: none` to write raw `episode_{id:06d}.msgpack`.
-- Format 10 stores the world and episode identities, closure reason,
+- Format 11 stores the world and episode identities, closure reason,
   selected stop, measurements and reward ledger. Every step includes
   the realised reward inputs, interaction, active effects, matched events
   and both the entry and successor action masks. The reader checks terms
   and component totals in their original calculation order. In a measured
   episode, each sample count plus exclusions equals `measurements.world_count`.
   The selected lane constrains its duration, terminal rates and aggregate.
+- `start_position` is where the recorded world's agent stood before its first decision, once per episode. It is
+  `null` in a world without places and required everywhere else. The reader checks its rank and number type
+  against the arena and that it lies inside, off any wall. Each step holds the `position` after its decision, so the
+  start and the steps together say where every decision began. The reader cannot check how far the first decision
+  moved, because the pack's own [move function](../config-schemas/movement.md) decides that.
 - Every step's `interaction` names the affordance that `resolved`, whether it `completed`, the one
   `interrupted` and the attempt's `elapsed_ticks`. To count a recorded lane's completions, count the
   steps with `completed: true`. They match that lane's

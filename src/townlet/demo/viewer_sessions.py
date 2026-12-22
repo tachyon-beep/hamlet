@@ -412,6 +412,8 @@ class RecordingSource:
         self._layout: Layout = episode["affordances"]
         self._level, self._run_id, self._attempt, self._status = level, run_id, attempt, status
         self._steps, self._metadata = episode["steps"], metadata
+        #: Where the actor stood before each decision and after the last one. Without places, all are empty.
+        self._positions = [episode["start_position"] or [], *(step["position"] for step in episode["steps"])]
         #: After each decision: the counts of every offer and the delivered payment. Any cursor reads its own.
         self._counts: list[tuple[OfferCounts, ...]] = []
         self._totals: list[float] = []
@@ -446,14 +448,13 @@ class RecordingSource:
 
     def _add_up(self, space: SpatialSubstrate) -> None:
         """Go through the decisions once, in order, counting as the live feed does."""
-        positions = torch.tensor([step["position"] for step in self._steps], dtype=space.position_dtype)
+        positions = torch.tensor(self._positions, dtype=space.position_dtype)
         places = {name: torch.tensor([place], dtype=space.position_dtype) for name, place in self._layout.items()}
         tally, total = OfferTally(tuple(self._layout), placed=space.position_dim > 0), RunningTotal(())
-        # A step holds where it ended. Nothing recorded tells where the first one began.
-        before: frozenset[str] | None = None
-        for step, after in zip(self._steps, occupied_offers(space, positions, places), strict=True):
+        occupied = occupied_offers(space, positions, places)
+        for step, before, after in zip(self._steps, occupied[:-1], occupied[1:], strict=True):
             tally.count(step["interaction"], before=before, after=after)
-            total, before = total.plus(step["reward"]), after
+            total = total.plus(step["reward"])
             self._counts.append(tally.rows())
             self._totals.append(total.value)
 
@@ -487,7 +488,7 @@ class RecordingSource:
                 "action_masks": step["action_masks"],
                 "q_values": step["q_values"],
                 "epsilon": metadata["epsilon"] if step["epsilon"] is None else step["epsilon"],
-                "position": self._steps[cursor - 1]["position"] if placed and cursor else None,
+                "position": self._positions[cursor] if placed else None,
             },
             "successor": {
                 "observation": None,

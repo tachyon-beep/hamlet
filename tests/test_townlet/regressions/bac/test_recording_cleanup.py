@@ -396,12 +396,12 @@ def _exercise_cleanup(case, tmp_path, config_dir, monkeypatch):
     publish = runner._publish_checkpoint
     capture = EpisodeRecorder.record_bound_step
 
-    def gated_write(writer, metadata):
+    def gated_write(writer, metadata, start):
         # Pause outside the publication transaction, which owns the shared DB lock.
         if metadata.episode_id == episodes - 1:
             writing.set_result(None)
             release_writer.wait()
-        return write(writer, metadata)
+        return write(writer, metadata, start)
 
     def observe_drain(recorder):
         if interrupted_join and not drain_entered.done():

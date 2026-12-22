@@ -403,4 +403,10 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
         "affordance_visits": {"Bed": 1},
         "custom_action_uses": {"WAIT": 2},
     }
-    return {"version": RECORDING_FORMAT_VERSION, "metadata": metadata, "steps": steps, "affordances": {"Bed": [2, 3]}}
+    return {
+        "version": RECORDING_FORMAT_VERSION,
+        "metadata": metadata,
+        "start_position": [3, 4],
+        "steps": steps,
+        "affordances": {"Bed": [2, 3]},
+    }

@@ -141,7 +141,8 @@ record refusals, and the panel says that too.
 
 The offers table keeps five counts apart: ticks occupied, arrivals, interaction ticks,
 interruptions and completions. A dash means the source supplied no reading. Zero means none.
-A recording gives the same counts as live training did. If it cannot, a note under the table says why.
+A recording gives the same counts as live training did. A world without places has no ticks occupied or
+arrivals, and a note under the table says so.
 A participant who cannot observe every offer sees only those it has observed or used, with a note that
 the full list is not supplied. Its **Observations** still list every value the policy received. A row about
 something it has not observed carries a slot number instead of a name. The map says when walls and offers

@@ -12,12 +12,10 @@ from typing import TYPE_CHECKING, Any
 
 import msgpack  # type: ignore[import-untyped]
 
-from townlet.environment.reward_ledger import accumulate
 from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import (
     UnsupportedRecordingFormatError,
     deserialize_metadata,
-    finite_recording_reward,
     require_recording_format,
     validate_recording_episode,
 )
@@ -172,12 +170,6 @@ class ReplayManager:
 
         return self.steps[self.current_step_index]
 
-    def get_current_cumulative_reward(self) -> float:
-        """Inclusive canonical prefix at the selected frame, independent of playback history."""
-        if self.get_current_step() is None:
-            raise ValueError("No selected replay frame")
-        return inclusive_recording_reward_prefix(self.steps, self.current_step_index)
-
     def get_metadata(self) -> dict | None:
         """Get episode metadata.
 
@@ -308,9 +300,3 @@ class ReplayManager:
                 continue
             selected.append({**metadata, **row})
         return selected
-
-
-def inclusive_recording_reward_prefix(steps: list[dict], index: int) -> float:
-    if type(index) is not int or not 0 <= index < len(steps):
-        raise ValueError("No selected replay frame")
-    return accumulate(finite_recording_reward(row["reward"]) for row in steps[: index + 1])

@@ -25,7 +25,7 @@
         </tbody>
       </table>
     </div>
-    <p v-for="[reason, names] in uncounted" :key="reason" class="note" data-uncounted>{{ names }}{{ reason }}</p>
+    <p v-if="uncounted" class="note" data-uncounted>{{ uncounted }}</p>
     <p v-if="rows.length" class="note">An open offer can still refuse. Its own requirement is checked when the choice resolves.</p>
   </section>
 </template>
@@ -68,14 +68,8 @@ const rows = computed(() => {
   })
 })
 
-// Why the source holds no count of ticks occupied or of arrivals, with the offers it concerns unless that is all of them.
-const uncounted = computed(() => {
-  const labels = new Map()
-  for (const { label, counts: { uncounted: reason } } of rows.value) {
-    if (reason) labels.set(reason, [...labels.get(reason) ?? [], label])
-  }
-  return [...labels].map(([reason, names]) => [reason, names.length < rows.value.length ? `${names.join(', ')} · ` : ''])
-})
+// Why no offer has a count of ticks occupied or of arrivals. Null where they have.
+const uncounted = computed(() => props.readings.find(reading => reading.uncounted)?.uncounted ?? null)
 </script>
 
 <style scoped>

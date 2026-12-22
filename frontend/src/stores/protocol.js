@@ -30,7 +30,7 @@
  *                 fell_through: [{ offer, reason: string | null }] | null }
  *                                                             null: the source or the view does not say
  *   offers: [{ name, available, occupied_ticks, arrivals, uncounted, interaction_ticks, interruptions, completions }]
- *                                                             uncounted: why occupied_ticks or arrivals is null, or null
+ *                                                             uncounted: why occupied_ticks and arrivals are null, or null
  *   totals: { provisional, accepted, retained }               delivered payment of the followed world in its
  *                                                             current episode. Each decision counts once, in one of them.
  *   grid.blocked, substrate.blocked: [[x, y]] | null          the walls

@@ -112,7 +112,7 @@ decision must remain identifiable.
 | Question | Producer and meaning | Evidence at this revision |
 | --- | --- | --- |
 | Who acted and when? | [Runtime](RUNTIME.md#5-one-tick-end-to-end) identifies the source, run, level, world, episode sequence, participant, decision tick and resulting tick. With several controllers retain the brain copy, policy version and memory owner at decision time. | The event record names world, actor and both ticks. A lane index is meaningful only with its roster. Every frame names its decision, and its cursor within the source starts at zero. |
-| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds position and stored agent scalars after stepping, which cannot reconstruct the entry tokens. |
+| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds where the episode began, and the position and stored agent scalars after each step. That gives every entry position but cannot reconstruct the entry tokens. |
 | What could it do? | [UAC](UAC.md) supplies the compiled vocabulary, enabled choices and entry legality. [BAC](BAC.md) supplies action values and the selection rule. | Both streams carry entry and successor masks separately. Use the entry mask with the recorded scores, action and decision clock. The successor mask belongs to the next choice. |
 | What happened? | Preserve attempted action, resolved target, progress, interruption, completion and resulting state. Later filters, arbitration and simultaneous claims need their own evidence. | Interaction and event facts identify the actual subject. An attempted interaction can resolve to nothing. Training and policy play also name the offers that refused first and, for the operator, why. |
 | What did it receive? | The [reward ledger](../config-schemas/drive.md) separates ordinary reward, novelty, shaping, delivery adjustment and rounding. Learner target transforms occur later. | The viewer carries term inputs and delivered totals. Live play can also select a component as its metric. Replay selects the recorded total. The [measure](../config-schemas/measures.md) has its own perspective, eligible count and exclusions. |
@@ -150,7 +150,7 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   at entry. Occupied ticks, arrivals, interaction ticks, interruptions and
   completions are separate columns. Two interrupted two-tick attempts at a
   three-tick job read as four, two and zero. A recording is counted by the same code as
-  live decisions, from its recorded positions.
+  live decisions, from its recorded start and positions.
 * **Alerts.** Each decision with a meter past a declared threshold is one entry
   for that meter. Wall-clock time suppresses nothing. Clearing the log changes no
   reading or count.
@@ -219,7 +219,7 @@ The protocol calls steps divided by the evaluation episode cap
 Keep authored age and training progress separate.
 
 The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
-`7.0.0`. [Recording format 10](../../src/townlet/recording/data_structures.py)
+`7.0.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
 is a separate contract. Training, policy play and recordings are described by
 [one frame builder](../../src/townlet/demo/viewer_frames.py). Null marks a reading
 that the source does not hold. Playback of a recording sends its entire recorded

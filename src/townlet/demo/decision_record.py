@@ -29,8 +29,7 @@ class OfferCounts(TypedDict):
     """One deployed offer's counts since the episode began.
 
     An offer is occupied when the decision leaves the actor in its place, and an arrival is an occupied tick
-    that began elsewhere. Both are ``None`` where the world has no places. ``arrivals`` is also ``None`` where
-    nothing tells whether one of those ticks began elsewhere.
+    that began elsewhere. Both are ``None`` where the world has no places.
     """
 
     name: str
@@ -132,17 +131,11 @@ class OfferTally:
             for name in names
         }
 
-    def count(self, facts: RecordedInteraction, *, before: Collection[str] | None, after: Collection[str]) -> None:
-        """Add one decision that led from the offers ``before`` to the offers ``after``.
-
-        ``before`` is ``None`` when nothing tells where the decision began. Whether it arrived at an offer in
-        ``after`` is then unknown, and so is that offer's number of arrivals from here on.
-        """
+    def count(self, facts: RecordedInteraction, *, before: Collection[str], after: Collection[str]) -> None:
+        """Add one decision that led from the offers ``before`` to the offers ``after``."""
         for name in after:
             self._add(name, "occupied_ticks")
-            if before is None:
-                self._rows[name] = {**self._rows[name], "arrivals": None}
-            elif name not in before:
+            if name not in before:
                 self._add(name, "arrivals")
         if facts["resolved"] is not None:
             self._add(facts["resolved"], "interaction_ticks")
@@ -154,9 +147,7 @@ class OfferTally:
     def _add(self, name: str, count: str) -> None:
         # A new row each time, so that the rows handed out before stay as they were.
         row = self._rows[name]
-        value = row[count]  # type: ignore[literal-required]
-        if value is not None:
-            self._rows[name] = cast(OfferCounts, {**row, count: value + 1})
+        self._rows[name] = cast(OfferCounts, {**row, count: row[count] + 1})  # type: ignore[literal-required]
 
     def rows(self) -> tuple[OfferCounts, ...]:
         """The counts so far. Later decisions do not change them."""

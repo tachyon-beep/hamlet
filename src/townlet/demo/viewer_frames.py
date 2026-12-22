@@ -134,14 +134,8 @@ class ViewedLevel:
         return [{"name": observed.name, "value": value} for observed, value in zip(self.observed_values, observation, strict=True)]
 
     def offer_rows(self, readings: Iterable[OfferReading | OfferCounts]) -> list[Message]:
-        """Each offer's readings, with the reason why its ``occupied_ticks`` or ``arrivals`` is ``None``."""
-        rows = []
-        for reading in readings:
-            uncounted = self._no_places
-            if uncounted is None and reading["arrivals"] is None:
-                uncounted = "The recording does not hold where the episode began, so its first decision may not have arrived here."
-            rows.append({"available": None, **reading, "uncounted": uncounted})
-        return rows
+        """Each offer's readings, with the reason why its ``occupied_ticks`` and ``arrivals`` are ``None``, if they are."""
+        return [{"available": None, **reading, "uncounted": self._no_places} for reading in readings]
 
     def meter_values(self, state: Sequence[float]) -> dict[str, float]:
         """Each drawn variable's value, from the agent state roster."""

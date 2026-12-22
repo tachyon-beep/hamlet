@@ -43,7 +43,7 @@ class RecordedEffect(TypedDict):
     intensity: float
 
 
-RECORDING_FORMAT_VERSION = 10
+RECORDING_FORMAT_VERSION = 11
 _FLOAT32 = struct.Struct("!f")
 _TERM_PRODUCT = struct.Struct("!fff")
 _SUBSTRATE_ADAPTER: TypeAdapter[SubstrateDescription] = TypeAdapter(Annotated[SubstrateDescription, Field(discriminator="kind")])
@@ -162,6 +162,19 @@ def _validate_position_kind(position: RecordedPosition, substrate: SubstrateDesc
     coordinate_type = float if substrate["kind"] == "continuous" else int
     if any(type(coordinate) is not coordinate_type for coordinate in position):
         raise ValueError(f"Recording {substrate['kind']} coordinates must be {coordinate_type.__name__} values")
+
+
+def _validate_start(value: object, substrate: SubstrateDescription) -> tuple[RecordedPosition, ...]:
+    """The one position where the episode began, or none in a world without places."""
+    if substrate["rank"] == 0:
+        if value is not None:
+            raise ValueError("Recording start position must be null in a world without places")
+        return ()
+    if value is None:
+        raise ValueError("Recording requires the position where its episode began")
+    start = _position(value)
+    _validate_position_kind(start, substrate)
+    return (start,)
 
 
 def validate_affordance_layout(value: object) -> dict[str, RecordedPosition]:
@@ -590,7 +603,7 @@ def require_recording_format(data: object) -> dict:
 def validate_recording_episode(data: object, *, expected_episode_id: int) -> None:
     """Validate local candidates completely before writer output or replay installation."""
     data = require_recording_format(data)
-    if set(data) != {"version", "metadata", "steps", "affordances"}:
+    if set(data) != {"version", "metadata", "start_position", "steps", "affordances"}:
         raise ValueError("Unsupported recording payload fields")
     metadata = deserialize_metadata(data["metadata"])
     if metadata.episode_id != expected_episode_id:
@@ -604,6 +617,7 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
         _validate_position_kind(position, substrate)
     if layout != metadata.affordance_layout:
         raise ValueError("Recording affordance layouts disagree")
+    start = _validate_start(data["start_position"], substrate)
     rank = len(steps[0].position)
     if any(len(step.position) != rank or step.step != index for index, step in enumerate(steps)):
         raise ValueError("Recording frame indices or position dimensions disagree")
@@ -631,17 +645,16 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
         for subject in (step.interaction["resolved"], step.interaction["interrupted"]):
             if subject is not None and subject not in layout:
                 raise ValueError(f"Recording interaction refers to undeployed affordance {subject!r}")
+    positions = [*start, *(step.position for step in steps), *layout.values()]
     if substrate["kind"] == "grid":
         sizes = substrate["sizes"]
         walls = {tuple(cell) for cell in substrate["blocked"]}
-        positions = [step.position for step in steps] + list(layout.values())
         if any(any(coordinate >= size for coordinate, size in zip(position, sizes)) for position in positions):
             raise ValueError("Recording position lies outside its arena")
         if any(position in walls for position in positions):
             raise ValueError("Recording position lies on a blocked cell")
     elif substrate["kind"] == "continuous":
         bounds = substrate["bounds"]
-        positions = [step.position for step in steps] + list(layout.values())
         if any(any(not low <= coordinate <= high for coordinate, (low, high) in zip(position, bounds)) for position in positions):
             raise ValueError("Recording position lies outside its arena")
     terminal = metadata.terminal_id is not None
