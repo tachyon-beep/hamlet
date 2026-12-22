@@ -97,7 +97,9 @@ any restrictions in the expression. Intentional readings stay enabled.
 or returning from it. Check the axis numbers against the order of
 `arena.axes`. A clamped course with only RIGHT can be deliberate. A wall
 separating a required destination from spawn even with every substrate
-direction available is still an arena error.
+direction available is still an arena error. The check reads the actions
+alone. When an attached [function](config-schemas/movement.md) can change a
+move, the warning names it, because agents may then travel another way.
 
 `NO_LEGAL_ACTION` means no enabled choice can be legal at spawn. Check
 disabled directions, walls, predicates and whether any deployed target is
@@ -167,6 +169,26 @@ reported once at its own line, whoever calls it.
 
 When a calling expression is refused for something inside a function, the refusal points to the call and ends
 with the function's name and line.
+
+## Movement
+
+These codes concern the [`movement`](config-schemas/movement.md) declaration.
+
+| Code | Meaning | What to change |
+| --- | --- | --- |
+| `MOVEMENT-MISSING` | A pack with space has no `movement`, or some of its levels have none | Add the declaration that the message prints, and the function if you need it |
+| `MOVEMENT-COVERAGE` | An action has no attachment or more than one, or the name is unknown | The `commands` list. The message names the action and shows the entry to add. |
+| `MOVEMENT-FUNCTION` | An attached function is not declared or has the wrong parameters or result, or this level cannot run it | The attachment or the function at the line shown |
+| `MOVEMENT-ASPATIAL` | An aspatial pack declares `movement` | Remove it |
+
+Leaving out `after_move` is a schema error. Write `after_move: null` if nothing runs after the move.
+
+## Step-over target
+
+`STEP_OVER_TARGET` says that a function can lengthen a move in continuous space. An agent that travels
+further than twice `interaction_radius` in one tick can pass over a target without stopping
+in reach. Run `python -m townlet.universe check` to see the longest moves that it samples. A deliberate
+dash remains valid.
 
 ## Observation clipping
 

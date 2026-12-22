@@ -144,7 +144,7 @@ Distinguish writing the pack from training and interpreting a policy.
 
 ## 3. Pack anatomy and declaration discovery (built)
 
-[Declaration contract 7.0.0](../config-schemas/declarations.md#scope-and-discovery)
+[Declaration contract 8.0.0](../config-schemas/declarations.md#scope-and-discovery)
 uses wrapper keys to select schemas and `levels/<id>/` to select a
 level. Discovery reads lower-case `.yaml` and `.yml` files recursively
 outside dot paths. One file can carry several documents or wrappers.
@@ -159,7 +159,7 @@ Changing their declared order can change which one runs.
 
 - **Pack only.** `experiment`, `stratum`, `groups`, `actions`, `variables`,
   `items`, `effects`, [`functions`](../config-schemas/functions.md), `action_labels`, `presentation` and `evaluation_worlds`.
-- **Level with an optional pack default.** `affordances`, `rules`, `terminals`,
+- **Level with an optional pack default.** `affordances`, [`movement`](../config-schemas/movement.md), `rules`, `terminals`,
   `drive`, `arena`, `learner`, `evaluation`, `measures`,
   [`practice`](../config-schemas/practice.md), [`candidate`](../config-schemas/candidate.md) and `items_appearance`.
   A level declaration replaces the corresponding pack declaration in full.
@@ -173,6 +173,8 @@ file. The conventional layout, as `configs/default_curriculum` uses it:
 configs/<pack>/
 ├── experiment.yaml     # experiment:  pack identity and metadata
 ├── stratum.yaml        # stratum:     substrate family, rank, metric, movement
+├── functions.yaml      # functions:   the pack's own named calculations (optional)
+├── movement.yaml       # movement:    which function decides each action's move (with space only)
 ├── groups.yaml         # agent, item and affordance groups and their member variables
 ├── variables.yaml      # world variables
 ├── actions.yaml        # actions:     the custom action vocabulary

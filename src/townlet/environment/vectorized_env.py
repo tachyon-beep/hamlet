@@ -64,7 +64,8 @@ from townlet.universe.dto import RuntimeActionSpace
 from townlet.universe.dto.token_spec import encode_effect_duration
 from townlet.vfs.collection_reads import batch_collection_read
 from townlet.vfs.evaluator import VFSEvaluator
-from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
+from townlet.vfs.movement import HookWrites, MovementRunner
+from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace, Symbol
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
@@ -74,6 +75,7 @@ from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionR
 from townlet.vfs.vtc import VTCActionWriteProgram, VTCInteractionProgressProgram
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ActionsTaken, InteractionSlots, VariableBounds
+from townlet.world.expression.context import ExecutionContext as ExpressionContext
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
@@ -594,7 +596,20 @@ class VectorizedHamletEnv:
         # A diagnostic seam (`check`): called with each affordance's resolving worlds and its
         # `requires` verdict there. It observes; the step runs the same without it.
         self.requirement_observer: Callable[[str, torch.Tensor, torch.Tensor], None] | None = None
-        self._rules_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
+        self._programs_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
+        #: What each action's move becomes. None where there is no space to move in.
+        self.movement_runner: MovementRunner | None = None
+        movement = self.vtc_transition_schedule.movement_program
+        if movement is not None:
+            self._programs_read_actions |= movement.reads_actions
+            self.movement_runner = MovementRunner(
+                movement,
+                Namespace.of_registry(level.vfs_variables, item_profiles={}),
+                vectors=self._movement_deltas.float(),
+                stride=self.substrate.stride,
+                worlds=self.num_agents,
+                device=self.device,
+            )
         # Each custom action with a command list, by id, in authored order: the movement step runs
         # the list in the worlds where the action acted. One with `commands: []` is left out here.
         self._custom_action_lists = tuple(
@@ -820,11 +835,11 @@ class VectorizedHamletEnv:
         at entry: the action mask of the step-entry state, taken before tick-scoped resets
         can change a predicate's read. The mask clears every row whose world is done, and
         it is built here from the same ``dones`` every caller reads its entry-live mask
-        from, so legality at entry already implies liveness. Only a level whose rules read
-        ``acted()``, or with a custom action that runs a command list, pays for the mask;
+        from, so legality at entry already implies liveness. Only a level whose rules or move
+        functions read ``acted()``, or with a custom action that runs a command list, pays for the mask;
         elsewhere nothing reads the verdict.
         """
-        if not self._rules_read_actions and not self._custom_action_lists:
+        if not self._programs_read_actions and not self._custom_action_lists:
             return torch.full_like(actions, -1)
         legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
         return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
@@ -1944,9 +1959,7 @@ class VectorizedHamletEnv:
         previous_subject = executor.interacted_slot
         unfinished = self.interaction_progress
         executor.reset_interactions()
-        executor.acted_action = acted
-        # An illegal action writes nothing, a cost included: only a world that acted moved.
-        executor.moved = (acted >= 0) & self._movement_actions[acted.clamp(min=0)]
+        executor.record_actions(acted)
         self._run_vtc_transition_phases(phases[:movement_at], actions=write_actions, active_mask=active_on_entry)
         executor.move(actions, selections)
         self._run_vtc_transition_phases(phases[movement_at:interaction_at], actions=write_actions, active_mask=active_on_entry)
@@ -1994,6 +2007,33 @@ class VectorizedHamletEnv:
             ),
         )
         self._commit_vtc_transition_state(result)
+
+    def _read_engine_value(self, name: str) -> torch.Tensor:
+        return self.vfs_registry.get(name, reader="engine")
+
+    def _movement_context(self, frame: Frame, reads: dict[str, tuple[Symbol, torch.Tensor]]) -> ExpressionContext:
+        """What a movement hook reads now. Positions are where each agent stands at that hook."""
+        return ExpressionContext(
+            frame,
+            reads,
+            self.device,
+            self.positions,
+            self.affordance_layout,
+            None,
+            None,
+            None,
+            substrate=self.substrate,
+            variable_bounds=self._variable_bounds_by_name,
+            interactions=self._step_interactions(include_actions=True),
+            day_length=self.vfs_registry.day_length,
+            collection_read=None,
+        )
+
+    def _commit_movement_writes(self, writes: HookWrites) -> None:
+        """Hold what a movement hook wrote to its declared bounds and store it, as a phase does."""
+        if writes.values:
+            state = self.vtc_transition_runner.clamp_written_rows(writes.values, writes.cells)
+            self._commit_vtc_transition_state(VTCTransitionState(state, frozenset(state)))
 
     def _commit_vtc_transition_state(self, state: VTCTransitionState) -> None:
         self._participation_ingress()

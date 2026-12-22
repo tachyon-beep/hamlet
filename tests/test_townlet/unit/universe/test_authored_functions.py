@@ -27,6 +27,7 @@ FUNCTIONS = """\
 functions:
   version: "1.0"
   functions:
+    - {name: standard_move, parameters: {move: vector}, returns: vector, writes: [], body: [{return: move}]}
     - name: is_open
       parameters: {which: int}
       returns: bool
@@ -84,6 +85,7 @@ ITEM_FUNCTIONS = """\
 functions:
   version: "1.0"
   functions:
+    - {name: standard_move, parameters: {move: vector}, returns: vector, writes: [], body: [{return: move}]}
     - {name: below, parameters: {n: int, limit: int}, returns: bool, writes: [], body: [{return: n < limit}]}
     - {name: eat, parameters: {food: scalar}, returns: scalar, writes: [], body: [{return: food + 0.3}]}
 """
@@ -222,6 +224,7 @@ def test_item_rules_spawns_and_programs_can_call_a_function(tmp_path: Path, relo
 def test_a_functions_name_and_file_move_no_identity(tmp_path: Path) -> None:
     before = compile_pack(written(tmp_path / "a", calls=True))
     pack = written(tmp_path / "b", calls=True, functions=None)
+    (pack / "functions.yaml").unlink()
     for path in pack.rglob("*.yaml"):
         path.write_text(path.read_text().replace("double(", "twice("))
     rows = yaml.safe_load(FUNCTIONS.replace("double", "twice").replace("{x: scalar}", "{value: scalar}").replace("x + x", "value + value"))
@@ -427,6 +430,7 @@ def test_a_clock_can_be_spelled_through_a_function(tmp_path: Path) -> None:
     edit(pack, "variables.yaml", "expression: tick", "expression: now()")
     body = "[{return: tick}]"
     functions = "functions:\n  version: '1.0'\n  functions:\n    - {name: now, parameters: {}, returns: int, writes: [], body: BODY}\n"
+    functions += "    - {name: standard_move, parameters: {move: vector}, returns: vector, writes: [], body: [{return: move}]}\n"
     (pack / "functions.yaml").write_text(functions.replace("BODY", body))
     after = compile_pack(pack)
     assert after.get_level("L3_temporal_mechanics").settings.day_length == 24

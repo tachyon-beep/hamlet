@@ -181,6 +181,16 @@ class CheckTerminalRounding:
 
 
 @dataclass(frozen=True)
+class CheckLongestMove:
+    """One sampled move in standard moves, measured by the substrate's distance."""
+
+    length: float
+    vector: tuple[float, ...]
+    action: str
+    world_tick: int
+
+
+@dataclass(frozen=True)
 class CheckFindings:
     indistinguishable: tuple[tuple[str, ...], ...]
     never_legal: tuple[str, ...]
@@ -210,6 +220,11 @@ class CheckFindings:
     degraded: tuple[str, ...]
     #: The declared initial stage, the only one sampled. None on a level without a practice plan.
     practice_stage: str | None
+    #: Attached functions that can change a move. Empty when every agent moves as it asks.
+    moves_changed_by: tuple[str, ...]
+    #: None where nothing moved.
+    longest_decided: CheckLongestMove | None
+    longest_travelled: CheckLongestMove | None
 
 
 def _terminal_thresholds(entries: Iterable[AuthoredTerminal], variables: Mapping[str, VariableDef]) -> dict[str, list[tuple[str, float]]]:
@@ -403,6 +418,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     validate_sample_parameters(ticks=ticks, seed=seed)
     level = universe.get_level(level_name)
     practice = level.practice_program
+    movement = level.transition_schedule.movement_program
     settings: set[str] = set()
     if practice is not None:
         settings.update(setting.variable for setting in practice.settings)
@@ -434,12 +450,24 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         if bool((resolving & ~held).any()):
             requires_failed.add(affordance)
 
+    longest: dict[str, CheckLongestMove] = {}
+
+    def observe_moves(env: ViewerWorld, actions: torch.Tensor, live: torch.Tensor, moves: Mapping[str, torch.Tensor]) -> None:
+        for kind, vectors in moves.items():
+            length = env.substrate.measure_displacement(vectors, None)[0].item()
+            if bool(live[0]) and length > (longest[kind].length if kind in longest else 0.0):
+                longest[kind] = CheckLongestMove(length, tuple(vectors[0].tolist()), names[int(actions[0])], env.global_tick)
+
     def make_world() -> ViewerWorld:
         env = ViewerWorld.from_universe(
             universe, level_name=level_name, num_agents=1, device="cpu", world_roster=roster, training_seed=seed, lane_world_ids=world_ids
         )
         env.vtc_transition_runner.write_observer = observe_write
         env.requirement_observer = observe_requirement
+        if env.movement_runner is not None:
+            env.movement_runner.observer = lambda actions, decided, travelled, live: observe_moves(
+                env, actions, live, {"decided": decided, "travelled": travelled}
+            )
         if practice is not None:
             env.select_practice_stage(practice.stage_names[practice.initial_stage])
         env.begin_viewer_episode()
@@ -628,4 +656,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         aliased_item_types=aliased_groups(universe, level),
         degraded=degraded_lines(level.binding_degradations),
         practice_stage=None if practice is None else practice.stage_names[practice.initial_stage],
+        moves_changed_by=() if movement is None else movement.altered_by,
+        longest_decided=longest.get("decided"),
+        longest_travelled=longest.get("travelled"),
     )

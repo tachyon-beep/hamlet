@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet.helpers.movement import drop_movement
+
 OFFER_LEVEL = "L1_two_rooms"
 
 
@@ -36,4 +38,5 @@ def offer_pack(tmp_path: Path, *, spatial: bool) -> Path:
     else:
         arena.unlink()
         (pack / "stratum.yaml").write_text("stratum: {substrate: {type: aspatial, aspatial: {}}, temporal_support: disabled}\n")
+        drop_movement(pack)
     return pack

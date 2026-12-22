@@ -9,6 +9,7 @@ from test_successor_producer import _write, _write_pack
 
 from tests.test_townlet.helpers.config_builder import append_rules, read_level_documents, set_meter_action_costs, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.movement import add_standard_movement
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
@@ -76,6 +77,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             },
         }
         _write(pack / "stratum.yaml", stratum)
+        add_standard_movement(pack)
         _write(
             level / "arena.yaml",
             {

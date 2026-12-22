@@ -46,6 +46,7 @@ from townlet.universe.ast_codec import (
 )
 from townlet.universe.clocks import collect_clock_periods
 from townlet.universe.compilers.legality import CompiledLegality, lower_legality
+from townlet.universe.compilers.movement import compile_movement
 from townlet.universe.compilers.practice import lower_candidate, lower_practice
 from townlet.universe.compilers.rewards import CompiledRewards, lower_rewards
 from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
@@ -77,6 +78,7 @@ from townlet.universe.families import (
     LEVEL_ARENA,
     LEVEL_CANDIDATE,
     LEVEL_MEASURES,
+    LEVEL_MOVEMENT,
     LEVEL_PRACTICE,
     PACK_EFFECTS,
     PACK_GROUPS,
@@ -289,7 +291,9 @@ from townlet.world.expression.checked import Expr, Origin
 # programs. Every level now carries a practice_hash, null without a plan, and the resume gate binds it.
 # 1.103 stores the pack's functions, and each distinct calculation of an expression once where its written-out
 # tree could not say which random draws are shared, or would be too large. No identity of an earlier pack changes.
-COMPILED_SCHEMA_VERSION = "1.103"
+# 1.104 stores each level's movement attachments and binds the programs they name into the transition
+# schedule and a movement_hash, both null without space. The resume gate covers them.
+COMPILED_SCHEMA_VERSION = "1.104"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -509,6 +513,7 @@ class CompiledUniverse:
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
         measures = LEVEL_MEASURES
+        movement = LEVEL_MOVEMENT
         practice = LEVEL_PRACTICE
         candidate = LEVEL_CANDIDATE
 
@@ -561,6 +566,7 @@ class CompiledUniverse:
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
         measures_hash = FamilyHash("measures_hash")
+        movement_hash = FamilyHash("movement_hash")
         practice_hash = FamilyHash("practice_hash")
         candidate_hash = FamilyHash("candidate_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
@@ -951,6 +957,12 @@ class CompiledUniverse:
                 field_name=f"{level_field}.level_commands",
             )
             try:
+                movement = compile_movement(
+                    declarations, level, tuple(action.name for action in level_runtime_action_space.actions), sources
+                )
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.movement' cannot be rebuilt: {exc}") from exc
+            try:
                 level_schedule = lower_transition_schedule(
                     runtime_action_space=level_runtime_action_space,
                     level=level,
@@ -958,6 +970,7 @@ class CompiledUniverse:
                     vfs_variables=vfs_variables,
                     expression_profiles=expression_profiles,
                     checked=level_expressions,
+                    movement=movement,
                 )
             except VTCWriteRefusalError as exc:
                 refusal = refused_writes(exc, source_map)
@@ -990,9 +1003,7 @@ class CompiledUniverse:
             for product, program in (("practice_program", practice_program), ("candidate_program", candidate_program)):
                 require_product(meta[product], None if program is None else program.to_plain(), field_name=f"{level_field}.{product}")
             appearance = level.items_appearance
-            context = HashContext(
-                checked.sites, checked.levels[name], name, level_schedule.transition_rule_program, reward_program.written_as
-            )
+            context = HashContext(checked.sites, checked.levels[name], name, level_schedule, reward_program.written_as)
             hashes = level_hashes(values, context)
             for family in scoped_families(True):
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL and family.key not in replacements:

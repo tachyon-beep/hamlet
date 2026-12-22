@@ -442,6 +442,8 @@ exactly the schedule `step()` executes, in this order:
 
 1. In the action phases, the engine performs the following operations.
    - `before_movement` reads the previous commit.
+   - Movement follows. Each action's [`move` function](movement.md#order-in-a-tick) decides a vector, the space
+     resolves it, and the `after_move` function reacts. Each function commits before the next step.
    - `after_movement` runs after movement, velocity updates, item
      actions and custom action commands.
    - Before `resolve_affordance_access_and_occupancy` the engine resolves

@@ -106,15 +106,15 @@ Call a writing function as a whole statement: `{call: "fall(move)"}`, or
 `{let: moved, value: "fall(move)"}` to keep its result. A call inside a longer expression, a
 rule, a condition or a reward is refused and the write is named.
 
-A writing function runs when the engine calls it for a declared purpose. The [proposed
-`movement` declaration](../../openspec/changes/attach-move-functions/design.md) attaches one to each command.
-Until then a writing function is checked in full and nothing runs it.
+A writing function runs when a declaration attaches it. The [`movement` declaration](movement.md) attaches
+functions to each action, to decide its move and to react to the result. A writing function that nothing
+attaches or calls is still checked in full.
 
 ## Identity and inspection
 
 Hashes cover what a call means and not how it is spelled. Naming a calculation, renaming a function, moving it to
 another file or adding one that nobody calls changes no hash. Changing its arithmetic changes the
-hash of every declaration that calls it.
+hash of every declaration that calls or attaches it.
 
 `python -m townlet.universe inspect PACK --level LEVEL` lists each function with its
 expansion, reads, writes and line, and shows what every calling expression became.

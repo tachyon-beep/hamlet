@@ -96,6 +96,10 @@ class ErrorCode(StrEnum):
     FUNCTION_CALL = "FUNCTION-CALL"
     FUNCTION_WRITES = "FUNCTION-WRITES"
     FUNCTION_RECURSION = "FUNCTION-RECURSION"
+    MOVEMENT_MISSING = "MOVEMENT-MISSING"
+    MOVEMENT_COVERAGE = "MOVEMENT-COVERAGE"
+    MOVEMENT_FUNCTION = "MOVEMENT-FUNCTION"
+    MOVEMENT_ASPATIAL = "MOVEMENT-ASPATIAL"
     PRACTICE = "PRACTICE"
     PRACTICE_SETTING_WRITE = "PRACTICE-SETTING-WRITE"
     CANDIDATE = "CANDIDATE"
@@ -145,6 +149,7 @@ class ErrorCode(StrEnum):
     OBSERVATION_CLIPPED = "OBSERVATION_CLIPPED"
     ITEM_TYPES_ALIASED = "ITEM_TYPES_ALIASED"
     GRID_TRAVEL = "GRID_TRAVEL"
+    STEP_OVER_TARGET = "STEP_OVER_TARGET"
     SPATIAL_DISCLOSURE = "SPATIAL_DISCLOSURE"
     RESOURCE_ESTIMATE = "RESOURCE_ESTIMATE"
     RESOURCE_WARNING = "RESOURCE_WARNING"
@@ -161,6 +166,7 @@ class ErrorCode(StrEnum):
             self.OBSERVATION_CLIPPED,
             self.ITEM_TYPES_ALIASED,
             self.GRID_TRAVEL,
+            self.STEP_OVER_TARGET,
             self.SPATIAL_DISCLOSURE,
             self.RESOURCE_WARNING,
         }:
@@ -192,6 +198,10 @@ _HELP = {
     ErrorCode.FUNCTION_CALL: "functions",
     ErrorCode.FUNCTION_WRITES: "functions",
     ErrorCode.FUNCTION_RECURSION: "functions",
+    ErrorCode.MOVEMENT_MISSING: "movement",
+    ErrorCode.MOVEMENT_COVERAGE: "movement",
+    ErrorCode.MOVEMENT_FUNCTION: "movement",
+    ErrorCode.MOVEMENT_ASPATIAL: "movement",
     ErrorCode.PRACTICE: "practice-and-candidates",
     ErrorCode.PRACTICE_SETTING_WRITE: "practice-and-candidates",
     ErrorCode.CANDIDATE: "practice-and-candidates",
@@ -200,6 +210,7 @@ _HELP = {
     ErrorCode.OBSERVATION_CLIPPED: "observation-clipping",
     ErrorCode.ITEM_TYPES_ALIASED: "items",
     ErrorCode.GRID_TRAVEL: "grid-travel",
+    ErrorCode.STEP_OVER_TARGET: "step-over-target",
     ErrorCode.SPATIAL_DISCLOSURE: "spatial-disclosure",
     ErrorCode.RESOURCE_ESTIMATE: "resource-estimates",
     ErrorCode.RESOURCE_WARNING: "resource-estimates",

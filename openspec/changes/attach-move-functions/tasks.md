@@ -24,36 +24,36 @@ failing test first in each task.
 
 ## 3. The movement declaration
 
-- [ ] 3.1 Add a `movement` family at level scope with a pack default: `attachments`, each with `commands`, `move` and `after_move`. Accept `commands: all`. Confirm the spelling against the other families and record the choice in [the design](design.md#one-function-per-command).
-- [ ] 3.2 Check coverage against the composed vocabulary from [the action compiler](../../../src/townlet/universe/compilers/actions.py), including disabled commands and object actions. Refuse a missing, repeated or unknown command, a wrong signature, an omitted `after_move` and any `movement` in an aspatial pack. Give each refusal a stable code in [the diagnostics list](../../../docs/compiler-diagnostics.md).
-- [ ] 3.3 Assert that a level's own declaration replaces the pack default whole, and that two levels of one pack can fall at different rates.
+- [x] 3.1 Add a `movement` family at level scope with a pack default: `attachments`, each with `commands`, `move` and `after_move`. Accept `commands: all`. Confirm the spelling against the other families and record the choice in [the design](design.md#one-function-per-command).
+- [x] 3.2 Check coverage against the composed vocabulary from [the action compiler](../../../src/townlet/universe/compilers/actions.py), including disabled commands and object actions. Refuse a missing, repeated or unknown command, a wrong signature, an omitted `after_move` and any `movement` in an aspatial pack. Give each refusal a stable code in [the diagnostics list](../../../docs/compiler-diagnostics.md).
+- [x] 3.3 Assert that a level's own declaration replaces the pack default whole, and that two levels of one pack can fall at different rates.
 
 ## 4. Resolve longer moves in Strata
 
 - [ ] 4.1 Add a resolver beside `apply_movement` that returns the new position and the travelled vector for a float vector counted in standard moves. Leave `apply_movement` alone for [item placement](../../../src/townlet/items/manager.py#L385) and masks. Assert equality with `apply_movement` for every one-cell move, edge mode and mixed-edge grid in the existing substrate tests, and for every continuous step including long wrapped ones. Cover a zero move from the upper end of a wrapped continuous axis, which `INTERACT` stores as the lower end today and `WAIT` leaves alone.
 - [ ] 4.2 Walk multi-cell grid paths as [the design](design.md#strata-resolves-the-result) orders them. Cover the thin wall, the gap, the corner, the wrap seam, a sticky edge, a bounce that meets a wall and a grid too large to index. Assert with random arenas that no path reaches a region [arena validation](../../../src/townlet/universe/validation/grid_routes.py) calls disconnected.
-- [ ] 4.3 Refuse a fractional, non-finite or unrepresentable grid vector with the function, world, tick and value. Assert that nothing from the failed step reaches replay, a recording or a checkpoint.
+- [x] 4.3 Refuse a fractional, non-finite or unrepresentable grid vector with the function, world, tick and value. Assert that nothing from the failed step reaches replay, a recording or a checkpoint.
 - [ ] 4.4 Bound the walk for wrap and bounce arenas. Assert that a move of a million cells in a small walled wrap arena finishes with work limited by the arena and not by the vector.
 
 ## 5. Run the hooks
 
-- [ ] 5.1 Replace the table step in [`ActionExecutor.move`](../../../src/townlet/environment/action_executor.py#L73) with the [ordered hooks](design.md#order-within-a-tick), over all live agents and not only those that chose a substrate action. Group agents by attached function. Keep item and custom command lists after the second commit.
-- [ ] 5.2 Provide `stride`, the decision tick, `acted("NAME")` and starting-position functions to move functions, and `asked`, `decided` and `travelled` to after-move functions. Refuse interaction readings.
-- [ ] 5.3 Skip evaluation for a function that returns its input. Count evaluations in a test for one and sixty-four worlds with sixteen commands sharing a function. Assert no per-world host loop.
-- [ ] 5.4 Keep [the mask](../../../src/townlet/environment/action_mask_builder.py#L142) and `acted_movement()` on the asked vector. Assert that building a mask runs no function, and that hidden wind leaves masks, tokens and row order unchanged until the agent has moved.
-- [ ] 5.5 Cover a worker blown out of reach during a three-tick job, a world that ended beside a live one, both world orders, and the direct `execute` path used outside the phase schedule.
+- [x] 5.1 Replace the table step in [`ActionExecutor.move`](../../../src/townlet/environment/action_executor.py#L73) with the [ordered hooks](design.md#order-within-a-tick), over all live agents and not only those that chose a substrate action. Group agents by attached function. Keep item and custom command lists after the second commit.
+- [x] 5.2 Provide `stride`, the decision tick, `acted("NAME")` and starting-position functions to move functions, and `asked`, `decided` and `travelled` to after-move functions. Refuse interaction readings.
+- [x] 5.3 Skip evaluation for a function that returns its input. Count evaluations in a test for one and sixty-four worlds with sixteen commands sharing a function. Assert no per-world host loop.
+- [x] 5.4 Keep [the mask](../../../src/townlet/environment/action_mask_builder.py#L142) and `acted_movement()` on the asked vector. Assert that building a mask runs no function, and that hidden wind leaves masks, tokens and row order unchanged until the agent has moved.
+- [x] 5.5 Cover a worker blown out of reach during a three-tick job, a world that ended beside a live one, both world orders, and the direct `execute` path used outside the phase schedule.
 
 ## 6. Identity and inspection
 
-- [ ] 6.1 Add the lowered programs to the [transition schedule](../../../src/townlet/vfs/transition_schedule.py) so they enter `transition_graph_hash`, `vfs_hash` and the resume gate. Assert that renaming or relocating a helper moves no hash and that changing its arithmetic does. Bump the declaration and compiled versions.
-- [ ] 6.2 Show each command's functions, callees, reads, writes and expansion in `python -m townlet.universe inspect`. Compare fresh, cached and reloaded programs.
-- [ ] 6.3 Qualify the `GRID_TRAVEL` and step-over-target advice when an attached function does not return its input. Report the longest decided and travelled moves in `check`.
+- [x] 6.1 Add the lowered programs to the [transition schedule](../../../src/townlet/vfs/transition_schedule.py) so they enter `transition_graph_hash`, `vfs_hash` and the resume gate. Assert that renaming or relocating a helper moves no hash and that changing its arithmetic does. Bump the declaration and compiled versions.
+- [x] 6.2 Show each command's functions, callees, reads, writes and expansion in `python -m townlet.universe inspect`. Compare fresh, cached and reloaded programs.
+- [x] 6.3 Qualify the `GRID_TRAVEL` and step-over-target advice when an attached function does not return its input. Report the longest decided and travelled moves in `check`.
 
 ## 7. Migrate the packs
 
-- [ ] 7.1 Before editing, record positions, velocity readings, masks and rewards for one grid, one walled, one GridND and one continuous pack at the parent revision with fixed actions and seeds.
-- [ ] 7.2 Add the standard function and its attachments to every spatial pack and fixture under `configs`, `examples` and `openspec/recovery/examples`. Put a copyable version in the configuration reference and comment it as the function to replace. Leave aspatial packs alone.
-- [ ] 7.3 Compare with 7.1 bit for bit. Then regenerate the records in `test_shipped_pack_identities.py` and list in the commit message which fields moved and why.
+- [x] 7.1 Before editing, record positions, velocity readings, masks and rewards for one grid, one walled, one GridND and one continuous pack at the parent revision with fixed actions and seeds.
+- [x] 7.2 Add the standard function and its attachments to every spatial pack and fixture under `configs`, `examples` and `openspec/recovery/examples`. Put a copyable version in the configuration reference and comment it as the function to replace. Leave aspatial packs alone.
+- [x] 7.3 Compare with 7.1 bit for bit. Then regenerate the records in `test_shipped_pack_identities.py` and list in the commit message which fields moved and why.
 
 ## 8. Show physics as ordinary declarations
 

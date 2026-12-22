@@ -558,7 +558,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         "stratum_hash",
         "variables_hash",
     }
-    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 11
+    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 12
     assert set(LEVEL_HASH_KEYS) == {
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
@@ -567,6 +567,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         ("drive_hash", "drive"),
         ("items_appearance_hash", "items_appearance"),
         ("learner_hash", "learner"),
+        ("movement_hash", "movement"),
         ("practice_hash", "practice"),
         ("rules_hash", "rules"),
         ("run_hash", "run"),
@@ -587,6 +588,7 @@ def test_only_optional_families_may_leave_a_gate_hash_empty() -> None:
         "arena_hash",
         "candidate_hash",
         "items_appearance_hash",
+        "movement_hash",
         "practice_hash",
         "rules_hash",
         "terminals_hash",
@@ -610,6 +612,7 @@ def test_family_roles_are_pinned():
         "items_appearance",
         "learner",
         "level",
+        "movement",
         "practice",
         "rules",
         "run",

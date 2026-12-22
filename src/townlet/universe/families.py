@@ -25,6 +25,7 @@ from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, AuthoredItemsCo
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
 from townlet.config.measures_config import FinalExpression, MeasureConfig, MeasuresConfig
+from townlet.config.movement_config import MovementConfig
 from townlet.config.practice_config import PracticeConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
@@ -37,7 +38,7 @@ from townlet.universe.source_map import validation_pointer, variable_location_ke
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
-    from townlet.vfs.vtc import VTCTransitionRuleProgram
+    from townlet.vfs.transition_schedule import VTCTransitionSchedule
     from townlet.world.expression.checked import Expr, Origin
 
 FamilyValues = dict[str, BaseModel | None]
@@ -135,6 +136,7 @@ PACK_FUNCTIONS = OptionalConfig("functions", FunctionsConfig)
 AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
 LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
 LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
+LEVEL_MOVEMENT = OptionalConfig("movement", MovementConfig)
 LEVEL_PRACTICE = OptionalConfig("practice", PracticeConfig)
 LEVEL_CANDIDATE = OptionalConfig("candidate", CandidateConfig)
 
@@ -197,8 +199,8 @@ class HashContext:
     level: Mapping[str, Expr]
     #: The level being hashed; None for pack-scope families, whose operands carry no level prefix.
     level_name: str | None
-    #: The level's lowered rule program: the ``rules`` identity (None outside a level).
-    rule_program: VTCTransitionRuleProgram | None
+    #: The level's lowered programs: the ``rules`` and ``movement`` identities (None outside a level).
+    schedule: VTCTransitionSchedule | None
     #: What a drive or learner expression that calls a function stands for (``CompiledRewards.written_as``).
     texts: Mapping[str, str]
 
@@ -322,8 +324,14 @@ def _rule_id(value: Any) -> str | None:
 
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
     # Lowering has already bound the operands and ordered writes by resolved phase and priority.
-    assert ctx.rule_program is not None
-    return resolve_value((value.version, ctx.rule_program), site="", operands={})
+    assert ctx.schedule is not None
+    return resolve_value((value.version, ctx.schedule.transition_rule_program), site="", operands={})
+
+
+def _movement_identity(value: MovementConfig, ctx: HashContext) -> ResolvedValue:
+    # The declaration only names functions. Two spellings that run the same programs are one movement.
+    assert ctx.schedule is not None
+    return resolve_value((value.version, ctx.schedule.movement_program), site="", operands={})
 
 
 _TRAIT_ENTITIES: Mapping[str, tuple[str, str, Identity]] = {
@@ -586,6 +594,16 @@ FAMILIES: tuple[Family[Any], ...] = (
         Catalog({"rules": MemberIdentity("id", _rule_id)}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
+    ),
+    # Optional here because an aspatial pack has none. A pack with space must declare it.
+    Family(
+        "movement",
+        MovementConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.GATES_RESUME,
+        project_identity=_movement_identity,
     ),
     Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
     Family("drive", DriveConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),

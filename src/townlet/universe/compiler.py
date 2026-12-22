@@ -66,6 +66,7 @@ from .compilers.expressions import CheckedExpressions, expression_origin, resolv
 from .compilers.functions import pack_programs
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
+from .compilers.movement import compile_movement, refuse_aspatial_movement, validate_movement
 from .compilers.observation import ObservationCompiler, declared_traits
 from .compilers.practice import lower_candidate, lower_practice
 from .compilers.rewards import lower_rewards
@@ -202,6 +203,7 @@ class UniverseCompiler:
         for name, level in raw.levels.items():
             location = locate(source_map, f"levels/{name}/arena", f"{experiment_dir}/levels/{name}/arena.yaml:1")
             validate_level_actions(level, substrates[name], raw, location, arena_errors)
+        refuse_aspatial_movement(raw, arena_errors)
         arena_errors.check_and_raise()
 
         self._log_stage(CompilationStage.SYMBOLS)
@@ -215,6 +217,9 @@ class UniverseCompiler:
         from townlet.universe.validation.static_access import validate_static_write_targets
 
         validate_static_write_targets(raw, source_map, checked.target_types())
+        movement_errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
+        validate_movement(raw, substrates, movement_errors)
+        movement_errors.check_and_raise()
 
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
 
@@ -578,6 +583,8 @@ class UniverseCompiler:
         observation_schema_hash = compute_observation_schema_hash(token_spec)
         assert compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None
         variable_schema_hash = compute_variable_schema_hash(vfs_variables, compiled_vfs_profiles.item_profiles)
+        sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
+        movement = compile_movement(raw, level, tuple(action.name for action in runtime_action_space.actions), sources)
         try:
             transition_schedule = lower_transition_schedule(
                 runtime_action_space=runtime_action_space,
@@ -586,6 +593,7 @@ class UniverseCompiler:
                 vfs_variables=vfs_variables,
                 expression_profiles=(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile),
                 checked=checked.levels[level_name],
+                movement=movement,
             )
         except VTCWriteRefusalError as exc:
             raise refused_writes(exc, raw.source_map) from exc
@@ -620,12 +628,11 @@ class UniverseCompiler:
                 checked.sites,
                 checked.levels[level_name],
                 level_name,
-                transition_schedule.transition_rule_program,
+                transition_schedule,
                 reward_program.written_as,
             ),
         )
         level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(level_name))}
-        sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
         interactions = self._effects_compiler.lower_interactions(
             level_name,
             level.affordances.affordances,

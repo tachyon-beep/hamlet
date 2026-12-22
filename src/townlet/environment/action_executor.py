@@ -9,11 +9,13 @@ import torch
 
 from townlet.effects.context import ExecutionContext
 from townlet.environment.null_managers import NullItemManager
+from townlet.substrate.base import MoveRequestError
 
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
     from townlet.items.action_handlers import ObjectSelection
     from townlet.vfs import VTCInteractionProgressResult
+    from townlet.vfs.movement import MovementRunner
 
 
 class ActionExecutor:
@@ -58,11 +60,17 @@ class ActionExecutor:
         ``move`` at the movement phase, ``interact`` at the interaction phase.
         """
         self.reset_interactions()
-        if self._env._custom_action_lists:
-            # Only a custom action's list reads the verdict here: no phase runs outside the schedule.
-            self.acted_action = self._env._acted_on_entry(actions)
+        self.record_actions(self._env._acted_on_entry(actions))
         self.move(actions, self.bind_objects(actions))
         return self.interact(actions, availability=availability)
+
+    def record_actions(self, acted: torch.Tensor) -> None:
+        """Keep where each world acted this step, and whether with a movement action.
+
+        An illegal action does nothing, a cost included: only a world that acted moved.
+        """
+        self.acted_action = acted
+        self.moved = (acted >= 0) & self._env._movement_actions[acted.clamp(min=0)]
 
     def bind_objects(self, actions: torch.Tensor) -> tuple[ObjectSelection, ...]:
         env = self._env
@@ -71,31 +79,20 @@ class ActionExecutor:
         return env.item_handler.bind_actions(actions, env.action_ids, env.dones)
 
     def move(self, actions: torch.Tensor, selections: tuple[ObjectSelection, ...]) -> None:
-        """The movement engine step: movement and its costs, velocity, item actions and custom
-        actions' command lists.
+        """The movement engine step: each agent's move, then item actions and custom actions'
+        command lists.
 
         The caller resets this step's interaction slots first (``reset_interactions``) and records
-        where each world acted (``acted_action``).
+        where each world acted (``record_actions``).
         """
         env = self._env
-        custom_action_start_id = env.action_space.substrate_action_count
         # step() calls us before evaluating this transition's terminal conditions.
         # Capture entry eligibility: a live terminal-causing action executes once;
         # an already-completed row's action slot is transport only. Keep the actual
         # action vector intact for the separately active-masked VTC action phases.
         active_on_entry = torch.logical_not(env.dones)
-
-        old_positions = env.positions.clone()
-
-        substrate_mask = actions < custom_action_start_id
-        active_substrate_mask = substrate_mask & active_on_entry
-        if active_substrate_mask.any():
-            movement_deltas = env._movement_deltas[actions[active_substrate_mask]]
-            env.positions[active_substrate_mask] = env.substrate.apply_movement(env.positions[active_substrate_mask], movement_deltas)
-
-        # Velocity is observable world state too, including on the final live step.
-        velocity = env.substrate.egocentric_delta(old_positions, env.positions.unsqueeze(1)).squeeze(1)
-        env._velocity = torch.where(active_on_entry.unsqueeze(-1), velocity, env._velocity)
+        if env.movement_runner is not None:
+            self._travel(env.movement_runner, actions, active_on_entry)
 
         # The worlds whose item or custom-action list runs this step: committed once, below.
         listed = torch.zeros_like(active_on_entry)
@@ -111,6 +108,46 @@ class ActionExecutor:
         if env.item_handler is not None or env._custom_action_lists:
             # Every list has run: commit those worlds once (declared bounds, every scope).
             env.vfs_registry.commit_worlds(listed)
+
+    def _travel(self, movement: MovementRunner, actions: torch.Tensor, live: torch.Tensor) -> None:
+        """Decide every live agent's move, carry it out, then run what reacts to it.
+
+        A failure leaves positions and the function's own writes as they were, so nothing of a move
+        that cannot happen is ever read. The host reads one verdict from the substrate, and one for
+        each result or write of a function that can be invalid.
+        """
+        env = self._env
+        actions = torch.where(live, actions, 0)
+        rows = live.unsqueeze(-1)
+        asked = torch.where(rows, movement.vectors[actions], 0.0)
+        decided, writes = asked, None
+        if not movement.move.idle:
+            decided, writes = movement.move.run(actions, live, (asked,), read=env._read_engine_value, context=env._movement_context)
+        try:
+            target, travelled = env.substrate.resolve_move(env.positions, decided)
+        except MoveRequestError as error:
+            names = movement.program.move.names
+            chosen = actions[list(error.rows)].tolist()
+            sites = tuple(
+                f"function '{names[action]}' in world {env.world_ids[row]} at tick {env.global_tick}"
+                for row, action in zip(error.rows, chosen, strict=True)
+            )
+            raise MoveRequestError(error.rows, error.values, error.reason, sites) from None
+        if writes is not None:
+            env._commit_movement_writes(writes)
+        # A zero move can still respell a wrapped seam. An ended world keeps every bit.
+        target = torch.where(rows, target, env.positions)
+        # Velocity is observable world state too, including on the final live step.
+        velocity = env.substrate.egocentric_delta(env.positions, target.unsqueeze(1)).squeeze(1)
+        env._velocity = torch.where(rows, velocity, env._velocity)
+        env.positions.copy_(target)
+        if movement.observer is not None:
+            movement.observer(actions, decided, travelled, live)
+        if not movement.after_move.idle:
+            _, writes = movement.after_move.run(
+                actions, live, (asked, decided, travelled), read=env._read_engine_value, context=env._movement_context
+            )
+            env._commit_movement_writes(writes)
 
     def _run_custom_action_lists(self) -> torch.Tensor:
         """Run each custom action's command list in the worlds where it acted; those worlds.

@@ -20,7 +20,11 @@ import torch
 SOURCE = Path(__file__).resolve().parents[3] / "src" / "townlet"
 ACCUMULATING = {"scatter_add", "scatter_add_", "index_add", "index_add_", "scatter_reduce", "scatter_reduce_", "index_reduce_"}
 # (path relative to src/townlet, enclosing function): the call accumulates integers only.
-INTEGER_SITES = {("environment/token_publishers.py", "bind_dynamic_slots"), ("substrate/grid_fragments.py", "reduce_cells")}
+INTEGER_SITES = {
+    ("environment/token_publishers.py", "bind_dynamic_slots"),
+    ("substrate/grid_fragments.py", "reduce_cells"),
+    ("substrate/grid_geometry.py", "_walk"),
+}
 
 
 def _sites(tree: ast.AST, path: str) -> list[tuple[str, str, int]]:

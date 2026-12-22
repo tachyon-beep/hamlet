@@ -27,6 +27,7 @@ from townlet.universe.families import (
     LEVEL_ARENA,
     LEVEL_CANDIDATE,
     LEVEL_MEASURES,
+    LEVEL_MOVEMENT,
     LEVEL_PRACTICE,
     PACK_EFFECTS,
     PACK_FUNCTIONS,
@@ -56,6 +57,7 @@ class ParsedLevel:
     arena = LEVEL_ARENA
     affordances = RequiredConfig("affordances", AffordancesConfig)
     rules = OptionalConfig("rules", RulesConfig)
+    movement = LEVEL_MOVEMENT
     terminals = OptionalConfig("terminals", TerminalsConfig)
     drive = RequiredConfig("drive", DriveConfig)
     learner = RequiredConfig("learner", LearnerConfig)

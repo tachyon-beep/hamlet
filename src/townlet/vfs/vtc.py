@@ -1629,7 +1629,7 @@ class VTCTransitionRuleProgram:
         ``variable_bounds`` is the registry's declared bounds, what a ``fraction()`` scales by.
 
         The caller holds each written bounded variable to its declared bounds at the phase
-        commit (``VTCTransitionRunner._clamp_written_rows``); the compiler refuses a write to a
+        commit (``VTCTransitionRunner.clamp_written_rows``); the compiler refuses a write to a
         bounded variable scheduled after ``clamp_and_validate``.
 
         ``draws`` is the instant's counter-based draws (``townlet.vfs.random_draws``); a rule

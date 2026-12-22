@@ -1,7 +1,7 @@
 # Declaration discovery and authoring transport
 
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
-one explicit wrapper key. Declaration contract 7.0.0 checks
+one explicit wrapper key. Declaration contract 8.0.0 checks
 [fragment order](#identity-fragments-and-order) before validating each combined declaration
 against its registered schema. Unknown fields fail validation. The path locates a declaration
 and its scope. A filename carries no behavioural priority.
@@ -106,7 +106,7 @@ declarations, not required filenames.
 | `actions` | Pack | Yes | Singleton | Resume |
 | [`brain`](brain.md) | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
 | [`variables`](variables.md) | Pack | Yes | Catalog | Resume |
-| [`functions`](functions.md) | Pack | No | Catalog | None. Each caller's hash covers what its calls mean. |
+| [`functions`](functions.md) | Pack | No | Catalog | None. The hash of each declaration that calls or attaches one covers what it does. |
 | `items` | Pack | No | Catalog | Resume |
 | `effects` | Pack | If the pack runs [commands](effects.md#execution-limits) | Catalog | Resume |
 | `action_labels` | Pack | No | Singleton | None |
@@ -114,6 +114,7 @@ declarations, not required filenames.
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
 | [`level`](#level-settings) | Level | Yes | Singleton | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
+| [`movement`](movement.md) | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume, by what its functions do |
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | [`drive`](drive.md) | Level or pack | Yes | Singleton | Resume |
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |

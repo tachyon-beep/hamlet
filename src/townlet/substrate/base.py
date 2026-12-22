@@ -17,17 +17,19 @@ class MoveRequestError(ValueError):
     """A requested move the substrate cannot carry out as written.
 
     ``rows`` index the batch the caller passed and ``values`` hold each row's whole
-    vector, so the caller can name the function, world and tick.
+    vector. ``sites`` says what asked for each. The substrate knows only the row, so its
+    caller raises the error again with the function, world and tick.
     """
 
-    def __init__(self, rows: tuple[int, ...], values: tuple[tuple[float, ...], ...], reason: str) -> None:
-        super().__init__(rows, values, reason)
+    def __init__(self, rows: tuple[int, ...], values: tuple[tuple[float, ...], ...], reason: str, sites: tuple[str, ...]) -> None:
+        super().__init__(rows, values, reason, sites)
         self.rows = rows
         self.values = values
         self.reason = reason
+        self.sites = sites
 
     def __str__(self) -> str:
-        shown = "; ".join(f"row {row}: {value}" for row, value in zip(self.rows[:3], self.values[:3], strict=True))
+        shown = "; ".join(f"{site}: {value}" for site, value in zip(self.sites[:3], self.values[:3], strict=False))
         more = len(self.rows) - 3
         return f"{self.reason} Got {shown}{f' and {more} more' if more > 0 else ''}."
 
@@ -36,7 +38,8 @@ def refuse_moves(moves: torch.Tensor, refused: torch.Tensor, reason: str) -> Mov
     """Read the refused rows to the host. Only a failing step pays for this."""
     rows = refused.any(-1).nonzero().flatten()
     values = tuple(tuple(float(x) for x in row) for row in moves[rows].tolist())
-    return MoveRequestError(tuple(int(row) for row in rows.tolist()), values, reason)
+    indices = tuple(int(row) for row in rows.tolist())
+    return MoveRequestError(indices, values, reason, tuple(f"row {row}" for row in indices))
 
 
 def require_move_batch(positions: torch.Tensor, moves: torch.Tensor, position_dim: int) -> None:
@@ -200,6 +203,11 @@ class SpatialSubstrate(ABC):
     distance_metric: DistanceMetric
     # Inclusive per-axis limits for boundary modes that restrict action legality.
     wall_bounds: tuple[tuple[float, float], ...]
+
+    @property
+    def stride(self) -> float:
+        """The length of one standard move in world units."""
+        return 1.0
 
     def measure_displacement(self, displacement: torch.Tensor, metric: str | None) -> torch.Tensor:
         """Reduce an already boundary-adjusted displacement without changing reach or visibility."""

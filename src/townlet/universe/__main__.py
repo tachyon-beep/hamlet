@@ -497,6 +497,17 @@ def _cmd_check(args: argparse.Namespace) -> int:
     print(f"Sampled level {args.level} {sample}. Findings about play apply only to this sample.")
     if findings.practice_stage is not None:
         print(f"Practice stage {findings.practice_stage} (the declared initial stage). No other stage was sampled.")
+    if findings.moves_changed_by:
+        changing = ", ".join(findings.moves_changed_by)
+        for kind, move in (("decided", findings.longest_decided), ("travelled", findings.longest_travelled)):
+            if move is None:
+                print(f"Longest move {kind}: none ({changing} can change a move) {sample}")
+            else:
+                vector = ", ".join(f"{part:g}" for part in move.vector)
+                print(
+                    f"Longest move {kind}: {move.length:g} standard moves, ({vector}), "
+                    f"after {move.action} at tick {move.world_tick} ({changing} can change a move)"
+                )
     for advisory in findings.token_advisories:
         print(f"ADVISORY: {advisory}")
     for group in findings.indistinguishable:
