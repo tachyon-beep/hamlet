@@ -12,6 +12,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
   one move function to each command, and an after-move function or `null`. To keep
   a pack moving as before, copy the standard function from that page.
 - `stride` is a reserved name. Rename a variable that uses it.
+- `agent_id` is an [`agent_ref`](docs/config-schemas/variables.md), not a number. Arithmetic on it and
+  comparison with a number are refused.
 - A pack that runs commands declares [`effects.execution_limits`](docs/config-schemas/effects.md#execution-limits).
   Its four settings bound what one world may do in a tick. The engine has no values of its own.
 - Every grid arena declares [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas).
