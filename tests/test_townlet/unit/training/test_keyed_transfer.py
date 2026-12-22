@@ -305,7 +305,7 @@ def test_trait_transfer_between_roles_a_and_b() -> None:
     assert report.identity_line == (
         "Carried by id: REFUEL, REPAIR, fatigued, fuel, self, shielded. Cold: armor, reserve_fuel. Dropped: hull. "
         "Traits carried: burned_by_moving, lost_to_hazards, protective, repairs. Cold: none. Dropped: none. "
-        "Carried identities assume the same declared parameters in both packs."
+        "This matches ids and names only, not what each pack declares under them."
     )
 
     target = _net(ROLES_B, ROLES_LEVEL, seed=2, random_identities=False)

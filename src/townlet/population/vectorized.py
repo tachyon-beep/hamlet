@@ -82,7 +82,15 @@ from townlet.training.telemetry import (
     HiddenResetTelemetry,
     ReplayTelemetry,
 )
-from townlet.training.transfer import ParameterPolicy, StateDisposition, StatePolicy, TransferArtifact, TransferReport, prepare_transfer
+from townlet.training.transfer import (
+    ParameterPolicy,
+    StateDisposition,
+    StatePolicy,
+    TransferArtifact,
+    TransferReport,
+    describe_changes,
+    prepare_transfer,
+)
 
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import TokenTransferBoundary, VectorizedHamletEnv
@@ -3813,7 +3821,7 @@ class VectorizedPopulation(PopulationManager):
                 state_policy,
                 tuple(state),
             )
-            _logger.info("Transfer plan before installation: %s", report.encode())
+            _logger.info("Transfer plan before installation: %s", describe_changes(report.meaning_changes, full="the transfer report"))
             self._require_compiled_reward_transform()
             if fresh:
                 epoch, retired = self.exploration.fresh_learning_for_transfer(boundary=boundary)

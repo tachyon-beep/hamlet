@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from townlet.config.resolved_launch import resolve_launch
 from townlet.demo.run_identity import read_training_run
-from townlet.training.transfer import ParameterPolicy, StatePolicy, TransferArtifact, transfer_artifact
+from townlet.training.transfer import ParameterPolicy, StatePolicy, TransferArtifact, TransferReport, transfer_artifact
 
 if TYPE_CHECKING:
     from townlet.population.vectorized import VectorizedPopulation
@@ -23,7 +23,7 @@ class PolicyTransfer:
     parameter_policy: ParameterPolicy
     state_policy: StatePolicy
 
-    def install(self, target: VectorizedPopulation) -> str:
+    def install(self, target: VectorizedPopulation) -> TransferReport:
         """Apply the verified policy and prepare its full report before opening any outputs."""
         source = resolve_launch(self.source_config, level_name=self.source_level)
         artifact = TransferArtifact(
@@ -33,5 +33,4 @@ class PolicyTransfer:
             source_universe=source.compiled,
             source_level=source.level_name,
         )
-        report = transfer_artifact(target, artifact, parameter_policy=self.parameter_policy, state_policy=self.state_policy)
-        return report.encode()
+        return transfer_artifact(target, artifact, parameter_policy=self.parameter_policy, state_policy=self.state_policy)

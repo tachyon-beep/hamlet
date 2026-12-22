@@ -529,7 +529,7 @@ printed with the existing reports. None changes the exit code.
   give them traits.`
 - **R4** (after a transfer; the report line) `Carried by id: energy, health. Cold: extra.
   Dropped: threat_level. Traits carried: burned_by_moving. Cold: none. Dropped: lost_to_hazards.
-  Carried identities assume the same declared parameters in both packs.`
+  This matches ids and names only, not what each pack declares under them.`
 - **R5** (linear + mean) `Traits this brain cannot use: vital (on energy, health). A linear row
   encoder under aggregator mean reads a trait only through which tokens are present, and these
   tokens are always present.`

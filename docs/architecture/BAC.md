@@ -291,11 +291,11 @@ clocks, actions, memory and learning settings. Doubling a normalisation
 maximum can halve the input for the same raw value. Without potential
 shaping a discount change can remove future credit while allowing reuse.
 Matching tensors do not establish equivalent decisions or learning.
-One [reporting limitation](../../src/townlet/training/transfer.py#L178)
-is that the custom command comparison includes descriptions. A wording
-edit can appear in `meaning_changes` even though the
-[semantic identity](../../src/townlet/config/actions_config.py#L34)
-excludes it. Report editorial changes separately.
+The functions attached to an action's movement are part of its head, so a
+changed move or a new cost after moving is refused as a different action.
+A function called anywhere else is reported at each expression that calls it.
+One reporting limitation is that an effect's `description` is compared with
+the rest of its declaration. A wording edit there appears in `meaning_changes`.
 
 - `strict_complete` requires complete parameter transfer. `partial`
   allows compatible overlap only after the same identity and head checks.

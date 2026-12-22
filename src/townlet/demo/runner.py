@@ -121,6 +121,7 @@ from townlet.training.telemetry import (
     episode_scalars,
 )
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
+from townlet.training.transfer import describe_changes
 from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.terminals import event_record
@@ -2182,6 +2183,7 @@ class DemoRunner:
         if recording_cfg is not None:
             self._prepare_recording_binding(recording_cfg)
         transfer_report = None
+        transfer_summary = ""
         if loaded_episode is None:
             self._install_practice()
             # Receiving checkpoint controllers must remain fresh-bound during
@@ -2189,7 +2191,10 @@ class DemoRunner:
             self.boundary_release = self.boundary_authority.bootstrap()
             self.env.install_boundary_release(self.boundary_release)
             if self.transfer is not None:
-                transfer_report = self.transfer.install(self.population)
+                transfer = self.transfer.install(self.population)
+                transfer_report = transfer.encode()
+                report_path = transfer_report_path(self.db_path)
+                transfer_summary = f"{report_path}\n{describe_changes(transfer.meaning_changes, full=str(report_path))}"
                 self._transfer_report_digest = canonical_hash(json.loads(transfer_report))
             self.population.sync_exploration_metrics()
             self._capture_native_boundary()
@@ -2217,7 +2222,8 @@ class DemoRunner:
                 self._publish_checkpoint(save_reason="final")
             else:
                 self.save_checkpoint()
-            logger.info("Transfer report: %s", transfer_report)
+            # The training log opens after the plan was printed, so this is where that file says what changed.
+            logger.info("Transfer report: %s", transfer_summary)
 
         # Initialize episode recorder if enabled.
         if self._recording_output is not None:

@@ -16,8 +16,9 @@ from townlet.universe.families import PACK_FUNCTIONS
 from townlet.universe.source_map import SourceMap, variable_location_key
 from townlet.vfs.functions import FunctionLibrary, FunctionProgram
 from townlet.vfs.namespace import expression_sources
+from townlet.vfs.profiles import CompiledVariable
 from townlet.world.expression.ast_nodes import ASTNode, Variable, walk_nodes
-from townlet.world.expression.checked import written_form
+from townlet.world.expression.checked import Origin, parse_expr, written_form
 from townlet.world.expression.sharing import written_out
 
 
@@ -120,18 +121,23 @@ def _rule_writes(level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> I
         }
 
 
-def _formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
-    """Each computed world or agent variable's checked formula, with what its function calls read."""
+def _computed(compiled: CompiledUniverse) -> list[CompiledVariable]:
+    """Each computed world or agent variable."""
     profiles = compiled.compiled_vfs_profiles
     if profiles is None:
-        return {}
-    return {
-        variable.name: variable.ast
+        return []
+    return [
+        variable
         for profile in (profiles.global_profile, profiles.agent_profile)
         if profile is not None
         for variable in profile.variables
         if variable.ast is not None
-    }
+    ]
+
+
+def _formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
+    """Each computed world or agent variable's checked formula, with what its function calls read."""
+    return {variable.name: variable.ast for variable in _computed(compiled) if variable.ast is not None}
 
 
 def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
@@ -200,7 +206,7 @@ def _formula(ast: ASTNode) -> str:
     return written_form(ast) if text is None else text
 
 
-def _steps(program: FunctionProgram) -> list[dict[str, Any]]:
+def program_steps(program: FunctionProgram) -> list[dict[str, Any]]:
     """The flattened work, with the line of each function it came from. ``$n`` is slot n, arguments first."""
     steps: list[dict[str, Any]] = []
     for step in program.steps:
@@ -247,11 +253,30 @@ def _movement(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
                 "calls": {callee: library.functions[callee].origin.location for callee in callees(name)},
                 "reads": sorted(lowered.reads),
                 "writes": sorted(lowered.writes),
-                "steps": _steps(lowered),
+                "steps": program_steps(lowered),
             }
             for name, lowered in attached.items()
         },
     }
+
+
+def function_calls(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> dict[str, tuple[str, str]]:
+    """By site, what each expression that calls a function of the pack stands for, and its line."""
+    sources = compiled.source_map
+    library = _library(compiled, sources)
+    if library is None:
+        return {}
+    called = {**compiled.effect_expressions, **level.level_expressions}
+    texts = {key: (expr.written_as, expr.origin.location) for key, expr in called.items() if expr.written_as is not None}
+    # The reward program lowers its terms, so it records what each one stands for beside them.
+    texts.update({key: (text, _origin(sources, key)["location"]) for key, text in level.reward_program.written_as.items()})
+    for variable in _computed(compiled):
+        key = f"{variable_location_key(None, variable.name)}:expression"
+        assert variable.expression is not None and variable.ast is not None
+        # The checked formula alone cannot say: a function that hands back an argument leaves no trace in it.
+        if library.called_in(parse_expr(variable.expression, Origin.synthetic(key, key))):
+            texts[key] = written_form(variable.ast), _origin(sources, key)["location"]
+    return texts
 
 
 def _functions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
@@ -276,21 +301,16 @@ def _functions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata
                 "reads": sorted(function.reads),
                 "writes": {variable: list(path) for variable, path in function.writes.items()},
                 "expansion": None if function.result is None else written_form(function.result),
-                "steps": _steps(programs[name]) if name in programs else [],
+                "steps": program_steps(programs[name]) if name in programs else [],
                 "origin": _origin(sources, f"functions:functions[{index}]"),
             }
         )
-    called = {**compiled.effect_expressions, **level.level_expressions}
-    texts = {key: (expr.written_as, expr.origin.location) for key, expr in called.items() if expr.written_as is not None}
-    # The reward program lowers its terms, so it records what each one stands for beside them.
-    texts.update({key: (text, _origin(sources, key)["location"]) for key, text in level.reward_program.written_as.items()})
-    for name, formula in _formulas(compiled).items():
-        if any(library.place(node.origin) for node in walk_nodes((formula,)) if node.origin is not None):
-            key = f"{variable_location_key(None, name)}:expression"
-            texts[key] = written_form(formula), _origin(sources, key)["location"]
     return {
         "declared": declared,
-        "calls": [{"site": site, "expansion": text, "location": location} for site, (text, location) in sorted(texts.items())],
+        "calls": [
+            {"site": site, "expansion": text, "location": location}
+            for site, (text, location) in sorted(function_calls(compiled, level).items())
+        ],
     }
 
 

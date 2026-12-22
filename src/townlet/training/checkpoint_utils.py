@@ -804,7 +804,7 @@ class TokenRosterReport:
 
     @property
     def identity_line(self) -> str:
-        """What the load assumed equal between the two packs, and what it could not carry."""
+        """What the load matched by name between the two packs, and what it could not carry."""
 
         def listed(per_type: Mapping[str, tuple[str, ...]]) -> str:
             names = sorted({name for names in per_type.values() for name in names})
@@ -816,7 +816,7 @@ class TokenRosterReport:
             f"Carried by id: {listed(self.carried_keys)}. Cold: {listed(self.cold_keys)}. "
             f"Dropped: {listed(self.dropped_keys)}. Traits carried: {listed(self.carried_traits)}. "
             f"Cold: {listed(self.cold_traits)}. Dropped: {listed(self.dropped_traits)}. "
-            "Carried identities assume the same declared parameters in both packs."
+            "This matches ids and names only, not what each pack declares under them."
         )
 
 

@@ -40,6 +40,8 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import observable_effect_ids, published_trait_carriers
 from townlet.universe.dto.token_spec import IdentityKey, identity_table_keys, published_trait_names, trait_entity
 from townlet.universe.families import Role, checkpoint_fields
+from townlet.universe.inspection import function_calls, program_steps
+from townlet.universe.source_map import variable_location_key
 
 if TYPE_CHECKING:
     from townlet.population.vectorized import VectorizedPopulation
@@ -57,7 +59,7 @@ class HeadMeaning:
 
 
 def _head_meanings(universe: CompiledUniverse, level_name: str, reward: str) -> tuple[HeadMeaning, ...]:
-    """Bind each runtime slot to its own checked legality, commands and writes."""
+    """Bind each runtime slot to its own checked legality, commands, writes and movement."""
     level = universe.get_level(level_name)
     custom = resolve_values(
         {f"actions:{action.name}:": action for action in universe.actions.actions.custom_actions},
@@ -68,6 +70,7 @@ def _head_meanings(universe: CompiledUniverse, level_name: str, reward: str) -> 
     if catalog is not None:
         for selector in catalog.actions:
             selectors[selector.name] = selector
+    movement = level.transition_schedule.movement_program
     heads = []
     for action in level.runtime_action_space.actions:
         if action.source == "custom":
@@ -80,6 +83,10 @@ def _head_meanings(universe: CompiledUniverse, level_name: str, reward: str) -> 
             action_identity = identity((action, selector.source, where.ast, where.type, where.rows, where.reads, selector.run))
         else:
             action_identity = identity(action)
+        if movement is not None:
+            # The attached functions are part of what the action does. Their programs hold no authored name.
+            programs = [hook.program(action.id) for hook in (movement.move, movement.after_move)]
+            action_identity = identity((action_identity, *programs))
         heads.append(HeadMeaning(action.id, action.name, action_identity, reward))
     return tuple(heads)
 
@@ -111,75 +118,113 @@ type FieldValue = str | int | float | bool | None | tuple[FieldValue, ...]
 type Meanings = tuple[tuple[str, FieldValue], ...]
 
 
-def _meanings(pack: dict[str, Any], level: dict[str, Any]) -> Meanings:
-    """Read named assumptions from the *verified* level, without inferring any domain conventions."""
+def _movement_meanings(level: CompiledUniverse.LevelMetadata) -> dict[str, Any] | None:
+    """The steps each action's attached functions run, in place of the names the author gave them."""
+    movement = level.transition_schedule.movement_program
+    if movement is None:
+        return None
+    hooks = {"move": movement.move, "after_move": movement.after_move}
+    meanings: dict[str, Any] = {}
+    for action in level.runtime_action_space.actions:
+        programs = {name: hook.program(action.id) for name, hook in hooks.items()}
+        meanings[action.name] = {
+            name: None if program is None else [f"{step['set']} = {step['value']}" for step in program_steps(program)]
+            for name, program in programs.items()
+        }
+    return meanings
+
+
+def _meanings(pack: dict[str, Any], level: dict[str, Any], calls: Mapping[str, str], movement: dict[str, Any] | None) -> Meanings:
+    """Read named assumptions from the *verified* level, without inferring any domain conventions.
+
+    ``calls`` gives what each expression that calls a function of the pack stands for, by its site. That text
+    takes the place of the authored one, so a change in a function is reported wherever it is felt.
+    """
     fields: dict[str, FieldValue] = {}
 
-    def visit(path: str, value: Any) -> None:
+    def member(path: str, key: str) -> str:
+        # Identifiers read naturally. Quote arbitrary user-supplied labels.
+        return f"{path}.{key}" if str(key).isidentifier() else f"{path}[{json.dumps(key)}]"
+
+    def standing_for(site: str, value: Any) -> Any:
+        return calls[site] if site in calls else value
+
+    def visit(path: str, value: Any, site: str) -> None:
         if isinstance(value, dict):
             for key, child in value.items():
-                # Identifiers read naturally. Quote arbitrary user-supplied labels.
-                if str(key).isidentifier():
-                    visit(f"{path}.{key}", child)
-                else:
-                    visit(f"{path}[{json.dumps(key)}]", child)
+                visit(member(path, key), child, f"{site}{key}" if site.endswith(":") else f"{site}.{key}")
         elif isinstance(value, list | tuple):
             if any(isinstance(item, dict | list | tuple) for item in value):
                 for index, item in enumerate(value):
-                    visit(f"{path}.{index}", item)
+                    visit(f"{path}.{index}", item, f"{site}[{index}]")
             else:
-                fields[path] = tuple(value)
+                fields[path] = tuple(standing_for(f"{site}[{index}]", item) for index, item in enumerate(value))
         else:
-            fields[path] = value
+            fields[path] = standing_for(site, value)
 
+    scope = f"levels/{level['level_name']}/"
     settings = level["level"]
     for key in ("active_temporal", "day_length", "episode"):
-        visit("timing." + key, settings[key])
+        visit("timing." + key, settings[key], "")
     for key in ("active_vision", "vision_range"):
-        visit("observations." + key, settings[key])
-    visit("stratum", pack["stratum"]["stratum"])
-    visit("effects", pack["effects"])
+        visit("observations." + key, settings[key], "")
+    visit("stratum", pack["stratum"]["stratum"], "")
+    visit("effects", pack["effects"], "effects:")
     if level["arena"] is not None:
-        visit("observations.arena", level["arena"]["arena"])
+        visit("observations.arena", level["arena"]["arena"], "")
     # A matching head can ask for the same program by name while its
     # providers implement different commands or run on different schedules.
     items = pack["items_catalog"]
     if items is not None:
-        visit("items", {key: value for key, value in items.items() if key not in ("version", "item_types", "actions")})
-        visit("items.actions", [{key: value for key, value in action.items() if key != "description"} for action in items["actions"]])
-        visit("items.order", [item["id"] for item in items["item_types"]])
+        visit("items", {key: value for key, value in items.items() if key not in ("version", "item_types", "actions")}, "")
         visit(
-            "items.item_types",
-            {
-                item["id"]: {key: value for key, value in item.items() if key not in ("id", "icon", "name", "description")}
-                for item in items["item_types"]
-            },
+            "items.actions",
+            [{key: value for key, value in action.items() if key != "description"} for action in items["actions"]],
+            "items:actions",
         )
-    visit("items_appearance", level["items_appearance"])
+        visit("items.order", [item["id"] for item in items["item_types"]], "")
+        for index, item in enumerate(items["item_types"]):
+            behavior = {key: value for key, value in item.items() if key not in ("id", "icon", "name", "description")}
+            visit(member("items.item_types", item["id"]), behavior, f"items:item_types[{index}]")
+    visit("items_appearance", level["items_appearance"], f"{scope}items_appearance:")
     progress = settings["progress_measure"]
-    visit("progress_measure", progress)
+    visit("progress_measure", progress, "")
     if progress is not None:
-        visit(f"progress.{progress}", level["measures"]["measures"][progress])
+        visit(f"progress.{progress}", level["measures"]["measures"][progress], f"{scope}measures:{progress}")
     for key in ("enabled_affordances", "enabled_actions"):
-        visit("bindings." + key, settings[key])
+        visit("bindings." + key, settings[key], "")
     for variable in pack["variables"]["declarations"]:
-        visit(f"variables.{variable['id']}", {key: value for key, value in variable.items() if key != "description"})
+        name = variable["id"]
+        described = {key: value for key, value in variable.items() if key != "description"}
+        visit(f"variables.{name}", described, f"{variable_location_key(None, name)}:")
     for group in pack["groups"]["groups"]:
         name = group["name"]
-        visit(f"bindings.groups.{name}", {k: group[k] for k in ("kind", "capacity", "identity")})
-        for member in group["members"]:
-            visit(f"observations.{name}.{member['id']}", {key: value for key, value in member.items() if key != "description"})
-    visit("bindings.slots", level["identity_keys"])
-    visit("bindings.degradations", level["binding_degradations"])
+        visit(f"bindings.groups.{name}", {k: group[k] for k in ("kind", "capacity", "identity")}, "")
+        for state in group["members"]:
+            described = {key: value for key, value in state.items() if key != "description"}
+            visit(f"observations.{name}.{state['id']}", described, f"{variable_location_key(None, state['id'])}:")
+    for name, traits in (
+        ("variables", pack["variables"]["traits"]),
+        ("groups", pack["groups"]["traits"]),
+        ("members", pack["groups"]["member_traits"]),
+    ):
+        visit(f"traits.{name}", {trait: sorted(carriers) for trait, carriers in traits.items()}, "")
+    visit("bindings.slots", level["identity_keys"], "")
+    visit("bindings.degradations", level["binding_degradations"], "")
     for row in level["token_spec"]["types"]:
-        visit("bindings.types." + row["type_name"], {k: row[k] for k in ("capacity", "payload_features")})
+        visit("bindings.types." + row["type_name"], {k: row[k] for k in ("capacity", "payload_features")}, "")
     for key in ("encoder", "memory", "head"):
-        visit("brain." + key, level["brain"][key])
+        visit("brain." + key, level["brain"][key], "")
     for action in level["runtime_action_space"]["actions"]:
-        visit(f"actions.{action['id']}", {k: v for k, v in action.items() if k not in ("description", "icon")})
-    visit("commands", pack["actions"]["actions"]["custom_actions"])
-    for key in ("rules", "affordances", "terminals", "drive", "learner"):
-        visit(key, level[key])
+        visit(f"actions.{action['id']}", {k: v for k, v in action.items() if k not in ("description", "icon")}, "")
+    for index, command in enumerate(pack["actions"]["actions"]["custom_actions"]):
+        described = {key: value for key, value in command.items() if key != "description"}
+        visit(f"commands.{index}", described, f"actions:{command['name']}:")
+    visit("movement", movement, "")
+    if level["terminals"] is not None:
+        visit("terminals.terminals", level["terminals"]["terminals"], f"{scope}terminals:")
+    for key in ("rules", "affordances", "drive", "learner", "practice"):
+        visit(key, level[key], f"{scope}{key}:")
     return tuple(sorted(fields.items()))
 
 
@@ -200,6 +245,39 @@ def _changes(source: TransferIdentity, target: TransferIdentity) -> tuple[Meanin
         for name in sorted(before.keys() | after.keys())
         if name not in before or name not in after or before[name] != after[name]
     )
+
+
+_LISTED_CHANGES = 20
+_LISTED_WIDTH = 100
+
+
+def describe_changes(changes: tuple[MeaningChange, ...], *, full: str | None) -> str:
+    """The changed meanings as an operator reads them, one to a line. ``full`` says where the whole list is, if it is kept."""
+    if not changes:
+        return "No declared meaning changed between the donor and the recipient."
+
+    def shown(value: FieldValue) -> str:
+        text = json.dumps(value, ensure_ascii=False)
+        if len(text) > _LISTED_WIDTH:
+            text = f"{text[:_LISTED_WIDTH]}..."
+        return text
+
+    lines = [f"{len(changes)} declared meaning{'s' if len(changes) > 1 else ''} changed between the donor and the recipient:"]
+    for entry in changes[:_LISTED_CHANGES]:
+        if entry.change == "added":
+            lines.append(f"  {entry.field}: added as {shown(entry.after)}")
+        elif entry.change == "removed":
+            lines.append(f"  {entry.field}: removed, was {shown(entry.before)}")
+        else:
+            before, after = shown(entry.before), shown(entry.after)
+            lines.append(f"  {entry.field}: {before} -> {after}")
+            if before == after:
+                lines[-1] += " (they differ beyond this point)"
+    if len(changes) > _LISTED_CHANGES:
+        lines.append(f"  and {len(changes) - _LISTED_CHANGES} more")
+        if full is not None:
+            lines[-1] += f", all listed under meaning_changes in {full}"
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,7 +311,8 @@ class TransferIdentity:
         universe = CompiledUniverse.from_dict(payload)
         name = level_name
         level = payload["all_levels"][name]
-        brain = universe.get_level(name).brain
+        selected = universe.get_level(name)
+        brain = selected.brain
         if brain.encoder.type != "token_set":
             raise ValueError(f"transfer requires brain.encoder.type='token_set', got {brain.encoder.type!r}")
         reward = canonical_hash(
@@ -245,7 +324,8 @@ class TransferIdentity:
         )
         heads = _head_meanings(universe, name, reward)
         spec = level["token_spec"]
-        token_spec = universe.get_level(name).token_spec
+        token_spec = selected.token_spec
+        calls = {site: text for site, (text, _) in function_calls(universe, selected).items()}
         metadata: dict[str, Any] = {}
         attach_universe_metadata(metadata, universe, name)
         identity = cls(
@@ -262,7 +342,7 @@ class TransferIdentity:
             tuple(sorted(published_trait_names(token_spec).items())),
             tuple(sorted((g.kind, g.name, g.identity) for g in universe.group_table(name).groups)),
             _memberships(universe, name),
-            _meanings(payload, level),
+            _meanings(payload, level, calls, _movement_meanings(selected)),
         )
         return identity, universe
 
@@ -446,7 +526,7 @@ class HeadDisposition:
 
 class TransferCompatibilityError(ValueError):
     def __init__(self, message: str, heads: tuple[HeadDisposition, ...], changes: tuple[MeaningChange, ...]) -> None:
-        super().__init__(message)
+        super().__init__(f"{message}\n{describe_changes(changes, full=None)}")
         self.heads = heads
         self.meaning_changes = changes
 
