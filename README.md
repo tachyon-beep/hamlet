@@ -74,8 +74,8 @@ you where. You can
 - We don't claim that agents learn well in the example worlds. See
   [what we've measured](#held-out-learning-check).
 
-The [gap analysis](GAP_ANALYSIS.md) compares the design with what is built. Hamlet is still
-in the recovery period it describes.
+The [gap analysis](GAP_ANALYSIS.md) compares the 0.2.1 design with what was built, and records
+the recovery work that ended on 23 December 2026.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name
 Townlet in commands and documentation.

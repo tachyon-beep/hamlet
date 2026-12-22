@@ -1,15 +1,17 @@
 # Hamlet recovery plan and exit criteria
 
-**23 December 2026 · [Stay in recovery](recovery-exit.md)**
+**Recovery ended on 23 December 2026 · [the exit decision](recovery-exit.md#the-exit-decision)**
+
+This folder records the review and the repairs. The [first milestone after
+recovery](#first-milestone-after-recovery) comes next.
 
 Start with the [eight repairs](recovery-exit.md#repair-order) and
-[what would let us exit](recovery-exit.md#the-exit-decision).
+[what decided exit](recovery-exit.md#the-exit-decision).
 The [first three repairs](first-three-repairs.md) passed local integration
-checks and are on `land/recovery-1-3`. The [next three repairs](repairs-4-to-6.md)
+checks. The [next three repairs](repairs-4-to-6.md)
 connect the worker's actual choice, payment and learning record. Repairs 7
 and 8 are built too (below). The [exit check](recovery-exit.md#what-the-exit-check-found)
-found further defects, which are corrected. The CPU and
-CUDA checks pass, and the exit decision is John’s.
+found further defects, which are corrected. All of it is on `main`.
 The gap analyses below describe the original baseline.
 The [scope review](recovery-scope.md) connects each of the 60 capabilities
 to current repairs, recovered losses or further development.
@@ -61,7 +63,7 @@ reviewed design. The [gap analysis](GAP_ANALYSIS.md) covers Schoolyard,
 [execution and training](execution-gap-analysis.md),
 [visualisation](visualisation-gap-analysis.md) and all 16 Brain as Code capabilities.
 [Two workers in one world](#first-milestone-after-recovery)
-is the first milestone after recovery. The overall exit decision remains open.
+is the first milestone after recovery. Recovery ended on 23 December 2026.
 
 Start with the [first-pass capability map](capability-map.md) or [filter it by audience](capability-map.html)
 in a local browser. The map follows 60 capabilities across seven areas. Its examples
@@ -469,8 +471,9 @@ about whether the agent learned to use its observations.
 
 ### Proposed exit checklist
 
-Use [the candidate checks](recovery-exit.md#the-exit-decision) for this review.
-Keep each item open until the candidate supports it.
+John closed recovery on [the exit check](recovery-exit.md#what-the-exit-check-found)
+and its [terms](recovery-exit.md#the-exit-decision). This earlier proposal was not
+worked through item by item, so its boxes stay unticked.
 
 - [ ] **Scope completeness.** Every historically significant capability found during discovery has a recorded disposition.
 - [ ] **Design completeness.** Every recovery obligation has an agreed requirement and observable acceptance scenarios.

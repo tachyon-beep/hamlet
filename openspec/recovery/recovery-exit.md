@@ -1,14 +1,17 @@
-# What must work before Hamlet leaves recovery
+# What had to work before Hamlet left recovery
 
-**Stay in recovery.** On [0.2.1, `9febd1e72c8`](README.md#two-streams-of-work),
+**Recovery is over.** John declared it on 23 December 2026, after the
+[exit check](#what-the-exit-check-found). The rest of this page is the plan as
+it stood, kept as a record.
+
+**Why recovery was needed.** On [0.2.1, `9febd1e72c8`](README.md#two-streams-of-work),
 renaming a file changed the job a worker took. Naming a calculation
 changed the answer. Extending one world changed a frozen policy’s next
 decision in another. Any one of these can invalidate a comparison.
 
 **Status, 23 December 2026.** All eight repairs are built. The exit check
 [found further defects](#what-the-exit-check-found), which are corrected. That
-section says what was tested and on which commit. The [exit decision](#the-exit-decision)
-is John’s and is still open.
+section says what was tested and on which commit.
 
 **John’s ruling, 20 December 2026.** Fix the defects we find and restore
 demonstrably lost author and operator capabilities before exit. Skip
@@ -430,6 +433,12 @@ warning about its number of actions.
 - Three recordings exported to MP4 with one frame per step.
 
 ## The exit decision
+
+**John declared recovery over on 23 December 2026.** The work reached `main`
+in [pull request 218](https://github.com/tachyon-beep/hamlet/pull/218), at
+`23f0de1a4b6`. GitHub CI passed on that content. [Two workers in one
+world](README.md#first-milestone-after-recovery) come next. These were the
+terms of the decision.
 
 Use one final candidate commit. Reuse existing tests and the trials
 above where they distinguish a real failure. Run through ordinary

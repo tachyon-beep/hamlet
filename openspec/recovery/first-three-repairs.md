@@ -3,7 +3,7 @@
 **20 December 2026 · Local changes on `9febd1e72c8` (0.2.1).**
 The [comparison](GAP_ANALYSIS.md) describes the merge. This review covers
 the three OpenSpec changes tested together in the main checkout. Hamlet
-[remains in recovery](recovery-exit.md#repair-order).
+[left recovery on 23 December 2026](recovery-exit.md#the-exit-decision).
 
 ## Declarations
 

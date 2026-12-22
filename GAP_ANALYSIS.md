@@ -1,6 +1,6 @@
 # Hamlet gap analysis
 
-**Hamlet is in recovery.** The [full gap analysis](openspec/recovery/GAP_ANALYSIS.md)
+**Recovery ended on 23 December 2026.** The [full gap analysis](openspec/recovery/GAP_ANALYSIS.md)
 compares the [intended capabilities](openspec/recovery/capability-map.md) with
 0.2.1 as merged into `main` at `9febd1e72c8`. It records what worked, what
 was lost and what had only been proposed.
@@ -22,8 +22,8 @@ Packs also declare their [execution limits](docs/config-schemas/effects.md#execu
 and [movement functions](docs/config-schemas/movement.md).
 
 **Exit check · 23 December 2026.** The check found further defects,
-which are corrected. The CPU and CUDA checks pass, and the exit decision is open. See
+which are corrected. The CPU, CUDA and GitHub checks passed and the work is on `main`. See
 [what it found](openspec/recovery/recovery-exit.md#what-the-exit-check-found) and
-[what decides exit](openspec/recovery/recovery-exit.md#the-exit-decision).
+[the exit decision](openspec/recovery/recovery-exit.md#the-exit-decision).
 [Two workers in one world](openspec/recovery/README.md#first-milestone-after-recovery)
-is the first milestone after recovery.
+is the next milestone.
