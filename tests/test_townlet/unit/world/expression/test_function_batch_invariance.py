@@ -180,6 +180,7 @@ FLOAT_CASES = {
     "manhattan_distance": "manhattan_distance(pos, goal)",
     "within_radius": "within_radius(pos, goal, 2.5)",
     "normalize": "normalize(goal)",
+    "vector": "vector(f, g * 0.1, i)",
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "direction_to_affordance": 'direction_to_affordance("WORK")',
     "distance_draw": 'distance_to_affordance("REST", uniform(-3.0, -1.0))',
@@ -216,6 +217,15 @@ OPERATOR_CASES = [
     "b and f > 0.0",
     "b or g > 0.0",
     "if b then f else g",
+    "pos + goal",
+    "pos - ipos",
+    "f * goal",
+    "goal / g",
+    "ipos * i",
+    "-goal",
+    "-ipos",
+    "round(goal * f)",
+    "if b then goal / g else pos",
 ]
 
 EXPRESSIONS = sorted({*CASES.values(), *MIXED_CASES.values(), *FLOAT_CASES.values(), *OPERATOR_CASES})

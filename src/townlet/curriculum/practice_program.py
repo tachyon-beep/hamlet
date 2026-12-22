@@ -21,8 +21,9 @@ from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import IndexTrace, Typed, nonfinite_rows, operand_traces, union_poison
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import Evaluator, element_operands
 from townlet.world.expression.frame import Frame
+from townlet.world.expression.types import binary_type, element_rank
 
 
 class _DoubleEvaluator(Evaluator):
@@ -38,14 +39,15 @@ class _DoubleEvaluator(Evaluator):
         if node.op != OperatorType.DIV:
             return super().visit_binary_op(node)
         operands = self._evaluate(node.left), self._evaluate(node.right)
-        left, right = (operand.value for operand in operands)
-        assert isinstance(left, torch.Tensor) and isinstance(right, torch.Tensor)
+        kind = binary_type(node.op, operands[0].kind, operands[1].kind)
+        rank = element_rank(kind, ())
+        left, right = element_operands(*operands)
         value = left.double() / right.double()
-        poison = union_poison((*(operand.poison for operand in operands), nonfinite_rows(value, 0)))
+        poison = union_poison((*(operand.poison for operand in operands), nonfinite_rows(value, rank)))
         trace = None
         if poison is not None:
             trace = IndexTrace(node, operand_traces(operands), poison, operands=operands)
-        return Typed(value, "float", 0, poison, trace)
+        return Typed(value, kind, rank, poison, trace)
 
 
 def record_values(rule: Expr, facts: Mapping[str, torch.Tensor], *, live: torch.Tensor | None) -> torch.Tensor:

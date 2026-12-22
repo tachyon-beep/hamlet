@@ -156,6 +156,8 @@ def cases(checker, carries, width):
             continue
         produced = 0
         sizes = (2, 8, 40) if spec.max_args is None else range(spec.min_args, spec.max_args + 1)
+        if spec.name == "vector":
+            sizes = (2, width)  # the arity is the result's width
         for arity in sizes:
             kinds = product(KINDS, repeat=arity) if arity <= 4 else ((kind,) * arity for kind in KINDS)
             for arg_types in kinds:
@@ -220,6 +222,21 @@ def cases(checker, carries, width):
                     yield op.name, node, checker.check(node)
                 except TypeCheckError:
                     continue
+    for kind in ("vec2f", "vecNf", "vecNi"):
+        for prefix in ("live", "fixed", "world"):
+            vector = Variable(f"{prefix}_{kind}")
+            nodes = [
+                UnaryOp(OperatorType.SUB, vector),
+                BinaryOp(vector, OperatorType.DIV, Variable("positive_int")),
+                BinaryOp(vector, OperatorType.DIV, Constant(0.5)),
+            ]
+            for number in (Variable("live_int"), Variable("live_float"), Variable("g"), Constant(2), Constant(1.0)):
+                nodes += [BinaryOp(vector, OperatorType.MUL, number), BinaryOp(number, OperatorType.MUL, vector)]
+            if kind == "vec2f":  # the other widths are unknown to a schema of types alone
+                for op in (OperatorType.ADD, OperatorType.SUB):
+                    nodes += [BinaryOp(vector, op, Variable("live_vec2f")), BinaryOp(Variable("fixed_vec2f"), op, vector)]
+            for node in nodes:
+                yield node.op.name, node, checker.check(node)
     for kind in ("int", "float", "bool", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d"):
         node = IfThenElse(Variable("live_bool"), Variable(f"live_{kind}"), Variable(f"fixed_{kind}"))
         yield "if", node, checker.check(node)

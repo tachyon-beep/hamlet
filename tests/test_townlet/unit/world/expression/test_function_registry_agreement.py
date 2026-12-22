@@ -126,6 +126,7 @@ CASES: dict[str, str] = {
     "within_radius": "within_radius(pos, goal, 0.5)",
     "nearest": "nearest(pos, sites)",
     "normalize": "normalize(pos)",
+    "vector": "vector(f, i)",
     # Affordance
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "in_range": 'in_range("WORK", 2.0)',

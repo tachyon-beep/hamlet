@@ -38,11 +38,12 @@ from townlet.world.expression.functions import (
     checked_int_arithmetic,
     checked_int_negation,
     checked_int_power,
+    element_rows,
     integer_remainder_float,
     require_context,
     rowwise_power,
 )
-from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
+from townlet.world.expression.types import binary_type, branch_rank, element_rank, element_type, if_type, unary_type
 
 _BINARY = {
     OperatorType.ADD: operator.add,
@@ -106,6 +107,19 @@ def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor
             unmarked = unmarked & ~operand.poison
         deciding.append(unmarked)
     return poison & ~(deciding[0] | deciding[1])
+
+
+def element_operands(lhs: Typed, rhs: Typed) -> tuple[torch.Tensor, torch.Tensor]:
+    """Give a number an element axis beside a vector. Without one its world axis would align with the elements."""
+    left, right = lhs.value, rhs.value
+    assert isinstance(left, torch.Tensor) and isinstance(right, torch.Tensor)
+    if lhs.rank < rhs.rank:
+        left = left.unsqueeze(-1)
+    elif rhs.rank < lhs.rank:
+        right = right.unsqueeze(-1)
+    elif lhs.rank and left.shape[-1] != right.shape[-1]:
+        raise ValueError(f"Vector arithmetic requires vectors of one width, got widths {left.shape[-1]} and {right.shape[-1]}")
+    return left, right
 
 
 def same_device(a: torch.device, b: torch.device) -> bool:
@@ -267,35 +281,36 @@ class Evaluator(ASTVisitor):
     def visit_binary_op(self, node: BinaryOp) -> Typed:
         lhs, rhs = self._evaluate(node.left), self._evaluate(node.right)
         kind = binary_type(node.op, lhs.kind, rhs.kind)
+        rank = element_rank(kind, ())
         poison = union_poison((lhs.poison, rhs.poison))
         if isinstance(lhs.value, str) or isinstance(rhs.value, str):
             value = torch.tensor(_BINARY[node.op](lhs.value, rhs.value), device=self.context.device).reshape((1,) * self.frame.lead)
         else:
-            right = rhs.value
+            left, right = element_operands(lhs, rhs)
             if node.op == OperatorType.MOD and kind == "int":
                 invalid = right == 0
                 poison = union_poison((poison, invalid))
                 right = torch.where(invalid, 1, right)
             if kind == "bool" and (lhs.kind, rhs.kind) in (("int", "float"), ("float", "int")):
-                value = _compare_mixed(node.op, lhs.value, right)
+                value = _compare_mixed(node.op, left, right)
             elif node.op == OperatorType.MOD and (lhs.kind, rhs.kind) == ("int", "float"):
-                value = integer_remainder_float(lhs.value, right).float()
+                value = integer_remainder_float(left, right).float()
             elif node.op == OperatorType.POW and kind == "float":
                 # torch.pow's value depends on the batch on CPU; rowwise_power is row-pure (S1).
-                value = rowwise_power(lhs.value, right)
+                value = rowwise_power(left, right)
             elif node.op == OperatorType.POW:
                 # int ** int is exact: a negative exponent or a power beyond int64 marks its row.
-                value, invalid = checked_int_power(lhs.value, right)
+                value, invalid = checked_int_power(left, right)
                 poison = union_poison((poison, invalid))
-            elif kind == "int" and node.op in _CHECKED_INT:
+            elif node.op in _CHECKED_INT and element_type(kind) == "int":
                 # Integer +, - and * are exact: a result beyond int64 marks its row.
-                value, invalid = checked_int_arithmetic(node.op, lhs.value, right)
-                poison = union_poison((poison, invalid))
+                value, invalid = checked_int_arithmetic(node.op, left, right)
+                poison = union_poison((poison, element_rows(invalid, rank)))
             else:
-                value = _BINARY[node.op](lhs.value, right)
+                value = _BINARY[node.op](left, right)
             # A float result that is not finite (overflow, division by zero, inf - inf) is
             # outside the domain on its row.
-            poison = union_poison((poison, nonfinite_rows(value, 0)))
+            poison = union_poison((poison, nonfinite_rows(value, rank)))
             if node.op in (OperatorType.AND, OperatorType.OR):
                 # An unmarked false operand decides `and` (an unmarked true decides `or`) on its
                 # row, whichever side it is on: the result there is unmarked. Elsewhere either
@@ -305,7 +320,7 @@ class Evaluator(ASTVisitor):
         if poison is not None:
             # A deciding Boolean operand can remove the other operand's mark.
             trace = IndexTrace(node, operand_traces((lhs, rhs)), poison, operands=(lhs, rhs))
-        return Typed(value, kind, 0, poison, trace)
+        return Typed(value, kind, rank, poison, trace)
 
     def visit_unary_op(self, node: UnaryOp) -> Typed:
         operand = self._evaluate(node.operand)
@@ -315,12 +330,12 @@ class Evaluator(ASTVisitor):
             return Typed(operand.value.to(dtype=torch.float32), kind, 0, operand.poison, operand.trace)
         if node.op == OperatorType.NOT:
             return Typed(~operand.value, kind, 0, operand.poison, operand.trace)
-        if kind != "int":
-            return Typed(-operand.value, kind, 0, operand.poison, operand.trace)
+        if element_type(kind) != "int":
+            return Typed(-operand.value, kind, operand.rank, operand.poison, operand.trace)
         # Only int64's minimum has no negation in range: it marks its row.
         value, invalid = checked_int_negation(operand.value)
-        poison = union_poison((operand.poison, invalid))
-        return Typed(value, kind, 0, poison, IndexTrace(node, operand_traces((operand,)), poison, operands=(operand,)))
+        poison = union_poison((operand.poison, element_rows(invalid, operand.rank)))
+        return Typed(value, kind, operand.rank, poison, IndexTrace(node, operand_traces((operand,)), poison, operands=(operand,)))
 
     def visit_function_call(self, node: FunctionCall) -> Typed:
         operands = [self._evaluate(arg) for arg in node.arguments]
