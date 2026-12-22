@@ -33,8 +33,8 @@ def test_schema_seven_is_refused_by_db_open_and_recording_readers(tmp_path, capl
         replay.list_recordings()
     with pytest.raises(UnsupportedRecordingFormatError, match=message):
         replay.read_episode(7)
-    assert not export_episode_video(7, path, tmp_path, tmp_path / "video.mp4", run_id="example", lane=0)
-    assert batch_export_videos(path, tmp_path, tmp_path / "videos", run_id="example", lane=0) == 0
+    assert not export_episode_video(7, path, tmp_path, tmp_path / "video.mp4", run_id="example", lane=0, presentation=None)
+    assert batch_export_videos(path, tmp_path, tmp_path / "videos", run_id="example", lane=0, presentation=None) == 0
     assert caplog.text.count(message) == 2
 
 
@@ -70,8 +70,8 @@ def test_old_recording_format_names_version_in_listing_replay_and_exports(tmp_pa
         replay.list_recordings()
     with pytest.raises(UnsupportedRecordingFormatError, match=message):
         replay.read_episode(7)
-    assert not export_episode_video(7, path, tmp_path, tmp_path / "video.mp4", run_id="example", lane=0)
-    assert batch_export_videos(path, tmp_path, tmp_path / "videos", run_id="example", lane=0) == 0
+    assert not export_episode_video(7, path, tmp_path, tmp_path / "video.mp4", run_id="example", lane=0, presentation=None)
+    assert batch_export_videos(path, tmp_path, tmp_path / "videos", run_id="example", lane=0, presentation=None) == 0
     assert caplog.text.count(message) == 2
 
 

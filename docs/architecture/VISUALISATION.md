@@ -1,6 +1,7 @@
 # Visualisation
 
-**21 December 2026.** Current behaviour below refers to `2ce7dbc0e27`.
+**22 December 2026.** Current server behaviour below refers to `2ce7dbc0e27`. The viewer and
+exported video follow viewer protocol 6.0.0.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
 [six commitments for visualisation](../../openspec/recovery/visualisation-review.md#decisions-from-this-review).
 [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
@@ -87,55 +88,47 @@ cap holds payment to 2 despite a novelty bonus. The run reports seven ticks
 and zero savers. A map marker, successful interaction, payment, stop and
 measure each describe a separate fact. These are results of that fixture.
 
-### What the viewer still gets wrong
-
-The [episode summary](../../frontend/src/components/EpisodeSummaries.vue)
-now shows the declared stop or closure reason, the delivered reward,
-events, measure perspective and inclusion counts. This fixes part of
-the [older viewer diagnosis](../../openspec/recovery/visualisation-gap-analysis.md#what-ended-the-shift).
-The decision display and exported video still have gaps.
+### What the viewer shows
 
 The [viewer exit checks](../../openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened)
-include the following cases. The two component checks below used Vue Test
-Utils and jsdom with synthetic inputs at the revision above.
+set these rules. Component tests with synthetic protocol messages cover them. The
+[viewer guide](../../frontend/README.md#read-a-decision) explains the screen.
 
-* **Scores.** With two legal actions and ε = 0, both `[0, 0.000001]` and
-  `[-50, 100]` rendered as 0% and 100% with “100% Very confident”.
-  [AgentBehaviorPanel](../../frontend/src/components/AgentBehaviorPanel.vue)
-  rescales legal Q-values by their range and multiplies the gap by
-  `1 − ε`. With exactly two distinct legal scores, the gap spans
-  the range. More choices can change that ratio. Show the signed
-  values, chosen action, legality and exploration rate separately.
-  Label [normalised full-vocabulary Q softmax entropy](RUNTIME.md#9-telemetry-metrics-and-recording)
-  as a score statistic. It ignores masks and exploration. Neither
-  measure establishes confidence or action probabilities.
-* **Actions and targets.** Four consecutive WAIT decisions produced four
-  trail icons and one entry in [AspatialView](../../frontend/src/components/AspatialView.vue).
-  That log watches changes of action ID and labels every listed target
-  “Ready”. [App.vue](../../frontend/src/App.vue) tries to infer the
-  target from grid coordinates even on a mapless level. Count decisions
-  by their identity, show entry availability for each offer and read
-  the resolved subject from the interaction record. An open offer can
-  fail its requirements and a later one succeed. Explain the fallback
-  only where evidence and access permit. List all deployed targets, including
-  ones with zero visits. Distinguish occupying a place, arriving, trying
-  to use it and completing a transaction.
-* **Completions.** The [training log](../../src/townlet/demo/runner.py)
-  [counts committed outcomes](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md).
-  Two interrupted two-tick attempts at a three-tick job read as four ticks,
-  two interruptions and zero completions. [Live activity](../../src/townlet/demo/live_inference.py#L973)
-  still counts interaction ticks. Use committed outcomes for the resolved offer in the selected world.
-* **Alerts.** The browser suppresses repeated alerts for the same meter
-  for five seconds of wall time. Keep notifications, threshold crossings
-  and qualifying simulation ticks distinct. Changing playback speed or
-  clearing the log must preserve the underlying counts and current values.
-* **Presentation.** The [video renderer](../../src/townlet/recording/video_renderer.py)
-  still assigns colours by names such as Bed and Job. Use declared
-  presentation or a neutral style. A name alone supplies no meaning.
-* **Explanations.** Restore possible dependencies from compiled declarations.
-  A rule that could write a variable differs from a recorded write on this
-  tick. A fuller inspector can later show conditions, operands, phase,
+* **Scores.** The [decision panel](../../frontend/src/components/AgentBehaviorPanel.vue)
+  shows signed Q-values, entry legality, the chosen action and the exploration
+  rate separately. It derives no confidence and names no favourite. Label
+  [normalised full-vocabulary Q softmax entropy](RUNTIME.md#9-telemetry-metrics-and-recording)
+  as a score statistic wherever it appears. It ignores masks and exploration.
+* **Decisions.** The [history](../../frontend/src/stores/history.js) keeps one
+  record for each attempt at a decision. Four WAIT decisions in a row are four
+  entries at every playback speed. A seek that delivers a decision again adds
+  nothing. A withdrawn attempt stays, marked, and leaves the totals.
+* **Targets.** The target is the recorded resolved subject. Offers that were
+  open and refused are listed before it, with their reason or a statement that
+  it is withheld.
+* **Offers.** The [offers table](../../frontend/src/components/OfferTable.vue)
+  lists every deployed offer, including those never visited, with its availability
+  at entry. Occupied ticks, arrivals, interaction ticks, interruptions and
+  completions are separate columns. Two interrupted two-tick attempts at a
+  three-tick job read as four, two and zero.
+* **Alerts.** Each decision with a meter past a declared threshold is one entry
+  for that meter. Wall-clock time suppresses nothing. Clearing the log changes no
+  reading or count.
+* **Sources.** A change of source clears every history. Messages still arriving
+  from the source that was left are ignored.
+* **Colours.** The viewer and the [video renderer](../../src/townlet/recording/video_renderer.py)
+  take an affordance's colour from the declared
+  [presentation](../config-schemas/presentation.md) or draw a neutral marker. An
+  offer named Bed or Job gets no colour from its name.
+* **Explanations.** [Possible writers](../../src/townlet/universe/inspection.py)
+  come from compiled declarations. The viewer calls them possible causes that were
+  not observed. A fuller inspector can later show conditions, operands, phase,
   combination and bounds. Label reconstructions and missing evidence.
+* **Positions.** The protocol carries the actor's entry and successor positions
+  and every offer's position at any rank. Where no map shows the actor, the
+  decision panel gives the entry position as numbers or says none was reported.
+* **Totals and playback.** The payment totals, pause state and speed are the
+  server's. The page keeps no count or guess of its own.
 
 ## 3. One observer contract across transports
 
@@ -166,12 +159,12 @@ is active. In the intended design authors compose
 [clocks and dates](PRIMITIVES.md#clocks-and-dates) in VFS, optionally
 through a library. Display the permitted readings and units they
 declare. A periodic value alone implies no day, sunrise or date.
-Live inference calls steps divided by the evaluation episode cap
-`lifetime_progress`. Label that fraction as progress towards the cap.
+The protocol calls steps divided by the evaluation episode cap
+`lifetime_progress`. The viewer labels it progress to the step cap.
 Keep authored age and training progress separate.
 
-The [WebSocket protocol](../manual/REPLAY_USAGE.md#state-updates) is
-`5.0.0`. [Recording format 10](../../src/townlet/recording/data_structures.py)
+The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
+`6.0.0`. [Recording format 10](../../src/townlet/recording/data_structures.py)
 is a separate contract. [Live and replay frames](../../src/townlet/demo/live_inference.py)
 use the same display shape. The live bar payload selects the bar roster.
 Replay currently sends the entire recorded scalar roster, even when a

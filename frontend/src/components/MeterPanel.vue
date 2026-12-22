@@ -9,8 +9,6 @@
       One flat list in compiled index order. Every rendering decision below comes
       from the meter's declared bounds or the pack's declared presentation — never from
       the meter's name.
-      TODO: the bars no longer carry cascade text. A per-variable "changed by" view, derived
-      from the compiled rule read/write graph, awaits the holistic visualisation design.
     -->
     <div v-if="meters" class="meters" role="list">
       <template v-for="row in rows" :key="row.name">
@@ -30,6 +28,13 @@
           <div v-if="row.note" class="meter-notes">
             <span class="meter-critical-note" :title="`Declared ${row.note}`">⚠ {{ row.note }}</span>
           </div>
+          <details v-if="row.writers.length" class="meter-writers">
+            <summary>Possible causes</summary>
+            <p>Declared to change this value. Not observed on this tick.</p>
+            <p v-for="writer in row.writers" :key="`${writer.kind}/${writer.writer}`" data-writer>
+              {{ writer.writer }} ({{ writer.kind }})
+            </p>
+          </details>
           <div class="meter-bar-container">
             <div
               class="meter-bar"
@@ -46,7 +51,7 @@
         </div>
       </template>
 
-      <!-- Completed ticks and progress toward the episode step cap. -->
+      <!-- Completed ticks and, where the source has a cap, progress towards it. -->
       <div class="meter" role="listitem" data-meter="age">
         <div class="meter-header">
           <span class="meter-name">Elapsed</span>
@@ -54,15 +59,17 @@
             {{ props.agentAge }} {{ props.agentAge === 1 ? 'tick' : 'ticks' }}
           </span>
         </div>
-        <div v-if="props.lifetimeProgress !== null" class="meter-bar-container">
+        <div v-if="props.capProgress !== null" class="meter-notes" data-cap>Progress to the step cap</div>
+        <div v-if="props.capProgress !== null" class="meter-bar-container">
           <div
             class="meter-bar age-bar"
             role="progressbar"
-            :aria-valuenow="Math.round(props.lifetimeProgress * 100)"
+            aria-label="Progress to the step cap"
+            :aria-valuenow="Math.round(props.capProgress * 100)"
             aria-valuemin="0"
             aria-valuemax="100"
             :style="{
-              width: (props.lifetimeProgress * 100) + '%',
+              width: (props.capProgress * 100) + '%',
               background: 'var(--color-info)'
             }"
           ></div>
@@ -108,9 +115,15 @@ const props = defineProps({
     type: Object,
     default: null
   },
-  lifetimeProgress: {
-    type: Number,
-    default: 0
+  // Declared possible writers, from the source's `dependencies`: { variable, writer, kind }.
+  dependencies: {
+    type: Array,
+    required: true
+  },
+  // Steps against the episode's step cap, 0 to 1. Null when the source has no cap.
+  capProgress: {
+    type: [Number, null],
+    required: true
   },
   agentAge: {
     type: Number,
@@ -144,7 +157,8 @@ const rows = computed(() => {
       percentage: getMeterPercentage(value, meta.bounds),
       color: meterColor(value, meta.bounds, entry),
       critical: isMeterCritical(value, meta.bounds, entry),
-      note: criticalNote(meta.bounds, entry)
+      note: criticalNote(meta.bounds, entry),
+      writers: props.dependencies.filter(hint => hint.variable === meta.name)
     })
   }
   return out
@@ -273,5 +287,14 @@ const rows = computed(() => {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.meter-writers {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.meter-writers summary {
+  cursor: pointer;
 }
 </style>

@@ -1,0 +1,123 @@
+<template>
+  <!-- Which evidence is on screen, how far it reaches and this connection's own controls. -->
+  <section class="source" aria-labelledby="source-heading">
+    <h3 id="source-heading">{{ source ? SOURCE_KINDS[source.kind] ?? source.kind : 'Waiting for a source' }}</h3>
+    <template v-if="source">
+      <p data-source-identity>
+        {{ source.level }} · world {{ source.world_id }}<span v-if="source.lane !== null"> · lane {{ source.lane }}</span>
+        <span class="run" :title="source.run_id">run {{ source.run_id }}</span>
+      </p>
+      <p v-if="source.withheld" data-withheld>Some readings are withheld from this {{ source.view }} view.</p>
+      <template v-if="frame">
+        <p data-decision-identity>
+          Episode {{ frame.decision.world_episode }} · actor {{ frame.decision.actor }} · tick {{ frame.decision.tick }}
+          <span v-if="frame.decision.stage != null"> · practice stage {{ frame.decision.stage }}</span>
+          <span v-if="frame.decision.optimizer_updates != null"> · model after {{ frame.decision.optimizer_updates }} updates</span>
+        </p>
+        <p data-cursor>
+          Decision {{ frame.cursor }}<span v-if="behind > 0"> · {{ behind }} behind the latest when it was sent</span>
+        </p>
+        <p v-if="source.kind === 'training'" data-standing>{{ STANDINGS[standing] ?? standing }}</p>
+      </template>
+      <p v-if="source.retained_range">Available: decisions {{ source.retained_range.first }} to {{ source.retained_range.last }}</p>
+      <p v-for="(gap, index) in gaps" :key="index" class="gap" data-gap>
+        Missing decisions {{ gap.first }} to {{ gap.last }}: {{ gap.reason }}
+      </p>
+
+      <!-- A recording has its own controls in the replay panel. -->
+      <div v-if="source.kind !== 'recording'" class="controls" role="group" aria-label="View controls">
+        <button v-if="!paused" data-action="pause" @click="emit('pause')">Pause view</button>
+        <button v-else data-action="resume" @click="emit('resume')">Resume</button>
+        <button data-action="step" :disabled="!paused" @click="emit('step')">Step one decision</button>
+      </div>
+      <form class="controls" @submit.prevent="emit('seek', cursor)">
+        <label>Decision <input v-model.number="cursor" type="number" required data-input="cursor" /></label>
+        <button data-action="seek">Go</button>
+      </form>
+    </template>
+
+    <form v-if="source" class="controls" @submit.prevent="emit('follow', { kind, world_id: world })">
+      <label>
+        Follow
+        <select v-model="kind" data-input="kind">
+          <option v-for="option in LIVE_KINDS" :key="option" :value="option">{{ SOURCE_KINDS[option] }}</option>
+        </select>
+      </label>
+      <label>
+        world
+        <select v-model="world" required data-input="world">
+          <option v-for="option in source.worlds" :key="option" :value="option">{{ option }}</option>
+        </select>
+      </label>
+      <button data-action="follow">Follow</button>
+    </form>
+
+    <template v-if="source?.kind === 'training'">
+      <h4>Delivered payment this episode, by standing</h4>
+      <p v-if="totals" data-totals>
+        Provisional {{ formatNumber(totals.provisional) }} · accepted {{ formatNumber(totals.accepted) }} ·
+        retained {{ formatNumber(totals.retained) }}
+      </p>
+      <p v-else data-totals>Not supplied.</p>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { SOURCE_KINDS, STANDINGS } from '../stores/protocol'
+import { formatNumber } from '../utils/formatting'
+
+const LIVE_KINDS = ['training', 'checkpoint', 'fresh_policy']
+
+const props = defineProps({
+  source: { type: [Object, null], required: true },
+  frame: { type: [Object, null], required: true },
+  // The displayed attempt's present standing, which a later status message can change.
+  standing: { type: [String, null], required: true },
+  gaps: { type: Array, required: true },
+  // As the server reports it. Null before the first source.
+  paused: { type: [Boolean, null], required: true },
+  totals: { type: [Object, null], required: true },
+})
+
+const emit = defineEmits(['follow', 'pause', 'resume', 'step', 'seek'])
+
+const kind = ref('training')
+const world = ref('')
+const cursor = ref(0)
+const behind = computed(() => props.frame.latest_cursor - props.frame.cursor)
+
+// A source is described again whenever its range or playback changes. Only a new one resets the forms.
+watch(() => props.source?.source_id, () => {
+  const next = props.source
+  if (!next) return
+  if (LIVE_KINDS.includes(next.kind)) kind.value = next.kind
+  world.value = next.world_id
+  if (next.retained_range) cursor.value = next.retained_range.first
+}, { immediate: true })
+</script>
+
+<style scoped>
+.source {
+  background: var(--color-bg-secondary);
+  border-radius: var(--border-radius-md);
+  padding: var(--spacing-md);
+  font-size: var(--font-size-sm);
+}
+h3, h4, p { margin: 0; }
+h3 { font-size: var(--font-size-lg); }
+h4 { margin-top: var(--spacing-sm); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.run { display: block; color: var(--color-text-muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gap { color: var(--color-warning); }
+.controls { display: flex; flex-wrap: wrap; gap: var(--spacing-xs); margin-top: var(--spacing-sm); align-items: center; }
+input { width: 6em; }
+button, input, select {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>

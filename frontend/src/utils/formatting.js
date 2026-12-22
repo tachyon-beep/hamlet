@@ -221,12 +221,41 @@ export function affordanceGlyph(type, presentation, iconFromPayload) {
 }
 
 /**
- * Format reward value with sign
- * @param {number} reward - Reward value
- * @param {number} decimals - Number of decimal places (default: 1)
- * @returns {string} Formatted reward with sign
+ * A reading in plain signed digits, or a dash when the source supplied none.
+ * @param {number|null|undefined} value
+ * @param {number} digits - Significant digits
+ * @returns {string}
  */
-export function formatReward(reward, decimals = 1) {
-  const formatted = reward.toFixed(decimals)
-  return reward > 0 ? `+${formatted}` : formatted
+export function formatNumber(value, digits = 6) {
+  return Number.isFinite(value) ? String(Number(value.toPrecision(digits))) : '—'
+}
+
+/**
+ * Coordinates of any rank as numbers, or a statement that there are none.
+ * @param {number[]|null|undefined} coordinates
+ * @returns {string}
+ */
+export function formatCoordinates(coordinates) {
+  if (!coordinates || coordinates.length === 0) return 'no position'
+  return `(${coordinates.map(value => formatNumber(value)).join(', ')})`
+}
+
+/**
+ * Display label for an offer: the pack's declared label, else the name itself.
+ * @param {string} name
+ * @param {{affordances: Object}|null|undefined} presentation
+ * @returns {string}
+ */
+export function affordanceLabel(name, presentation) {
+  return presentation?.affordances?.[name]?.label ?? name
+}
+
+/**
+ * The declared colour for an offer's marker, or null: the neutral marker.
+ * @param {string} name
+ * @param {{affordances: Object}|null|undefined} presentation
+ * @returns {string|null}
+ */
+export function affordanceColor(name, presentation) {
+  return presentation?.affordances?.[name]?.color ?? null
 }

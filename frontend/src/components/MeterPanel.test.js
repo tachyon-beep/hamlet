@@ -13,7 +13,7 @@ const agentMeters = { agent_0: { meters: { vigor: 0.1, coins: 22.5 } } }
 
 function mountPanel(presentation = null, meters = agentMeters) {
   return mount(MeterPanel, {
-    props: { agentMeters: meters, meterMetadata, presentation, lifetimeProgress: 0.25, agentAge: 48 }
+    props: { agentMeters: meters, meterMetadata, presentation, dependencies: [], capProgress: 0.25, agentAge: 48 }
   })
 }
 
@@ -23,9 +23,33 @@ describe('MeterPanel', () => {
     const row = wrapper.get('[data-meter="age"]')
     expect(row.text()).toContain('48 ticks')
     expect(row.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('25')
-    await wrapper.setProps({ agentAge: 1, lifetimeProgress: null })
+    await wrapper.setProps({ agentAge: 1, capProgress: null })
     expect(row.get('.meter-value').text()).toBe('1 tick')
     expect(row.find('[role="progressbar"]').exists()).toBe(false)
+    expect(row.text()).not.toContain('cap')
+  })
+
+  it('labels steps against the cap as progress to the cap', () => {
+    const row = mountPanel().get('[data-meter="age"]')
+    expect(row.text()).toContain('Progress to the step cap')
+    expect(row.get('[role="progressbar"]').attributes('aria-label')).toBe('Progress to the step cap')
+    expect(row.text()).not.toMatch(/life|age/i)
+  })
+
+  it('shows declared writers as possible causes of their own variable, never as observed ones', async () => {
+    const wrapper = mountPanel()
+    expect(wrapper.find('.meter-writers').exists()).toBe(false)
+    await wrapper.setProps({ dependencies: [
+      { variable: 'coins', writer: 'Bank', kind: 'affordance' },
+      { variable: 'coins', writer: 'BARTER', kind: 'action' },
+      { variable: 'elsewhere', writer: 'Mill', kind: 'rule' },
+    ] })
+    const hints = wrapper.get('[data-meter="coins"] .meter-writers')
+    expect(hints.get('summary').text()).toBe('Possible causes')
+    expect(hints.text()).toContain('Not observed on this tick')
+    expect(hints.findAll('[data-writer]').map(writer => writer.text())).toEqual(['Bank (affordance)', 'BARTER (action)'])
+    expect(wrapper.find('[data-meter="vigor"] .meter-writers').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Mill')
   })
 
   it('renders meters as one flat list in compiled order, not object-key order', () => {
@@ -110,7 +134,7 @@ describe('MeterPanel', () => {
 
   it('renders no meter rows when the server sent no metadata', () => {
     const wrapper = mount(MeterPanel, {
-      props: { agentMeters, meterMetadata: [], presentation: null, lifetimeProgress: 0, agentAge: 0 }
+      props: { agentMeters, meterMetadata: [], presentation: null, dependencies: [], capProgress: 0, agentAge: 0 }
     })
     const names = wrapper.findAll('[data-meter]').map(r => r.attributes('data-meter'))
     expect(names).not.toContain('coins')
@@ -125,7 +149,7 @@ describe('MeterPanel', () => {
     ]
     const a = mountPanel().html().replace(/coins/g, 'N1').replace(/Coins/g, 'N1c').replace(/vigor/g, 'N2').replace(/Vigor/g, 'N2c')
     const b = mount(MeterPanel, {
-      props: { agentMeters: { agent_0: { meters: { omega: 0.1, zeta: 22.5 } } }, meterMetadata: alt, presentation: null, lifetimeProgress: 0.25, agentAge: 48 }
+      props: { agentMeters: { agent_0: { meters: { omega: 0.1, zeta: 22.5 } } }, meterMetadata: alt, presentation: null, dependencies: [], capProgress: 0.25, agentAge: 48 }
     }).html().replace(/zeta/g, 'N1').replace(/Zeta/g, 'N1c').replace(/omega/g, 'N2').replace(/Omega/g, 'N2c')
     expect(b).toBe(a)
   })
