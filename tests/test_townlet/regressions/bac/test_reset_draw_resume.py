@@ -15,7 +15,6 @@ import asyncio
 import shutil
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
 import torch
@@ -167,7 +166,6 @@ def test_viewer_episodes_reproduce_the_layouts_and_spawns_training_produces(tmp_
         world_roster=WorldRosterDeclaration(WORLDS),
         source_run_id=read_training_run(root / "run.db").run_id,
     )
-    monkeypatch.setattr(server, "_broadcast_to_clients", AsyncMock())
     server._initialize_components()
     assert asyncio.run(server._check_and_load_checkpoint())
     env = server.env
@@ -180,17 +178,9 @@ def test_viewer_episodes_reproduce_the_layouts_and_spawns_training_produces(tmp_
         served.append(env.affordance_positions.clone())
         assert _same(served[-1], expected["layout"]), "the viewer serves the map training draws for each world episode"
         assert torch.equal(env.positions, expected["positions"]), "each world spawns where training spawns it in that episode"
-        message = server._state_update_message(
-            0.0,
-            env.action_ids["WAIT"],
-            torch.zeros(env.action_dim),
-            0.0,
-            terminal_id=None,
-            completion_reason=None,
-            action_masks=env.get_action_masks()[0].tolist(),
-            entry_hour=None,
-        )
-        shown = {aff["type"]: [aff["x"], aff["y"]] for aff in message["grid"]["affordances"]}
+        layout = {name: position[0].tolist() for name, position in env.affordance_layout.items()}
+        grid = server.viewed.grid(env.positions[0].tolist(), layout, env.action_ids["WAIT"])
+        shown = {aff["type"]: [aff["x"], aff["y"]] for aff in grid["affordances"]}
         assert not torch.equal(expected["layout"][0], expected["layout"][1])
         assert shown == {name: expected["layout"][0, slot].tolist() for name, slot in env.affordance_slots.items()}
         env.end_viewer_episode()

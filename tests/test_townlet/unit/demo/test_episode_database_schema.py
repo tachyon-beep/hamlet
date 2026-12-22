@@ -158,6 +158,16 @@ _SUPPORTED_COLUMNS = {
         ("visit_count", "INTEGER NOT NULL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
+    "attempts": (
+        ("ordinal", "INTEGER PRIMARY KEY"),
+        ("attempt_id", "TEXT NOT NULL"),
+        ("batch_episode", "INTEGER NOT NULL"),
+        ("world_episodes", "TEXT NOT NULL"),
+        ("status", "TEXT NOT NULL"),
+        ("ticks", "INTEGER"),
+        ("sequence", "INTEGER"),
+        ("reason", "TEXT"),
+    ),
 }
 _EXPECTED_COLUMNS = {
     table: tuple(
@@ -345,6 +355,18 @@ def test_a_v9_database_with_the_deleted_heatmap_table_refuses(tmp_path: Path) ->
         connection.close()
     _assert_refusal_without_original_open(path)
     with pytest.raises(UnsupportedRecordingFormatError, match="Unsupported demo schema version: 9"):
+        DemoDatabase(path)
+
+
+def test_a_database_without_the_attempt_history_refuses_with_a_reason(tmp_path: Path) -> None:
+    path = tmp_path / "v11.db"
+    _make_closed_supported_database(path, changed_table=None, defect=None)
+    with sqlite3.connect(path) as connection:
+        connection.execute("DROP TABLE attempts")
+        connection.execute("PRAGMA user_version=11")
+    connection.close()
+    _assert_refusal_without_original_open(path)
+    with pytest.raises(UnsupportedRecordingFormatError, match="version: 11.*records every attempt at an episode. Start a new run"):
         DemoDatabase(path)
 
 

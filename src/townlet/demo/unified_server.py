@@ -34,7 +34,9 @@ from townlet.demo.inference_worker import InferenceSession
 from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
+from townlet.demo.training_feed import FeedRequest
 from townlet.demo.viewer_access import LOOPBACK_HOST
+from townlet.demo.viewer_frames import View
 from townlet.training.accounting import TrainingResult
 from townlet.universe.declarations import DeclarationStore, config_documents
 
@@ -66,6 +68,8 @@ class UnifiedServer:
         transfer: PolicyTransfer | None = None,
         inference_host: str = LOOPBACK_HOST,
         inference_extra_origins: Sequence[str] = (),
+        inference_view: View = "operator",
+        training_feed: FeedRequest | None = None,
     ):
         """
         Initialize unified server.
@@ -80,6 +84,8 @@ class UnifiedServer:
             transfer: Install a donor policy when starting a new run.
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
+            inference_view: Who watches: ``operator`` (everything) or ``participant`` (what the agent itself may know).
+            training_feed: Let the viewer follow one world of training, within a fixed number of bytes.
         """
         if isinstance(config_dir, ResolvedLaunch):
             resolved = config_dir
@@ -102,6 +108,8 @@ class UnifiedServer:
         self.inference_port = inference_port
         self.inference_host = inference_host
         self.inference_extra_origins = tuple(inference_extra_origins)
+        self.inference_view: View = inference_view
+        self.training_feed = training_feed
 
         # Component handles (initialized in start())
         self.training_thread: threading.Thread | None = None
@@ -407,6 +415,7 @@ class UnifiedServer:
                 max_environment_steps=self.max_environment_steps,
                 rewind_to_sequence=self.rewind_to_sequence,
                 transfer=self.transfer,
+                training_feed=self.training_feed,
             ) as runner:
                 if self.run_seed is not None:
                     runner.select_run_seed(self.run_seed)
@@ -452,6 +461,8 @@ class UnifiedServer:
             host=self.inference_host,
             extra_origins=self.inference_extra_origins,
             run_seed=self.run_seed,
+            view=self.inference_view,
+            watch_world=None if self.training_feed is None else self.training_feed.world_id,
         )
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session

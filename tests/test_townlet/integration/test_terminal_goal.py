@@ -10,6 +10,7 @@ import yaml
 from tests.test_townlet.helpers.group_declarations import add_item, agent_members, append_members, group
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import meter_roster
+from townlet.demo.viewer_sessions import RecordingSource
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -361,17 +362,16 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
             assert earlier["terminal_id"] is None and "terminal_outcome" not in earlier
         live, end = server._advance_served_episode()
         assert end["reason"] == "authored_terminal"
-        server.replay_manager = replay
-        server.mode = "replay"
-        frames = []
-
-        async def capture(message):
-            frames.append(message)
-
-        monkeypatch.setattr(server, "_broadcast_to_clients", capture)
-        replay.seek(steps - 1)
-        await server._send_replay_step()
-        for frame in (live, frames[-1]):
+        recorded = RecordingSource(
+            {"metadata": replay.metadata, "steps": replay.steps, "affordances": replay.affordances},
+            server.viewed,
+            run_id="terminal-viewer",
+            world_id=roster.world_ids[0],
+            lane=0,
+            attempt=None,
+            status="accepted",
+        ).read(steps - 1)
+        for frame in (live, recorded.message):
             assert frame["terminal_id"] == expected_id and "terminal_outcome" not in frame
             assert frame["events"]["terminal_id"] == expected_id
     finally:

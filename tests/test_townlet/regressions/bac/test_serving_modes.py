@@ -11,6 +11,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.group_declarations import add_item
+from tests.test_townlet.helpers.viewer_client import play_episode
 from townlet.demo.evaluation_view import DROPOUT_DOMAIN
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.policy_evaluation import evaluate_policy
@@ -86,12 +87,10 @@ def _refresh(server):
 
 
 def _assert_live_envelope(message, sequence):
-    from townlet.demo import live_inference
     from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION
 
     assert message["checkpoint_sequence"] == sequence
     assert "checkpoint_physical_id" not in message
-    assert message["schema_version"] == live_inference.LIVE_INFERENCE_SCHEMA_VERSION
     if "telemetry" in message:
         assert message["telemetry"]["schema_version"] == TELEMETRY_SCHEMA_VERSION
 
@@ -163,11 +162,11 @@ def test_greedy_dropout_is_deterministic(tmp_path, monkeypatch, family):
             return actions
 
         monkeypatch.setattr(server.population, "select_epsilon_greedy_actions", record_selection)
-        asyncio.run(server._run_single_episode())
+        messages = play_episode(server)
         handle.remove()
-        updates = [call.args[0] for call in server._broadcast_to_clients.await_args_list if call.args[0]["type"] == "state_update"]
-        assert len(forwards) == len(updates) == server.current_step
-        assert selected == [message["q_values"] for message in updates]
+        updates = [message for message in messages if message["type"] == "state_update"]
+        assert len(forwards) == len(updates) == messages[-1]["steps"]
+        assert selected == [message["entry"]["q_values"] for message in updates]
     network.train()
     varied, _ = _draws(server, 8)
     assert any(not torch.equal(varied[0][0], q) for q, _ in varied[1:])
@@ -427,17 +426,12 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert [len(lane) for lane in positions] == [3, 3]
     peer.env.end_viewer_episode()
 
-    def observe_initial(message):
-        if message["type"] == "episode_start":
-            assert item_positions(server.env) == positions
-        if message["type"] in ("episode_start", "state_update", "episode_end"):
+    _assert_live_envelope(server._begin_served_episode(), 99999)
+    assert item_positions(server.env) == positions
+    while server._served is not None:
+        for message in server._advance_served_episode():
             _assert_live_envelope(message, 99999)
-
-    server._broadcast_to_clients.side_effect = observe_initial
-    asyncio.run(server._run_single_episode())
-    server._broadcast_to_clients.side_effect = None
     assert server.env.vfs_random_state()["world_episode_seqs"] == [1, 1]
-    server._broadcast_to_clients.reset_mock()
     key, weights = next(iter(capture["population_state"]["q_network"].items()))
     weights.add_(0.125)
     latest = _publish(directory, capture, 100000)
@@ -487,9 +481,8 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
         return obs, rewards, dones, info
 
     monkeypatch.setattr(server.env, "step_viewer_episode", step)
-    asyncio.run(server._run_single_episode())
+    messages = play_episode(server)
     handle.remove()
-    messages = [call.args[0] for call in server._broadcast_to_clients.await_args_list]
     start = next(m for m in messages if m["type"] == "episode_start")
     end = next(m for m in messages if m["type"] == "episode_end")
     assert start["evaluation_view"]["overrides"] == overrides
@@ -504,7 +497,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert end["total_reward"] == pytest.approx(sum(total))
     assert end["reward_metric_total"] == pytest.approx(sum(component_sum))
     assert sum(component_sum) != pytest.approx(sum(total))
-    assert [m["q_values"] for m in messages if m["type"] == "state_update"] == selected
+    assert [m["entry"]["q_values"] for m in messages if m["type"] == "state_update"] == selected
     assert start["evaluation_view"]["world_identity"] == server.env.semantic_execution_identity
     assert start["world_ids"] == ["w0", "w1"]
     stages = [lane["stage"] for lane in actual["lanes"]]
