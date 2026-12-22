@@ -54,6 +54,10 @@ is an ``agent_ref`` and no longer an ``int``. The names an action or a rule can 
 its checked expression, so ``action_schema_hash``, ``actions_hash``, ``rules_hash`` and
 ``transition_graph_hash`` move with it, though no shipped pack reads ``agent_id``. The token and
 layout hashes stay.
+
+The field digests cover pack names as well as values. Renaming ``test/bac_remediation`` to
+``test/brain_variants`` records all 36 again. No pack digest moved, and the old name reproduces
+every earlier field digest.
 """
 
 from __future__ import annotations
@@ -137,42 +141,42 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
 
 #: One digest per stamp field, over every pack and level that carries the field.
 EXPECTED_STAMP_DIGESTS: dict[str, str] = {
-    "action_schema_hash": "9cadedf26a0516ae01ea81c6a386e94ae7c5afa5264cfc9e6901a937c86acf55",
-    "actions_hash": "541a14e589d2c9df5479dfb94e87d01af257c0a562b15052ead8ff1b5365e638",
-    "affordances_hash": "0178925e70fad7283ac72c9f72cb6277d72d80e70c4e88a0be3fffe21e96abe4",
-    "arena_hash": "ba7e6e1a02ee5b5c01ecba806bbfeed5aab7221a1afb0934e22878b59fc9a81e",
-    "brain_hash": "1bef23cda5b2b1790bb4bc8242805bb493c7af7b733c7be348121e072419a541",
-    "candidate_hash": "345a49e6afb47a299028bc57d4bf2455893b5d326ab5d8e4d26efb6974ea83da",
-    "compiled_schema_version": "0f5eec047ab02f6ce6d546fc551ddffdedb6f104d9c530d9da81bd9a7d87be52",
-    "drive_hash": "698820030f14d7475c29d454eb95d00001fa7056d58ef6cf8d77f693d4dffb1b",
-    "effects_hash": "b9230ed3ce420ca7180f8d643ebf7ed08ad81c9fa86e13e6d1713ec930397c35",
-    "encoding_version": "3b42feca2839cb55fe47c1fe8d416f17fc2a516afe2ac37c67a21880992db054",
-    "evaluation_hash": "0d87db1c278e7ed2b3eb07d00f43cfcdaa889b3b55a33d146077b4d01e6eda7b",
-    "evaluation_worlds_hash": "a182ce5b285a88726c9b80bbda07383506edd2ca806987f8bb757b8d96f89549",
-    "experiment_hash": "91688bbb6cce381076322236ef50a3ad656e06ce7d6b5b0f5e04c12d90f7da0d",
-    "groups_hash": "e4fb54493646d6d32d51d65cea9a5644c53665808e3a2610acbd573850096c20",
-    "items_appearance_hash": "d39714d207244ab2abbca83f72d9e093202e49f4e00e23923e9e518a16352d0f",
-    "items_hash": "c01786770741791c0d6fd9d988233593a37b73e22513c1030171626b4ec5139a",
-    "layout_hash": "9ed5e26fefd4e9d96c69632dfd099084a944e16977b1b7217bd49c1cd0867407",
-    "learner_hash": "e1f2dd8881b8e8717613e2d93c6f7c6d3096b85e1e7505ef1c538869d7558e6a",
-    "level_hash": "6b1f0a6f73f5c491932f97994e94596421b06af33976e292d91a04a85e703d28",
-    "measures_hash": "d559a1eb8e32878f34ecd55060b45f89e0149f9372bc26aaf9047cff3000b7b4",
-    "movement_hash": "63d3411a7e90ac60802f5f67571145d4dec0001600b23c3133278f83ca86825b",
-    "observation_schema_hash": "e47c1ef4e86a3c13a8f2b8c154388a152023c6526dbb56a9b3e9fd275ae2f104",
-    "pack_brain_hash": "2712668741486b7db02ee606f77d3c44b98203c39e20ef781ff15056937bc319",
-    "practice_hash": "f66ba9a3839c7ce2bbe32f05d9842e4bba25e6f09dd94b507e9c176b276c4842",
-    "resume_gate_hash": "7ac004033b16558cc4d4c5777b35f9f1863f60f58d0d30593ef76d037592ac87",
-    "rules_hash": "408feeb8d4a9f0a7dce444a25485c0dbc95559336eaa0e5028bcff758d357dc9",
-    "run_hash": "7ff76a6ac99ad9ce8b5e976abeb25a8cbd8dc6e2f9f54ecd8ee15f294513312d",
-    "stratum_hash": "742d47572872cacd30f9dcbdbf1818a5cfa38561eaa4bdafccf80c4067d7931d",
-    "terminals_hash": "93bde5c3c5c7070a4766392675a0185ac6ca4eba50a16c193fcac28920978384",
-    "token_type_schema_hash": "7a974fdaba886ca1e5b042e92ef9d2b1c3547ae1016d5ab8ec622ac52dbdef06",
-    "total_dims": "8d4f18953e74e3d47d6fe0b0fddbcd1ba30896de00c806fe710c2458a5394eb1",
-    "transition_graph_hash": "48bda649c44126c8f711ff6493ab42e734f9054661c9b2675c806f40369e7ae3",
-    "transport_version": "6328773828fa74c98805b598683045b6aaff3501751e32f08ae12974047412eb",
-    "variable_schema_hash": "b4da06e71d77d9e39b5c375d3766310262bb4ebe42c49baee4a12aed276179cb",
-    "variables_hash": "51c8cea752db272ae5a02dcfcf5f09f030964761fafb919c78a606420a2fdbb2",
-    "vfs_hash": "594f892098d4b2cf57976265c309ef77cb5d279bf4f4d3c417e1cb1e9265a14a",
+    "action_schema_hash": "d62fbf81bca89e3a4664ad7b695f98eb6d40c0a702ad12823fdbd7583f431266",
+    "actions_hash": "ddd7a627afe04ed4d1efaada5f7359bb5047ce4a179058aa4fe27285ee4b1727",
+    "affordances_hash": "901d9b0210163f717111bcead73729383596b4981a37e2023533b8078f2afb64",
+    "arena_hash": "55a3ed6519a58a4023a219524097880695aacbce1463ddeacb8f92530690ae80",
+    "brain_hash": "7c25583642dd3769f462f30f57b65b7a6f952979c61c615ec0ad3dd26f3b0178",
+    "candidate_hash": "6ffca2211de3655615089a1d96bcbae16e4c6d3db5ffdba3104de6675aa6123d",
+    "compiled_schema_version": "e2fb523784843d663aa64eaf01c1c4fb358f6aeab47156da112c59dee6ee5f43",
+    "drive_hash": "2b0b39206269aced25b55e0a8bf146af64a1f0ffd94da9656cce4016e38efbf2",
+    "effects_hash": "2f6542aec3d55f89f93c884900ea54384f616c7f4c1bae9954c5b365c67747fb",
+    "encoding_version": "89fb0566836fc0c4d46c421dd49b47a6d5cad8a9a8d799c4274b476fe6a9c950",
+    "evaluation_hash": "2588d01fc2da4f459612043216c4f564fd5307293e5c83445578532589a1a85a",
+    "evaluation_worlds_hash": "2bdff8808174b55972afd94f4079b3d575d2ac7d0ebcd21df79d1f289fa9544d",
+    "experiment_hash": "80cfff715bd3be541077f922210dcbde99086372f7bc3fcc49c91056cfec69fc",
+    "groups_hash": "b4d44cc067dfd6cba6b682d1cf4f37eda542402f47e45e2d0f50823b8baa0434",
+    "items_appearance_hash": "d29371935f0a2d6f989e26456480a306b73f8ba908f9b1a1cb3203a8b7425c71",
+    "items_hash": "89555af87265f165eb8857bed0e7dc3ab0b3c3d915a9f830bf61b038a390f993",
+    "layout_hash": "a2cded4bd031a7a19d91d58d44ba2c51197c01b7df2cf53deeb976317e18fd83",
+    "learner_hash": "8492464ae7dcf1ff98e3f15faf987b346c9b7297c1430ccb04b1aa6fc54b0edf",
+    "level_hash": "36b45944bd6f11c04a930d99bb067b62758f41a205670334ffacc62334f3f2c3",
+    "measures_hash": "94507320f0ac5d98c4be8e92ccbb380c4310a9b86119ad718c42748b29be0d30",
+    "movement_hash": "7213c9e619960611503775f40627330aa5915ded98fc9023b8bc4a513f818ad5",
+    "observation_schema_hash": "6aba34014933fa9f8751f88878f84c78d1fc191edf523537d9c4a05bd420b372",
+    "pack_brain_hash": "d73644f29a4ba829386cc83f96edd92d65754bf0f4da71a03ba70429e8118302",
+    "practice_hash": "b2a04a540f55903a4a08da49798b37dad9ed267ae6fb3fa12a0a4589b1383785",
+    "resume_gate_hash": "4bdc4f435f569f64bc943de4a1d8ed51425f0fe36e9d8cdf0fcc4ed24e6b1459",
+    "rules_hash": "e625b631268facb2d74438855f0abfe47ea05ebe855290587e490e900ee4faff",
+    "run_hash": "708c483ebb9ddf6671dae092c6caf86fd2109654a8ddf9dd1c690a0174abb439",
+    "stratum_hash": "fb53daf28402cb0df54a1689e73c5f5a56d444e8da7e9a323c934df772d9a00a",
+    "terminals_hash": "d89ebad8b6b85155985551aba6d15a643f93c386fa8bc7870e46bbf43fe563c2",
+    "token_type_schema_hash": "168f4f11dfd8f8d4281d8b05ec2e3e9261a732518da775aeb889dca47ec21a46",
+    "total_dims": "f03237320d3331059260b9a6b2c5a5b38e9103bd2012f2f37c8e8a8b15aa9c96",
+    "transition_graph_hash": "8624f2b8cd18c6c0d80118e9c7a30ef58674c29c8a357f7f4732f1973fb90012",
+    "transport_version": "08669b9958814cd198a135e5c8c6c22f36ce8469f2d0ebb4763dd3d5c1bc7920",
+    "variable_schema_hash": "b8c1d6e4ad6097bdc31889de2cb8a0b17491921f5d185c285288e030ffef8bb4",
+    "variables_hash": "947a738db9e4f50e40bd72df21fae705bee4163e6977d8ea48ebb75e05ca54fd",
+    "vfs_hash": "354f575bb64e665a00e77c6df3eeb9a50cf5a8d57fc8a82d20e8d786c199f8d3",
 }
 
 #: Fields whose name ends in ``_hash`` and are not identity. ``config_hash`` is the compile
