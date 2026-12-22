@@ -52,6 +52,11 @@ The trainer copies each decision of that world into a file beside the metrics da
 newest decisions replace the oldest. Nothing waits for a reader, so training is the same with no
 viewer, a slow one or one that was killed. Without `--watch-world` there is no feed.
 
+A process that is stopped while it reads the metrics database cannot fail the run either. The trainer waits for it
+for up to five seconds when it closes, logs a warning and leaves `metrics.db-wal` beside the database. Keep that file. It
+holds results, and the next launch takes it in. Export tools that need a closed database say so and give the command
+that closes it.
+
 A decision has a standing, and a later message can change it:
 
 | Status | Meaning |
@@ -65,7 +70,8 @@ The run's database keeps every attempt and why it was withdrawn. When a discarde
 again, its decisions keep their run, level, world, world episode, actor and tick. The `attempt` differs.
 
 Another world can be chosen while training runs, if nobody else on this server is following the current one. The trainer
-changes at its next batch, and the connection then receives a new source.
+changes at its next batch, and the connection then receives a new source from its first decision on. If the new feed
+cannot be opened, the trainer logs the reason and stays with the present world.
 
 ## Choose Who Is Watching
 
@@ -76,7 +82,10 @@ launch receives. No command can widen it.
 - `participant` sends what the agent itself may know: its entry inputs, legal actions, choice, payment
   and the public result, in the world named by `--watch-world`. Other variables, effects, requirement
   texts, scores and reward terms are removed before anything is sent. `source.withheld` is true, without
-  naming what is missing. If an offer refused the agent before another one resolved, only the operator learns of it.
+  naming what is missing. Where a whole list is withheld it is `null`, and an empty list means that there are none:
+  `offers` and `dependencies` in `source`, `blocked` in `substrate` and `grid`, `grid.affordances` for a recording,
+  `presentation.affordances`, `events.matched` and the `events` of `episode_end`. Under global vision the agent sees every
+  wall and offer, so they are listed. If an offer refused the agent before another one resolved, only the operator learns of it.
 
 ## WebSocket Protocol 6.0.0
 
@@ -99,17 +108,19 @@ places, the pause or the speed changes, and when the source ends.
   "offers": [{"name": "SLEEP", "label": "Sleep", "coordinates": [2, 0]}],
   "dependencies": [{"variable": "energy", "writer": "SLEEP", "kind": "affordance"}],
   "retained_range": {"first": 0, "last": 41},   // null before the first decision
-  "ended": null,                 // complete, or unknown after the trainer was killed
+  "ended": null,                 // complete, unrecorded or unknown
   "playback": {"paused": false, "speed": 1.0}
 }
 ```
 
 A new connection follows training if the run writes a feed, and otherwise plays the latest save, or a
 fresh policy before the first save. `dependencies` lists what the pack's declarations could change. It says
-nothing about what did change on a tick, and a participant receives an empty list. Policy play takes a decision only when somebody asks for one that
-nobody has seen yet. Loading a newer save starts a new source.
+nothing about what did change on a tick, and a participant receives `null`. Policy play takes a decision only when
+somebody asks for one that nobody has seen yet. Loading a newer save starts a new source.
 
-`ended` is `null` while the source may show another decision and `complete` when it cannot. It is `unknown` if
+`ended` is `null` while the source may show another decision and `complete` when it cannot. It is `unrecorded` if
+training goes on but its decisions can no longer be written, for example because of a disk error. A later `status` can still
+settle the decisions already shown. It is `unknown` if
 the trainer stopped without closing its feed, for example because it was killed. Its last decisions keep their
 status, because only the next launch settles whether that work was kept or withdrawn.
 
@@ -131,6 +142,9 @@ of this takes at most two seconds. A client that does not read is cut off.
 | `{"command": "list_recordings", "filters": {…}}` | List the run's recordings. |
 | `{"command": "refresh_checkpoint"}` | Load a newer save if there is one, and leave a recording. |
 | `{"command": "toggle_auto_checkpoint"}` | Look for a newer save before each episode of policy play. |
+
+Following the present source again answers with `source` and keeps the place, the pause and the speed. Use `seek` to go to
+the newest decision. A `follow` of another source joins it at its newest decision, or a recording at its first.
 
 The last two affect every connection. A command that cannot be carried out is answered with
 `{"type": "refused", "command": …, "reason": …}`, and the connection stays open.
@@ -197,16 +211,23 @@ and y downward. Other substrates send `grid: null`.
 ```javascript
 // An attempt changed standing. It covers the decisions from first_cursor to last_cursor.
 {"type": "status", "source_id": "4be1…", "attempt": "9f3c…", "status": "retained",
+ "world_episode": 7, "reason": null,
  "first_cursor": 32, "last_cursor": 63, "totals": {"provisional": 0.0, "accepted": 0.0, "retained": 25.0}}
 
 // Decisions that this connection will not receive.
 {"type": "gap", "source_id": "4be1…", "first_cursor": 64, "last_cursor": 80, "reason": "overwritten"}
 ```
 
-A new connection to training also receives a `status` for each of the run's recently withdrawn attempts. Its cursors and
-totals are `null`, because the feed may never have held those decisions.
+`world_episode` is the source's world's episode in that attempt. `reason` says why an attempt was withdrawn: `shutdown`,
+`failure`, `crash` or `rewind`. It is `null` for any other status and always `null` for a participant.
 
-A gap's `reason` is `overwritten`, `not recorded`, `the source changed` or `the viewer stopped`. The server never fills one in.
+A `status` whose cursors and totals are `null` concerns an attempt whose decisions this source may never have held. A new
+connection to training receives one for each of the run's last 20 withdrawn attempts. If there were more, a `gap` with `null`
+cursors and the reason `earlier withdrawn attempts are not listed` comes first. After a change of world or a new launch, a
+connection also receives one when the standing changes of an attempt that it was shown before, usually to `retained`.
+
+A gap's other reasons are `overwritten`, `not recorded`, `the source changed` and `the viewer stopped`. The server never
+fills one in.
 
 ### Other Messages
 
@@ -232,7 +253,7 @@ The list covers every world the served run recorded, newest episode first. A run
     "min_reward": 100.0,      // Optional: least delivered reward
     "max_reward": 500.0,      // Optional: greatest delivered reward
     "limit": 50               // Optional: most rows, a positive integer (default 100)
-  }
+  }                           // A participant can use only min_reward, max_reward and limit
 }
 
 // Response

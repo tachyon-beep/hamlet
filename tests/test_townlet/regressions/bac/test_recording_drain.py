@@ -503,7 +503,7 @@ def test_closed_associated_index_export_and_fail_closed_admission(harness_factor
     inspect_recording_index(index, binding)
     if invalid == "active":
         Path(str(index) + "-wal").write_bytes(b"")
-        with pytest.raises(ValueError, match="stopped companion-free"):
+        with pytest.raises(ValueError, match="needs a closed database"):
             inspect_recording_index(index, binding)
         with DemoDatabase(metric) as recovered:
             assert recovered.get_scoped_recording(run_id=harness.recorder.run_id, episode_id=7, lane=0) is not None

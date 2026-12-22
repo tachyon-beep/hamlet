@@ -88,34 +88,30 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
     if case == "learner-metrics":
         monkeypatch.setattr(VectorizedPopulation, "get_training_metrics", fail_training_metrics)
 
-    expected_status = {"ordinary": "completed", "status-refused": "running"}.get(case, "failed")
-    busy_message = "Owned SQLite family remained busy during close"
+    expected_status = {"learner-metrics": "failed", "status-refused": "running"}.get(case, "completed")
     with ExitStack() as readers:
-        if case == "ordinary":
+        if case in ("ordinary", "metrics", "recordings"):
+            # A reader that holds a snapshot keeps the write-ahead log in place. It changes no outcome.
             runner.run()
             runner._cleanup()
-            assert len(closed_family_paths(runner.db)) == 2
-        else:
+            runner.db.close()
+        elif case == "learner-metrics":
             with pytest.raises(RuntimeError) as failed:
                 runner.run()
-            close_error = failed.value
-            if case == "learner-metrics":
-                assert failed.value is learner_error
-                close_error = failed.value.__cause__
-            assert isinstance(close_error, RuntimeError) and str(close_error) == busy_message
-            if case == "status-refused":
-                secondary = close_error.__cause__
-                assert isinstance(secondary, BaseExceptionGroup)
-                (status_error,) = secondary.exceptions
-                assert isinstance(status_error, sqlite3.IntegrityError) and str(status_error) == "terminal status refused"
-            with pytest.raises(RuntimeError, match=busy_message) as repeated:
+            assert failed.value is learner_error and failed.value.__cause__ is None
+        else:
+            with pytest.raises(sqlite3.IntegrityError, match="terminal status refused") as refused:
+                runner.run()
+            with pytest.raises(sqlite3.IntegrityError) as repeated:
                 runner._cleanup()
-            assert repeated.value is close_error
-            with pytest.raises(RuntimeError, match=busy_message) as db_repeated:
+            with pytest.raises(sqlite3.IntegrityError) as db_repeated:
                 runner.db.close()
-            assert db_repeated.value is close_error
+            assert repeated.value is db_repeated.value is refused.value
             with pytest.raises(RuntimeError, match="requires successful drain/close"):
                 closed_family_paths(runner.db)
+        if case == "ordinary":
+            assert len(closed_family_paths(runner.db)) == 2
+        else:
             with closing(sqlite3.connect(runner.db.db_path)) as fresh_reader:
                 assert fresh_reader.execute(status_query).fetchone() == (expected_status,)
 

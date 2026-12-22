@@ -45,6 +45,13 @@ one exists. A failure to write is logged and counted, and training goes on.
 Learner inputs, draws, updates and saves are bitwise the same without a
 feed, with one, and with a stalled or killed reader.
 
+The viewer also reads the metrics database, which can matter to the trainer once, when
+it closes. If a process is stopped in the middle of a read then, the trainer waits
+up to five seconds for each database, logs a warning and leaves the write-ahead log beside the file.
+The run keeps its status and results. The next launch and the readers of
+a stopped run use the log. A reader that needs a closed database refuses it and gives the
+command that closes it.
+
 A decision that was overwritten or could not be recorded is a **gap**, and
 the server reports it with its cursors. It never fills one in. A pause holds the
 spectator's view while learning continues. A gap in a promised recording
@@ -52,13 +59,21 @@ or lesson must remain explicit and preclude uses requiring the lost detail.
 
 An operator can ask for another world. The trainer changes at its next
 batch, and followers receive a new source. The request is refused while
-another connection on the same server follows the current world.
+another connection on the same server follows the current world. If the
+new feed cannot be opened, the trainer logs that and stays with the present world.
 
 **How a source ends.** The trainer holds a lock on the feed file for as long as
-it lives. Readers only test it. If the trainer closed the feed, `source.ended`
-is `complete`. If the lock is free and the feed was never closed, the trainer was
-killed or crashed, and `source.ended` is `unknown`. The open attempt keeps
-its last standing, because only the next launch settles what became of it.
+it lives. Readers only test it.
+
+| `source.ended` | Meaning |
+| --- | --- |
+| `complete` | The trainer closed the feed. |
+| `unrecorded` | The trainer goes on, but could no longer write its decisions. It still tells what becomes of those already shown. |
+| `unknown` | The lock is free and the feed was never closed, so the trainer was killed or crashed. The open attempt keeps its last standing, because only the next launch settles what became of it. |
+
+A change of world or a new launch can leave an attempt unsettled in the old
+feed. The server then looks it up in the run database after the next save or launch
+and sends its standing to those who were shown it.
 
 [Continuing worlds](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 extend the same contract beyond episode boundaries.
@@ -82,7 +97,9 @@ part in the simulation's draw keys. The [run database](../../src/townlet/demo/at
 keeps each attempt's standing and why it was withdrawn. A repeated
 acknowledgement changes nothing. When a batch is played again its decisions keep
 their names and have another attempt, so a spectator who returns later can still
-tell the two apart. `totals` places the episode's delivered payment under one
+tell the two apart. Every change of standing names the world episode and, for the
+operator, why an attempt was withdrawn. A connection that joins training is told of the last 20
+withdrawn attempts, and a gap without cursors says if there were more. `totals` places the episode's delivered payment under one
 standing at a time and leaves withdrawn payment out. See
 [one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery).
 
@@ -207,12 +224,14 @@ distinct from the database’s lane-zero summary and batch totals.
 | View | What leaves the server |
 | --- | --- |
 | `operator` | Everything, including hidden variables, effects, reward terms, scores, reasons for refusals and the [declared possible writers](../../src/townlet/universe/inspection.py) of each variable. |
-| `participant` | What the agent itself may know in the one watched world: its entry inputs, legal actions, choice, payment and public results. Every object is rebuilt from named fields, so a new field stays withheld until someone allows it. `source.withheld` says that something is missing, without naming it. |
+| `participant` | What the agent itself may know in the one watched world: its entry inputs, legal actions, choice, payment and public results. Every object is rebuilt from named fields, so a new field stays withheld until someone allows it. `source.withheld` says that something is missing, without naming it. Where a whole list is withheld, such as the walls and offers under partial vision, it is null. An empty list says that there are none. Recordings can be filtered only by what their rows show. |
 
 **Playback.** [Each connection](../../src/townlet/demo/viewer_sessions.py) has its own
 source, cursor, speed and pause, and one task that sends to it. A client that stops
 reading holds up only itself. `follow` changes the source, `pause`, `resume`, `step`,
-`seek` and `speed` move within it. A step is exactly one decision in every kind of source.
+`seek` and `speed` move within it. Following the present source again moves nothing.
+When the server itself changes the source, for example after a change of world, the
+connection starts at the new one's first decision. Whatever it will not receive is a gap. A step is exactly one decision in every kind of source.
 Policy play takes a decision only when somebody asks for one that has not been shown,
 and everyone who follows the same world shares it. `list_recordings`,
 `refresh_checkpoint` and `toggle_auto_checkpoint` concern the whole server. A command that

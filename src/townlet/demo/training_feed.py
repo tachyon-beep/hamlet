@@ -8,8 +8,8 @@ overwritten or never written as a gap. They never fill it in.
 The trainer locks the file before any reader can find it, and holds the lock while it lives. Readers only test
 the lock. If it is free and the feed was not closed, the trainer stopped without saying how its work ended.
 
-Nothing depends on the feed. A failure to write it is counted and logged, and training continues. The run
-database keeps the history of attempts. A new launch starts a new feed.
+Nothing depends on the feed. If it can no longer record, the trainer goes on, and the feed says so and still tells
+what became of the decisions it holds. The run database keeps the history of attempts. A new launch starts a new feed.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ import msgpack  # type: ignore[import-untyped]
 import numpy as np
 import torch
 
-from townlet.demo.attempts import AttemptStatus
+from townlet.demo.attempts import AttemptStatus, WithdrawalReason
 from townlet.demo.decision_record import DecisionCapture, DecisionRecord
 
 if TYPE_CHECKING:
@@ -42,7 +42,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-FEED_VERSION = 1
+# v2: the state says how recording ended and counts saves.
+FEED_VERSION = 2
 DEFAULT_FEED_BYTES = 16 * 1024 * 1024
 MIN_FEED_BYTES = 64 * 1024
 
@@ -65,9 +66,9 @@ def _index_slots(limit: int) -> int:
 
 
 GapReason = Literal["overwritten", "not recorded"]
-#: Why no further decision can come: the source is complete, or its trainer stopped without saying how it ended.
-#: The next launch settles what became of that work.
-SourceEnd = Literal["complete", "unknown"]
+#: Why no further decision can come. ``unrecorded``: the trainer goes on, but its decisions are no longer recorded.
+#: ``unknown``: the trainer stopped without saying how its work ended, and the next launch settles that.
+SourceEnd = Literal["complete", "unrecorded", "unknown"]
 
 
 def feed_path(db_path: Path) -> Path:
@@ -138,10 +139,13 @@ class FeedState:
     accepted: int = 0
     retained: int = 0
     withdrawn: int = 0
-    withdrawn_reason: str | None = None
+    withdrawn_reason: WithdrawalReason | None = None
     #: Decisions of the followed world that were played but could not be recorded.
     dropped: int = 0
-    closed: bool = False
+    #: Saves since this feed began. Each may have settled attempts that an earlier feed holds.
+    saves: int = 0
+    #: Why the writer adds no further decision. A writer that vanished could not say.
+    ended: Literal["complete", "unrecorded"] | None = None
 
     def standing(self, attempt: int) -> AttemptStatus:
         if attempt == self.withdrawn:
@@ -306,15 +310,20 @@ class FeedReader:
 
     def end(self) -> SourceEnd | None:
         """Why this file gets no further decision, or ``None`` while its writer may still add one."""
-        if self.refresh().closed:
-            return "complete"
+        ended = self.refresh().ended
+        if ended is not None or not self.released():
+            return ended
+        # The writer has gone. It may have closed the feed since the state was read above.
+        return self.refresh().ended or "unknown"
+
+    def released(self) -> bool:
+        """Whether the writer has let go of this file, so that nothing in it changes again."""
         try:
             fcntl.flock(self._descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
-            return None
+            return False
         fcntl.flock(self._descriptor, fcntl.LOCK_UN)
-        # The writer has gone. It may have closed the feed since the state was read above.
-        return "complete" if self.refresh().closed else "unknown"
+        return True
 
     def replaced(self) -> bool:
         """Whether the trainer has moved on to another feed, or removed this one."""
@@ -362,6 +371,37 @@ class FeedReader:
         os.close(self._descriptor)
 
 
+class FeedWatch:
+    """The run's current feed, for asking again and again. It opens a file once and then only looks for another one."""
+
+    def __init__(self, db_path: Path) -> None:
+        self._path = feed_path(db_path)
+        self._reader: FeedReader | None = None
+        self._refused: tuple[tuple[int, ...], str] | None = None
+
+    def reader(self) -> FeedReader:
+        """The reader of the current feed. Raises ``OSError`` or ``ValueError`` if there is none that can be read."""
+        if self._reader is not None:
+            if not self._reader.replaced():
+                return self._reader
+            self.close()
+        info = self._path.stat()
+        found = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+        if self._refused is not None and self._refused[0] == found:
+            raise ValueError(self._refused[1])
+        try:
+            self._reader = FeedReader(self._path)
+        except ValueError as error:
+            self._refused = found, str(error)
+            raise
+        return self._reader
+
+    def close(self) -> None:
+        if self._reader is not None:
+            self._reader.close()
+            self._reader = None
+
+
 def _contained[**Parameters](
     method: Callable[Concatenate[TrainingFeed, Parameters], None],
 ) -> Callable[Concatenate[TrainingFeed, Parameters], None]:
@@ -369,8 +409,6 @@ def _contained[**Parameters](
 
     @wraps(method)
     def call(self: TrainingFeed, /, *args: Parameters.args, **kwargs: Parameters.kwargs) -> None:
-        if self._failed:
-            return
         try:
             method(self, *args, **kwargs)
         except Exception as error:
@@ -392,7 +430,8 @@ class TrainingFeed:
         self._entry_error: Exception | None = None
         self._writer: FeedWriter | None = None
         self._capture: DecisionCapture | None = None
-        self._failed = False
+        #: Set when no further decision is recorded. The standing of those recorded is still told.
+        self._stopped = False
         self._warned = False
         #: Decisions of every followed world in this launch, and those that could not be recorded.
         self.decisions = 0
@@ -400,15 +439,15 @@ class TrainingFeed:
         self.seconds = 0.0
 
     def _fail(self, error: Exception) -> None:
-        """Stop the feed. A reader sees it end, and the trainer goes on alone."""
-        self._failed = True
-        logger.warning("The training feed stopped after %d decisions: %s: %s", self.decisions, type(error).__name__, error)
-        writer, self._writer = self._writer, None
-        if writer is not None:
+        """Stop recording. Readers are told, and the trainer goes on alone."""
+        self._capture = None
+        if not self._stopped:
+            self._stopped = True
+            logger.warning("The training feed stopped after %d decisions: %s: %s", self.decisions, type(error).__name__, error)
+        if self._writer is not None and self._writer.state.ended is None:
+            # If this cannot be written either, the next change of standing carries it.
             with suppress(Exception):
-                writer.publish(closed=True)
-            with suppress(Exception):
-                writer.close()
+                self._writer.publish(ended="unrecorded")
 
     def _requested_world(self) -> str:
         path = _request_path(self._db_path)
@@ -431,11 +470,11 @@ class TrainingFeed:
         identity = FeedIdentity(os.urandom(16).hex(), self._run_id, self._level, world_id, self._world_ids.index(world_id), self._limit)
         writer = self._writer = FeedWriter(feed_path(self._db_path), identity)
         self._world_id = world_id
-        # Closed only now, so its followers never see an end without a successor.
+        # Closed only now, so its followers never see an end without a successor. The new feed does not depend on it.
         if previous is not None:
-            try:
-                previous.publish(closed=True)
-            finally:
+            with suppress(Exception):
+                previous.publish(ended="complete")
+            with suppress(Exception):
                 previous.close()
         logger.info("Training feed follows world %s in %s", world_id, feed_path(self._db_path))
         return writer
@@ -443,10 +482,17 @@ class TrainingFeed:
     @_contained
     def begin_batch(self, env: VectorizedHamletEnv, *, attempt_id: str, batch_episode: int, stages: tuple[int, ...]) -> None:
         """Start an attempt, after its worlds are reset. A request to follow another world takes effect here."""
+        if self._stopped:
+            return
         world_id = self._requested_world()
         writer = self._writer
-        if writer is None or world_id != self._world_id:
+        if writer is None:
             writer = self._open(world_id)
+        elif world_id != self._world_id:
+            try:
+                writer = self._open(world_id)
+            except (OSError, ValueError) as error:
+                logger.warning("The training feed stays with world %s. It could not change to %s: %s", self._world_id, world_id, error)
         lane = writer.identity.lane
         self._attempt_id, self._batch_episode, self._stage = attempt_id, batch_episode, stages[lane]
         self._first = writer.state.latest + 1
@@ -523,13 +569,13 @@ class TrainingFeed:
 
     @_contained
     def retain(self) -> None:
-        """A save holds every attempt accepted so far."""
+        """A save holds every attempt accepted so far, in this feed and before it."""
         writer = self._writer
-        if writer is not None and writer.state.retained < writer.state.accepted:
-            writer.publish(retained=writer.state.accepted)
+        if writer is not None:
+            writer.publish(retained=writer.state.accepted, saves=writer.state.saves + 1)
 
     @_contained
-    def withdraw(self, reason: str) -> None:
+    def withdraw(self, reason: WithdrawalReason) -> None:
         writer = self._writer
         if writer is not None and writer.state.accepted < writer.state.attempt:
             self._capture = None
@@ -538,8 +584,11 @@ class TrainingFeed:
     @_contained
     def close(self) -> None:
         writer, self._writer = self._writer, None
-        self._failed = True
-        if writer is not None:
-            logger.info("Training feed closed: %d decisions, %d not recorded, %.2fs of capture", self.decisions, self.dropped, self.seconds)
-            writer.publish(closed=True)
+        complete, self._stopped = not self._stopped, True
+        if writer is None:
+            return
+        logger.info("Training feed closed: %d decisions, %d not recorded, %.2fs of capture", self.decisions, self.dropped, self.seconds)
+        try:
+            writer.publish(ended="complete" if complete else "unrecorded")
+        finally:
             writer.close()

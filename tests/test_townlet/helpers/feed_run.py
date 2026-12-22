@@ -89,7 +89,7 @@ class SteppedTraining:
         except FileNotFoundError:
             return False
         try:
-            return reader.state.attempt > 0 and not reader.state.closed
+            return reader.state.attempt > 0 and reader.state.ended is None
         finally:
             reader.close()
 
