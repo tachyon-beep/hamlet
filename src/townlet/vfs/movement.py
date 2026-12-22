@@ -38,6 +38,11 @@ class MovementHook:
     #: The author's function by action id, for messages and inspection.
     names: tuple[str | None, ...] = field(compare=False, metadata={"identity": False})
 
+    def program(self, action: int) -> FunctionProgram | None:
+        """What one action runs, or None where the author attached null."""
+        index = self.program_of[action]
+        return None if index == NO_PROGRAM else self.programs[index]
+
     def attached(self) -> Iterator[tuple[int, str, FunctionProgram]]:
         """Each action id with the function it attaches and what that runs."""
         for action, (name, index) in enumerate(zip(self.names, self.program_of, strict=True)):

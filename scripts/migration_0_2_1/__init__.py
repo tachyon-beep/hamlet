@@ -11,7 +11,7 @@ import yaml
 
 from townlet.universe.declarations import YAML_SUFFIXES, DeclarationLoader, config_documents, is_hidden
 
-from . import evaluation, explicit_fields, expressions, groups, learner, levels, profiles, q_head, recording, regions
+from . import current, evaluation, explicit_fields, expressions, groups, learner, levels, profiles, q_head, recording, regions
 
 
 def _check_documents(root: Path) -> None:
@@ -90,6 +90,7 @@ def _upgrade(stage: Path) -> None:
     groups.migrate(stage, allow_fragments=True)
     expressions.migrate(stage)
     learner.migrate_l2_template(stage)
+    current.migrate(stage)
 
 
 def migrate(source: Path, destination: Path) -> None:

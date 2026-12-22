@@ -35,7 +35,7 @@ def test_migration_resolves_each_level_before_moving_the_strategy(tmp_path):
     text = (pack / "pack.yaml").read_text()
     assert "# keep this comment" in text
     learner, drive = yaml.safe_load_all(text)
-    assert drive == {"drive": {"extrinsic": [], "shaping": []}}
+    assert drive == {"drive": {"delivery": "combined", "novelty": "continuing", "extrinsic": [], "shaping": []}}
     for name, target in (("A", 20), ("B", 8), ("C", None)):
         level = pack / "levels" / name
         settings = yaml.safe_load((level / "level.yaml").read_text())["level"]

@@ -101,7 +101,9 @@ def test_transfer_installs_donor_weights_before_the_first_checkpoint(donor, tmp_
     result = _run(pack, output, _options(checkpoint, source.db_path, parameters, state), episodes, level=receiving_level)
     assert result.returncode == 0, result.stderr
     (line,) = [line for line in result.stderr.splitlines() if "Transfer report: " in line]
-    report = json.loads(line.split("Transfer report: ", 1)[1])
+    saved_report = Path(line.split("Transfer report: ", 1)[1])
+    assert saved_report == output / "metrics.db.transfer.json"
+    report = json.loads(saved_report.read_text())["report"]
     source_id = read_training_run(source.db_path).run_id
     assert report["provenance"]["run_id"] == source_id
     assert report["provenance"]["path"] == str(checkpoint)
@@ -111,7 +113,13 @@ def test_transfer_installs_donor_weights_before_the_first_checkpoint(donor, tmp_
     decisions = {item["owner"]: item["disposition"] for item in report["state"]}
     assert decisions["optimizer_and_scheduler"] == ("reset" if state == "fresh_target" else "retained")
     assert report["parameters"]["dropped_types"] == (["structure"] if parameters == "partial" else [])
-    assert json.dumps(report) in (output / "training.log").read_text()
+    log = (output / "training.log").read_text()
+    changes = report["meaning_changes"]
+    assert f"Transfer report: {saved_report}\n{len(changes)} declared meaning" in log
+    # The list stops at twenty and says where the rest is.
+    assert ("timing.episode.time_limit: 100 -> 2" in log) == (len(changes) <= 20)
+    assert (f"  and {len(changes) - 20} more, all listed under meaning_changes in {saved_report}" in log) == (len(changes) > 20)
+    assert '"meaning_changes"' not in log, "the whole report belongs in its file"
 
     receiver_id = read_training_run(output / "metrics.db").run_id
     assert receiver_id != source_id
@@ -165,6 +173,19 @@ def test_transfer_refuses_changed_custom_action_before_creating_run(donor, tmp_p
     result = _run(pack, output, _options(checkpoint, source.db_path, policy, "fresh_target"), 0)
     assert result.returncode == 1 and "action_mismatch" in result.stderr, result.stderr
     assert "Transfer report: " not in result.stderr
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("policy", ["partial", "strict_complete"])
+def test_transfer_refuses_a_changed_move_and_says_what_changed(donor, tmp_path, policy):
+    checkpoint, source = donor
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    path = pack / "functions.yaml"
+    path.write_text(path.read_text().replace('{return: "move"}', '{return: "2.0 * move"}'))
+    output = tmp_path / "receiver"
+    result = _run(pack, output, _options(checkpoint, source.db_path, policy, "fresh_target"), 0)
+    assert result.returncode == 1 and "action_mismatch (LEFT -> LEFT)" in result.stderr, result.stderr
+    assert 'movement.LEFT.move: ["return = $0"] -> ["$1 = 2.0 * $0", "return = $1"]' in result.stderr
     assert not output.exists()
 
 
@@ -341,14 +362,25 @@ def test_stop_during_admission_publishes_only_one_initial_checkpoint(donor, tmp_
 
 
 @pytest.mark.parametrize(
-    ("change", "expected"),
+    ("change", "expected", "announced"),
     [
-        ("same", []),
-        ("scale", [{"field": "observations.agent.energy.normalization.max", "change": "changed", "before": 1.0, "after": 2.0}]),
-        ("discount", [{"field": "learner.algorithm.gamma", "change": "changed", "before": 0.99, "after": 0.0}]),
+        ("same", [], ["No declared meaning changed between the donor and the recipient."]),
+        (
+            "scale",
+            [{"field": "observations.agent.energy.normalization.max", "change": "changed", "before": 1.0, "after": 2.0}],
+            [
+                "1 declared meaning changed between the donor and the recipient:",
+                "  observations.agent.energy.normalization.max: 1.0 -> 2.0",
+            ],
+        ),
+        (
+            "discount",
+            [{"field": "learner.algorithm.gamma", "change": "changed", "before": 0.99, "after": 0.0}],
+            ["1 declared meaning changed between the donor and the recipient:", "  learner.algorithm.gamma: 0.99 -> 0.0"],
+        ),
     ],
 )
-def test_transfer_discloses_changes_and_starts_trainable_independent_history(donor, tmp_path, change, expected, caplog):
+def test_transfer_discloses_changes_and_starts_trainable_independent_history(donor, tmp_path, change, expected, announced, caplog):
     checkpoint, source = donor
     before = checkpoint.read_bytes()
     source_parameters = {name: tensor.detach().clone() for name, tensor in source.population.q_network.named_parameters()}
@@ -378,9 +410,10 @@ def test_transfer_discloses_changes_and_starts_trainable_independent_history(don
 
     caplog.set_level("INFO", logger="townlet.population.vectorized")
     initial = run("split", 0, True)
-    (preview,) = [entry.getMessage() for entry in caplog.records if entry.getMessage().startswith("Transfer plan before installation: ")]
+    plans = [entry.getMessage() for entry in caplog.records if entry.getMessage().startswith("Transfer plan before installation: ")]
+    assert plans == ["Transfer plan before installation: " + "\n".join(announced)]
     record = json.loads((tmp_path / "split" / "metrics.db.transfer.json").read_text())
-    assert record["schema"] == "policy-transfer-v2" and json.loads(preview.split(": ", 1)[1]) == record["report"]
+    assert record["schema"] == "policy-transfer-v2"
     report = record["report"]
     assert report["meaning_changes"] == expected
     assert set(report["parameters"]["loaded_parameters"]) == set(source_parameters)

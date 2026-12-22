@@ -175,8 +175,8 @@ dropped row or trait. The report also lists changes to the published carriers of
 A membership change alone permits a strict transfer. A raw state load, which has no compiled identities, never carries a slot
 table, and carries trait vectors by name. After a transfer the report's line reads, for example,
 `Carried by id: energy, health. Cold: extra. Dropped: threat_level. Traits carried:
-burned_by_moving. Cold: none. Dropped: lost_to_hazards. Carried identities assume the same
-declared parameters in both packs.`
+burned_by_moving. Cold: none. Dropped: lost_to_hazards. This matches ids and names
+only, not what each pack declares under them.`
 
 An id is a promise between packs. Two packs that both say `energy` and mean different things
 transfer silently, and a carried row helps only as far as the token's other declared
@@ -341,8 +341,12 @@ this experiment and seed. Other declarations can change them.
 
 Hamlet checks the source publication against its compiled donor, validates
 the recipient and stages the copy. The log prints `Transfer plan before
-installation`. A successful installation records the same plan under
-`report` in `metrics.db.transfer.json` with schema `policy-transfer-v2`.
+installation` with a short list of the changed meanings: each field with its
+value before and after, at most 20 of them and a count of the rest. It says so
+when nothing changed. A refusal prints the same list. A successful
+installation records the whole plan under `report` in
+`metrics.db.transfer.json` with schema `policy-transfer-v2`, and the log line
+`Transfer report` gives the path of that file and repeats the list.
 Keep that file for training resume. A recipient checkpoint records its
 digest, so a changed or missing report stops recovery before the sinks
 change. Standalone [evaluation](evaluation.md) can still identify the
@@ -354,7 +358,18 @@ transfer by digest without the donor or the report.
   heads may request the same named item program while its commands or
   cooldown differ. Check `items.item_types`, `items_appearance`, effect
   visibility and the selected progress measure in the same report.
-- `heads` compares the meaning of each action and its reward. A fifth
+  An expression that calls one of the pack's [functions](functions.md) is
+  shown as the calculation it stands for, so a changed function appears at
+  every rule, condition, command, reward and variable that calls it, and
+  renaming a function changes nothing. `movement` lists the steps that each
+  action's `move` and `after_move` functions run. `$0` is the first argument.
+- `meaning_changes` leaves out what no world depends on: the experiment's
+  name, wording and presentation, `run`, the evaluation declarations, measures
+  other than the progress measure and the `candidate` rule.
+- `heads` compares the meaning of each action and its reward. The
+  [movement functions](movement.md) attached to an action are part of its
+  meaning, with every function they call. Doubling a move, freezing it or
+  charging energy for it makes a different action. A fifth
   grid axis can replace `INTERACT` at index 8 with `DIM4_NEG`. Both
   parameter policies refuse this mismatch. Both also require compatible
   token schemas, brain declarations and head reward semantics.

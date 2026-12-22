@@ -17,6 +17,7 @@ directory must exist.
 
 ```bash
 uv run python -m scripts.migration_0_2_1 ../original/configs ./converted
+# Settle the fields that the command lists, then
 uv run python -m townlet.universe validate ./converted/default_curriculum
 uv run python -m townlet.universe compile ./converted/default_curriculum
 ```
@@ -27,8 +28,15 @@ Copied directories and YAML files are writable by their owner. The tool skips
 `.compiled` and `.git`. Materialize symlinks, expand null aliases in
 `enabled_actions` and expand aliases shared across declarations that must move
 to separate files. Keep the original files until you have validated each
-converted pack. The migration preserves intentional negative
-fixtures, so successful conversion alone does not establish that a pack compiles.
+converted pack.
+
+The converted pack does not compile yet. The command ends by listing, by file,
+line and field, what you still have to settle. This includes the reward's name,
+any retired terminal `outcome` and the execution limits. The
+[guide](migration_0_2_1/README.md#what-the-full-conversion-writes-and-what-it-leaves-to-you)
+explains each one, and shows the new fields that the tool fills in because only
+one value does what 0.2.0 did. The migration preserves intentional negative
+fixtures, so a pack that was meant to fail still does.
 
 The current steps materialize inherited level settings in each `level.yaml`,
 replace null action lists with `{custom: []}`, declare the former Q-head settings
