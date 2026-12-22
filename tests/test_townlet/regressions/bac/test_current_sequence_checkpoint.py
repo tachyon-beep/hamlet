@@ -36,7 +36,8 @@ def test_current_sequence_rejects_obsolete_versions_before_replacing_rows(priori
     with pytest.raises(ValueError, match="key set"):
         owner.load_from_serialized(mixed, lineage=None)
     _same(owner.serialize(), state)
-    for version in (5, 6, 7, 8, 9, True, 10.0, 10, 11, 12, state["format_version"] - 2):
+    obsolete = set(range(5, SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION)) - {SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION}
+    for version in (*sorted(obsolete), True, 10.0):
         damaged = copy.deepcopy(state)
         damaged["format_version"] = version
         with pytest.raises(ValueError, match="format_version"):

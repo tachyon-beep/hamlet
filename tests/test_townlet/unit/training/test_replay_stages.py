@@ -426,7 +426,12 @@ def test_restore_refuses_missing_or_malformed_stages(name):
         with pytest.raises(ValueError):
             target.load_from_serialized(damage(value), lineage=None)
     old = source.serialize()
-    old["format_version"] -= 2 if name.startswith("sequential") else 1
-    with pytest.raises(ValueError, match="version"):
-        target.load_from_serialized(old, lineage=None)
+    obsolete = (old["format_version"] - 1,)
+    if name.startswith("sequential"):
+        # The two recurrent formats share one sequence of numbers, so the number below a current one may be current too.
+        obsolete = (17, 18, 20)
+    for version in obsolete:
+        old["format_version"] = version
+        with pytest.raises(ValueError, match="version"):
+            target.load_from_serialized(old, lineage=None)
     assert_checkpoint_equal(target.serialize(), before, "buffer")

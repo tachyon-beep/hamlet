@@ -85,7 +85,7 @@ _CURRENT_EPISODE_KEYS = SEQUENTIAL_EPISODE_KEYS | {
     "collected_stage",
 }
 _MAX_ID = 2**63 - 1
-SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 20  # Collection stages, as above.
+SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 21  # Each episode carries the priority its undrawn windows start at.
 _SEQUENTIAL_POLICY_ADAPTER: TypeAdapter[SequentialReplayPolicy] = TypeAdapter(SequentialReplayPolicy)
 _PRIORITY_EPSILON = 1e-6
 _INITIAL_PRIORITY = 1.0
@@ -93,7 +93,7 @@ _RNG_FAMILIES = {name: getattr(np.random, name) for name in ("PCG64", "PCG64DXSM
 _PRIORITY_KEYS = frozenset(
     "priority_state_version alpha beta_initial beta beta_annealing beta_episode_horizon completed_episodes origin "
     "sampling_mode objective_unit weight_rule weight_normalization unit_identity_rule new_unit_priority_rule initial_priority "
-    "priority_epsilon max_priority floor_lowered next_unit_id initialization rng domains".split()
+    "priority_epsilon max_priority floor_lowered remapped start_priorities next_unit_id initialization rng domains".split()
 )
 
 
@@ -122,6 +122,8 @@ class _PriorityState:
     rng: np.random.Generator
     max_priority: float
     floor_lowered: bool  # A stage-change rule has put priorities below the values this learner assigns itself.
+    remapped: bool  # A stage-change rule has moved some priority.
+    starts: Mapping[int, float]  # episode_id -> maximum when it was collected, as mapped by every later change.
     next_unit_id: int
     domains: tuple[_PriorityDomain, ...]
     initialization: Mapping[str, Any]
@@ -259,6 +261,8 @@ def _require_priority_material(state: _PriorityState) -> None:
     _require_plain_payload((state.beta, state.completed_episodes, state.max_priority, state.next_unit_id, state.initialization))
     if type(state.rng) is not np.random.Generator or not any(type(state.rng.bit_generator) is family for family in _RNG_FAMILIES.values()):
         raise ValueError("recurrent replay requires a concrete portable priority generator")
+    if type(state.starts) is not dict or any(type(key) is not int or type(value) is not float for key, value in state.starts.items()):
+        raise ValueError("recurrent priority requires one plain start priority per episode")
     if type(state.initialization) is not dict and type(state.initialization) is not MappingProxyType:
         raise ValueError("priority initialization must be a concrete mapping")
     for domain in state.domains:
@@ -726,7 +730,7 @@ class SequentialReplayBuffer(StagedReplay):
         if priority is not None:
             assert state.replay_options.type == "sequential_prioritized"
             for domain in priority.domains:
-                self._support(priority, domain, state.replay_options)
+                self._support(priority, domain.priorities, state.replay_options)
         return _PreparedSequenceState(
             state.num_transitions,
             episodes,
@@ -1134,12 +1138,12 @@ class SequentialReplayBuffer(StagedReplay):
                 policy.objective,
             ):
                 raise ValueError("Uniform source sequence retention, window, and objective must match the prioritized learner")
-            initialized = replace(captured, replay_options=policy, priority=self._priority_for_uniform_owner())
+            initialized = replace(captured, replay_options=policy, priority=self._priority_for_uniform_owner(captured.episodes))
             prepared = self.materialize_validated(initialized, lineage=lineage)
             self.load_prepared(prepared, lineage=lineage)
 
     @replay_read
-    def _priority_for_uniform_owner(self) -> _PriorityState:
+    def _priority_for_uniform_owner(self, episodes: Sequence[Episode]) -> _PriorityState:
         if self._priority is None:
             raise ValueError("Sequence priority initialization requires a configured prioritized destination")
         return replace(
@@ -1147,6 +1151,8 @@ class SequentialReplayBuffer(StagedReplay):
             rng=self._clone_rng(self._priority.rng),
             max_priority=_INITIAL_PRIORITY,
             floor_lowered=False,
+            remapped=False,
+            starts={episode["episode_id"]: _INITIAL_PRIORITY for episode in episodes},
             domains=(),
             initialization={"kind": "current_uniform_owner"},
         )
@@ -1372,7 +1378,17 @@ class SequentialReplayBuffer(StagedReplay):
             capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode, reward_layout=reward_layout
         )
         result._priority = _PriorityState(
-            config, cls._effective_beta(config, tick), tick, owned_rng, _INITIAL_PRIORITY, False, 0, (), {"kind": "explicit_factory"}
+            config,
+            cls._effective_beta(config, tick),
+            tick,
+            owned_rng,
+            _INITIAL_PRIORITY,
+            False,
+            False,
+            {},
+            0,
+            (),
+            {"kind": "explicit_factory"},
         )
         return result
 
@@ -1409,15 +1425,15 @@ class SequentialReplayBuffer(StagedReplay):
         owned.setflags(write=False)
         return _PriorityDomain(length, keys, ids, owned)
 
-    def _support(self, state: _PriorityState, domain: _PriorityDomain, policy: SequentialPrioritizedReplayPolicy) -> None:
+    def _support(self, state: _PriorityState, priorities: np.ndarray, policy: SequentialPrioritizedReplayPolicy) -> None:
         """Check support with a real disposable draw, preserving ambient and live RNG.
 
         Owner-local callers keep their persistent generator and owner exclusion;
         this scratch work neither admits publication nor heals common poison.
         """
-        if domain.priorities.size:
+        if priorities.size:
             per_sampling.sample_units(
-                domain.priorities,
+                priorities,
                 alpha=state.config.alpha,
                 beta=0.0,
                 batch_size=1,
@@ -1428,6 +1444,20 @@ class SequentialReplayBuffer(StagedReplay):
     def _refresh_priority(
         self, state: _PriorityState, episodes: Any, lengths: tuple[int, ...], policy: SequentialPrioritizedReplayPolicy
     ) -> _PriorityState:
+        """Give every window of the retained episodes a priority in each known length.
+
+        A window enters a length late when that length is first drawn, or when eviction shortens its context.
+        It then starts at the running maximum. Once a stage change has moved priorities it starts at its own
+        episode's value, so that a rule reaches it whether or not it had been drawn.
+        """
+        starts = {}
+        for episode in episodes:
+            number = episode["episode_id"]
+            if number in state.starts:
+                starts[number] = state.starts[number]
+            else:
+                starts[number] = state.max_priority
+        maximum = state.max_priority
         previous = {domain.sequence_length: domain for domain in state.domains}
         counter, domains = state.next_unit_id, []
         for length in sorted(set(previous) | set(lengths)):
@@ -1444,6 +1474,9 @@ class SequentialReplayBuffer(StagedReplay):
                     if counter >= _MAX_ID:
                         raise ValueError("priority stable unit identity range exhausted before admission")
                     handle, priority = counter, state.max_priority
+                    if state.remapped:
+                        priority = starts[key[0]]
+                        maximum = max(maximum, priority)
                     counter += 1
                 ids.append(handle)
                 priorities.append(priority)
@@ -1451,15 +1484,15 @@ class SequentialReplayBuffer(StagedReplay):
                 domain = old
             else:
                 domain = self._owned_domain(length, keys, tuple(ids), np.asarray(priorities, dtype=np.float64))
-                self._support(state, domain, policy)
+                self._support(state, domain.priorities, policy)
             domains.append(domain)
-        return replace(state, domains=tuple(domains), next_unit_id=counter)
+        return replace(state, domains=tuple(domains), next_unit_id=counter, starts=starts, max_priority=maximum)
 
     def _empty_priority(self) -> _PriorityState | None:
         if self._priority is None:
             return None
         domains = tuple(self._owned_domain(item.sequence_length, (), (), np.empty(0, dtype=np.float64)) for item in self._priority.domains)
-        return replace(self._priority, domains=domains, rng=self._clone_rng(self._priority.rng))
+        return replace(self._priority, domains=domains, starts={}, rng=self._clone_rng(self._priority.rng))
 
     def _check_captured_compatibility(
         self, action_dim: int, legality_mode: str, policy: SequentialReplayPolicy, priority: _PriorityState | None
@@ -1476,7 +1509,13 @@ class SequentialReplayBuffer(StagedReplay):
             domains = tuple(
                 self._owned_domain(item.sequence_length, item.window_keys, item.unit_ids, item.priorities) for item in recorded.domains
             )
-            return replace(recorded, domains=domains, rng=self._clone_rng(recorded.rng), initialization=dict(recorded.initialization))
+            return replace(
+                recorded,
+                domains=domains,
+                starts=dict(recorded.starts),
+                rng=self._clone_rng(recorded.rng),
+                initialization=dict(recorded.initialization),
+            )
         return None
 
     @property
@@ -1911,7 +1950,7 @@ class SequentialReplayBuffer(StagedReplay):
                     if handle in reduced:
                         priorities[index] = reduced[handle]
                 domain = self._owned_domain(domain.sequence_length, domain.window_keys, domain.unit_ids, priorities)
-                self._support(state, domain, policy)
+                self._support(state, domain.priorities, policy)
             domains.append(domain)
         maximum = max(state.max_priority, max(reduced.values()))
         committed = replace(state, domains=tuple(domains), max_priority=maximum)
@@ -1919,7 +1958,7 @@ class SequentialReplayBuffer(StagedReplay):
 
     @replay_mutation
     def remap_priorities(self, rule: PriorityRule, *, active_stage: int) -> None:
-        """Apply a stage change's rule to every retained window's priority, eligible or not, and to the running maximum."""
+        """Apply a stage change's rule to every retained window, eligible or not, drawn or not, and to the running maximum."""
         state = self._priority
         if state is None:
             raise ValueError("remap_priorities requires explicitly prioritized sequence replay")
@@ -1930,7 +1969,10 @@ class SequentialReplayBuffer(StagedReplay):
             stages.extend(
                 episode["collected_stage"] for episode, _, _ in self._windows(self.episodes, domain.sequence_length, policy.sequence_mode)
             )
-        priorities = np.concatenate([np.empty(0, dtype=np.float64), *(domain.priorities for domain in state.domains)])
+        drawn = len(stages)
+        stages.extend(episode["collected_stage"] for episode in self.episodes)
+        starts = np.asarray([state.starts[episode["episode_id"]] for episode in self.episodes], dtype=np.float64)
+        priorities = np.concatenate([*(domain.priorities for domain in state.domains), starts])
         mapped, maximum = mapped_priorities(
             rule, priorities, np.asarray(stages, dtype=np.int64), maximum=state.max_priority, active_stage=active_stage
         )
@@ -1938,11 +1980,22 @@ class SequentialReplayBuffer(StagedReplay):
         for domain in state.domains:
             end = start + len(domain.unit_ids)
             domains.append(self._owned_domain(domain.sequence_length, domain.window_keys, domain.unit_ids, mapped[start:end]))
-            self._support(state, domains[-1], policy)
             start = end
-        maximum = max(maximum, float(mapped.max(initial=0.0)))
+        kept = maximum == state.max_priority and np.array_equal(mapped, priorities)
+        held = mapped
+        if state.domains:
+            held = mapped[:drawn]  # A start counts towards the maximum only while undrawn windows hold it.
+        maximum = max(maximum, float(held.max(initial=0.0)))
+        self._support(state, np.append(mapped, maximum), policy)
         lowered = any((state.floor_lowered, maximum < _INITIAL_PRIORITY, bool((mapped < _PRIORITY_EPSILON).any())))
-        self._priority = replace(state, domains=tuple(domains), max_priority=maximum, floor_lowered=lowered)
+        self._priority = replace(
+            state,
+            domains=tuple(domains),
+            max_priority=maximum,
+            floor_lowered=lowered,
+            remapped=any((state.remapped, not kept)),
+            starts=dict(zip(state.starts, mapped[drawn:].tolist(), strict=True)),
+        )
 
     def _priority_payload(self, state: _PriorityState, policy: SequentialPrioritizedReplayPolicy) -> dict[str, Any]:
         config = state.config
@@ -1960,11 +2013,13 @@ class SequentialReplayBuffer(StagedReplay):
             "weight_rule": per_sampling.WEIGHT_RULES[policy.sampling_mode],
             "weight_normalization": "none",
             "unit_identity_rule": "context_endpoints_per_length_v1",
-            "new_unit_priority_rule": "recorded_running_max_v1",
+            "new_unit_priority_rule": "running_max_or_mapped_episode_start_v2",
             "initial_priority": _INITIAL_PRIORITY,
             "priority_epsilon": _PRIORITY_EPSILON,
             "max_priority": state.max_priority,
             "floor_lowered": state.floor_lowered,
+            "remapped": state.remapped,
+            "start_priorities": torch.tensor(list(state.starts.values()), dtype=torch.float64, device="cpu"),
             "next_unit_id": state.next_unit_id,
             "initialization": dict(state.initialization),
             "rng": self._encode_rng(state.rng),
@@ -2007,19 +2062,27 @@ class SequentialReplayBuffer(StagedReplay):
             "weight_rule": per_sampling.WEIGHT_RULES[policy.sampling_mode],
             "weight_normalization": "none",
             "unit_identity_rule": "context_endpoints_per_length_v1",
-            "new_unit_priority_rule": "recorded_running_max_v1",
+            "new_unit_priority_rule": "running_max_or_mapped_episode_start_v2",
             "initial_priority": _INITIAL_PRIORITY,
             "priority_epsilon": _PRIORITY_EPSILON,
         }
         if any(type(payload[name]) is not type(value) or payload[name] != value for name, value in declarations.items()):
             raise ValueError("priority receipt/algorithm declarations contradict resolved replay options or version1")
-        lowered = payload["floor_lowered"]
-        if type(lowered) is not bool:
-            raise ValueError("priority floor_lowered must be an exact bool")
+        lowered, remapped = payload["floor_lowered"], payload["remapped"]
+        if type(lowered) is not bool or type(remapped) is not bool or (lowered and not remapped):
+            raise ValueError("priority floor_lowered and remapped must be exact bools, and only a remapping lowers the floor")
         floor, lowest_maximum = _PRIORITY_EPSILON, _INITIAL_PRIORITY
         if lowered:
             floor = lowest_maximum = math.ulp(0.0)  # A stage-change rule may give any positive priority.
         maximum = self._priority_float(payload["max_priority"], "max_priority", minimum=lowest_maximum, maximum=float("inf"))
+        starts = self._require_tensor(payload, "start_priorities", dtype=torch.float64, shape=(len(episodes),), prefix=prefix)
+        if starts.device != torch.device("cpu"):
+            raise ValueError("priority start_priorities must be owned CPU transport")
+        highest_start = maximum
+        if remapped:
+            highest_start = float("inf")  # A drawn window may already have replaced a higher start.
+        if not bool((torch.isfinite(starts) & (starts >= floor) & (starts <= highest_start)).all()):
+            raise ValueError("priority start_priorities must be finite and respect epsilon and recorded running maximum")
         next_id = self._priority_int(payload["next_unit_id"], "next_unit_id", minimum=0)
         initialization = payload["initialization"]
         if not isinstance(initialization, Mapping):
@@ -2067,7 +2130,19 @@ class SequentialReplayBuffer(StagedReplay):
             if not prefix.planning:
                 domains.append(self._owned_domain(length, keys, handles, priorities.detach().numpy()))
             last_length = length
-        return _PriorityState(config, floats["beta"], tick, rng, maximum, lowered, next_id, tuple(domains), dict(initialization))
+        return _PriorityState(
+            config,
+            floats["beta"],
+            tick,
+            rng,
+            maximum,
+            lowered,
+            remapped,
+            dict(zip((episode["episode_id"] for episode in episodes), starts.tolist(), strict=True)),
+            next_id,
+            tuple(domains),
+            dict(initialization),
+        )
 
     def _serialize_current(self) -> dict[str, Any]:
         policy, action_dim = self._configuration()

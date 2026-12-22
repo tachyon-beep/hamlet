@@ -270,6 +270,15 @@ finite and positive is refused, and replay stays as it was. Flat prioritized
 replay stores float32 priorities, so there the result must also be positive
 and finite in float32.
 
+Recurrent replay gives a window its own priority when its sequence length is
+first drawn, or when eviction shortens its context. Each retained episode
+therefore also keeps a starting priority, the running maximum when it was
+collected, and the rule maps that too. Once a rule has moved any priority, a
+window that enters late starts at its episode's value. A change made before
+the first draw then counts as much as one made after it. Until a rule moves
+something, a late window starts at the current maximum, as it does without a
+plan.
+
 Curiosity trains from its own recent observations. The replay rule does not
 restrict them.
 
@@ -277,7 +286,8 @@ The stage costs 4 bytes per flat row, or one integer per recurrent episode.
 Flat uniform draws find the eligible rows from the retained runs of one stage
 without scanning the rows. Flat prioritized draws copy only the eligible
 priorities. Recurrent draws visit the retained episodes, as they do without a
-plan. A priority rule visits each retained priority once per stage change.
+plan. A priority rule visits each retained priority once per stage change,
+and one starting priority per recurrent episode.
 
 Extra fields, including fields from other branches, are refused. Flat capacity
 must retain one vector tick's worlds. Compile checks the declared horizon,
