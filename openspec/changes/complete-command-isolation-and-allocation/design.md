@@ -29,24 +29,47 @@ remains until typed composition replaces every capability it serves.
 
 | Test | Cause at `1e418bd1d2b` | Classification |
 | --- | --- | --- |
-| [`test_loop_selection_sees_earlier_compound_sibling_write`](../../../tests/test_townlet/unit/effects/test_command_preflight_selection.py#L85) | A `for_each` in world 1 is handed agent 0, which lives in world 0, and the executor refuses it. | **Suspected defect.** Diagnose before any test edit. |
+| [`test_loop_selection_sees_earlier_compound_sibling_write`](../../../tests/test_townlet/unit/effects/test_command_preflight_selection.py#L85) | Branch 2 in world 1 reads the entry value 0. The loop takes that number as batch row 0, which is world 0, and the guard refuses it. | **Diagnosed 22 December 2026.** Snapshot and guard are correct. The test expects the retired sequential reading. See [the cross-world loop](#the-cross-world-loop). |
 | [`test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block`](../../../tests/test_townlet/unit/effects/test_per_agent_command_semantics.py#L241) | The executor now charges the work budget through `scheduler.charge`. The test's stand-in scheduler has no `charge`. | Stale test. |
 | [`test_vtc_affordance_capacity_claim_fills_first_free_slots_without_overallocating`](../../../tests/test_townlet/unit/vfs/test_vtc_affordance_occupancy.py#L89) | The fixture declares a scalar target and supplies its own two-slot tensor. P1 now refuses a claim on a scalar. | Stale test. |
-| [`test_clamp_on_a_bool_or_reference_target_refuses_at_compile`](../../../tests/test_townlet/unit/vfs/test_write_runtime_repair_r2.py#L328) (three action cases) | The refusal now points one line below the target's `variable_id` line. Rule cases are unaffected. | Needs a check. The anchor may have moved deliberately or regressed. |
+| [`test_clamp_on_a_bool_or_reference_target_refuses_at_compile`](../../../tests/test_townlet/unit/vfs/test_write_runtime_repair_r2.py#L328) (three action cases) | `1e418bd` passes the expression's source line to every type refusal of an action write. A clamp or composition refusal then points at `expression:` although the expression is not at fault. Rule cases are unaffected. | **Regression.** Restore the write's own entry, which sibling refusals still use. |
 | [`test_command_transport_excludes_only_rebuilt_expression_trees_and_draw_addresses`](../../../tests/test_townlet/unit/universe/test_command_codec.py#L12) | The codec now leaves `parallel_reads` off the wire, as the schema intends. The test does not list it among rebuilt fields. | Stale test. |
 | [`test_engine_versions_are_the_recorded_ones`](../../../tests/test_townlet/unit/universe/test_shipped_pack_identities.py#L222) | The compiled format moved from 1.98 to 1.99. | Stale record. |
 | [`test_every_shipped_pack_keeps_its_stamped_identities`](../../../tests/test_townlet/unit/universe/test_shipped_pack_identities.py) | All 58 pack digests moved. Three stamp fields moved: `compiled_schema_version`, `resume_gate_hash` and `vfs_hash`. | Stale record, with a discrepancy to reconcile. |
 
-**The cross-world loop.** The test was written for the old sequential
-reading. Branch 1 sets a global `selector` to 1 and branch 2 loops over
-`selector`. Under the approved snapshot, branch 2 in world 1 reads the
-entry value 0. The leading hypothesis is that the loop then treats 0 as
-a global agent row, which is world 0. If so, the snapshot is correct
-and the refusal is the world guard working, but a world-local loop
-should never be able to name another world's row from its own data.
-Confirm which value the loop read, how it became a row and whether any
-authored program could reach the guard the same way. Only then decide
-between an executor fix and a replacement test.
+#### The cross-world loop
+
+Reproduced at `64998eaee07` on CPU. `selector` is a global, one value per
+world, and 0 in both on entry. Branch 1 writes 1 in world 1. Branch 2
+reads the entry value 0, as the approved snapshot requires.
+[`_for_each_contexts`](../../../src/townlet/effects/executor.py#L626)
+casts the number to an integer and uses it as an agent row of the whole
+batch. Row 0 is world 0's agent, so [the guard](../../../src/townlet/effects/context.py#L252)
+refuses it. The hypothesis is confirmed.
+
+An authored program can reach the same refusal. These custom actions ran
+from compiled packs, with one agent per world.
+
+| `for_each` source | Result |
+| --- | --- |
+| The literal `0`, or a member holding 0 in every world | Runs in a batch of one. In a batch of two or three it stops when world 1 executes the loop. |
+| A member holding each world's own batch row | Runs in both worlds. |
+| A member holding the other world's row | Stops the run at world 0. |
+| The literal `0.7` | Runs as row 0. The fraction is dropped silently. |
+| An `agent_ref` bound with `agent_id` | Runs in both worlds. |
+| A null `agent_ref` | Stops the run and names agent -1 in world -1. Testing `is_null` first avoids it. |
+
+No case read or wrote another world's state. The executor selects the row
+it is given and the guard holds, so this is not an executor defect. The
+gap is in the language. The compiler requires a [provably world-local](../../../src/townlet/world/expression/proofs.py#L184)
+expression when a transition writes a reference, but accepts any number
+as a loop's agent row. The same pack can therefore run or stop depending
+on how many worlds share the batch. No shipped pack or example uses an
+agent row expression as a loop source.
+
+Keep the runtime refusal and replace the stale test with the approved
+snapshot. A new compile-time rule is John's decision and stays in the
+[open questions](#open-questions).
 
 A tenth test, `test_worked_two_room_pack_records_and_serves`, failed only because the recording extra was missing and passes with it.
 
@@ -136,6 +159,10 @@ rollback.
 
 ## Open Questions
 
-- Should a `for_each` over a world-local collection be able to produce a
-  row outside its world at all, or should that be refused on compilation?
-  The diagnosis in task 1.1 decides whether this needs a ruling.
+- **For John.** Should the compiler refuse an agent row expression in
+  `for_each` unless it provably names this world's agent, by the rule that
+  already governs reference writes? A read of an `agent_ref` would pass.
+  A literal or numeric member would fail on compilation, whatever the
+  batch size. Until he rules, the runtime refusal stands.
+- **For John.** Should a loop over a null `agent_ref` visit nobody, as an
+  empty collection does, or keep stopping the run? It stops today.
