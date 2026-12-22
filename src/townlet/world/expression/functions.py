@@ -50,15 +50,22 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.domain import KernelResult, Typed, operand_traces, select_poison, selected_traces, union_poison
 from townlet.world.expression.references import COLLECTION_OPERANDS, REFERENCE_TYPES
-from townlet.world.expression.types import IndexRangeError, Numeric, branch_type, common_width, static_vector_width
+from townlet.world.expression.types import (
+    IndexRangeError,
+    Numeric,
+    VectorTypes,
+    branch_type,
+    common_width,
+    element_type,
+    static_vector_width,
+    vector_type,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.namespace import Symbol
     from townlet.world.expression.context import ExecutionContext, InteractionSlots
     from townlet.world.expression.history import TemporalHistory
-
-VectorTypes = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf"})
 
 FAMILY_MATH = "Math"
 FAMILY_STATISTICS = "Statistics"
@@ -483,6 +490,11 @@ def _ensure_all_numeric(name: str, args: list[str]) -> None:
         raise ValueError(f"Function '{name}' requires numeric args, got {args}")
 
 
+def _ensure_number_or_vector(name: str, arg: str) -> None:
+    if arg not in Numeric and arg not in VectorTypes:
+        raise ValueError(f"Function '{name}' requires numeric args or a vector, got {arg}")
+
+
 def _ensure_all_bool(name: str, args: list[str]) -> None:
     if not all(arg == "bool" for arg in args):
         raise ValueError(f"Function '{name}' requires bool args, got {args}")
@@ -558,15 +570,10 @@ def _ensure_element_vector_arg(name: str, arg: str, position: int) -> None:
     )
 
 
-def _element_type(vector_type: str) -> str:
-    """The element type of an element-vector type: int for the integer vectors, float otherwise."""
-    return "int" if vector_type in {"vec2i", "vec3i", "vecNi"} else "float"
-
-
 def _ensure_element_update(name: str, base: str, update: str) -> None:
     """A scatter update is one element of `base`: an int into an integer vector, any number into a float one."""
-    if update not in Numeric or (_element_type(base) == "int" and update != "int"):
-        raise ValueError(f"Function '{name}' writes one {_element_type(base)} element of {base}, got {update}")
+    if update not in Numeric or (element_type(base) == "int" and update != "int"):
+        raise ValueError(f"Function '{name}' writes one {element_type(base)} element of {base}, got {update}")
 
 
 def _ensure_candidates_arg(name: str, arg: str, position: int) -> None:
@@ -639,7 +646,7 @@ def _return_first(args: list[str]) -> str:
 
 
 def _return_element(args: list[str]) -> str:
-    return _element_type(args[0])
+    return element_type(args[0])
 
 
 def _return_vecnf(_: list[str]) -> str:
@@ -662,8 +669,11 @@ def _return_masked_numeric(args: list[str]) -> str:
 
 def _return_float_vector(args: list[str]) -> str:
     """The float vector type of the same width as the (vector) first argument."""
-    width = static_vector_width(args[0])
-    return "vecNf" if width is None else f"vec{width}f"
+    return vector_type(static_vector_width(args[0]), "float")
+
+
+def _return_vector(args: list[str]) -> str:
+    return vector_type(len(args), "float")
 
 
 # --- Shared evaluation helpers -------------------------------------------------------
@@ -885,7 +895,7 @@ def _eval_abs(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     if x.is_floating_point():
         return torch.abs(x)
     negated, invalid = checked_int_negation(x)
-    return _domain(torch.where(x < 0, negated, x), operands, _element_rows(invalid, operands[0].rank))
+    return _domain(torch.where(x < 0, negated, x), operands, element_rows(invalid, operands[0].rank))
 
 
 def _eval_clamp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1034,7 +1044,7 @@ def checked_int_negation(value: torch.Tensor) -> tuple[torch.Tensor, torch.Tenso
     return torch.where(invalid, 0, -value), invalid
 
 
-def _element_rows(invalid: torch.Tensor, rank: int) -> torch.Tensor:
+def element_rows(invalid: torch.Tensor, rank: int) -> torch.Tensor:
     """Per-element marks reduced to one mark per row over ``rank`` trailing element axes."""
     return invalid.flatten(start_dim=invalid.ndim - rank).any(dim=-1) if rank else invalid
 
@@ -1088,10 +1098,14 @@ def _eval_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     return torch.cos(_float32(operands[0]))
 
 
+def _eval_vector(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _stack_args([_float32(operand) for operand in operands])
+
+
 def _rounding(
     kernel: Callable[[torch.Tensor], torch.Tensor],
 ) -> Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor]:
-    """A rounding function: an integer argument is already whole and returns unchanged."""
+    """A rounding function, per element: integers are already whole and return unchanged."""
 
     def evaluate(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
         x = cast(torch.Tensor, operands[0].value)
@@ -1212,7 +1226,7 @@ def _eval_masked_add(operands: list[Typed], context: ExecutionContext, arg_nodes
         return KernelResult(torch.where(selected, value + delta, value), poison, traces)
     # An int sum that leaves the int range marks its row only where the mask selects it.
     added, invalid = checked_int_arithmetic(OperatorType.ADD, value, delta)
-    overflow = _element_rows(invalid & selected, operands[0].rank)
+    overflow = element_rows(invalid & selected, operands[0].rank)
     return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)), traces)
 
 
@@ -1499,7 +1513,7 @@ def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
     if current.is_floating_point():
         return current - previous
     difference, invalid = checked_int_arithmetic(OperatorType.SUB, current, previous)
-    return _domain(difference, operands, _element_rows(invalid, operands[0].rank))
+    return _domain(difference, operands, element_rows(invalid, operands[0].rank))
 
 
 def _eval_moving_average(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1929,7 +1943,7 @@ _register(
         literal_rules=(),
     )
 )
-ROUNDING_RETURNS = "int for an int argument (returned unchanged), else float"
+ROUNDING_RETURNS = "the type of `x` (an int or an integer vector returns unchanged)"
 
 
 def _unary_math(
@@ -1953,6 +1967,29 @@ def _unary_math(
     )
 
 
+def _rounding_spec(name: str, summary: str, kernel: Callable[[torch.Tensor], torch.Tensor]) -> FunctionSpec:
+    """A rounding function over a number or each element of a vector."""
+    return FunctionSpec(
+        name=name,
+        signature=f"{name}(x)",
+        summary=summary,
+        returns=ROUNDING_RETURNS,
+        family=FAMILY_MATH,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=1,
+        return_type=_return_first,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count(name, args, 1, 1),
+            lambda: _ensure_number_or_vector(name, args[0]),
+        ),
+        eval_fn=_rounding(kernel),
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: widths[0],
+    )
+
+
 _register(
     _unary_math(
         "exp",
@@ -1968,17 +2005,17 @@ _register(
 _register(_unary_math("sqrt", "Square root in float32. Outside its domain where `x < 0` (or NaN).", "float", _return_float, _eval_sqrt))
 _register(_unary_math("sin", "Sine of `x` radians, in float32.", "float", _return_float, _eval_sin))
 _register(_unary_math("cos", "Cosine of `x` radians, in float32.", "float", _return_float, _eval_cos))
-_register(_unary_math("floor", "The largest whole number `<= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.floor)))
-_register(_unary_math("ceil", "The smallest whole number `>= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.ceil)))
-_register(
-    _unary_math(
+for _name, _summary, _kernel in (
+    ("floor", "The largest whole number `<= x`, for each element of a vector.", torch.floor),
+    ("ceil", "The smallest whole number `>= x`, for each element of a vector.", torch.ceil),
+    (
         "round",
-        "The nearest whole number; a half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2).",
-        ROUNDING_RETURNS,
-        _return_numeric,
-        _rounding(torch.round),
-    )
-)
+        "The nearest whole number, for each element of a vector. "
+        "A half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2).",
+        torch.round,
+    ),
+):
+    _register(_rounding_spec(_name, _summary, _kernel))
 _register(
     _unary_math(
         "sign", "-1, 0 or 1 by the sign of `x`; both zeros give 0.", "int for an int argument, else float", _return_numeric, _eval_sign
@@ -2776,6 +2813,27 @@ _register(
         eval_fn=_eval_normalize,
         literal_rules=(),
         width_rule=lambda name, args, widths, facts: widths[0],
+    )
+)
+_register(
+    FunctionSpec(
+        name="vector",
+        signature="vector(a, b, ...)",
+        summary="A vector with one element per number, in order. Each is stored as a float32.",
+        returns="vec2f for two numbers, vec3f for three, else vecNf of that width",
+        family=FAMILY_SPATIAL,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=None,
+        return_type=_return_vector,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("vector", args, 1, None),
+            lambda: _ensure_all_numeric("vector", args),
+        ),
+        eval_fn=_eval_vector,
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: len(args),
     )
 )
 

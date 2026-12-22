@@ -12,6 +12,7 @@ Type Inference Rules:
     - Constants: Inferred from Python type
     - Variables: Looked up in schema
     - BinaryOp: Type-specific rules (e.g., int + int → int, int + float → float, int / int → float)
+    - Vector arithmetic: each element follows the number rule, and the widths must be known and equal
     - Functions: Signature lookup (e.g., max(int, int) → int)
     - Conditionals: Branches must unify to common type
 
@@ -40,6 +41,8 @@ from townlet.world.expression.proofs import world_local_at_every_level
 from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
 from townlet.world.expression.types import (
+    VectorTypes,
+    VectorWidthError,
     binary_type,
     branch_rank,
     common_width,
@@ -243,10 +246,30 @@ class TypeChecker(ASTVisitor):
         raise TypeCheckError(f"Path '{path_str}' not found in schema. Available paths: {list(self.schema.keys())}")
 
     def visit_binary_op(self, node: BinaryOp) -> str:
-        return binary_type(node.op, self._child_type(node.left), self._child_type(node.right))
+        left, right = self._child_type(node.left), self._child_type(node.right)
+        result = binary_type(node.op, left, right)
+        if left in VectorTypes and right in VectorTypes:
+            self._widths[id(node)] = self._equal_width(node)
+        elif result in VectorTypes:
+            self._widths[id(node)] = self._width(node.left if left in VectorTypes else node.right)
+        return result
+
+    def _equal_width(self, node: BinaryOp) -> int:
+        """Two vectors combine element by element, so an unproven width is refused and never broadcast."""
+        left, right = self._width(node.left), self._width(node.right)
+        if left is None or right is None:
+            raise VectorWidthError(
+                f"Operator {node.op.value} needs two vectors of one known width, got widths {left or 'unknown'} and {right or 'unknown'}"
+            )
+        if left != right:
+            raise VectorWidthError(f"Operator {node.op.value} needs two vectors of one width, got widths {left} and {right}")
+        return left
 
     def visit_unary_op(self, node: UnaryOp) -> str:
-        return unary_type(node.op, self._child_type(node.operand))
+        result = unary_type(node.op, self._child_type(node.operand))
+        if result in VectorTypes:
+            self._widths[id(node)] = self._width(node.operand)
+        return result
 
     def _check_selection(self, name: str, result: str, left: tuple[ASTNode, str], right: tuple[ASTNode, str]) -> int | None:
         """Prove both alternatives before the selection reaches any consumer."""
