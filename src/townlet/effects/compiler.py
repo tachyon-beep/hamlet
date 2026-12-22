@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -549,14 +549,15 @@ class CommandCompiler:
             if not branches:
                 raise TypeCheckError("PARALLEL command requires at least one branch")
 
+            # Siblings can hold equal random operands. Number those draws by what each branch
+            # changes, so listing the branches in another order draws the same values.
+            order = sorted(range(len(branches)), key=lambda index: (sorted(_changed_names(branches[index])), identity(branches[index])))
+            compiled_branches = {
+                index: self._compile_child(branches[index], binding, origin, f"parallel[{index}]", sites.branch("parallel"))
+                for index in order
+            }
             # link_parallel checks the compiled operands and all synchronous hooks.
-            return replace(
-                node,
-                parallel_commands=[
-                    self._compile_child(branch, binding, origin, f"parallel[{index}]", sites.branch("parallel"))
-                    for index, branch in enumerate(branches)
-                ],
-            )
+            return replace(node, parallel_commands=[compiled_branches[index] for index in range(len(branches))])
 
         elif node.type == CommandType.DELAY:
             if not self.time_enabled:
@@ -653,6 +654,18 @@ def _nested(node: CommandNode) -> list[tuple[str, Sequence[CommandNode], bool]]:
     ]
     lists.extend((f"cases[{index}].do", body, False) for index, (_, body) in enumerate(node.cases))
     return lists
+
+
+def _changed_names(node: CommandNode) -> Iterator[str]:
+    """The state, effects and item types that ``node`` and the lists nested in it name to change."""
+    if node.path is not None and node.type != CommandType.LET:
+        yield node.path
+    yield from (name for name in (node.sample_store_path, node.effect_id, node.item_type) if name is not None)
+    for _, body, _ in _nested(node):
+        for child in body:
+            yield from _changed_names(child)
+    for branch in node.parallel_commands:
+        yield from _changed_names(branch)
 
 
 class CommandListChecker:

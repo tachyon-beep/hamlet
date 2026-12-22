@@ -400,8 +400,8 @@ does not use any of this world's allowance.
 One world can consume at most 100,000 units of command work in one
 tick. Each dispatched command costs one unit. A `spawn_item` with
 quantity greater than one costs one per attempt, including refused
-attempts. Each block handed to the dispatcher also costs one, even
-if a sibling cancels its owner before it runs. Commands inside a live
+attempts. Each block also costs one at its due tick, even if its owner
+was interrupted, replaced or removed first. Commands inside a live
 block count individually. Draining the pending queue frees queue slots
 but never refunds work. Actions, immediate hooks, due blocks and both
 drains share this [execution limit](../../src/townlet/effects/scheduler.py).
@@ -903,7 +903,8 @@ nested commands and the operand being evaluated. Moving a file leaves these
 identities intact.
 
 Repeated sites on one route are numbered in authored order within their
-own group.
+own group. The branches of a `parallel` are numbered by the names they
+change instead, so listing them in another order keeps every draw.
 
 - Two `sample` commands using the same distribution and `store_in` target
   on that route are successive occurrences, even with different parameters.

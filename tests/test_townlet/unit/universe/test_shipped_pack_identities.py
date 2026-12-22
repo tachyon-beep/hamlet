@@ -234,7 +234,7 @@ def test_engine_versions_are_the_recorded_ones() -> None:
     } == {
         "declaration_schema": "6.0.0",
         "compiled_schema": "1.99",
-        "checkpoint_format": 39,
+        "checkpoint_format": 40,
         "encoding": "token-2.2",
         "transport": "compact-1",
     }

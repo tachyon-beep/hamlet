@@ -123,6 +123,11 @@ class ExecutionContext:
         """A loop can still act on its live target after its original owner leaves."""
         return self._instance_is_live(self._self_instance)
 
+    def bound_generation(self) -> int | None:
+        """The instance ``item.<x>`` names, or None for a raw engine row without one."""
+        item = self._bound_instance
+        return None if item is None else item.instance_id
+
     def item_bindings(self) -> tuple[tuple[int, int], ...]:
         """Live references captured on entry, distinct from an unbound raw row index."""
         return tuple(

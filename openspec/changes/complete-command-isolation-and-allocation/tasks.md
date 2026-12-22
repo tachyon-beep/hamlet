@@ -55,7 +55,7 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 - [ ] 7.1 Add a `parallel` group in which one branch changes a delay's input and another schedules the delay. Assert the due tick uses the entry value in both orders.
 - [ ] 7.2 Assert a zero-delay assignment follows the immediate one whatever the declaration order, two jobs due together run in enqueue order and new zero-delay children follow ready siblings.
 - [ ] 7.3 Interrupt an effect with pending work and assert the work is skipped at delivery, charged and never redirected to a new occupant of the same row.
-- [ ] 7.4 Save with three pending jobs, one cancelled, at a supported boundary. Resume and assert the remaining jobs run on the same ticks and in the same order as the uninterrupted run.
+- [ ] 7.4 End an episode with three pending jobs, one cancelled. Resume from its checkpoint and assert the next episode matches the uninterrupted run. Copy a running world that holds the same queue and assert both deliver the remaining jobs on the same ticks and in the same order.
 
 ## 8. Allocate typed places
 

@@ -108,6 +108,7 @@ from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.schema import VariableDef
 from townlet.vfs.schema_hashes import (
+    EXPRESSION_SEMANTICS_VERSION,
     compute_action_schema_hash,
     compute_expression_schema_hash,
     compute_variable_schema_hash,
@@ -1219,6 +1220,8 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
         raise ValueError(
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
+            f"Expression semantics are now {EXPRESSION_SEMANTICS_VERSION!r}: each `parallel` branch reads the values its group "
+            "was entered with, not an earlier sibling's writes. "
             "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
             "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."

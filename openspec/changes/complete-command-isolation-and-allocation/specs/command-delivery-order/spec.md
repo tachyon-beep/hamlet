@@ -37,12 +37,18 @@ Hamlet SHALL deliver live work in order of due tick and then enqueue order. New 
 - **WHEN** the due tick arrives
 - **THEN** the work is skipped and still charged against the tick's work limit
 
-### Requirement: Saves preserve pending order
+### Requirement: Saves and copies treat pending work consistently
 
-Hamlet SHALL preserve the due tick, enqueue order, cancellation and intended owner of pending work across supported saves. Reuse of a row SHALL NOT redirect pending work to a new occupant.
+A checkpoint SHALL be written only between episodes, where the episode reset discards pending work. A resumed run SHALL deliver the same jobs on the same ticks as the uninterrupted run. An in-memory copy of a running world SHALL preserve the due tick, enqueue order, cancellation and intended owner of its pending work. Reuse of a row SHALL NOT redirect pending work to a new occupant.
 
-#### Scenario: Resume with work in the queue
+#### Scenario: Resume after an episode that ended with work in the queue
 
-- **GIVEN** three pending jobs, one of them cancelled, at a supported save boundary
-- **WHEN** the run resumes from that save
-- **THEN** the remaining jobs run in the same order and on the same ticks as in the uninterrupted run
+- **GIVEN** an episode that ends with three pending jobs, one of them cancelled
+- **WHEN** the run resumes from the checkpoint written after that episode
+- **THEN** none of those jobs is delivered or charged and the next episode matches the uninterrupted run on every due tick, delivery and weight
+
+#### Scenario: Copy a world with work in the queue
+
+- **GIVEN** three pending jobs, one of them cancelled, in a running world that `check` copies
+- **WHEN** the original and the copy advance
+- **THEN** both run the remaining jobs in the same order, on the same ticks and for the same charge

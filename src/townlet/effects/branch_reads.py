@@ -20,8 +20,8 @@ def _cell(context: ExecutionContext, path: str) -> _Cell:
         row = context.bound_item()
         if row is None:
             raise ValueError(f"Cannot bind parallel read of {path!r} without an item")
-        generation = next((instance for index, instance in context.item_bindings() if index == row), None)
-        return path, row, generation
+        # A departed self can still name the row that the bound item now occupies.
+        return path, row, context.bound_generation()
     return path, context.world_row(), None
 
 

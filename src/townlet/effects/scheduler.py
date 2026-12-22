@@ -40,6 +40,9 @@ class Scheduler:
         self.current_tick: int = 0
         self.pending: dict[int, list[ScheduledItem]] = {}
         self._pending_by_world: Counter[int] = Counter()
+        # Cancelled blocks by due tick and world. They free their queue slots at once
+        # and still cost a delivery when they would have run.
+        self.cancelled: Counter[tuple[int, int]] = Counter()
         self._work_tick: dict[int, int] = {}
         self._work_by_world: dict[int, int] = {}
         self._failure: str | None = None
@@ -144,6 +147,9 @@ class Scheduler:
         # Charge on handoff so a batch waiting in the dispatcher stays counted.
         # A sibling might invalidate the owner before delivery. Binding and
         # checking even that skipped block still takes work.
+        for due, world in [key for key in self.cancelled if key[0] == self.current_tick]:
+            for _ in range(self.cancelled.pop((due, world))):
+                self.charge(world, due, "skip cancelled delay", (), None)
         items = self.pending.get(self.current_tick)
         if items is None:
             return []
@@ -185,6 +191,7 @@ class Scheduler:
             for item in items:
                 if matches(item):
                     self._pending_by_world[item.world] -= 1
+                    self.cancelled[tick, item.world] += 1
                 else:
                     filtered.append(item)
             if filtered:
@@ -195,6 +202,7 @@ class Scheduler:
     def reset(self, current_tick: int = 0) -> None:
         """Clear all pending items and reset the clock."""
         self.pending.clear()
+        self.cancelled.clear()
         self._pending_by_world.clear()
         self._work_by_world.clear()
         self._failure = None

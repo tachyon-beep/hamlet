@@ -255,12 +255,13 @@ after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 39 saves at the initial boundary or after a completed
+Checkpoint format 40 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.
 The loader checks `command_draw_domain` and `vfs_random_state` against that
-binding before installing the save. Invocation counts and delayed commands
+binding before installing the save. It also compares `expression_semantics`,
+the rules by which commands read state, and names both versions if they differ. Invocation counts and delayed commands
 are local to the episode. A clean shutdown during an episode discards that
 open episode. Resume replays it from the accepted boundary. Use the matching
 software version to inspect earlier saves.

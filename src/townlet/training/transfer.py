@@ -342,7 +342,7 @@ def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
     _validate_native_tree(checkpoint)
     boundary = _validate_source(checkpoint, run_id=run_id)
     # The parent checks the full execution contract against the compiled donor.
-    fields = {"level_name", "action_dim", "agent_state_names", "run_identity", "command_draw_domain"}
+    fields = {"level_name", "action_dim", "agent_state_names", "run_identity", "command_draw_domain", "expression_semantics"}
     header = {k: v for k, v in checkpoint.items() if k in fields or k.endswith("_hash")}
     header["execution_identity"] = checkpoint["native_boundary"]["world_state"]["execution_identity"]
     # Only the saved target policy describes transferred head units. Running

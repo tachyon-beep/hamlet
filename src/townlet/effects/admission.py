@@ -16,6 +16,7 @@ are evaluated once. Successful cascades require no commit/copy-back step.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
@@ -272,6 +273,7 @@ class EffectAdmissionSnapshot:
     current_step: int
     scheduler: Scheduler
     pending: _ListMappingState[int, ScheduledItem]
+    cancelled: Counter[tuple[int, int]]
     scheduler_tick: int
     registry: _RegistryState | None
     item_manager: _ItemSpawnState | None
@@ -302,6 +304,7 @@ class EffectAdmissionSnapshot:
             current_step=manager.current_step,
             scheduler=manager.scheduler,
             pending=_ListMappingState.capture(manager.scheduler.pending),
+            cancelled=manager.scheduler.cancelled.copy(),
             scheduler_tick=manager.scheduler.current_tick,
             registry=None if registry is None else _RegistryState.capture(registry),
             item_manager=None if item_manager is None else _ItemSpawnState.capture(item_manager),
@@ -336,6 +339,7 @@ class EffectAdmissionSnapshot:
         self.manager.scheduler = self.scheduler
         self.pending.restore()
         self.scheduler.restore_pending(self.pending.mapping)
+        self.scheduler.cancelled = self.cancelled
         self.scheduler.current_tick = self.scheduler_tick
         torch.set_rng_state(self.cpu_rng)
         if self.cuda_rng is not None:

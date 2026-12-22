@@ -58,6 +58,7 @@ from townlet.universe.dto.token_spec import IdentityKey, degraded_lines
 from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 from townlet.vfs.schema import agent_state_roster
+from townlet.vfs.schema_hashes import EXPRESSION_SEMANTICS_VERSION
 
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord
@@ -90,7 +91,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 37: groups in place of the former environment family.
 # 38: command draws are scoped by event. The accepted VFS context restores their episode binding.
 # 39: bind training work, launch limits and interruptions to the saved clocks and replay.
-CHECKPOINT_FORMAT_VERSION = 39
+# 40: the expression semantics are recorded, so a refusal can name the ones that changed.
+CHECKPOINT_FORMAT_VERSION = 40
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -120,6 +122,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "vfs_persistent_state",
         "vfs_random_state",
         "command_draw_domain",
+        "expression_semantics",
         "agent_ids",
         "epsilon",
         "completed_live_agent_steps",
@@ -228,6 +231,8 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
         raise ValueError(
             f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
             "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
+            f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
+            "in which each `parallel` branch reads the values its group was entered with. "
             "Use the matching version to inspect the original run. Please retrain from scratch."
         )
 
@@ -236,6 +241,15 @@ def _validate_command_domain(checkpoint: Mapping[str, Any]) -> None:
     domain = checkpoint.get("command_draw_domain")
     if type(domain) is not str or domain != COMMAND_DRAW_DOMAIN:
         raise ValueError(f"Checkpoint command_draw_domain {domain!r} is incompatible. Expected {COMMAND_DRAW_DOMAIN!r}.")
+
+
+def _validate_expression_semantics(checkpoint: Mapping[str, Any]) -> None:
+    recorded = checkpoint.get("expression_semantics")
+    if type(recorded) is not str or recorded != EXPRESSION_SEMANTICS_VERSION:
+        raise ValueError(
+            f"Checkpoint expression semantics {recorded!r} are incompatible. Expected {EXPRESSION_SEMANTICS_VERSION!r}. "
+            "The same declarations now evaluate differently. Continue this run with the release that wrote it."
+        )
 
 
 def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
@@ -254,6 +268,7 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
         )
 
     _validate_command_domain(checkpoint)
+    _validate_expression_semantics(checkpoint)
     check_run_id(checkpoint["run_id"])
     if checkpoint["transfer_report_digest"] is not None:
         digest_identity(checkpoint["transfer_report_digest"], "transfer report digest")
@@ -444,6 +459,7 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
     checkpoint["vfs_hash"] = level.vfs_hash
     checkpoint["command_draw_domain"] = COMMAND_DRAW_DOMAIN
+    checkpoint["expression_semantics"] = EXPRESSION_SEMANTICS_VERSION
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
     # `token_type_schema_hash` is the token-net transfer contract (payload-schema
     # contents, spatial coordinate width, VALUE_BLOCK_WIDTH via the feature names);
@@ -700,6 +716,7 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     """
     _validate_checkpoint_format_version(checkpoint)
     _validate_command_domain(checkpoint)
+    _validate_expression_semantics(checkpoint)
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for identity validation")
 

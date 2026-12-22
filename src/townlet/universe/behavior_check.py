@@ -117,7 +117,7 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
     streams = env.command_streams
     state["command_streams"] = (streams.episode_seqs, streams.cursors, streams.world_rngs)
     scheduler = env.delayed_commands.scheduler
-    state["delayed_commands"] = (scheduler.current_tick, scheduler.pending)
+    state["delayed_commands"] = (scheduler.current_tick, scheduler.pending, scheduler.cancelled)
     effects = env.effect_manager
     if effects is not None:
         state["effects"] = (
@@ -356,6 +356,7 @@ def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
     # so a scheduled read sees that instance's current elapsed time and intensity.
     memo: dict[int, Any] = {}
     scheduler.restore_pending(deepcopy(source.delayed_commands.scheduler.pending, memo))
+    scheduler.cancelled = deepcopy(source.delayed_commands.scheduler.cancelled)
     items = source.item_manager
     if items is not None:
         replica = target.item_manager
