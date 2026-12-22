@@ -257,8 +257,9 @@ and can keep the remainder in VFS until it adds up to a cell.
     - {return: "cells"}
 ```
 
-A vector that is not finite, or is too long for float32 to hold exactly
-on a grid, raises the same kind of error.
+A vector that is not finite raises the same kind of error. So does a grid
+move of 2^24 cells or more, because float32 rounds 2^24 + 1 to 2^24 and the
+request may no longer be the one the author computed.
 
 ### The second hook
 
@@ -363,8 +364,14 @@ today's single check.
   compatibility](../../../docs/architecture/OPEN_QUESTIONS.md) before
   release.
 - **Large moves in walled wrap or bounce arenas.** The walk could repeat
-  the same laps. Stop once the path returns to a state it has already
-  visited, and report the longest move in `check`.
+  the same laps, so a path that retraces itself is walked once. That alone
+  does not bound the work: a vector such as (1000001, 1000000) drifts for
+  about a million steps before it repeats. Let T be the sum of the axis
+  lengths, counting a bounce axis there and back. If more than T(2T + 1)
+  steps are new, drop whole laps in proportion. The end point stays and the
+  direction stays close. On an 8 × 8 wrap grid that begins above 528 steps.
+  Past it, a move that meets a wall can stop in another cell than the full
+  line would. Report the longest move in `check`.
 - **Reachability advice can be wrong.** `GRID_TRAVEL` assumes the
   command's vector. Say so in the advice when an attached function does
   not return its input.
