@@ -1,7 +1,7 @@
 # Declaration discovery and authoring transport
 
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
-one explicit wrapper key. Declaration contract 6.0.0 checks
+one explicit wrapper key. Declaration contract 7.0.0 checks
 [fragment order](#identity-fragments-and-order) before validating each combined declaration
 against its registered schema. Unknown fields fail validation. The path locates a declaration
 and its scope. A filename carries no behavioural priority.
@@ -107,7 +107,7 @@ declarations, not required filenames.
 | [`brain`](brain.md) | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
 | [`variables`](variables.md) | Pack | Yes | Catalog | Resume |
 | `items` | Pack | No | Catalog | Resume |
-| `effects` | Pack | No | Catalog | Resume |
+| `effects` | Pack | If the pack runs [commands](effects.md#execution-limits) | Catalog | Resume |
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |

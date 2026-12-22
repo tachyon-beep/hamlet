@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from townlet.config.effects_config import EffectScope
+from townlet.effects.scheduler import UNDELAYED, SchedulingChain
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
@@ -70,6 +71,8 @@ class ExecutionContext:
     streams: CommandStreams | None = None
     # A nested delay retains the instants at which each enclosing block was scheduled.
     scheduled_at: tuple[int, ...] = ()
+    # The authored delays behind this delivery, for diagnostics. Draws depend only on the instants.
+    scheduled_by: SchedulingChain = UNDELAYED
     # The enclosing tick's liveness mask. Every write checks its bound world's row.
     write_mask: torch.Tensor | None = None
     # The slot of the affordance whose own pipeline this is (None outside one): an

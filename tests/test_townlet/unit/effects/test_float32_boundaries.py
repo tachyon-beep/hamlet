@@ -7,6 +7,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.manager import ActiveEffect, EffectManager
@@ -80,7 +81,7 @@ def test_effect_manager_stores_canonical_float32_intensity() -> None:
         catalog=_catalog(),
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect("poison", 0, intensity=0.1, current_step=0)
@@ -93,7 +94,7 @@ def test_effect_manager_refuses_float32_merge_overflow_transactionally() -> None
         catalog=_catalog(),
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     existing = manager.spawn_effect("poison", 0, intensity=2.0e38, current_step=0)
     before = existing.intensity

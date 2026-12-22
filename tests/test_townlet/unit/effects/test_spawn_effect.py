@@ -2,6 +2,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
@@ -52,7 +53,7 @@ def test_spawn_effect_definition_scope_is_runtime_authority(scope, store_name, s
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="scoped", target="self", intensity=1.0)
     context = ExecutionContext(
@@ -96,7 +97,7 @@ def test_spawn_effect_with_self_target():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 
@@ -151,7 +152,7 @@ def test_spawn_effect_with_target():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 
@@ -202,7 +203,7 @@ def test_spawn_effect_cascade_depth_limit():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 
@@ -234,6 +235,7 @@ def test_spawn_effect_passes_spawn_depth_unchanged():
     class RecordingManager:
         def __init__(self) -> None:
             self.last_spawn_depth: int | None = None
+            self.scheduler = Scheduler(time_enabled=True, limits=declared_limits())
             self.current_step = 0
             self.catalog = SimpleNamespace(get=lambda effect_id: SimpleNamespace(duration=1, scope="agent"))
 
@@ -289,7 +291,7 @@ def test_spawn_effect_uses_catalog_duration():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 
@@ -344,7 +346,7 @@ def test_spawn_effect_pipeline_requires_explicit_target_and_intensity():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 
@@ -399,7 +401,7 @@ def test_spawn_effect_evaluates_target_expression_when_not_literal():
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     executor = CommandExecutor()
 

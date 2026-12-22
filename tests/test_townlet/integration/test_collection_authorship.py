@@ -6,6 +6,7 @@ from shutil import copytree, ignore_patterns
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -57,6 +58,7 @@ def _printer_pack(pack: Path) -> None:
       - {place: item, position: target}
   - {id: stamp, name: Stamp, icon: S, duration: null, cooldown: null, programs: {}}
 """)
+    declare_no_effects(pack)
     path = pack / "levels/L0/level.yaml"
     level = yaml.safe_load(path.read_text())
     level["level"]["enabled_actions"]["custom"] = ["LEFT", "RIGHT", "WAIT", "PRINT", "RELOCATE"]

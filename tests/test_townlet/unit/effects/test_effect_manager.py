@@ -5,6 +5,7 @@ import torch
 
 from tests.test_townlet._fixtures.delayed_ticks import delayed_for, tick_with_delays
 from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.config.effects_config import CommandConfig, EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
@@ -109,7 +110,7 @@ def test_spawn_effect_creates_active_instance(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect(
@@ -148,7 +149,7 @@ def test_spawn_effect_derives_scope_and_duration_only_from_catalog(catalog_fixtu
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect("item_decay", 42, intensity=2.0, current_step=3, world=0)
@@ -165,7 +166,7 @@ def test_spawn_effect_stack_policy_allows_multiple(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect1 = manager.spawn_effect("regen", 3, 1.0, 100)
@@ -184,7 +185,7 @@ def test_tick_updates_elapsed_and_remaining(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     effect = manager.spawn_effect("regen", 1, 1.0, 500)
 
@@ -206,7 +207,7 @@ def test_tick_despawns_expired_effects(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     catalog_fixture.effects["regen"].duration = 3
     _ = manager.spawn_effect("regen", 2, 1.0, 100)
@@ -254,7 +255,7 @@ def test_tick_and_natural_despawn_execute_for_all_effect_scopes():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(12)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     entity_ids = {
         EffectScope.GLOBAL: 10,
@@ -323,7 +324,7 @@ def test_item_scope_context_is_authoritative_across_spawn_and_merge():
         ),
         command_executor=executor,  # type: ignore[arg-type]
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     manager.spawn_effect("item_effect", 42, 1.0, 0, world=0)
@@ -342,7 +343,7 @@ def test_tick_handles_multiple_scopes(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Add a global effect to the catalog
@@ -448,7 +449,7 @@ def test_tick_executes_on_tick_commands(catalog_with_commands, mock_executor):
         catalog=catalog_with_commands,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     manager.command_executor = mock_executor  # Inject mock
 
@@ -468,7 +469,7 @@ def test_tick_executes_on_despawn_before_removal(catalog_with_commands, mock_exe
         catalog=catalog_with_commands,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     manager.command_executor = mock_executor
 
@@ -517,7 +518,7 @@ def test_spawn_effect_executes_on_spawn():
         device="cpu",
         command_executor=mock_executor,
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Spawn effect
@@ -599,7 +600,7 @@ def test_spawn_effect_item_scope(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect(
@@ -635,7 +636,7 @@ def test_spawn_effect_affordance_scope(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect = manager.spawn_effect(
@@ -695,7 +696,7 @@ def test_get_all_active_effects_includes_all_scopes(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Spawn effects in different scopes
@@ -754,7 +755,7 @@ def test_reset_clears_every_store_scheduler_and_counter():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     for target, scope in enumerate(("global", "agent", "item", "affordance")):
         manager.spawn_effect(f"{scope}_probe", target, 1.0, current_step=0, world=target if scope == "agent" else 0)
@@ -793,7 +794,7 @@ def test_reset_keeps_store_identities(catalog_fixture):
         catalog=catalog_fixture,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     stores = (manager.global_effects, manager.agent_effects, manager.item_effects, manager.affordance_effects)
     pending = manager.scheduler.pending
@@ -836,7 +837,7 @@ def test_command_stream_uses_run_seed_world_episode_and_exact_world_id(catalog_f
     # The stream is keyed by the accepted episode sequence, not by how many resets this process has seen.
     assert states(("λ", "other"), 7, 8, sequences=((2, 1),)) == base[1:]
     streams = CommandStreams(world_ids=("λ", "other"), training_seed=7)
-    manager = EffectManager(catalog=catalog_fixture, streams=streams, scheduler=Scheduler(time_enabled=True))
+    manager = EffectManager(catalog=catalog_fixture, streams=streams, scheduler=Scheduler(time_enabled=True, limits=declared_limits()))
     for context in (
         VFSWorldContext(training_seed=8, world_ids=("λ", "other"), world_episode_seqs=(1, 1)),
         VFSWorldContext(training_seed=7, world_ids=("other", "λ"), world_episode_seqs=(1, 1)),

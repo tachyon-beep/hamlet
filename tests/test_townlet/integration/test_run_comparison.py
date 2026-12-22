@@ -208,6 +208,19 @@ def test_mismatched_inputs_preserve_separate_scores(tmp_path, capsys, path, keys
     assert (report["runs"]["b"]["summary"] is None) == (value == {})
 
 
+@pytest.mark.parametrize("treatment", ["reward", "information"])
+def test_a_changed_execution_limit_is_named_with_both_values(tmp_path, capsys, treatment):
+    a, b = (transaction_pack(tmp_path / side / "pack", episodes=1) for side in ("a", "b"))
+    edit(b / "world.yaml", "effects", "execution_limits", "max_delay_ticks", value=500)
+    ref_a, ref_b = publish(a, "L0", a.parent), publish(b, "L0", b.parent)
+    capsys.readouterr()
+    assert main([*arguments(a, b, "L0", ref_a, ref_b, "fatigue_end"), "--treatment", treatment]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert not report["paired"] and "effects_hash" in report["family_differences"]
+    assert [reason for reason in report["mismatches"] if "limit" in reason] == ["execution_limits.max_delay_ticks"]
+    assert [report["runs"][side]["protocol"]["execution_limits.max_delay_ticks"] for side in ("a", "b")] == [1_000, 500]
+
+
 def test_zyjkl_reaches_ten_in_ten_pushes_in_every_held_out_world(tmp_path):
     pack = REFERENCE / "zyjkl"
     ref = publish(pack, "L0", tmp_path)
@@ -324,7 +337,7 @@ def test_information_comparison_checks_distinct_contracts_and_all_64_ordered_inp
     args[-1] = "1"
     assert main([*args, "--treatment", "information"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["schema"] == "run-comparison-v2" and result["treatment"] == "information"
+    assert result["schema"] == "run-comparison-v3" and result["treatment"] == "information"
     assert result["paired"] and result["mismatches"] == [] and result["paired_input_events"] == 64
     assert all(side["training"]["lifetime"]["optimizer_updates"] == 20 for side in result["runs"].values())
     assert result["runs"]["a"]["world_identity"] != result["runs"]["b"]["world_identity"]

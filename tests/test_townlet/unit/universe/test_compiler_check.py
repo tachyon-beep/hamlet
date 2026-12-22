@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import agent_members, group
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe.__main__ import main
@@ -208,6 +209,7 @@ def _reporting_pack(tmp_path: Path) -> Path:
             "interactions": {"on_start": [{"modify": "hidden", "value": "hidden"}], "per_tick": [], "on_completion": []},
         }
 
+    declare_no_effects(pack)
     affordances = {
         "affordances": {
             "version": "1.0",

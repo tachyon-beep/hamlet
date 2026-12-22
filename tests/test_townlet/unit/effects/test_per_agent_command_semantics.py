@@ -22,11 +22,12 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS, declared_limits
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
-from townlet.effects.scheduler import Scheduler
+from townlet.effects.scheduler import Scheduler, SchedulingChain
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.schema import VariableDef
@@ -227,6 +228,7 @@ def test_spawn_effect_under_a_mask_is_the_target_agents_decision() -> None:
     class Manager:
         current_step = 0
         catalog = SimpleNamespace(get=lambda effect_id: SimpleNamespace(scope="agent"))
+        scheduler = Scheduler(time_enabled=False, limits=declared_limits())
 
         def spawn_effect(self, **kwargs: object) -> None:
             spawned.append(int(kwargs["target_entity_id"]))  # type: ignore[call-overload]
@@ -244,12 +246,12 @@ class _RecordingScheduler(Scheduler):
     """The real scheduler, keeping each (world, tick, operation) it charges."""
 
     def __init__(self) -> None:
-        super().__init__(time_enabled=True)
+        super().__init__(time_enabled=True, limits=declared_limits())
         self.charges: list[tuple[int, int, str]] = []
 
-    def charge(self, world: int, tick: int, operation: str, chain: Sequence[CommandNode], scheduled_at: tuple[int, ...] | None) -> None:
+    def charge(self, world: int, tick: int, operation: str, chain: Sequence[CommandNode], scheduled_by: SchedulingChain) -> None:
         self.charges.append((world, tick, operation))
-        super().charge(world, tick, operation, chain, scheduled_at)
+        super().charge(world, tick, operation, chain, scheduled_by)
 
 
 def test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block() -> None:
@@ -287,6 +289,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
         yaml.safe_dump(
             {
                 "effects": {
+                    "execution_limits": STARTING_LIMITS,
                     "version": "1.0",
                     "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
                     "traits": {},

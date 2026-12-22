@@ -19,6 +19,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -122,6 +123,7 @@ def test_effect_write_to_an_expression_variable_refuses_at_compile(tmp_path: Pat
         yaml.safe_dump(
             {
                 "effects": {
+                    "execution_limits": STARTING_LIMITS,
                     "version": "1.0",
                     "traits": {},
                     "effect_definitions": [effect],

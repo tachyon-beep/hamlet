@@ -14,9 +14,11 @@ src/townlet/config/effects_config.py::CommandConfig::::else_:CALL003
 src/townlet/config/effects_config.py::CommandConfig::::delay_do:CALL003
 
 # Descriptions are display text. Every nonempty catalog requires an explicit
-# budget for every scope. Empty catalogs have no capacity to configure.
+# budget for every scope. Empty catalogs have no capacity to configure. The
+# compiler requires execution limits from every pack with a command program.
 src/townlet/config/effects_config.py::EffectDefinitionConfig::::description:CALL003
 src/townlet/config/effects_config.py::EffectsConfig::::max_active_effects:CALL003
+src/townlet/config/effects_config.py::EffectsConfig::::execution_limits:CALL003
 
 # Descriptions are metadata. The compiler builds when_ast from the required
 # when field and replaces the internal slot before running a spawn.
@@ -53,7 +55,9 @@ src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
 
 # Lowering fills addresses for stochastic operands. Each unsampled command
 # starts with its own empty table, rebuilt on load from the checked program.
+# Only a delay has an authored site to report, rebuilt the same way.
 src/townlet/effects/schema.py::CommandNode::::draw_sites:CALL003
+src/townlet/effects/schema.py::CommandNode::::delay_site:CALL003
 # Derived sibling snapshot paths use no storage on commands outside a parallel group.
 src/townlet/effects/schema.py::CommandNode::::parallel_reads:CALL003
 

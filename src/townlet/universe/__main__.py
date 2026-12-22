@@ -18,7 +18,7 @@ from townlet.universe.dto import UniverseMetadata
 from townlet.universe.dto.token_spec import SlotBinding, degraded_lines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.inspection import execution_lines, execution_summary
+from townlet.universe.inspection import execution_limit_lines, execution_lines, execution_summary
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.schema import agent_state_roster
 
@@ -464,6 +464,9 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     compiled = compiler.compile(config_dir, use_cache=False)
     elapsed_ms = (time.perf_counter() - start) * 1000.0
     _print_level_table(compiled)
+    # The declaration is pack-scoped, so every level carries the same limits.
+    for line in execution_limit_lines(execution_summary(compiled, compiled.available_levels[0])["execution_limits"]):
+        print(line)
     print(f"Validation succeeded in {elapsed_ms:.1f} ms (no cache artifacts written)")
     return 0
 

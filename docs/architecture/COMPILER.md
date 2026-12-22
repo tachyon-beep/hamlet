@@ -38,7 +38,7 @@ historical commits named at the top of this document.
 [groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
 are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
-targets that release. For this branch use [declaration 6.0.0](#81-the-artifact)
+targets that release. For this branch use [declaration 7.0.0](#81-the-artifact)
 and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
 Compiler and artifact versions have separate numbers.
 
@@ -340,8 +340,9 @@ selected level. Editing a nested setting or binding in that view leaves the
 compiled product and future workers unchanged. Edit the declaration and
 recompile to change play. `family_hashes_for_level(name)` reads just the
 level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
-The second recovery batch uses declaration schema 6.0.0, compiler
-0.3.0 and artifact 1.98. Recompile from declarations that specify
+The current versions are declaration schema 7.0.0, compiler
+0.3.0 and artifact 1.100. A pack that runs commands must declare its
+[execution limits](../config-schemas/effects.md#execution-limits). Recompile from declarations that specify
 [world events and stops](../config-schemas/terminals.md),
 [brain reward and delivery](../config-schemas/drive.md) and
 [measurement selection](../config-schemas/measures.md). Grid packs must

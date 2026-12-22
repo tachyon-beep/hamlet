@@ -173,6 +173,4 @@ class CommandRun:
     def charged(self, world: int) -> int:
         """The command work this world was charged on the latest tick."""
         scheduler = self.env.delayed_commands.scheduler
-        if scheduler._work_tick.get(world) != scheduler.current_tick:
-            return 0
-        return scheduler._work_by_world[world]
+        return scheduler.work(world, scheduler.current_tick)

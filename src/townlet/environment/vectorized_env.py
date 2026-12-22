@@ -521,7 +521,7 @@ class VectorizedHamletEnv:
         self.command_streams = CommandStreams(world_ids=self.world_ids, training_seed=self._world_seed)
         # Every `delay` schedules here and runs from here, whether or not the pack declares effects.
         self.delayed_commands = DelayedCommands(
-            scheduler=Scheduler(time_enabled=self.temporal_support_enabled),
+            scheduler=Scheduler(time_enabled=self.temporal_support_enabled, limits=level.execution_limits),
             command_executor=self.command_executor,
             streams=self.command_streams,
         )

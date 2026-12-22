@@ -523,9 +523,11 @@ class PipelineDraws:
 def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     from types import SimpleNamespace
 
+    from tests.test_townlet.helpers.execution_limits import declared_limits
     from tests.test_townlet.helpers.item_catalog import collection_manager
     from townlet.effects.context import ExecutionContext as PipelineContext
     from townlet.effects.executor import CommandExecutor
+    from townlet.effects.scheduler import Scheduler
     from townlet.effects.schema import CommandNode, CommandType
     from townlet.vfs.collection_reads import batch_collection_read
     from townlet.vfs.collections import CollectionSpec
@@ -595,6 +597,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     calls = []
     manager = SimpleNamespace(
         catalog={"probe": SimpleNamespace(scope="global")},
+        scheduler=Scheduler(time_enabled=False, limits=declared_limits()),
         current_step=0,
         spawn_effect=lambda **kwargs: calls.append((kwargs["world"], kwargs["target_entity_id"])),
     )

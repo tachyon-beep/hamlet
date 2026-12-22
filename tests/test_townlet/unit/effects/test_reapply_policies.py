@@ -3,6 +3,7 @@
 import pytest
 
 from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.config.effects_config import EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
 from townlet.effects.manager import EffectManager
 from townlet.effects.scheduler import Scheduler
@@ -64,7 +65,7 @@ def test_renew_policy_resets_duration(catalog_with_policies):
         catalog=catalog_with_policies,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Spawn initial effect
@@ -86,7 +87,7 @@ def test_merge_policy_adds_intensity(catalog_with_policies):
         catalog=catalog_with_policies,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect1 = manager.spawn_effect("poison", 4, 1.0, 500)
@@ -102,7 +103,7 @@ def test_merge_policy_rejects_float32_overflow_transactionally(catalog_with_poli
         catalog=catalog_with_policies,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
     existing = manager.spawn_effect("poison", 4, 2e38, 500)
     original_intensity = existing.intensity
@@ -119,7 +120,7 @@ def test_replace_policy_despawns_old(catalog_with_policies):
         catalog=catalog_with_policies,
         device="cpu",
         streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     effect1 = manager.spawn_effect("buff", 7, 2.0, 200)

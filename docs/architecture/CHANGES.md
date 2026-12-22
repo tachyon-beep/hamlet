@@ -23,6 +23,10 @@ John ruled that the limits able to stop command execution are declared
 experiment settings, with no engine fallback. Starters carry the
 documented starting values. A template may default its own settings but
 never sets an execution limit. See [the ruling](OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
+Built as [`execution_limits`](../config-schemas/effects.md#execution-limits) in the `effects`
+declaration, with declaration contract 7.0.0 and compiled format 1.100. The four
+starting values equal the former engine constants, so shipped packs play as before.
+Their `effects_hash` and resume identity move.
 `std/time` joins the [candidate templates](PRIMITIVES.md#41-the-standard-library-target-not-built).
 
 ### Five repairs after tracing commands and claims · 21 December 2026

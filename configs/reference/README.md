@@ -3,6 +3,8 @@
 Each of the six examples below runs at level `L0`. They use the standard
 [declarations](../../docs/config-schemas/declarations.md), including explicit
 learner, brain and evaluation settings in each pack's `machinery.yaml`.
+Every pack also declares starting values for its
+[execution limits](../../docs/config-schemas/effects.md#execution-limits).
 The existing [model pack](model_pack/) uses `L0_demo`.
 
 From the repository root, sample a pack or run the behavioral checks.

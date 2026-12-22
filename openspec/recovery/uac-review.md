@@ -433,12 +433,12 @@ on fresh compilation and reload. Preserve explicit sequential commands
 where order is intended.
 
 **How much can run in one tick?** The compiler checks [unconditional
-spawn cycles](../../src/townlet/universe/validation/spawn_cycles.py). There is
-a cascade depth limit of 10 and [scheduler limits](../../src/townlet/effects/scheduler.py)
-of 1,000 ticks of delay and 10,000 pending entries per world. A delay
+spawn cycles](../../src/townlet/universe/validation/spawn_cycles.py). The pack
+declares its [cascade depth, longest delay, pending entries and work per
+tick](../../docs/config-schemas/effects.md#execution-limits). A delay
 carries its spawn depth. A pending count alone does not bound total
 work as [draining](../../src/townlet/effects/delayed.py#L143-L165)
-frees queue space. Charge the [100,000-unit execution limit](../../docs/config-schemas/effects.md#delayed-work)
+frees queue space. Charge the declared [work limit](../../docs/config-schemas/effects.md#delayed-work)
 across both drains, including reapplication hooks and delivered blocks
 whose subjects were cancelled. Diagnose exhaustion with the world,
 tick and command chain.

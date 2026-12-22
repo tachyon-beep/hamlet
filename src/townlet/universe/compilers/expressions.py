@@ -12,6 +12,7 @@ from townlet.config.measures_config import FinalExpression
 from townlet.config.rules_config import effective_rule_sources
 from townlet.config.terminals_config import TerminalConfig
 from townlet.effects.compiler import CommandListChecker, spawn_target_literal_refusal
+from townlet.effects.limits import ExecutionLimits
 from townlet.effects.parser import CommandParser
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
@@ -22,6 +23,7 @@ from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
+from townlet.universe.validation.execution_limits import resolve_execution_limits
 from townlet.universe.validation.semantics import validate_resolved_training
 from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
 from townlet.vfs.namespace import (
@@ -61,6 +63,8 @@ class CheckedExpressions:
     #: each level's namespace. They are required to check identically at every level, so the
     #: pack families' identities resolve against them without naming a level.
     pack_operands: Mapping[str, Expr]
+    #: The bounds every command program in the pack runs under (None: no program, no limits).
+    execution_limits: ExecutionLimits | None
 
     def target_types(self) -> dict[str, str]:
         """The checked type of every expression ``spawn_effect`` target, by its authored key.
@@ -474,5 +478,9 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
     errors.check_and_raise()
     validate_spawn_cycles(raw.effects, source_map, sites, indices)
     return CheckedExpressions(
-        MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)
+        MappingProxyType(sites),
+        MappingProxyType(levels),
+        MappingProxyType(command_trees),
+        MappingProxyType(pack_operands),
+        resolve_execution_limits(raw.effects, command_trees, source_map),
     )

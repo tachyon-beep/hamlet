@@ -31,6 +31,7 @@ from townlet.config.run_config import RunConfig, RunIdentityConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
+from townlet.effects.limits import ExecutionLimits
 from townlet.effects.programs import LevelInteractions
 from townlet.effects.schema import CommandNode
 from townlet.identity import identity
@@ -275,7 +276,9 @@ from townlet.world.expression.checked import Expr, Origin
 # read timing and independent command draws. Rebuild older plans from source.
 # 1.98 binds world interaction layouts, event order, reward delivery and checked measurement expressions.
 # 1.99 binds independent command branches, bounded delivery and source-row transition reads.
-COMPILED_SCHEMA_VERSION = "1.99"
+# 1.100 stores the declared execution limits in the effects declaration. An older artifact
+# ran under engine constants, so rebuild it from a pack that declares them.
+COMPILED_SCHEMA_VERSION = "1.100"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -469,6 +472,8 @@ class CompiledUniverse:
         level_expressions: dict[str, Expr]
         level_commands: dict[str, tuple[CommandNode, ...]]
         interactions: LevelInteractions
+        # Derived from the effects declaration and its source origins, never encoded directly.
+        execution_limits: ExecutionLimits | None
         spawn_program: ItemsAppearanceConfig | None
         terminal_program: CompiledTerminals
         legality_program: CompiledLegality
@@ -997,6 +1002,7 @@ class CompiledUniverse:
                 replacements=replacements,
                 level_expressions=level_expressions,
                 level_commands=level_commands,
+                execution_limits=checked.execution_limits,
                 interactions=effects_compiler.lower_interactions(
                     name,
                     level.affordances.affordances,

@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig
@@ -27,7 +28,9 @@ from townlet.world.expression.functions import REQUIRES_RANDOM
 from townlet.world.expression.proofs import calls_requiring
 
 
-def _setup(policy: str, *, items_per_world: int = 2) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
+def _setup(
+    policy: str, *, items_per_world: int = 2, pending: int = 10_000
+) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
     profiles = {
         profile: CompiledItemProfile(
             profile_name=profile,
@@ -70,7 +73,7 @@ def _setup(policy: str, *, items_per_world: int = 2) -> tuple[EffectManager, Var
         catalog=EffectCatalog(effects={effect.id: effect}, max_active_effects={"global": 0, "agent": 0, "item": 3, "affordance": 0}),
         command_executor=CommandExecutor(),
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits(max_pending_per_world=pending)),
     )
     return manager, registry, bars
 
@@ -380,9 +383,8 @@ def test_denied_cascade_restores_a_removed_item_and_its_references_effects_and_t
 
 
 @pytest.mark.parametrize("policy", ["stack", "merge", "replace"])
-def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str, monkeypatch) -> None:
-    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 2)
-    manager, registry, bars = _setup(policy)
+def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str) -> None:
+    manager, registry, bars = _setup(policy, pending=2)
     _add_child(manager)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     assert existing is not None
@@ -416,7 +418,7 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     # The denied descendant must return its one reservation, preserving
     # the original pending block and the other world's independent budget.
     manager.scheduler.schedule([], 3, world=0)
-    with pytest.raises(RuntimeError, match="exceed cap"):
+    with pytest.raises(RuntimeError, match="max_pending_per_world"):
         manager.scheduler.schedule([], 3, world=0)
     manager.scheduler.schedule([], 3, world=1)
     assert asdict(existing) == before_effect

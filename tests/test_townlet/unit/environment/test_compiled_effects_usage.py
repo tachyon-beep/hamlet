@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tests.test_townlet.helpers.execution_limits import remove_affordance_programs
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -35,6 +36,7 @@ def test_env_uses_compiled_effect_catalog():
 def test_missing_optional_catalog_runs_without_effect_manager(config_pack_factory):
     pack = config_pack_factory(name="without_effects")
     (pack / "effects.yaml").unlink()
+    remove_affordance_programs(pack)
     compiled = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(compiled, level="L0_test", worlds=("alone",))
     assert compiled.compiled_effect_catalog is None

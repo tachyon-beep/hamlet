@@ -538,7 +538,9 @@ FAMILIES: tuple[Family[Any], ...] = (
         EffectsConfig,
         Scope.PACK,
         False,
-        Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"}), frozenset({"traits"})),
+        Catalog(
+            {"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects", "execution_limits"}), frozenset({"traits"})
+        ),
         Role.GATES_RESUME,
         validate_input=_check_traits,
     ),

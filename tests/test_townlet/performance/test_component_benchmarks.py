@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
@@ -34,7 +35,7 @@ class TestEffectsBenchmarks:
             ),
             command_executor=CommandExecutor(),
             device="cpu",
-            scheduler=Scheduler(time_enabled=False),
+            scheduler=Scheduler(time_enabled=False, limits=declared_limits()),
             streams=CommandStreams(world_ids=("benchmark",), training_seed=16),
         )
 

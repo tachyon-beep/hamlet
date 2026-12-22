@@ -578,6 +578,7 @@ class CommandCompiler:
                 delay_ticks_ast=ticks_ast,
                 delay_ticks_expr=None,
                 draw_sites=sites.expression("ticks", checked_expr),
+                delay_site=checked_expr.origin.location,
                 delay_commands=self._compile_children(
                     node.delay_commands, delay_body_context(binding), origin, "do", sites.branch("delay", checked_expr.ast)
                 ),

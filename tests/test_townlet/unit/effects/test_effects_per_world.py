@@ -19,6 +19,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
@@ -98,7 +99,7 @@ def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[d
             variables["variables"]["declarations"].append(member)
     _write(pack / "groups.yaml", groups)
     _write(pack / "variables.yaml", variables)
-    effects_payload: dict[str, Any] = {"version": "1.0", "traits": {}, "effect_definitions": effects}
+    effects_payload: dict[str, Any] = {"execution_limits": STARTING_LIMITS, "version": "1.0", "traits": {}, "effect_definitions": effects}
     if effects:
         effects_payload["max_active_effects"] = budget
     _write(pack / "effects.yaml", {"effects": effects_payload})

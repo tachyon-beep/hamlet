@@ -5,6 +5,7 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.delayed_ticks import tick_with_delays
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.context import ExecutionContext
@@ -38,7 +39,7 @@ def test_delay_enqueues_and_executes_after_ticks():
     compiler = command_compiler(schema)
     compiled_delay = compiler.compile_command(delay_cmd)
 
-    scheduler = Scheduler(time_enabled=True)
+    scheduler = Scheduler(time_enabled=True, limits=declared_limits())
     manager = EffectManager(
         catalog=EffectCatalog(effects={}, max_active_effects=None),
         command_executor=CommandExecutor(),
@@ -75,7 +76,7 @@ def test_delay_runs_through_effect_manager_tick():
     compiler = command_compiler(schema)
     compiled_delay = compiler.compile_command(delay_cmd)
 
-    scheduler = Scheduler(time_enabled=True)
+    scheduler = Scheduler(time_enabled=True, limits=declared_limits())
     manager = EffectManager(
         catalog=EffectCatalog(effects={}, max_active_effects=None),
         command_executor=CommandExecutor(),
@@ -124,7 +125,7 @@ def test_delay_cancelled_on_effect_despawn():
         effects={"delayer": effect_def},
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
     )
-    scheduler = Scheduler(time_enabled=True)
+    scheduler = Scheduler(time_enabled=True, limits=declared_limits())
     manager = EffectManager(
         catalog=catalog,
         command_executor=CommandExecutor(),

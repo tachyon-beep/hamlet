@@ -1,5 +1,6 @@
 import torch
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
@@ -56,7 +57,7 @@ def test_poison_spawns_nausea_cascade():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Spawn poison effect manually

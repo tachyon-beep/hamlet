@@ -2,10 +2,14 @@
 
 import pytest
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
-from townlet.effects.executor import MAX_CASCADE_DEPTH, CommandExecutor
+from townlet.effects.executor import CommandExecutor
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+
+DEPTH = 4
 
 
 class _StubEffectManager:
@@ -13,6 +17,7 @@ class _StubEffectManager:
         self.catalog = catalog
         self.spawn_calls: list[tuple] = []
         self.current_step = 0
+        self.scheduler = Scheduler(time_enabled=True, limits=declared_limits(max_cascade_depth=DEPTH))
 
     def spawn_effect(self, **kwargs):
         self.spawn_calls.append(kwargs)
@@ -60,10 +65,12 @@ def test_cascade_depth_limit_triggers_error():
     catalog = _make_catalog()
     manager = _StubEffectManager(catalog)
     executor = CommandExecutor()
-    context = _make_context(spawn_depth=MAX_CASCADE_DEPTH, manager=manager)
+    context = _make_context(spawn_depth=DEPTH, manager=manager)
     cmd = _spawn_command()
 
-    with pytest.raises(RuntimeError, match="depth limit exceeded"):
+    with pytest.raises(
+        RuntimeError, match=r"depth limit exceeded in world 0 .*`execution_limits.max_cascade_depth` 4 declared at effects.yaml:1"
+    ):
         executor.execute(cmd, context)
 
     # Ensure no spawn was attempted once limit tripped
@@ -75,7 +82,7 @@ def test_cascade_depth_within_limit_spawns():
     catalog = _make_catalog()
     manager = _StubEffectManager(catalog)
     executor = CommandExecutor()
-    context = _make_context(spawn_depth=MAX_CASCADE_DEPTH - 1, manager=manager)
+    context = _make_context(spawn_depth=DEPTH - 1, manager=manager)
     cmd = _spawn_command()
 
     executor.execute(cmd, context)

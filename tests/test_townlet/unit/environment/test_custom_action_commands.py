@@ -351,7 +351,8 @@ def test_a_conditional_cycle_that_reaches_the_depth_limit_fails_naming_its_cycle
         step(torch.tensor([env.action_ids["WAIT"], env.action_ids["EAT"]], dtype=torch.long))
     message = str(failed.value)
     assert "world 1" in message
-    assert "depth 10 (limit 10)" in message
+    assert "at depth 10 reached `execution_limits.max_cascade_depth` 10 declared at " in message
+    assert "effects.yaml:" in message
     assert "The cycle `loop` -> `loop`" in message
 
 

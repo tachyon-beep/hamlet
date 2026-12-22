@@ -44,6 +44,7 @@ def _protocol(report: dict[str, Any]) -> dict[str, Any]:
         "expression_semantics": report["comparison_contract"]["expression_semantics"],
         "level": report["comparison_contract"]["level"],
         "vision": report["comparison_contract"]["vision"],
+        **{f"execution_limits.{name}": value for name, value in report["comparison_contract"]["execution_limits"].items()},
     }
 
 
@@ -259,7 +260,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     else:
         worlds, episodes, difference = _paired_scores(a, b, name, MeasureConfig.model_validate(declaration))
     return {
-        "schema": "run-comparison-v2",
+        "schema": "run-comparison-v3",
         "treatment": treatment,
         "qualification": "Descriptive comparison of two checkpoints. Repeated plays share the same weights.",
         "same_source_run": same_run,

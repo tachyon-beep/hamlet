@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
@@ -57,7 +58,7 @@ def _manager(**budget: int) -> EffectManager:
         catalog=catalog,
         device="cpu",
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
 

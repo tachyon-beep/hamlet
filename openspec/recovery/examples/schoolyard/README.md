@@ -30,7 +30,7 @@ reports suspicious results. In the review sample, the worker never saved
 | File | What the author controls |
 | --- | --- |
 | [groups.yaml](groups.yaml) | The worker's initial health, money, tiredness, bounds and visibility |
-| [world.yaml](world.yaml) | Movement, work, rest, fatigue, endings and the two measures |
+| [world.yaml](world.yaml) | Movement, work, rest, fatigue, endings, the two measures and starting [execution limits](../../../../docs/config-schemas/effects.md#execution-limits) |
 | [learning.yaml](learning.yaml) | Payment to the learner, brain, training and evaluation settings |
 | [levels/L0/level.yaml](levels/L0/level.yaml) | The board, placement, time limit, progress measure and training run |
 

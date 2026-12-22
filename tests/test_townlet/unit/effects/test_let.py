@@ -16,6 +16,7 @@ import torch
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.context import ExecutionContext
@@ -48,6 +49,7 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effect: d
             pack / "effects.yaml",
             {
                 "effects": {
+                    "execution_limits": STARTING_LIMITS,
                     "version": "1.0",
                     "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
                     "traits": {},

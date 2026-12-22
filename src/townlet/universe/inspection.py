@@ -149,6 +149,11 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
             "origins": origins,
         },
         "clock": {"tick_dtype": "int64", "day_length": settings.day_length},
+        "execution_limits": (
+            None
+            if level.execution_limits is None
+            else {limit.name: {"value": limit.value, "origin": limit.declared_at} for limit in level.execution_limits}
+        ),
         "actions": _actions(compiled, level, sources),
         "enabled_actions_origin": _origin(sources, f"{prefix}level:enabled_actions.custom"),
         "phase_order": list(level.transition_schedule.phase_graph.ordered_phases),
@@ -182,6 +187,16 @@ def _count(value: int, unit: str) -> str:
     return f"{value} {unit}{'' if value == 1 else 's'}"
 
 
+def execution_limit_lines(limits: dict[str, Any] | None) -> Iterator[str]:
+    """What one world may run before its step fails, each with the line that sets it."""
+    if limits is None:
+        yield "Execution limits: none declared, and the pack runs no command"
+        return
+    yield "Execution limits for each world"
+    for name, limit in limits.items():
+        yield f"  {name} {limit['value']} at {limit['origin']}"
+
+
 def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     """Render the choices in execution order. JSON retains the full declarations."""
     brain = summary["brain"]
@@ -206,6 +221,7 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     clock = summary["clock"]
     period = clock["day_length"]
     yield f"Decision clock uses {clock['tick_dtype']} ticks, " + ("no calendar" if period is None else f"{_count(period, 'tick')} per day")
+    yield from execution_limit_lines(summary["execution_limits"])
     yield f"Action slots (selection at {_location(summary['enabled_actions_origin'])})"
     for action in summary["actions"]:
         name = action["name"]

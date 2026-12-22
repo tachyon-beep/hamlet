@@ -26,7 +26,10 @@ it writes an `episode_length` progress measure with `select: "true"` and
 
 For the current compiler, review the [declarations](../../docs/config-schemas/declarations.md#closed-declaration-families).
 Choose the stops, reward binding, payment rules and report selections for
-your experiment explicitly. Then validate each pack with
+your experiment explicitly. If a pack runs any command, add
+[`execution_limits`](../../docs/config-schemas/effects.md#execution-limits)
+to its `effects` declaration. The converter leaves that choice to you. Then
+validate each pack with
 `.venv/bin/python -m townlet.universe validate new-packs/example`.
 
 ## What changes in schema 5

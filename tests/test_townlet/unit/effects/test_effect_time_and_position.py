@@ -29,6 +29,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
@@ -58,7 +59,13 @@ def _effect(effect_id: str, *, scope: str, on_tick: list[dict]) -> dict:
 def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    effects = {"version": "1.0", "traits": {}, "effect_definitions": [effect], "max_active_effects": BUDGET}
+    effects = {
+        "execution_limits": STARTING_LIMITS,
+        "version": "1.0",
+        "traits": {},
+        "effect_definitions": [effect],
+        "max_active_effects": BUDGET,
+    }
     (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     if metric is not None:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())

@@ -8,6 +8,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from tests.test_townlet.unit.universe.test_aliased_item_types import DRAIN_HEALTH, LEVEL, _compile, _item_type, _pack
 from townlet.agent.networks import TokenSetEncoder
@@ -72,7 +73,11 @@ def test_effect_join_survives_the_item_encoder_only_when_authorised(tmp_path, jo
         on_despawn=[],
     )
     effects = dict(
-        version="1.0", traits={}, effect_definitions=[marker], max_active_effects={"global": 0, "agent": 0, "affordance": 0, "item": 1}
+        version="1.0",
+        traits={},
+        effect_definitions=[marker],
+        max_active_effects={"global": 0, "agent": 0, "affordance": 0, "item": 1},
+        execution_limits=STARTING_LIMITS,
     )
     (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}))
     universe = CompiledUniverse.from_dict(_compile(pack).to_dict())

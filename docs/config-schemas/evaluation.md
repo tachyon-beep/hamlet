@@ -152,7 +152,7 @@ online weights. For a baseline this field is null and the training record
 describes its reference checkpoint.
 
 For [comparisons](comparison.md), `comparison_contract` identifies the
-published inputs, physical declarations and external sources.
+published inputs, physical declarations, execution limits and external sources.
 `input_digests` associate source readings at each live decision with their
 seed, world, episode, site and tick. These are operator records. Keep
 reports with the experiment, especially when a private variable has few
@@ -160,7 +160,7 @@ possible values and its digest would be easy to reproduce.
 
 ## Episode results
 
-In `policy-evaluation-v11`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v12`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without

@@ -650,6 +650,7 @@ class UniverseCompiler:
             level_expressions=level_expressions,
             level_commands=level_commands,
             interactions=interactions,
+            execution_limits=checked.execution_limits,
             spawn_program=spawn_program,
             terminal_program=terminal_program,
             legality_program=legality,

@@ -15,6 +15,7 @@ from townlet.effects.branch_reads import BranchReads, active_branches, bind_bran
 from townlet.effects.catalog import DurationProgram
 from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.context import DepartedCollectionOwnerError, ExecutionContext
+from townlet.effects.limits import DeclaredLimit
 from townlet.effects.scheduler import EffectInstanceId
 from townlet.effects.schema import OBJECT_WRITES, CommandNode, CommandType
 from townlet.vfs.namespace import (
@@ -37,9 +38,7 @@ from townlet.world.expression.frame import Frame
 
 # NOTE: No ExpressionParser import - ASTs are pre-compiled by CommandCompiler!
 
-MAX_CASCADE_DEPTH = 10
-
-__all__ = ["CommandExecutor", "MAX_CASCADE_DEPTH"]
+__all__ = ["CommandExecutor"]
 
 
 def _as_condition(value: torch.Tensor, keyword: str) -> torch.Tensor:
@@ -84,7 +83,7 @@ def _switch_operand(value: Any, device: torch.device) -> torch.Tensor | str:
     raise ValueError(f"Unsupported switch value type: {type(value).__name__}")
 
 
-def _cascade_depth_message(context: ExecutionContext, effect_id: str | None) -> str:
+def _cascade_depth_message(context: ExecutionContext, effect_id: str | None, limit: DeclaredLimit) -> str:
     """Name the spawn chain that reached the cascade depth limit, its cycle, and the world."""
     from townlet.effects.manager import ActiveEffect, EffectManager
 
@@ -99,12 +98,14 @@ def _cascade_depth_message(context: ExecutionContext, effect_id: str | None) -> 
     rendered = " -> ".join(f"`{name}`" for name in path)
     message = (
         f"Effect cascade depth limit exceeded in world {context.world_row()} at tick {context.current_tick}. "
-        f"Effect `{spawned}` at depth {context.spawn_depth} (limit {MAX_CASCADE_DEPTH}), lifecycle chain {rendered}."
+        f"Effect `{spawned}` at depth {context.spawn_depth} reached {limit}. Lifecycle chain {rendered}."
     )
     if spawned in chain:
         start = len(chain) - 1 - chain[::-1].index(spawned)
         cycle = " -> ".join(f"`{name}`" for name in (*chain[start:], spawned))
         message += f" The cycle {cycle} needs a terminating condition or a policy that stops reapplication."
+    if scheduled := context.scheduled_by.steps():
+        message += f" Command chain: {' -> '.join(scheduled)}."
     return message
 
 
@@ -145,7 +146,7 @@ class CommandExecutor:
                 try:
                     if context.scheduler is not None:
                         context.scheduler.charge(
-                            context.world_row(), context.current_tick, "dispatch", self._active_commands, context.scheduled_at
+                            context.world_row(), context.current_tick, "dispatch", self._active_commands, context.scheduled_by
                         )
                     self._preflight_command(command, context)
                     self._dispatch(command, context)
@@ -296,11 +297,10 @@ class CommandExecutor:
         operation = command.type.value
         if context.effect_manager is None:
             raise ValueError(f"effect_manager not set for {operation}")
-        if context.spawn_depth >= MAX_CASCADE_DEPTH:
-            message = f"{_cascade_depth_message(context, command.effect_id)} Attempted {operation}."
-            if context.scheduler is not None:
-                context.scheduler.abort(message)
-            raise RuntimeError(message)
+        scheduler = context.effect_manager.scheduler
+        limit = scheduler.limits.max_cascade_depth
+        if context.spawn_depth >= limit.value:
+            scheduler.abort(f"{_cascade_depth_message(context, command.effect_id, limit)} Attempted {operation}.")
 
         # Resolve target index (evaluate expression if needed)
         target_value: str | int | None = command.target
@@ -363,6 +363,7 @@ class CommandExecutor:
             current_step=context.current_tick,
             vfs_registry=context.vfs_registry,
             spawn_depth=context.spawn_depth,
+            scheduled_by=context.scheduled_by,
             agent_positions=context.agent_positions,
             item_manager=context.item_manager,
             affordance_layout=context.affordance_layout,
@@ -459,7 +460,7 @@ class CommandExecutor:
                 # every subsequent attempt without entering a success body.
                 if attempt and context.scheduler is not None:
                     context.scheduler.charge(
-                        target_world, context.current_tick, "spawn attempt", self._active_commands, context.scheduled_at
+                        target_world, context.current_tick, "spawn attempt", self._active_commands, context.scheduled_by
                     )
                 position = SpawnPosition(*self._position_source(command, context))
                 created = context.item_manager.spawn_item(
@@ -757,6 +758,7 @@ class CommandExecutor:
             # ... and reads the affordance row of the pipeline that scheduled it.
             "affordance_row": context.affordance_row,
             "scheduled_at": (*context.scheduled_at, context.current_tick),
+            "scheduled_by": context.scheduled_by.then(command.delay_site or "an unlocated delay", context.current_tick),
         }
 
         # Delayed work is keyed by the entity that owns it (so an agent's death or an

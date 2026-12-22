@@ -122,6 +122,20 @@ starters are the packs the README and reference guides tell authors to
 start from, and the copyable snippet in the effects reference. A starter
 in the library must declare the same values.
 
+**Where they live.** `effects.execution_limits` holds
+`max_work_per_world_tick`, `max_pending_per_world`, `max_delay_ticks` and
+`max_cascade_depth`, beside `max_active_effects`. The `effects`
+declaration covers the pack, already governs the shared scheduler and
+already gates resume, held-out worlds and comparison, so the limits need
+no identity of their own. A pack with commands and no effects declares an
+empty catalogue. A pack without any command may omit the limits.
+
+**What the engine cannot honour.** Every limit is at most 2^64 - 1, the
+widest integer an artifact stores. An immediate hook runs inside the
+command that caused it, so Python's call stack also bounds cascade depth.
+The compiler works out that ceiling from the pack's own nesting, 100 for
+a direct spawn and 61 inside one block, and refuses a larger value.
+
 **Templates and limits. Ruled by John, 22 December 2026.** A
 [template](../../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
 may carry defaults for its own settings, such as 24 hours in a day in

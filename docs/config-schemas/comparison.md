@@ -57,8 +57,8 @@ Comparing runs grants no serving, resume or transfer permission. Two
 copies of the same checkpoint are refused.
 
 `--episodes` sets the number of repeats per evaluation world. Both runs
-must agree on level name, physical rules, stops, vision, ordered evaluation
-IDs, cap and evaluation protocol. This includes seed, epsilon, policy mode,
+must agree on level name, physical rules, [execution limits](effects.md#execution-limits),
+stops, vision, ordered evaluation IDs, cap and evaluation protocol. This includes seed, epsilon, policy mode,
 curiosity settings, reward metric and declared baselines. For per-world
 `source_snapshot` curiosity, supply `--curiosity-source-world-ids` with one
 training ID per held-out world in order. The mapping applies to both runs.
@@ -144,11 +144,13 @@ generation depends on other state, a condition or competing writes.
 
 ## Read the JSON
 
-In `run-comparison-v2` check `paired` first. On a mismatch,
+In `run-comparison-v3` check `paired` first. On a mismatch,
 `mismatches` identifies the differences, `runs.a` and `runs.b` keep their
 own scores and world records, and `mean_a_minus_b` is null. The command
 still succeeds when both evaluations are valid. An invalid publication,
 duplicate or measure missing from both sides is an input error.
+A changed limit appears by name, such as `execution_limits.max_delay_ticks`.
+Read each side's value in `runs.a.protocol` and `runs.b.protocol`.
 
 - Each run identifies the training seed, evaluation seed, checkpoint,
   parameter digest, reward, published inputs and binding warnings.

@@ -35,6 +35,12 @@ groups:
 
 effects:
   version: "1.0"
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   traits: {}
   max_active_effects: {global: 0, agent: 2, item: 0, affordance: 0}
   effect_definitions:

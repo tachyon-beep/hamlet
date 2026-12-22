@@ -46,7 +46,8 @@ from townlet.training.transfer import parameter_digest
 from townlet.universe.dto.token_spec import degraded_lines
 
 # v11 adds verified training evidence, event-based measures and the checked held-out inputs.
-EVALUATION_SCHEMA = "policy-evaluation-v11"
+# v12 records the declared execution limits among the comparison inputs.
+EVALUATION_SCHEMA = "policy-evaluation-v12"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 

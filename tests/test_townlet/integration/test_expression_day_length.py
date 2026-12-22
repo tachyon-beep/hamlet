@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
@@ -19,6 +20,7 @@ OPEN = "time_in_window(tick, 0, 1)"
 
 def _clocks(tmp_path: Path) -> Path:
     pack = ar.build(tmp_path / "clock", reductions=False)
+    declare_no_effects(pack)
     ar.edit(pack / "stratum.yaml", lambda d: d["stratum"].update(temporal_support="enabled"))
     ar.edit(pack / "levels" / SHORT / "level.yaml", lambda d: d["level"].update(active_temporal=True, day_length=4))
     shutil.copytree(pack / "levels" / SHORT, pack / "levels" / LONG)

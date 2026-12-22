@@ -1,6 +1,6 @@
-"""A command pipeline draws from its world's stream whether or not the pack declares effects.
+"""A command pipeline draws from its world's stream whether or not the pack defines an effect.
 
-The per-world command stream belongs to the environment. A pack with no effects declaration
+The per-world command stream belongs to the environment. A pack that defines no effect
 can still ``sample`` and call ``uniform`` / ``normal_dist`` in a custom action's or an
 affordance's commands; the draws repeat under one seed, are bound to each episode's identity,
 and world 0's draws never move another world's.
@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode, start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
@@ -61,11 +62,11 @@ def _draws(sampled: str, called: str) -> list[dict]:
 
 @pytest.fixture(scope="module")
 def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """``token_transfer_a`` (no effects declaration, two worlds) with a custom action ``ROLL``
+    """``token_transfer_a`` (no effect defined, two worlds) with a custom action ``ROLL``
     and the affordance ``BED`` that both draw, and every agent spawned on ``BED``."""
     pack = tmp_path_factory.mktemp("draws") / "pack"
     shutil.copytree(SOURCE, pack, ignore=shutil.ignore_patterns(".compiled"))
-    assert not any("effects" in (_yaml(path) or {}) for path in pack.rglob("*.yaml"))
+    assert _yaml(pack / "effects.yaml")["effects"]["effect_definitions"] == []
     variables = _yaml(pack / "groups.yaml")
     agent_members(variables).extend(_variable(name) for name in ("scratch", *DRAWN))
     _dump(pack / "groups.yaml", variables)
@@ -107,7 +108,7 @@ def _run(universe: CompiledUniverse, plan: list[tuple[str, ...]], *, effects: bo
     """Step ``plan`` (one action per world per tick); the drawn variables and observations after every step."""
     env = create_world_environment(universe, level=LEVEL, worlds=tuple(f"draw-{i}" for i in range(len(plan[0]))), device=device)
     _, step = start_manual_episode(env)
-    assert (env.effect_manager is not None) == effects
+    assert bool(env.effect_manager.catalog.effects) == effects
     trace = []
     for names in plan:
         result = step(torch.tensor([env.action_ids[name] for name in names], dtype=torch.long, device=env.device))
@@ -335,7 +336,7 @@ def test_a_resumed_run_draws_what_an_uninterrupted_run_draws(pack: Path) -> None
 
     source = build_authored_parent(pack, worlds, level_name=LEVEL)
     source.enter()
-    assert source.env.effect_manager is None
+    assert source.env.effect_manager.catalog.effects == {}
     first = drawn(source)
     source.complete()
     transport = source.completed_transport()
@@ -360,7 +361,7 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path, effects: b
     pack = tmp_path / "items"
     shutil.copytree(CONFIGS / "test" / "items_smoke", pack, ignore=shutil.ignore_patterns(".compiled"))
     if not effects:
-        (pack / "effects.yaml").unlink()
+        declare_no_effects(pack)
     variables = _yaml(pack / "groups.yaml")
     agent_members(variables).extend(_variable(name) for name in ("scratch", "found", "found_fn"))
     _dump(pack / "groups.yaml", variables)
@@ -391,7 +392,7 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path, effects: b
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env = create_world_environment(universe, level=level, worlds=("coin-0", "coin-1"), device=device)
     _, step = start_manual_episode(env)
-    assert (env.effect_manager is not None) == effects
+    assert bool(env.effect_manager.catalog.effects) == effects
     for names in (("DROP_COIN", "DROP_COIN"), ("GET", "GET")):
         step(torch.tensor([env.action_ids[name] for name in names], dtype=torch.long, device=env.device))
     found = env.vfs_registry.get("found", reader="engine")

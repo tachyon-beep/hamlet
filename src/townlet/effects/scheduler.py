@@ -5,17 +5,47 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Never
+from typing import TYPE_CHECKING, Any, Final, Never, cast
 
 if TYPE_CHECKING:
+    from townlet.effects.limits import ExecutionLimits
     from townlet.effects.schema import CommandNode
 
-MAX_DELAY_TICKS = 1000
-MAX_SCHEDULED_ITEMS = 10000
-# A fail-closed execution limit, independent of queue occupancy and authored admission.
-MAX_WORK_PER_WORLD_TICK = 100_000
-
 type EffectInstanceId = tuple[str, int]  # world ID, successful spawn ordinal within that world
+
+#: Entries of a long scheduling chain that a message keeps at each end.
+_CHAIN_ENDS = 4
+
+
+@dataclass(frozen=True)
+class SchedulingChain:
+    """The authored delays behind a delivery. They explain a failure and never affect play."""
+
+    # Delay site, tick and consecutive repeats.
+    links: tuple[tuple[str, int, int], ...] = field(metadata={"runtime": True})
+
+    def then(self, site: str, tick: int) -> SchedulingChain:
+        """Add a delay. A job that repeats itself within a tick stays one entry."""
+        if self.links and self.links[-1][:2] == (site, tick):
+            return SchedulingChain((*self.links[:-1], (site, tick, self.links[-1][2] + 1)))
+        return SchedulingChain((*self.links, (site, tick, 1)))
+
+    def steps(self) -> list[str]:
+        """One entry for each delay that led here, as a failure message lists them."""
+        steps = [f"delay at {site} in tick {tick}{f' (x{count})' if count > 1 else ''}" for site, tick, count in self.links]
+        if len(steps) > 2 * _CHAIN_ENDS:
+            steps[_CHAIN_ENDS:-_CHAIN_ENDS] = [f"({len(steps) - 2 * _CHAIN_ENDS} more)"]
+        return steps
+
+
+#: The chain of work that no delay led to.
+UNDELAYED: Final = SchedulingChain(())
+
+
+def _history(context_overrides: dict[str, Any] | None) -> SchedulingChain:
+    if context_overrides and "scheduled_by" in context_overrides:
+        return cast(SchedulingChain, context_overrides["scheduled_by"])
+    return UNDELAYED
 
 
 @dataclass(frozen=True)
@@ -33,10 +63,12 @@ class ScheduledItem:
 
 
 class Scheduler:
-    """Simple tick-based scheduler with caps and cancellation."""
+    """Tick-based scheduler with cancellation, bounded by the limits its pack declares."""
 
-    def __init__(self, time_enabled: bool) -> None:
+    def __init__(self, time_enabled: bool, *, limits: ExecutionLimits | None) -> None:
         self.time_enabled = time_enabled
+        # None only for a pack without a command program, which has nothing to charge.
+        self._limits = limits
         self.current_tick: int = 0
         self.pending: dict[int, list[ScheduledItem]] = {}
         self._pending_by_world: Counter[int] = Counter()
@@ -46,6 +78,12 @@ class Scheduler:
         self._work_tick: dict[int, int] = {}
         self._work_by_world: dict[int, int] = {}
         self._failure: str | None = None
+
+    @property
+    def limits(self) -> ExecutionLimits:
+        if self._limits is None:
+            raise RuntimeError("A command ran in a pack that declares no `execution_limits`")
+        return self._limits
 
     def abort(self, message: str) -> Never:
         """A failed tick can only be discarded. Later drains must never complete it."""
@@ -58,7 +96,7 @@ class Scheduler:
         tick: int,
         operation: str,
         chain: Sequence[CommandNode],
-        scheduled_at: tuple[int, ...] | None,
+        scheduled_by: SchedulingChain,
     ) -> None:
         """Count performed work, including work later cancelled or rolled back.
 
@@ -71,16 +109,20 @@ class Scheduler:
             self._work_tick[world] = tick
             self._work_by_world[world] = 0
         self._work_by_world[world] += 1
-        if self._work_by_world[world] > MAX_WORK_PER_WORLD_TICK:
-            path = [f"delay at tick {instant}" for instant in scheduled_at or ()]
+        limit = self.limits.max_work_per_world_tick
+        if self._work_by_world[world] > limit.value:
+            path = scheduled_by.steps()
             for command in chain:
                 names = (command.type.value, command.effect_id, command.item_type, command.path, command.sample_store_path)
                 path.append(" ".join(name for name in names if name))
             path.append(operation)
-            self.abort(
-                f"Command work limit {MAX_WORK_PER_WORLD_TICK} exceeded in world {world} at tick {tick}. "
-                f"Command chain: {' -> '.join(path)}"
-            )
+            self.abort(f"Command work limit exceeded in world {world} at tick {tick}: {limit}. Command chain: {' -> '.join(path)}")
+
+    def work(self, world: int, tick: int) -> int:
+        """What ``world`` has been charged at ``tick``."""
+        if self._work_tick.get(world) != tick:
+            return 0
+        return self._work_by_world[world]
 
     def restore_pending(self, pending: dict[int, list[ScheduledItem]]) -> None:
         """Restore the queue and its per-world capacity after rollback or a behavior branch."""
@@ -106,20 +148,18 @@ class Scheduler:
             raise ValueError("Scheduled work requires a nonnegative world row")
         if delay_ticks < 0:
             raise ValueError("delay_ticks must be >= 0")
-        if delay_ticks > MAX_DELAY_TICKS:
-            raise ValueError(f"delay_ticks {delay_ticks} exceeds cap {MAX_DELAY_TICKS}")
-
         anchor = self.current_tick if base_tick is None else base_tick
         due = anchor + delay_ticks
-        if self._pending_by_world[world] >= MAX_SCHEDULED_ITEMS:
-            chain: list[str] = []
-            if context_overrides is not None and "scheduled_at" in context_overrides:
-                chain.extend(f"delay at tick {tick}" for tick in context_overrides["scheduled_at"])
-            chain.append(f"schedule for tick {due}")
-            raise RuntimeError(
-                f"Scheduling rejected at tick {anchor}. Pending items in world {world} would exceed cap {MAX_SCHEDULED_ITEMS}. "
-                f"Command chain: {' -> '.join(chain)}"
-            )
+        longest = self.limits.max_delay_ticks
+        capacity = self.limits.max_pending_per_world
+        refusal: type[Exception] | None = None
+        if delay_ticks > longest.value:
+            refusal, reason = ValueError, f"A delay of {delay_ticks} ticks exceeds {longest}"
+        elif self._pending_by_world[world] >= capacity.value:
+            refusal, reason = RuntimeError, f"Its pending work would exceed {capacity}"
+        if refusal is not None:
+            path = " -> ".join([*_history(context_overrides).steps(), f"schedule for tick {due}"])
+            raise refusal(f"Scheduling rejected in world {world} at tick {anchor}. {reason}. Command chain: {path}")
         item = ScheduledItem(
             world=world,
             due_tick=due,
@@ -149,12 +189,12 @@ class Scheduler:
         # checking even that skipped block still takes work.
         for due, world in [key for key in self.cancelled if key[0] == self.current_tick]:
             for _ in range(self.cancelled.pop((due, world))):
-                self.charge(world, due, "skip cancelled delay", (), None)
+                self.charge(world, due, "skip cancelled delay", (), UNDELAYED)
         items = self.pending.get(self.current_tick)
         if items is None:
             return []
         for item in items:
-            self.charge(item.world, self.current_tick, "deliver delay", (), item.context_overrides.get("scheduled_at"))
+            self.charge(item.world, self.current_tick, "deliver delay", (), _history(item.context_overrides))
         del self.pending[self.current_tick]
         for item in items:
             self._pending_by_world[item.world] -= 1

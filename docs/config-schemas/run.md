@@ -204,7 +204,7 @@ Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is r
 The [evaluation report](evaluation.md#report-identity) records the training
 seed in `seeds.training` and includes it in `run_hash`. Use
 `evaluate_policy.py --seed` to choose the evaluation seed. In
-`policy-evaluation-v11`, `randomness` records which seed each simulation
+`policy-evaluation-v12`, `randomness` records which seed each simulation
 and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the

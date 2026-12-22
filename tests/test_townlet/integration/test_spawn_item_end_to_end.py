@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemsCatalogConfig,
@@ -160,7 +161,7 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
         device="cpu",
         command_executor=executor,
         streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
+        scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
     )
 
     # Spawn effect on agent 1

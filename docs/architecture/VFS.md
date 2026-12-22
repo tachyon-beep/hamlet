@@ -9,9 +9,10 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices. Historical file and line references at
 `07b865072` and `00f971ec` describe earlier designs.
 
-The [current formats](../../openspec/recovery/repairs-4-to-6.md#format-changes)
-are declaration contract 6.0.0, compiled artifact 1.98, token 2.2 and
-native checkpoint 39. In particular, named formulas now read their
+The current formats are declaration contract 7.0.0, compiled artifact 1.100,
+token 2.2 and native checkpoint 39. Contract 7.0.0 adds the declared
+[execution limits](../config-schemas/effects.md#execution-limits) to the
+[previous changes](../../openspec/recovery/repairs-4-to-6.md#format-changes). In particular, named formulas now read their
 [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
 The semantics change affects `vfs_hash` and resume identity.
 
@@ -704,6 +705,16 @@ from decision tick `k` to successor tick `k + 1`.
 | Profiles, history and events | Advance to `k + 1`. Expiry clears live memberships. Evaluate global then agent profiles and commit history. Match all events and select the stop before scheduled replacements. |
 | Replacement predicates, payment and closing samples | Process scheduled replacements in worlds live on entry, even on a stopping step. Payment follows. Events and sampled profiles remain fixed. The [legacy display hour](STRATA.md#9-time) still describes entry. Capture newly terminal samples before cancelling pending work. |
 | Next observation and legal mask | Read surviving and newly placed objects with the updated clock. Only permitted inputs reach the actor. |
+
+**Command work is bounded by the pack.** The author declares how much
+one world may run in a tick, how many delayed blocks may wait, how long a
+delay may be and how deep hooks may nest. The
+[execution limits](../config-schemas/effects.md#execution-limits) reach
+every action, affordance, item and effect program at that level. A missing
+declaration is a compile error, since the engine has no default. Going past
+a limit fails the whole step. The error names the world, tick, scheduling
+chain and declaring line. The values are part of `effects_hash`, so they
+gate resume.
 
 An expiry can leave an inbox empty at the event check even if a new
 object appears on the ground in the observation. Ground placement

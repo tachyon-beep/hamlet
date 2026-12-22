@@ -78,7 +78,9 @@ def _bitwise(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return tuple(_bitwise(item) for item in value)
     if is_dataclass(value):
-        return (type(value), tuple(_bitwise(getattr(value, field.name)) for field in fields(value)))
+        # Where a pending block was authored explains a failure. It distinguishes no action.
+        compared = (field for field in fields(value) if not field.metadata.get("runtime"))
+        return (type(value), tuple(_bitwise(getattr(value, field.name)) for field in compared))
     if isinstance(value, BaseModel):
         return (type(value), _bitwise(value.model_dump()))
     if value is None or isinstance(value, (str, int)):

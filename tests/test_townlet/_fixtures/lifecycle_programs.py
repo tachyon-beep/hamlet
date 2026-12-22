@@ -2,6 +2,7 @@
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
 from tests.test_townlet._fixtures.spatial import no_position_reads
+from tests.test_townlet.helpers.execution_limits import declared_limits
 from tests.test_townlet.utils.builders import command_streams
 from townlet.config.effects_config import EffectScope
 from townlet.effects.compiler import CommandListChecker
@@ -93,7 +94,7 @@ def make_item_manager(catalog, *, symbols=None, **kwargs):
         )
     else:
         compiled = _interaction_programs((), catalog, symbols).items
-    kwargs.setdefault("scheduler", Scheduler(time_enabled=True))
+    kwargs.setdefault("scheduler", Scheduler(time_enabled=True, limits=declared_limits()))
     return ItemManager(catalog=compiled, **kwargs)
 
 
@@ -104,7 +105,7 @@ def make_affordance_engine(*args, command_symbols=None, **kwargs):
     for name, value in no_position_reads(num_agents).items():
         kwargs.setdefault(name, value)
     kwargs.setdefault("streams", command_streams(num_agents))
-    kwargs.setdefault("scheduler", Scheduler(time_enabled=True))
+    kwargs.setdefault("scheduler", Scheduler(time_enabled=True, limits=declared_limits()))
     if command_symbols is None:
         programs = {}
     else:

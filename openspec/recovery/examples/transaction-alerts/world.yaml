@@ -9,6 +9,17 @@ stratum:
 affordances: {version: "1.0", traits: {}, affordances: []}
 variables: {version: "1.0", traits: {}, declarations: []}
 
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+
 groups:
   version: "1.0"
   traits: {}

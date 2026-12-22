@@ -16,7 +16,7 @@ _OWNER = {"spawn_effect": "buff_replace", "target": "target", "intensity": 1.0}
 _PEER = {"spawn_effect": "energy_regen", "target": "target", "intensity": 1.0}
 
 
-def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict], reorder: bool = False):
+def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict], reorder: bool = False, limits: dict | None = None):
     pack = _pack(tmp_path, 12)
     path = pack / "stratum.yaml"
     stratum = yaml.safe_load(path.read_text())
@@ -30,6 +30,7 @@ def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict], reor
     if reorder:
         data["effects"]["effect_definitions"].reverse()
     data["effects"]["max_active_effects"]["global"] = 1
+    data["effects"]["execution_limits"].update(limits or {})
     path.write_text(yaml.safe_dump(data))
     _enable_actions(pack, START=start, OWNER=[_OWNER])
     include_end_lane_action(pack, LEVEL)
@@ -154,15 +155,14 @@ def test_replaced_owner_cannot_leave_orphaned_jobs_in_a_running_delay(tmp_path: 
 
 
 @pytest.mark.parametrize("hook", ["on_despawn", "on_interrupt"])
-def test_final_hook_delays_need_no_room_in_the_schedule(tmp_path: Path, monkeypatch, hook: str) -> None:
-    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 1)
+def test_final_hook_delays_need_no_room_in_the_schedule(tmp_path: Path, hook: str) -> None:
     owner = {hook: [{"delay": "1", "do": [_INCREMENT]}, _INCREMENT]}
     start = [{"delay": "2", "do": [_INCREMENT]}, _OWNER]
     if hook == "on_despawn":
         owner["duration"] = 1
     else:
         start.append(_OWNER)
-    env, act = _episode(tmp_path, owner=owner, peer={}, start=start)
+    env, act = _episode(tmp_path, owner=owner, peer={}, start=start, limits={"max_pending_per_world": 1})
     act("START", "WAIT")
     assert env.vfs_registry.get("day_count", reader="engine").tolist() == [1.0, 0.0]
     act("WAIT", "WAIT")

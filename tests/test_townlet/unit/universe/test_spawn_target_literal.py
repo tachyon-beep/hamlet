@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import STARTING_LIMITS
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -53,7 +54,16 @@ def _pack(tmp_path: Path, *, sleep_target: str | None = None, effect_target: str
     budget = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
     (pack / "effects.yaml").write_text(
         yaml.safe_dump(
-            {"effects": {"version": "1.0", "max_active_effects": budget, "traits": {}, "effect_definitions": effects}}, sort_keys=False
+            {
+                "effects": {
+                    "execution_limits": STARTING_LIMITS,
+                    "version": "1.0",
+                    "max_active_effects": budget,
+                    "traits": {},
+                    "effect_definitions": effects,
+                }
+            },
+            sort_keys=False,
         )
     )
     if sleep_target is not None:

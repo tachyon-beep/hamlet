@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 from townlet.config.effects_config import EffectScope
 from townlet.effects.admission import EffectAdmissionError, EffectAdmissionSnapshot
 from townlet.effects.collections import COLLECTION_RESOLVERS
-from townlet.effects.scheduler import EffectInstanceId, Scheduler
+from townlet.effects.scheduler import UNDELAYED, EffectInstanceId, Scheduler, SchedulingChain
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
 from townlet.world.affordance_layout import AffordanceLayout
@@ -187,6 +187,7 @@ class EffectManager:
         current_step: int,
         vfs_registry: Any | None = None,
         spawn_depth: int = 0,
+        scheduled_by: SchedulingChain = UNDELAYED,
         agent_positions: torch.Tensor | None = None,
         item_manager: Any | None = None,
         affordance_layout: AffordanceLayout | None = None,
@@ -209,6 +210,7 @@ class EffectManager:
             current_step: Current environment step
             vfs_registry: VFS registry (for on_spawn command execution)
             spawn_depth: Current cascade depth (for on_spawn command execution)
+            scheduled_by: The delays that led to this spawn
             agent_positions: Agent positions [num_agents, position_dim] (spatial reads, spawn_item origins)
             item_manager: ItemManager for spawn_item commands
             affordance_layout: Compiled affordance layout (affordance-spatial functions)
@@ -254,6 +256,7 @@ class EffectManager:
                 current_step,
                 vfs_registry,
                 spawn_depth,
+                scheduled_by,
                 item_manager,
                 _Spatial(agent_positions, affordance_layout, substrate),
             )
@@ -438,6 +441,7 @@ class EffectManager:
                     vfs_registry=context.vfs_registry,
                     item_manager=context.item_manager,
                     spawn_depth=context.spawn_depth + 1,
+                    scheduled_by=context.scheduled_by,
                     current_tick=context.current_tick,
                     spatial=spatial,
                     interrupt_reason="interrupt_effect",
@@ -465,6 +469,7 @@ class EffectManager:
         current_step: int,
         vfs_registry: Any | None,
         spawn_depth: int,
+        scheduled_by: SchedulingChain,
         item_manager: Any | None,
         spatial: _Spatial,
     ) -> ActiveEffect | None:
@@ -499,6 +504,7 @@ class EffectManager:
                 vfs_registry=vfs_registry,
                 item_manager=item_manager,
                 spawn_depth=spawn_depth + 1,
+                scheduled_by=scheduled_by,
                 spatial=spatial,
                 interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
                 # A merge can also be requested inside the expiring owner's final hook.
@@ -513,6 +519,7 @@ class EffectManager:
                 vfs_registry=vfs_registry,
                 item_manager=item_manager,
                 spawn_depth=spawn_depth + 1,
+                scheduled_by=scheduled_by,
                 spatial=spatial,
                 current_tick=current_step,
             )
@@ -625,6 +632,7 @@ class EffectManager:
         spawn_depth: int,
         current_tick: int,
         spatial: _Spatial,
+        scheduled_by: SchedulingChain = UNDELAYED,
         interrupt_reason: str | None = None,
         write_mask: torch.Tensor | None = None,
     ) -> ExecutionContext:
@@ -654,6 +662,7 @@ class EffectManager:
             streams=self.streams,
             item_manager=item_manager or NullItemManager(),
             spawn_depth=spawn_depth,
+            scheduled_by=scheduled_by,
             agent_positions=spatial.agent_positions,
             affordance_layout=spatial.affordance_layout,
             substrate=spatial.substrate,

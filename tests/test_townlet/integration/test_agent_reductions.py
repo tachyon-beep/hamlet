@@ -21,6 +21,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.identity import identity
@@ -240,6 +241,7 @@ def test_29_a_reducing_global_is_never_expanded(tmp_path: Path, universe: Compil
     # The three inlining consumers each read a reducing global; none receives a reduction it did not author.
     def consumers(pack: Path) -> None:
         ar.add_items(pack, when="g_max > 0.55")
+        declare_no_effects(pack)
         ar.edit(
             pack / "affordances.yaml",
             lambda doc: doc["affordances"]["affordances"][0]["interactions"].update(on_start=[{"modify": "sink", "value": "g_sum"}]),

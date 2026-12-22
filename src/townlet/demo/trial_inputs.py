@@ -120,5 +120,6 @@ def comparison_contract(
         "publication": publication,
         "sources": [asdict(source) for source in sources],
         "unverified_inputs": unverified,
+        "execution_limits": {} if level.execution_limits is None else {limit.name: limit.value for limit in level.execution_limits},
         "vision": {"mode": level.settings.active_vision, "range": level.settings.vision_range},
     }

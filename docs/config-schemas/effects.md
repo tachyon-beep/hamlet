@@ -59,7 +59,8 @@ Use `spawn_effect` to start an effect, `interrupt_effect` to stop selected insta
 
 ---
 
-**Scope**: Optional pack-scope effects declaration, conventionally `<config_pack>/effects.yaml`.
+**Scope**: Pack-scope effects declaration, conventionally `<config_pack>/effects.yaml`. Required when the pack
+runs any command, because it carries the [execution limits](#execution-limits). Optional otherwise.
 The bare `effect_definitions` shape is recognized by content; fragments may live in nested
 `.yaml`/`.yml` documents. Effect identifiers must be unique across the scope, with both origins
 reported on collision. See [declaration discovery](declarations.md).
@@ -131,6 +132,11 @@ effects:
     agent: 2
     item: 0
     affordance: 0
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   effect_definitions:
     - id: focus
       description: "Show a focus marker on the agent."
@@ -219,6 +225,65 @@ both existing timers counting down as usual. The step records the refusal in `in
 with the world, effect id, scope, target key, budget, live count and step. Other worlds
 continue independently. Reapplying an existing effect with `renew`, `merge` or
 `replace` needs no additional slot.
+
+---
+
+<a id="execution-limits"></a>
+
+#### `execution_limits` (mapping, required for any command program)
+
+Four settings bound what one world's commands may do before the step
+fails. The engine has no values of its own. Copy the starting values
+below into the pack's `effects` declaration and change any of them.
+
+```yaml
+effects:
+  version: "1.0"
+  traits: {}
+  # Starting values for what one world may run before the step fails. Change them to suit your pack.
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
+  effect_definitions: []
+```
+
+| Setting | Counts | When a world goes past it |
+| --- | --- | --- |
+| `max_work_per_world_tick` | Commands, extra `spawn_item` attempts and [delay deliveries](#delayed-work) in one tick | The step fails |
+| `max_pending_per_world` | Delayed blocks waiting at once | The `delay` that needs another place fails the step |
+| `max_delay_ticks` | Ticks one `delay` may request | That `delay` fails the step |
+| `max_cascade_depth` | [Hooks that start other hooks](#spawn_effect-command), carried through delays | The spawn or interruption fails the step |
+
+Declare all four if the pack has a command anywhere: an effect hook, an
+affordance interaction, an item program or a custom action's `commands`.
+A pack without effects uses `effect_definitions: []` as above. A pack
+without commands can omit the mapping. A template cannot supply a limit.
+
+Each value is a whole number from 1 to 18,446,744,073,709,551,615. The
+compiled artifact stores integers in at most 64 bits. `max_cascade_depth`
+has a second ceiling. A hook runs inside the command that started it, and
+Python supports about 1,000 nested calls. The ceiling is 100 if every
+`spawn_effect` and `interrupt_effect` stands directly in its hook. It
+falls as they move inside more `if`, `for_each`, `switch`, `parallel` or
+`spawn_item` blocks, to 61 for one block and 44 for two. A command inside
+a `delay` does not count, since the block runs later from the queue. The
+diagnostic states the ceiling for your pack.
+
+A missing or unsupported value fails compilation at its line and refers
+here. A pack that has commands and no mapping fails with
+`EXECUTION-LIMITS`. At run time each failure names the world, the tick,
+the command chain, the limit and the line that declares it. A chain that
+passed through delays lists where each `delay` was written. Under the
+starting values an effect that keeps respawning itself through zero-tick
+delays meets `max_cascade_depth` before the work limit.
+
+`python -m townlet.universe validate`, `inspect` and the trainer's
+preflight list the limits with their lines. The values belong to
+`effects_hash`. Changing one starts a different experiment: an earlier
+checkpoint cannot resume, and [comparisons](comparison.md) name the
+changed limit.
 
 ---
 
@@ -338,9 +403,9 @@ global carries no posthumous advance into the next episode.
   or an agent collection's name. `tick` and `agent_id` are read-only.
 - `delay` needs a substrate that keeps time (`stratum.temporal_support: enabled`) in every
   pipeline, interactions and item programs included; otherwise it refuses at the command's line.
-  It does not need an effects declaration: a custom action, an affordance or an item can delay
-  in a pack that declares no effects. See [delayed work](#delayed-work) for when a pending block
-  is dropped instead of run.
+  It does not need an effect: a custom action, an affordance or an item can delay in a pack whose
+  `effects` declaration has an empty catalogue and its [execution limits](#execution-limits).
+  See [delayed work](#delayed-work) for when a pending block is dropped instead of run.
 - `tick`, and the effect's locals `intensity`, `elapsed_ticks`, `duration_remaining`
 - Every other spelling (`bar.x`, `vfs.x`, `global.vfs.x`, `target.vfs.x`, `self.vfs.x`, `target.bar.m`,
   `self.bar.m`, `temporal.*`, `env.*`) refuses at compile, naming the one to write
@@ -393,20 +458,20 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 
 #### Delayed work
 
-Each world can hold up to 10,000 pending blocks across its pipelines.
-The limit for one delay is 1,000 ticks. A full queue in another world
-does not use any of this world's allowance.
+The pack's [execution limits](#execution-limits) set how many blocks one
+world may hold, how long one delay may be and how much work one world may
+do in one tick. A full queue or a busy tick in another world does not use
+any of this world's allowance.
 
-One world can consume at most 100,000 units of command work in one
-tick. Each dispatched command costs one unit. A `spawn_item` with
+Each dispatched command costs one unit of work. A `spawn_item` with
 quantity greater than one costs one per attempt, including refused
 attempts. Each block also costs one at its due tick, even if its owner
 was interrupted, replaced or removed first. Commands inside a live
 block count individually. Draining the pending queue frees queue slots
 but never refunds work. Actions, immediate hooks, due blocks and both
-drains share this [execution limit](../../src/townlet/effects/scheduler.py).
-Exhaustion stops the step with the world, tick and command chain.
-Author any smaller admission limit and behaviour on refusal in VFS.
+drains share `max_work_per_world_tick`. Exhaustion fails the step. No
+observation, training example, recording frame or checkpoint comes from
+it. To refuse work and carry on instead, author that condition in VFS.
 
 The tick count must be an integer expression. You can read a variable declared
 with [`type: int`](variables.md#integer-indices) directly. A `scalar` variable is read as float32,
@@ -442,7 +507,7 @@ of a multi-tick interaction. A `delay: 2` in the `per_tick` list of a three-tick
 schedules three blocks, each due two ticks after the tick it was scheduled on. `tick` reads the same clock
 in every list.
 
-**Validation**: a non-negative integer, at most 1000 ticks
+**Validation**: a non-negative integer, at most the declared `max_delay_ticks`
 
 ---
 
@@ -1177,12 +1242,18 @@ proven to be zero on live owners. A delay in a replacement's ending
 hook cannot run. A live merge scheduling its own immediate reapplication
 from `on_interrupt` is a cycle even if it needs only one queue slot.
 
-A dynamic condition can still create a cycle. The runtime allows ten
-nested lifecycle calls, counting interruptions and reapplications.
-Delayed work carries that depth to delivery. A positive delay breaks
-a same-tick cycle, but repeated reapplication still needs a stopping
-condition. Exceeding the depth limit aborts the step and identifies
-the world, tick and effect chain.
+An `interrupt_effect` runs `on_interrupt` only when it finds a live
+instance. The compiler follows it where the preceding commands prove that,
+for example in the effect's own `on_spawn`. The interrupted instance has
+left, so spawning that effect from its hook is a fresh admission and runs
+`on_spawn` under every policy, including `renew` and `merge`.
+
+A dynamic condition can still create a cycle. The declared
+[`max_cascade_depth`](#execution-limits) bounds nested lifecycle calls,
+counting interruptions and reapplications. Delayed work carries that
+depth to delivery. A positive delay breaks a same-tick cycle, but
+repeated reapplication still needs a stopping condition. Exceeding the
+limit fails the step and names the effect chain.
 
 **Performance**:
 - Spawning creates new effect instance (O(1) operation)

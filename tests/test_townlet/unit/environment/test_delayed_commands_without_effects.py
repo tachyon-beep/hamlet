@@ -1,7 +1,7 @@
-"""A ``delay`` runs whether or not the pack declares effects.
+"""A ``delay`` runs whether or not the pack defines an effect.
 
-The scheduler of delayed blocks and its runner belong to the environment. In a pack with no
-effects declaration, a custom action's, an affordance's and an item's commands can delay a
+The scheduler of delayed blocks and its runner belong to the environment. In a pack that
+defines no effect, a custom action's, an affordance's and an item's commands can delay a
 block; it runs at its due tick, repeats under one seed, never moves another world, and is
 discarded at the episode boundary (a checkpoint is taken only at a completed boundary, so
 pending work never crosses one).
@@ -17,6 +17,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.execution_limits import declare_no_effects
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
@@ -73,11 +74,11 @@ def _temporal(pack: Path) -> None:
 
 @pytest.fixture(scope="module")
 def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """``token_transfer_a`` (no effects declaration, temporal support, two worlds): ``LATER``
+    """``token_transfer_a`` (no effect defined, temporal support, two worlds): ``LATER``
     delays a block two ticks and ``BED`` one tick; every agent spawns on ``BED``."""
     pack = tmp_path_factory.mktemp("delays") / "pack"
     shutil.copytree(SOURCE, pack, ignore=shutil.ignore_patterns(".compiled"))
-    assert not any("effects" in (_yaml(path) or {}) for path in pack.rglob("*.yaml"))
+    assert _yaml(pack / "effects.yaml")["effects"]["effect_definitions"] == []
     _temporal(pack)
     variables = _yaml(pack / "groups.yaml")
     agent_members(variables).extend(_variable(name) for name in LATE)
@@ -123,7 +124,7 @@ def test_check_replays_pending_expressions_with_draw_sites(pack: Path, tmp_path:
 def _run(universe: CompiledUniverse, plan: list[tuple[str, ...]]) -> list[dict[str, torch.Tensor]]:
     """Step ``plan`` (one action per world per tick); the delayed variables and observations after every step."""
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"late-{i}" for i in range(len(plan[0]))))
-    assert env.effect_manager is None
+    assert env.effect_manager.catalog.effects == {}
     trace = []
     for names in plan:
         result = step(torch.tensor([env.action_ids[name] for name in names], dtype=torch.long))
@@ -186,7 +187,7 @@ def test_a_delay_pending_at_the_episode_boundary_is_discarded(pack: Path) -> Non
     worlds = ("edge-0", "edge-1")
     source = build_authored_parent(pack, worlds, level_name=LEVEL)
     source.enter()
-    assert source.env.effect_manager is None
+    assert source.env.effect_manager.catalog.effects == {}
     step_named_actions(source, ("LATER", "INTERACT"))
     assert source.env.delayed_commands.scheduler.pending
     source.complete()
@@ -213,11 +214,11 @@ def test_a_delay_pending_at_the_episode_boundary_is_discarded(pack: Path) -> Non
 
 
 def test_an_item_command_delays_without_effects(tmp_path: Path) -> None:
-    """``items_smoke`` without its effects declaration: a coin dropped on the actor and picked
+    """``items_smoke`` without its effects: a coin dropped on the actor and picked
     up delays a block from its ``take``, which runs a tick later in that world only."""
     pack = tmp_path / "items"
     shutil.copytree(CONFIGS / "test" / "items_smoke", pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "effects.yaml").unlink()
+    declare_no_effects(pack)
     _temporal(pack)
     variables = _yaml(pack / "groups.yaml")
     agent_members(variables).extend(_variable(name) for name in ("scratch", "found"))
@@ -248,7 +249,7 @@ def test_an_item_command_delays_without_effects(tmp_path: Path) -> None:
     _dump(pack / "levels" / level / "level.yaml", level_doc)
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=level, worlds=("coin-0", "coin-1"))
-    assert env.effect_manager is None
+    assert env.effect_manager.catalog.effects == {}
     found = []
     for names in (("DROP_COIN", "WAIT"), ("GET", "WAIT"), ("WAIT", "WAIT"), ("WAIT", "WAIT")):
         step(torch.tensor([env.action_ids[name] for name in names], dtype=torch.long))

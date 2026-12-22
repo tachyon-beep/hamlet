@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
-from townlet.effects.scheduler import ScheduledItem, Scheduler
+from townlet.effects.scheduler import UNDELAYED, ScheduledItem, Scheduler
 
 if TYPE_CHECKING:
     from townlet.effects.executor import CommandExecutor
@@ -136,6 +136,7 @@ class DelayedCommands:
                 substrate=substrate,
                 current_tick=self.scheduler.current_tick,
                 scheduled_at=overrides.pop("scheduled_at", ()),
+                scheduled_by=overrides.pop("scheduled_by", UNDELAYED),
                 scheduler=self.scheduler,
                 affordance_row=affordance_row,
             )

@@ -205,7 +205,7 @@ def test_a_copied_world_delivers_its_pending_jobs_as_the_original_does(tmp_path:
         _apply(world, world.action_ids["WAIT"], 100)
         assert world.vfs_registry.get("log", reader="engine").tolist() == [12.0]
         # Two deliveries, their two commands and the cancelled block's handoff.
-        assert world.delayed_commands.scheduler._work_by_world[0] == 5
+        assert world.delayed_commands.scheduler.work(0, world.delayed_commands.scheduler.current_tick) == 5
     assert _world_state(source) == _world_state(branch)
 
 
