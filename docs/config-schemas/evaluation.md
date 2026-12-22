@@ -158,9 +158,14 @@ seed, world, episode, site and tick. These are operator records. Keep
 reports with the experiment, especially when a private variable has few
 possible values and its digest would be easy to reproduce.
 
+On a level with a [practice plan](practice.md) the caller names the stage to play.
+Evaluation refuses to choose one, because the stage decides the task. `practice_stage`
+records the name, and is null on a level without a plan. It is part of
+`evaluation_identity`. `comparison_contract.practice` adds the stage's settings.
+
 ## Episode results
 
-In `policy-evaluation-v12`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v13`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without

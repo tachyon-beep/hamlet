@@ -24,7 +24,9 @@ from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.families import (
     LEVEL_ARENA,
+    LEVEL_CANDIDATE,
     LEVEL_MEASURES,
+    LEVEL_PRACTICE,
     PACK_EFFECTS,
     PACK_GROUPS,
     CustomActionLabels,
@@ -55,6 +57,8 @@ class ParsedLevel:
     run = RequiredConfig("run", RunConfig)
     evaluation = RequiredConfig("evaluation", EvaluationConfig)
     measures = LEVEL_MEASURES
+    practice = LEVEL_PRACTICE
+    candidate = LEVEL_CANDIDATE
     brain = OptionalConfig("brain", BrainConfig)
     items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 

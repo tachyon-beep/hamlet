@@ -13,7 +13,7 @@ from townlet.universe.compiled import CompiledUniverse
 
 
 def reset_manual_episode(
-    env: VectorizedHamletEnv, *, training_seed: int
+    env: VectorizedHamletEnv, *, training_seed: int, practice_stage: int | None = None
 ) -> tuple[WorldRecord, ManualPhysicalSession, WorldReceiptIssuer, CuriosityBank]:
     policy = env.universe.exploration_policy_for_level(env.level_name)
     descriptor = WorldCuriosityDescriptor.from_policy(
@@ -36,17 +36,19 @@ def reset_manual_episode(
     authority = env.bind_boundary_authority(owner=controller, role_owners=roles)
     session = env.bind_manual_execution(population_owner=controller)
     release = env.install_boundary_release(authority.bootstrap())
-    reservation = env.prepare_episode(batch_episode=0, release=release)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=practice_stage)
     reset = env.reset(reservation=reservation)
     return reset, session, WorldReceiptIssuer(owner=controller), bank
 
 
 def start_manual_episode(
-    env: VectorizedHamletEnv, *, training_seed: int | None = None
+    env: VectorizedHamletEnv, *, training_seed: int | None = None, practice_stage: int | None = None
 ) -> tuple[torch.Tensor, Callable[[torch.Tensor], ManualPhysicalStepResult]]:
     """Activate the authored test environment and return its reset reading and physical step."""
     reset, session, issuer, bank = reset_manual_episode(
-        env, training_seed=env.level.run.identity.seed if training_seed is None else training_seed
+        env,
+        training_seed=env.level.run.identity.seed if training_seed is None else training_seed,
+        practice_stage=practice_stage,
     )
     accepted = reset.accepted
     env.activate_episode(

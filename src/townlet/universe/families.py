@@ -14,6 +14,7 @@ from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.arena_config import SPARSE_GRID_DOMAIN, ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
+from townlet.config.candidate_config import CandidateConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
@@ -23,6 +24,7 @@ from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, AuthoredItemsCo
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
 from townlet.config.measures_config import MeasuresConfig
+from townlet.config.practice_config import PracticeConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -131,6 +133,8 @@ PACK_EFFECTS = OptionalConfig("effects", EffectsConfig)
 AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
 LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
 LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
+LEVEL_PRACTICE = OptionalConfig("practice", PracticeConfig)
+LEVEL_CANDIDATE = OptionalConfig("candidate", CandidateConfig)
 
 
 class HashLookup(Protocol):
@@ -626,6 +630,8 @@ FAMILIES: tuple[Family[Any], ...] = (
         stamp_checkpoint=False,
         verify_on_export=True,
     ),
+    Family("practice", PracticeConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
+    Family("candidate", CandidateConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.RECORDED, verify_on_export=True),
     Family(
         "items_appearance",
         ItemsAppearanceConfig,

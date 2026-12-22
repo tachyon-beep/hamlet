@@ -1,0 +1,10 @@
+level:
+  progress_measure: goal_rate
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode:
+    time_limit: 12
+  enabled_affordances: [NEAR_COUNTER, FAR_COUNTER]
+  enabled_actions: {custom: [WAIT]}

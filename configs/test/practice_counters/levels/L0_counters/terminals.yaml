@@ -1,0 +1,5 @@
+terminals:
+  stops: [goal]
+  conditions:
+  - id: goal
+    when: served >= 1.0

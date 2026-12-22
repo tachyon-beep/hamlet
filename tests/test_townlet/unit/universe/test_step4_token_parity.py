@@ -77,6 +77,7 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         "test/token_none_distinct::L0_distinct",
         "test/item_profile_rows::L0_items",
         "test/effect_twins::L0_effects",
+        "test/practice_counters::L0_counters",
     ):
         del results[example]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the frozen corpus.

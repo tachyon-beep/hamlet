@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 
 from townlet.universe.behavior_check import _command_targets
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compilers.practice import setting_readers, stage_openings
 from townlet.universe.source_map import SourceMap
 from townlet.world.expression.ast_nodes import Variable, walk_nodes
 
@@ -108,6 +109,65 @@ def _rule_writes(level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> I
         }
 
 
+def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
+    """The stages, what each one opens, and everything a setting can reach."""
+    plan, program = level.practice, level.practice_program
+    if plan is None or program is None:
+        return None
+    prefix = f"levels/{level.level_name}/"
+    names = program.stage_names
+    deployed = set(level.settings.enabled_affordances)
+    checked = level.level_expressions
+    gates = {}
+    for index, affordance in enumerate(level.affordances.affordances):
+        if affordance.name in deployed:
+            gates[affordance.name] = checked[f"{prefix}affordances:affordances[{index}].available_when"]
+            gates[f"{affordance.name} requires"] = checked[f"{prefix}affordances:affordances[{index}].requires"]
+    for action in level.runtime_action_space.actions:
+        if action.enabled and action.source == "custom":
+            gates[f"action {action.name}"] = checked[f"actions:{action.name}:when"]
+    variables = compiled.declared_variables
+    openings = stage_openings(program, variables, gates)
+    return {
+        "hash": level.practice_hash,
+        "origin": _origin(sources, f"{prefix}practice"),
+        "initial": plan.initial,
+        "window": plan.window.model_dump(mode="json"),
+        "evidence": level.settings.progress_measure,
+        "stages": [
+            {
+                "name": name,
+                "set": {setting.variable: setting.values[stage] for setting in program.settings},
+                "opens": [gate for gate, states in openings.items() if states[stage] is True],
+                "closes": [gate for gate, states in openings.items() if states[stage] is False],
+                "undecided": [gate for gate, states in openings.items() if states[stage] is None],
+                "samples_from": [other for other, eligible in zip(names, program.eligibility[stage], strict=True) if eligible],
+                "origin": _origin(sources, f"{prefix}practice:stages[{stage}]"),
+            }
+            for stage, name in enumerate(names)
+        ],
+        "transitions": [
+            {"from": names[entry.source], "to": names[entry.target], "order": entry.order, "when": entry.when, "location": entry.location}
+            for entry in program.transitions
+        ],
+        "replay": plan.replay.model_dump(mode="json"),
+        "readers": [
+            {"setting": entry.setting, "via": list(entry.via), "reader": entry.reader, "location": entry.location}
+            for entry in setting_readers(program, variables, {**compiled.effect_expressions, **checked}, sources)
+        ],
+    }
+
+
+def _candidate(level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
+    if level.candidate is None:
+        return None
+    return {
+        "hash": level.candidate_hash,
+        **level.candidate.model_dump(mode="json"),
+        "origin": _origin(sources, f"levels/{level.level_name}/candidate"),
+    }
+
+
 def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
     """Use the same resolved bindings for artifact inspection and trainer preflight."""
     level = compiled.get_level(name)
@@ -152,6 +212,8 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
             "origins": origins,
         },
         "clock": {"tick_dtype": "int64", "day_length": settings.day_length},
+        "practice": _practice(compiled, level, sources),
+        "candidate": _candidate(level, sources),
         "execution_limits": (
             None
             if level.execution_limits is None
@@ -200,6 +262,31 @@ def execution_limit_lines(limits: dict[str, Any] | None) -> Iterator[str]:
         yield f"  {name} {limit['value']} at {limit['origin']}"
 
 
+def _practice_lines(practice: dict[str, Any]) -> Iterator[str]:
+    window = practice["window"]
+    yield (
+        f"Practice starts at {practice['initial']} and moves on {practice['evidence']}, last {_count(window['size'], 'sample')} "
+        f"({window['on_change']} on a change of stage) at {_location(practice['origin'])}"
+    )
+    for stage in practice["stages"]:
+        effects = [f"{name} {', '.join(stage[key])}" for key, name in (("opens", "opens"), ("closes", "closes")) if stage[key]]
+        if stage["undecided"]:
+            effects.append(f"leaves {', '.join(stage['undecided'])} to the rest of the condition")
+        effects.append(f"learns from examples of {', '.join(stage['samples_from']) or 'no stage'}")
+        values = ", ".join(f"{name} = {value}" for name, value in stage["set"].items())
+        yield f"  Stage {stage['name']} ({values}) {'; '.join(effects)} at {_location(stage['origin'])}"
+    for entry in practice["transitions"]:
+        yield f"  {entry['from']} → {entry['to']} (order {entry['order']}) when {entry['when']} at {entry['location']}"
+    replay = practice["replay"]
+    if replay["priority"] is not None:
+        yield f"  Priorities after a change: {replay['priority']}"
+    if replay["keep_reward_scale"] is not None:
+        yield f"  Reward scale kept when {replay['keep_reward_scale']}"
+    for entry in practice["readers"]:
+        route = " → ".join((entry["setting"], *entry["via"]))
+        yield f"  {route} is read by {entry['reader']} at {entry['location']}"
+
+
 def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     """Render the choices in execution order. JSON retains the full declarations."""
     brain = summary["brain"]
@@ -225,6 +312,14 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     period = clock["day_length"]
     yield f"Decision clock uses {clock['tick_dtype']} ticks, " + ("no calendar" if period is None else f"{_count(period, 'tick')} per day")
     yield from execution_limit_lines(summary["execution_limits"])
+    if summary["practice"] is not None:
+        yield from _practice_lines(summary["practice"])
+    if (candidate := summary["candidate"]) is not None:
+        yield (
+            f"Training candidate scored on {candidate['measure']} every {_count(candidate['every'], 'accepted batch')} "
+            f"with at least {_count(candidate['min_samples'], 'sample')}, compared within one {candidate['compare_within']}, "
+            f"replaced when {candidate['replace']} at {_location(candidate['origin'])}"
+        )
     yield f"Action slots (selection at {_location(summary['enabled_actions_origin'])})"
     for action in summary["actions"]:
         name = action["name"]

@@ -17,6 +17,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.validation.limits import validate_pack_limits
+from townlet.universe.validation.practice import validate_practice
 from townlet.universe.validation.references import validate_item_profiles, validate_measure_sources
 from townlet.universe.validation.semantics import (
     validate_arena_placement,
@@ -24,6 +25,7 @@ from townlet.universe.validation.semantics import (
     validate_item_placements,
     validate_level_actions,
 )
+from townlet.universe.validation.static_access import validate_static_write_targets
 from townlet.vfs.profiles import CircularDependencyError
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
@@ -61,9 +63,11 @@ def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstr
         reference_errors = CompilationErrorCollector(stage="Compiled universe references")
         validate_evaluation_inputs(raw, None, reference_errors)
         validate_measure_sources(raw, None, reference_errors)
+        validate_practice(raw, raw.source_map, reference_errors)
         validate_item_profiles(raw, None, reference_errors)
         reference_errors.check_and_raise()
         checked = resolve_expressions(raw, raw.source_map)
+        validate_static_write_targets(raw, raw.source_map, checked.target_types())
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     return checked

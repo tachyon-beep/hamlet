@@ -160,7 +160,8 @@ Changing their declared order can change which one runs.
 - **Pack only.** `experiment`, `stratum`, `groups`, `actions`, `variables`,
   `items`, `effects`, `action_labels`, `presentation` and `evaluation_worlds`.
 - **Level with an optional pack default.** `affordances`, `rules`, `terminals`,
-  `drive`, `arena`, `learner`, `evaluation`, `measures` and `items_appearance`.
+  `drive`, `arena`, `learner`, `evaluation`, `measures`,
+  [`practice`](../config-schemas/practice.md), [`candidate`](../config-schemas/candidate.md) and `items_appearance`.
   A level declaration replaces the corresponding pack declaration in full.
 - **Brain.** A level can supply its own `brain` or inherit one. The artifact records a pack baseline when declared.
 - **Level only:** `level` and `run`.

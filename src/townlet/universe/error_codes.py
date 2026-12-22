@@ -90,6 +90,9 @@ class ErrorCode(StrEnum):
     UAC_RES_MEASURE = "UAC-RES-MEASURE"
     UAC_RES_PRESENTATION = "UAC-RES-PRESENTATION"
     UAC_STATIC_WRITE = "UAC-STATIC-WRITE"
+    PRACTICE = "PRACTICE"
+    PRACTICE_SETTING_WRITE = "PRACTICE-SETTING-WRITE"
+    CANDIDATE = "CANDIDATE"
     EFFECT_SPAWN_UNKNOWN = "EFFECT-SPAWN-UNKNOWN"
     EFFECT_SPAWN_CAPACITY = "EFFECT-SPAWN-CAPACITY"
     EFFECT_SPAWN_TARGET = "EFFECT-SPAWN-TARGET"
@@ -178,6 +181,9 @@ _HELP = {
     ErrorCode.ARENA_PLACEMENT_ROSTER: "affordances",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordances",
     ErrorCode.AFFORDANCE_HINT: "affordances",
+    ErrorCode.PRACTICE: "practice-and-candidates",
+    ErrorCode.PRACTICE_SETTING_WRITE: "practice-and-candidates",
+    ErrorCode.CANDIDATE: "practice-and-candidates",
     ErrorCode.TOKEN_CENSUS: "token-encoding",
     ErrorCode.TOKEN_BINDING_DEGRADED: "token-encoding",
     ErrorCode.OBSERVATION_CLIPPED: "observation-clipping",

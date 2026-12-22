@@ -135,6 +135,23 @@ identifying observations. In `items_smoke`, compare `apple` and `coin`.
 The available actions may still give a clue. Keep the ambiguity deliberately,
 or expose a distinguishing member or trait supported by the selected encoder.
 
+## Practice and candidates
+
+`PRACTICE` points to a fault in a [practice plan](config-schemas/practice.md) or to the
+declaration the plan depends on. A rule that reads a name outside its own list is refused
+at that rule. A null `level.progress_measure` leaves the plan without evidence. For
+`replay.priority` and `replay.keep_reward_scale`, the message names the learner setting that
+needs a decision or makes one useless.
+
+`PRACTICE-SETTING-WRITE` points to a command, rule or action that writes a setting. A stage
+holds its settings for the whole episode. Write another variable.
+
+`CANDIDATE` points to a fault in a [training candidate](config-schemas/candidate.md).
+
+A field such as `vision_range` takes a literal value. When it holds a name or a formula, the
+schema refusal shows the path from a practice setting to that field. Change what the world
+offers instead, for example an `available_when` condition.
+
 ## Observation clipping
 
 `OBSERVATION_CLIPPED` points to the clipped endpoint. A balance bounded from

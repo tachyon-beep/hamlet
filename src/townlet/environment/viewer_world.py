@@ -23,6 +23,7 @@ class ViewerWorld(VectorizedHamletEnv):
     """
 
     _serving_curiosity: ServingCuriosity | None = None
+    _selected_stage: int | None = None
 
     def bind_boundary_authority(self, *, owner: object, role_owners: Mapping[str, object]) -> Never:
         raise ValueError("A viewer world cannot issue training boundary authority")
@@ -33,6 +34,15 @@ class ViewerWorld(VectorizedHamletEnv):
         if curiosity.world_ids != tuple(self.world_ids):
             raise ValueError("Serving curiosity must own exactly this viewer's evaluation worlds")
         self._serving_curiosity = curiosity
+
+    @env_guard
+    def select_practice_stage(self, name: str) -> None:
+        """Choose the declared stage every later episode of this viewer plays."""
+        self._require_phase("fresh-unbound", "viewer-ready")
+        program = self.level.practice_program
+        if program is None:
+            raise ValueError(f"Level {self.level_name!r} declares no practice, so it has no stage {name!r}")
+        self._selected_stage = program.stage_index(name)
 
     def _serving_reward(
         self, curiosity: ServingCuriosity, predecessor: torch.Tensor, actions: torch.Tensor, active: torch.Tensor
@@ -67,6 +77,7 @@ class ViewerWorld(VectorizedHamletEnv):
     @env_guard
     def begin_viewer_episode(self) -> torch.Tensor:
         self._require_phase("fresh-unbound", "viewer-ready")
+        self._practice_stage = self._require_practice_stage(self._selected_stage)
         cursors = {world: sequence + 1 for world, sequence in self._world_cursors.items()}
         draws = self._viewer_draws(cursors)
         self._world_cursors, self.vfs_randomness = cursors, draws

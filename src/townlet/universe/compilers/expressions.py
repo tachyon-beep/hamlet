@@ -31,10 +31,15 @@ from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
+    CANDIDATE_RULE,
     EFFECT_DURATION,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
     INTERACTION_PIPELINE,
+    PRACTICE_TRANSITION,
+    REPLAY_ELIGIBILITY,
+    REPLAY_PRIORITY,
+    REWARD_SCALE_RULE,
     SPAWN_PREDICATE,
     TERMINAL_PREDICATE,
     TRANSITION_RULE,
@@ -42,6 +47,7 @@ from townlet.vfs.namespace import (
     ItemBinding,
     Namespace,
     ReadContext,
+    SymbolKind,
     action_write_context,
     profile_read_context,
 )
@@ -49,6 +55,7 @@ from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr, stale_reduction_reads
 from townlet.world.expression.functions import REQUIRES_RANDOM, FunctionFacts
 from townlet.world.expression.proofs import ConstantIndices
+from townlet.world.expression.references import ENGINE_TICK
 from townlet.world.expression.types import IndexRangeError
 
 
@@ -217,6 +224,17 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
             else:
                 into[key] = expr
         return frozenset()
+
+    def bind_record(into: dict[str, Expr], text: str, key: str, context: ReadContext, expected: str) -> None:
+        """Check a rule over a training record. It reads the record's named facts and nothing of a world."""
+        code = ErrorCode.PRACTICE
+        if context is CANDIDATE_RULE:
+            code = ErrorCode.CANDIDATE
+        owner = f"{key.partition(':')[2]} reads only {', '.join(context.locals)}"
+        bind(into, text, key, context, Namespace(variables=(), item_profiles={}), code, expected, owner)
+        if key in into and any(read.kind != SymbolKind.LOCAL for read in into[key].reads):
+            errors.add(f"{owner}: '{ENGINE_TICK}' belongs to a world, not to the record.", code=code, location=locate(key))
+            del into[key]
 
     parser = CommandParser()
 
@@ -437,6 +455,18 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                         "numeric",
                         None,
                     )
+        plan = level.practice
+        if plan is not None:
+            for index, transition in enumerate(plan.transitions):
+                bind_record(checked, transition.when, f"{prefix}practice:transitions[{index}].when", PRACTICE_TRANSITION, "bool")
+            replay = f"{prefix}practice:replay"
+            bind_record(checked, plan.replay.eligible, f"{replay}.eligible", REPLAY_ELIGIBILITY, "bool")
+            if plan.replay.priority is not None:
+                bind_record(checked, plan.replay.priority, f"{replay}.priority", REPLAY_PRIORITY, "numeric")
+            if plan.replay.keep_reward_scale is not None:
+                bind_record(checked, plan.replay.keep_reward_scale, f"{replay}.keep_reward_scale", REWARD_SCALE_RULE, "bool")
+        if level.candidate is not None:
+            bind_record(checked, level.candidate.replace, f"{prefix}candidate:replace", CANDIDATE_RULE, "bool")
         placement = level.items_appearance
         if placement is not None:
             # The spawn runtime binds no item and does not serve item-profile state.

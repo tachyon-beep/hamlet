@@ -92,11 +92,15 @@ contexts and write permissions.
 | `affordance_predicate` (available_when or requires), `affordance_command` | `None` |
 | `spawn_predicate`, `terminal` | `None` |
 | `reward_term`, `reward_potential` | `None` |
+| `practice_transition`, `replay_eligible`, `replay_priority`, `replay_keep_reward_scale` | `None` |
+| `candidate_replace` | `None` |
 | `item_hook` | Declared item type ID |
 | `effect_hook`, `effect_duration` | Declared effect ID |
 
 Choose `effect_duration` for the incoming `intensity` at spawn or renewal.
 Only a running hook can read `elapsed_ticks` and `duration_remaining`.
+The [practice](practice.md) and [candidate](candidate.md) contexts list only the facts of
+a training record.
 
 Pass `owner=None` for sites without a bound owner. Use `EXPRESSION_CONTEXTS` to enumerate the context names. Unknown families,
 levels, contexts and missing or extraneous owners raise `ValueError`.

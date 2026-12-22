@@ -1,0 +1,11 @@
+actions:
+  version: '1.0'
+  custom_actions:
+  - name: WAIT
+    source_affordance: null
+    description: Stay here
+    when: "true"
+    writes: []
+    commands: []
+  labels:
+    preset: gaming

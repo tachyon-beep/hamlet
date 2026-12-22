@@ -1,0 +1,13 @@
+practice:
+  initial: near
+  stages:
+    - {name: near, set: {open_counter: 0}}
+    - {name: far, set: {open_counter: 1}}
+  window: {size: 10, on_change: clear}
+  transitions:
+    - {from: near, to: far, order: 1, when: "window_count == 10 and window_sum >= 8.0"}
+    - {from: far, to: near, order: 1, when: "window_count == 10 and window_sum <= 3.0"}
+  replay:
+    eligible: "true"
+    priority: null
+    keep_reward_scale: null

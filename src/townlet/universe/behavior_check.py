@@ -208,6 +208,8 @@ class CheckFindings:
     traits: tuple[str, ...]
     aliased_item_types: tuple[AliasedItemTypesReport, ...]
     degraded: tuple[str, ...]
+    #: The declared initial stage, the only one sampled. None on a level without a practice plan.
+    practice_stage: str | None
 
 
 def _terminal_thresholds(entries: Iterable[AuthoredTerminal], variables: Mapping[str, VariableDef]) -> dict[str, list[tuple[str, float]]]:
@@ -400,6 +402,10 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     """Sample every pre-action state on one random legal trajectory."""
     validate_sample_parameters(ticks=ticks, seed=seed)
     level = universe.get_level(level_name)
+    practice = level.practice_program
+    settings: set[str] = set()
+    if practice is not None:
+        settings.update(setting.variable for setting in practice.settings)
     names = {index: name for name, index in level.runtime_action_space.action_ids.items()}
     cap = level.settings.episode.time_limit
     entries = level.terminal_program.entries
@@ -434,6 +440,8 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         )
         env.vtc_transition_runner.write_observer = observe_write
         env.requirement_observer = observe_requirement
+        if practice is not None:
+            env.select_practice_stage(practice.stage_names[practice.initial_stage])
         env.begin_viewer_episode()
         return env
 
@@ -592,7 +600,8 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         sampled_ticks=sampled_ticks,
         last_measures=last_measures,
         rule_conditions_never_held=tuple(rule for rule in conditioned_rules if rule not in rules_held),
-        never_changed=tuple(name for name in stored if name not in changed),
+        # A practice setting never changes within an episode, by declaration.
+        never_changed=tuple(name for name in stored if name not in changed and name not in settings),
         sat_on_bound=tuple(
             CheckBoundSat(name, side, float(bounds[index]))
             for name, bounds in bounded.items()
@@ -618,4 +627,5 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         traits=identity.trait_lines,
         aliased_item_types=aliased_groups(universe, level),
         degraded=degraded_lines(level.binding_degradations),
+        practice_stage=None if practice is None else practice.stage_names[practice.initial_stage],
     )

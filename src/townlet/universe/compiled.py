@@ -30,6 +30,7 @@ from townlet.config.rules_config import RulesConfig, effective_rule_sources
 from townlet.config.run_config import RunConfig, RunIdentityConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
+from townlet.curriculum.practice_program import CandidateProgram, PracticeProgram
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.limits import ExecutionLimits
 from townlet.effects.programs import LevelInteractions
@@ -45,6 +46,7 @@ from townlet.universe.ast_codec import (
 )
 from townlet.universe.clocks import collect_clock_periods
 from townlet.universe.compilers.legality import CompiledLegality, lower_legality
+from townlet.universe.compilers.practice import lower_candidate, lower_practice
 from townlet.universe.compilers.rewards import CompiledRewards, lower_rewards
 from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
 from townlet.universe.dto import (
@@ -73,7 +75,9 @@ from townlet.universe.dto.token_spec import (
 from townlet.universe.families import (
     AUTHORED_LEVEL,
     LEVEL_ARENA,
+    LEVEL_CANDIDATE,
     LEVEL_MEASURES,
+    LEVEL_PRACTICE,
     PACK_EFFECTS,
     PACK_GROUPS,
     WORLD_VARIABLES,
@@ -280,7 +284,9 @@ from townlet.world.expression.checked import Expr, Origin
 # ran under engine constants, so rebuild it from a pack that declares them.
 # 1.101 types an effect hook's elapsed and remaining ticks as int. An older hook was checked against floats.
 # It also binds the spawn attempt rules into items_appearance_hash.
-COMPILED_SCHEMA_VERSION = "1.101"
+# 1.102 stores each level's practice plan and candidate rule with their checked expressions and compiled
+# programs. Every level now carries a practice_hash, null without a plan, and the resume gate binds it.
+COMPILED_SCHEMA_VERSION = "1.102"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -302,6 +308,8 @@ _LEVEL_PRODUCT_FIELDS = (
     "terminal_program",
     "legality_program",
     "reward_program",
+    "practice_program",
+    "candidate_program",
     "group_table",
     "token_spec",
     "token_type_schema_hash",
@@ -480,6 +488,8 @@ class CompiledUniverse:
         terminal_program: CompiledTerminals
         legality_program: CompiledLegality
         reward_program: CompiledRewards
+        practice_program: PracticeProgram | None
+        candidate_program: CandidateProgram | None
         # Derived from family_values and the variable declarations, never encoded directly.
         settings: LevelConfig
 
@@ -496,6 +506,8 @@ class CompiledUniverse:
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
         measures = LEVEL_MEASURES
+        practice = LEVEL_PRACTICE
+        candidate = LEVEL_CANDIDATE
 
         @property
         def progress_declaration(self) -> MeasureConfig | None:
@@ -540,6 +552,8 @@ class CompiledUniverse:
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
         measures_hash = FamilyHash("measures_hash")
+        practice_hash = FamilyHash("practice_hash")
+        candidate_hash = FamilyHash("candidate_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
         brain_hash = FamilyHash("brain_hash")
         token_advisories: tuple[str, ...]
@@ -724,6 +738,8 @@ class CompiledUniverse:
                     "terminal_program": meta.terminal_program.to_plain(),
                     "legality_program": meta.legality_program.to_plain(),
                     "reward_program": meta.reward_program.to_plain(),
+                    "practice_program": None if meta.practice_program is None else meta.practice_program.to_plain(),
+                    "candidate_program": None if meta.candidate_program is None else meta.candidate_program.to_plain(),
                     **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
                     "group_table": _dataclass_to_plain(meta._group_table),
                     "token_spec": _serialize_token_spec(meta.token_spec),
@@ -950,6 +966,13 @@ class CompiledUniverse:
             except CompilationError as exc:
                 raise ValueError(f"Compiled universe cache field '{level_field}.reward_program' cannot be rebuilt: {exc}") from exc
             require_product(meta["reward_program"], reward_program.to_plain(), field_name=f"{level_field}.reward_program")
+            try:
+                practice_program = lower_practice(level, level_expressions, declarations.variables)
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.practice_program' cannot be rebuilt: {exc}") from exc
+            candidate_program = lower_candidate(level, level_expressions)
+            for product, program in (("practice_program", practice_program), ("candidate_program", candidate_program)):
+                require_product(meta[product], None if program is None else program.to_plain(), field_name=f"{level_field}.{product}")
             appearance = level.items_appearance
             context = HashContext(checked.sites, checked.levels[name], name, level_schedule.transition_rule_program)
             hashes = level_hashes(values, context)
@@ -1025,6 +1048,8 @@ class CompiledUniverse:
                 terminal_program=terminal_program,
                 legality_program=legality_program,
                 reward_program=reward_program,
+                practice_program=practice_program,
+                candidate_program=candidate_program,
                 spawn_program=(
                     None
                     if appearance is None

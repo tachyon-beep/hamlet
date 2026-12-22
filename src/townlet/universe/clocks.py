@@ -13,6 +13,7 @@ from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import Decl
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import lowered_items, lowered_variables, scope_values, typed_decl
+from townlet.universe.fixed_settings import practice_path
 from townlet.vfs.namespace import GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression import Variable
@@ -175,7 +176,16 @@ def lower_level(
         try:
             value = clocks.resolve(authored)
         except ValueError as exc:
-            store.errors.add(str(exc), code=ErrorCode.CLOCK_REFERENCE, location=declaration.at("day_length.period_of").location)
+            message = str(exc)
+            field = declaration.at("day_length.period_of")
+            if isinstance(authored.day_length, ClockReference):
+                path = practice_path(store, scope, frozenset({authored.day_length.period_of}))
+                if path is not None:
+                    message += (
+                        ". The clock is fixed when the pack compiles, so a stage of practice cannot change it: "
+                        f"{path} → level.day_length.period_of ({field.location})"
+                    )
+            store.errors.add(message, code=ErrorCode.CLOCK_REFERENCE, location=field.location)
             continue
         adjusted[scope, "level"] = Decl(declaration.family, declaration.scope, value, declaration.origins)
     return adjusted
