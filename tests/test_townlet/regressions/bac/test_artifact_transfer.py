@@ -694,7 +694,7 @@ def test_transfer_treats_reward_scale_as_receiver_learning_state(tmp_path, polic
         report = transfer_artifact(population, source, parameter_policy="strict_complete", state_policy=policy)
         assert {s.owner: s.disposition for s in report.state}["reward_scale"] == ("reset" if policy == "fresh_target" else "retained")
     restored = population.get_checkpoint_state()
-    expected = before["scale"] if policy == "retain_compatible" else {"count": 0, "sum_squares": 0.0}
+    expected = before["scale"] if policy == "retain_compatible" else {"count": 0, "sum_squares": 0.0, "origin_updates": 0}
     assert restored["reward_transform"] == {"policy": before["policy"], "scale": expected}
     population.validate_native_checkpoint_data(restored, mode="completed_boundary")
 

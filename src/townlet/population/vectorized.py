@@ -56,9 +56,9 @@ from townlet.training.replay_contract import (
     FlatReplayRequest,
     HistoricalLegalityUnavailable,
     PrioritizedReplayPolicy,
-    ReadinessReason,
     ReplayBatch,
     ReplayPolicy,
+    ReplayReadiness,
     ReplayRequest,
     SequentialPrioritizedReplayPolicy,
     SequentialReplayRequest,
@@ -66,6 +66,7 @@ from townlet.training.replay_contract import (
     UniformReplayPolicy,
     WindowMeanPriority,
 )
+from townlet.training.replay_stages import PriorityRule, check_eligible_stages, check_stage
 from townlet.training.reward_evidence import RewardLayout
 from townlet.training.sequential_replay_buffer import (
     SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
@@ -88,7 +89,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 22  # Replay binds realised reward operands to their compiled program.
+POPULATION_CHECKPOINT_FORMAT_VERSION = 23  # Replay records collection stages and a running reward scale records its origin.
 # 1.1.0: reward telemetry carries the composition component.
 TELEMETRY_SCHEMA_VERSION = "2.0.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(
@@ -540,7 +541,8 @@ class VectorizedPopulation(PopulationManager):
         # Q-values recorded by the action selectors (read by the live-inference display).
         self.last_selected_q_values: torch.Tensor | None = None
         self._replay_setup = replay_setup
-        self._last_readiness: tuple[ReadinessReason, int, int] | None = None
+        self._last_readiness: ReplayReadiness | None = None
+        self._practice_stage = 0
         self._replay_was_loaded = False
         self._constructor_replay: ReplayStorage | None
         self._constructor_replay_state: dict[str, Any] | None
@@ -775,14 +777,19 @@ class VectorizedPopulation(PopulationManager):
     def _learn(self) -> None:
         request = self._replay_request()
         readiness = self.replay_buffer.readiness(request)
-        signature = readiness.reason, readiness.retained_transitions, readiness.sampleable_units
         if not readiness.ready:
-            if signature != self._last_readiness:
-                _logger.info("Replay not ready: %s (retained=%d, sampleable=%d)", *signature)
-            self._last_readiness = signature
-            self._record_replay(False, signature, None)
+            if readiness != self._last_readiness:
+                _logger.info(
+                    "Replay not ready: %s (retained=%d, eligible=%d, sampleable=%d)",
+                    readiness.reason,
+                    readiness.retained_transitions,
+                    readiness.eligible_transitions,
+                    readiness.sampleable_units,
+                )
+            self._last_readiness = readiness
+            self._record_replay(readiness, None)
             return
-        self._last_readiness = signature
+        self._last_readiness = readiness
         batch = self.replay_buffer.sample_batch(request, lineage=None)
         self.q_network.train()
         self.target_network.eval()
@@ -790,16 +797,16 @@ class VectorizedPopulation(PopulationManager):
             self._update(batch)
         finally:
             self.q_network.eval()
-        self._record_replay(readiness.ready, signature, batch)
+        self._record_replay(readiness, batch)
 
-    def _record_replay(self, ready: bool, signature: tuple[ReadinessReason, int, int], batch: ReplayBatch | None) -> None:
+    def _record_replay(self, readiness: ReplayReadiness, batch: ReplayBatch | None) -> None:
         """Host readings of the replay at this training tick; PER adds the sampled batch's weights."""
         stats = self.replay_buffer.stats()
         readings: dict[str, int | float] = {
             "Size": stats["size"],
             "Occupancy": stats["occupancy_ratio"],
-            "Sampleable": signature[2],
-            "Ready": int(ready),
+            "Sampleable": readiness.sampleable_units,
+            "Ready": int(readiness.ready),
         }
         if "num_episodes" in stats:
             readings["Episodes"] = stats["num_episodes"]
@@ -882,6 +889,76 @@ class VectorizedPopulation(PopulationManager):
                 handles = batch.unit_ids.detach().cpu().numpy().astype(np.int64, copy=True)
                 cast(PrioritizedReplayBuffer, self.replay_buffer).update_unit_priorities(handles, update.errors)
 
+    @property
+    def practice_stage(self) -> int:
+        """The stage recorded on examples collected now."""
+        return self._practice_stage
+
+    def _require_practice_boundary(self) -> None:
+        """Every collected row must already be in replay, so none can take a later stage than its own."""
+        self._require_operation_idle()
+        if self._failed_step or self._pending_batch_commit is not None or self._vector_steps or self._owned_reset_pending:
+            raise RuntimeError("Practice can change only between batches, with no pending or failed population work")
+        if bool(((self.episode_step_counts > 0) & ~self.episode_completed).any()):
+            raise RuntimeError("Practice can change only between batches. Complete the current episode first")
+
+    def apply_practice_change(
+        self,
+        *,
+        active_stage: int,
+        eligible: tuple[bool, ...] | None,
+        priority_rule: PriorityRule | None,
+        keep_reward_scale: bool | None,
+    ) -> None:
+        """Move the learner to another stage once, or leave all of its state unchanged and explain why not.
+
+        ``priority_rule`` is null exactly when replay has no priorities. ``keep_reward_scale`` is null
+        exactly when the reward transform keeps no history.
+        """
+        self._require_practice_boundary()
+        self._check_practice_stage(active_stage, eligible)
+        if active_stage == self._practice_stage:
+            raise ValueError(f"Practice stage {active_stage} is already active, so its change has been applied")
+        if (priority_rule is not None) != self.use_per:
+            raise ValueError("A practice change needs a priority rule exactly when replay keeps priorities")
+        if (keep_reward_scale is not None) != (self._learner.reward_scale is not None):
+            raise ValueError("A practice change needs keep_reward_scale exactly when the reward transform keeps a running scale")
+        if keep_reward_scale is not None and type(keep_reward_scale) is not bool:
+            raise ValueError("keep_reward_scale must be a bool")
+        self._bind_training()
+        replay = self.replay_buffer
+        previous = replay.eligible_stages
+        replay.set_eligible_stages(eligible)
+        if priority_rule is not None:
+            assert not isinstance(replay, ReplayBuffer)
+            try:
+                replay.remap_priorities(priority_rule, active_stage=active_stage)
+            except BaseException:
+                replay.set_eligible_stages(previous)
+                raise
+        if keep_reward_scale is False:
+            self._learner.restart_reward_scale(updates=self.training_step_counter)
+        self._practice_stage = active_stage
+        self._checkpoint_revision += 1
+
+    def restore_practice(self, *, active_stage: int, eligible: tuple[bool, ...] | None) -> None:
+        """Reinstate the stage in force at a loaded checkpoint, or the first stage of a new run.
+
+        The saved priorities and reward scale already include every earlier change, so neither moves here.
+        """
+        self._require_practice_boundary()
+        self._check_practice_stage(active_stage, eligible)
+        self._bind_training()
+        self.replay_buffer.set_eligible_stages(eligible)
+        self._practice_stage = active_stage
+        self._checkpoint_revision += 1
+
+    @staticmethod
+    def _check_practice_stage(active_stage: int, eligible: tuple[bool, ...] | None) -> None:
+        stage, table = check_stage(active_stage, "active_stage"), check_eligible_stages(eligible)
+        if table is not None and stage >= len(table):
+            raise ValueError(f"active_stage {stage} is outside the {len(table)} stage(s) of the eligibility table")
+
     def zero_update_diagnosis(self) -> str:
         """Explain what prevented an optimizer update and which declarations can change it."""
         ticks = self._clock_ledger.vector_ticks
@@ -904,20 +981,27 @@ class VectorizedPopulation(PopulationManager):
                 "Increase run.identity.episodes to allow another training tick after replay becomes ready"
             )
 
-        if self._last_readiness is None:
-            reason, retained, sampleable = readiness.reason, readiness.retained_transitions, readiness.sampleable_units
-            observed = "at shutdown"
-        else:
-            reason, retained, sampleable = self._last_readiness
-            observed = f"at the last training tick ({last_tick})"
-        if reason == "window_unavailable":
+        observed = "at shutdown"
+        if self._last_readiness is not None:
+            readiness, observed = self._last_readiness, f"at the last training tick ({last_tick})"
+        reason, retained, eligible = readiness.reason, readiness.retained_transitions, readiness.eligible_transitions
+        restricted = ""
+        if eligible < retained:
+            restricted = f"eligible={eligible}, "
+        enough = retained >= max(request.min_transitions, request.batch_size)
+        if reason == "no_eligible_examples" or (restricted and enough and reason != "window_unavailable"):
+            advice = (
+                f"The replay eligibility rule excludes {retained - eligible} retained example(s) collected in other practice stages. "
+                "Admit them in the rule, or practise longer in the eligible stages before the last training tick"
+            )
+        elif reason == "window_unavailable":
             advice = "Shorten learner.update.sequence_length or let episodes survive long enough to supply a full window"
         elif reason == "batch_unavailable":
             advice = "Lower learner.replay.batch_size or collect more sampleable replay before the last training tick"
         else:
             advice = "Lower learner.replay.min_size or collect more eligible replay before the last training tick"
         return (
-            f"replay {reason} {observed} (retained={retained}, sampleable={sampleable}, "
+            f"replay {reason} {observed} (retained={retained}, {restricted}sampleable={readiness.sampleable_units}, "
             f"min_size={request.min_transitions}, batch_size={request.batch_size}). {advice}"
         )
 
@@ -1814,6 +1898,7 @@ class VectorizedPopulation(PopulationManager):
             episode_data,
             next_action_masks=torch.stack(episode["next_action_masks"]),
             legality_recorded=torch.stack(episode["legality_recorded"]),
+            collected_stage=self._practice_stage,
         )
 
         self.current_episodes[agent_idx] = self._new_episode_container()
@@ -2336,6 +2421,7 @@ class VectorizedPopulation(PopulationManager):
                 next_observations=next_obs[rows],
                 dones=dones[rows],
                 next_action_masks=info["successor_action_masks"][rows],
+                collected_stage=self._practice_stage,
             )
 
         self._vector_stage = "replay_admitted"
@@ -2889,17 +2975,20 @@ class VectorizedPopulation(PopulationManager):
 
     @classmethod
     def _validate_reward_transform(cls, state: object, *, learner: LearnerConfig, updates: int) -> RewardScale | None:
-        """Validate the receiving learner's target units and the sample count since its last optimizer reset."""
+        """Validate the receiving learner's target units and the sample count since the scale began."""
         fields = cls._require_exact_mapping("reward_transform", state, frozenset({"policy", "scale"}))
         cls._validate_exact_checkpoint_value("reward_transform.policy", fields["policy"], learner.reward_transform.model_dump())
         if learner.reward_transform.type != "running_scale":
             if fields["scale"] is not None:
                 raise ValueError("reward_transform.scale must be null without running scaling")
             return None
-        scale = cls._require_exact_mapping("reward_transform.scale", fields["scale"], frozenset({"count", "sum_squares"}))
+        scale = cls._require_exact_mapping("reward_transform.scale", fields["scale"], frozenset({"count", "sum_squares", "origin_updates"}))
+        origin = cls._require_nonnegative_int("reward_transform.scale.origin_updates", scale["origin_updates"])
+        if origin > updates:
+            raise ValueError("reward_transform.scale.origin_updates exceeds the learner update count")
         count = cls._require_nonnegative_int("reward_transform.scale.count", scale["count"])
         replay = learner.replay
-        minimum = maximum = updates * replay.batch_size
+        minimum = maximum = (updates - origin) * replay.batch_size
         if replay.type in ("sequential_uniform", "sequential_prioritized"):
             length = learner.update.sequence_length
             assert length is not None
@@ -2912,7 +3001,7 @@ class VectorizedPopulation(PopulationManager):
         # Each finite float32 reward has magnitude below 2**128. An empty history must sum to zero.
         if type(squares) is not float or not math.isfinite(squares) or not 0 <= squares <= count * 2**256:
             raise ValueError("reward_transform.scale.sum_squares must be a finite float consistent with the sample count")
-        return RewardScale(count, squares)
+        return RewardScale(count, squares, origin)
 
     def _validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> RewardScale | None:
         """
@@ -3613,7 +3702,7 @@ class VectorizedPopulation(PopulationManager):
                     self.scheduler.load_state_dict(scheduler_state)
                 self.target_network.eval()
                 self.training_step_counter = 0
-                self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform)
+                self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform, updates=0)
                 self._optimizer_update_origin, self._optimizer_parameter_updates = origin, counts
                 self._checkpoint_revision += 1
             return report
@@ -3736,7 +3825,7 @@ class VectorizedPopulation(PopulationManager):
                         assert scheduler_state is not None
                         self.scheduler.load_state_dict(scheduler_state)
                     self._optimizer_parameter_updates = counts
-                    self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform)
+                    self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform, updates=0)
                     self._optimizer_update_origin = {"lifetime_updates": self.clock_ledger.optimizer_updates, "curiosity_epoch": epoch}
                     self.training_step_counter = self.last_training_step = 0
                     self.last_td_error = 0.0

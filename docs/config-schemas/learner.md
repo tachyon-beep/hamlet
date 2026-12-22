@@ -178,7 +178,9 @@ in float64 and the sample count. All targets in one optimizer update use
 one scale including that batch. Count each sampled reward, including repeated
 draws and real recurrent prefix rows. Exclude padding. Importance weights and
 loss masks do not alter the scale. A successful update commits the statistics.
-Exact resume restores them. Only `retain_compatible` keeps the receiver’s
+Exact resume restores them. A practice plan declares whether each stage change
+keeps the scale or restarts it. After a restart, the next update's own rewards
+begin the new scale. Only `retain_compatible` keeps the receiver’s
 scale across transfer. `fresh_target` and direct token-weight transfers
 start a new scale. The donor’s statistics stay with the donor.
 
@@ -239,6 +241,43 @@ Python callers of `PrioritizedReplayBuffer` supply both `sampling_mode` and
 `rng` (a `numpy.random.Generator`). The buffer copies the generator state.
 Both `sample` and `sample_batch` advance that copy, which the checkpoint
 stores so the next draw is reproducible on resume.
+
+### Examples from earlier practice stages
+
+Every retained example records the practice stage it was collected in, and
+keeps it with its payment and evidence until capacity evicts it. Without a
+practice plan the stage is always 0 and replay draws from everything.
+
+With a plan, the author's eligibility rule decides which collection stages
+the active stage may learn from. A change of stage applies from the next batch.
+Excluded examples stay in replay and still count towards capacity. A later
+stage, including a retreat, can admit them again. `min_size` and batch
+readiness count eligible examples. A draw treats the eligible examples as
+the whole population, so its probabilities and weights ignore the rest.
+Recurrent windows stay inside one episode and take that episode's stage.
+
+If nothing retained is eligible, Hamlet makes no update and spends no random
+draw. The learning rate schedule and target synchronisation wait with it.
+Prioritized beta follows completed episodes and keeps annealing. The missed
+training ticks are not repeated. A run that ends without an update names the
+eligibility rule when that is the cause.
+
+For prioritized replay the author's priority rule runs once per stage change
+over every retained priority, eligible or not. It also maps the running
+maximum, as an example of the new stage. The new maximum is the larger of that
+result and the mapped priorities. A rule that gives a priority that is not
+finite and positive is refused, and replay stays as it was. Flat prioritized
+replay stores float32 priorities, so there the result must also be positive
+and finite in float32.
+
+Curiosity trains from its own recent observations. The replay rule does not
+restrict them.
+
+The stage costs 4 bytes per flat row, or one integer per recurrent episode.
+Flat uniform draws find the eligible rows from the retained runs of one stage
+without scanning the rows. Flat prioritized draws copy only the eligible
+priorities. Recurrent draws visit the retained episodes, as they do without a
+plan. A priority rule visits each retained priority once per stage change.
 
 Extra fields, including fields from other branches, are refused. Flat capacity
 must retain one vector tick's worlds. Compile checks the declared horizon,

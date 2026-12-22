@@ -66,6 +66,7 @@ def current_captured_replay():
         next_observations=observations + 0.25,
         dones=torch.tensor([False, True]),
         next_action_masks=torch.tensor([[True, False], [False, False]]),
+        collected_stage=0,
     )
     return replay.serialize()
 

@@ -235,7 +235,7 @@ def test_request_readiness_diagnostics_are_typed():
         ),
     )
     assert request.sequence_length == 8
-    ready = rc.ReplayReadiness(False, 1, 0, "window_unavailable")
+    ready = rc.ReplayReadiness(False, 1, 1, 0, "window_unavailable")
     assert ready.retained_transitions == 1 and ready.sampleable_units == 0
     with pytest.raises(ValueError, match="batch_size"):
         replace(request, batch_size=True)

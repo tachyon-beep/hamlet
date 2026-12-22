@@ -113,7 +113,7 @@ def _store(buffer, count, start=0, terminal=False):
     rows = _rows(count, start, action_dim=buffer.action_dim, terminal=terminal)
     masks = torch.ones((count, buffer.action_dim), dtype=torch.bool)
     masks[rows["dones"]] = False
-    buffer.store_captured_episode(rows, next_action_masks=masks, legality_recorded=torch.ones(count, dtype=torch.bool))
+    buffer.store_captured_episode(rows, next_action_masks=masks, legality_recorded=torch.ones(count, dtype=torch.bool), collected_stage=0)
     return rows
 
 
@@ -389,7 +389,7 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
     assert set(saved["priority_state"]) == set(
         "priority_state_version alpha beta_initial beta beta_annealing beta_episode_horizon completed_episodes origin "
         "sampling_mode objective_unit weight_rule weight_normalization unit_identity_rule new_unit_priority_rule initial_priority "
-        "priority_epsilon max_priority next_unit_id initialization rng domains".split()
+        "priority_epsilon max_priority floor_lowered next_unit_id initialization rng domains".split()
     )
     source, destination = tmp_path / "source.pt", tmp_path / "relocated.pt"
     torch.save(saved, source)

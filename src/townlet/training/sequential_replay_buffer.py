@@ -18,7 +18,7 @@ import gc
 import math
 import random
 from collections import deque  # MED-02: Use deque for O(1) popleft
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
 from typing import Any, SupportsFloat, cast
@@ -34,7 +34,6 @@ from townlet.training.replay_contract import (
     HistoricalLegalityUnavailable,
     PreparedReplay,
     ReplayBatch,
-    ReplayCustody,
     ReplayPrefix,
     ReplayReadiness,
     ReplayRequest,
@@ -53,6 +52,7 @@ from townlet.training.replay_contract import (
     replay_mutation,
     replay_read,
 )
+from townlet.training.replay_stages import PriorityRule, StagedReplay, check_stage, mapped_priorities
 from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
 Episode = dict[str, Any]
@@ -62,7 +62,7 @@ Episode = dict[str, Any]
 _SEQUENCE_INTEGER_TYPES = (int, *(np.dtype(code).type for code in np.typecodes["AllInteger"]))
 _PRIORITY_NUMBER_TYPES = (*_SEQUENCE_INTEGER_TYPES, float, *(np.dtype(code).type for code in np.typecodes["Float"]))
 
-SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION = 17
+SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION = 19  # Each episode records the practice stage it was collected in.
 SEQUENTIAL_REPLAY_BUFFER_KIND = "sequential"
 _UNCONFIGURED_FORMAT_VERSION = 6
 _ROW_TRANSPORT_KEYS = frozenset({"replay_kind", "format_version", "capacity", "num_transitions", "episodes"})
@@ -82,9 +82,10 @@ _CURRENT_EPISODE_KEYS = SEQUENTIAL_EPISODE_KEYS | {
     "start_offset",
     "original_length",
     "transition_ids",
+    "collected_stage",
 }
 _MAX_ID = 2**63 - 1
-SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 18
+SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 20  # Collection stages, as above.
 _SEQUENTIAL_POLICY_ADAPTER: TypeAdapter[SequentialReplayPolicy] = TypeAdapter(SequentialReplayPolicy)
 _PRIORITY_EPSILON = 1e-6
 _INITIAL_PRIORITY = 1.0
@@ -92,7 +93,7 @@ _RNG_FAMILIES = {name: getattr(np.random, name) for name in ("PCG64", "PCG64DXSM
 _PRIORITY_KEYS = frozenset(
     "priority_state_version alpha beta_initial beta beta_annealing beta_episode_horizon completed_episodes origin "
     "sampling_mode objective_unit weight_rule weight_normalization unit_identity_rule new_unit_priority_rule initial_priority "
-    "priority_epsilon max_priority next_unit_id initialization rng domains".split()
+    "priority_epsilon max_priority floor_lowered next_unit_id initialization rng domains".split()
 )
 
 
@@ -120,6 +121,7 @@ class _PriorityState:
     completed_episodes: int
     rng: np.random.Generator
     max_priority: float
+    floor_lowered: bool  # A stage-change rule has put priorities below the values this learner assigns itself.
     next_unit_id: int
     domains: tuple[_PriorityDomain, ...]
     initialization: Mapping[str, Any]
@@ -270,7 +272,7 @@ def _require_priority_material(state: _PriorityState) -> None:
             raise ValueError("recurrent priority requires integer unit IDs and endpoint triples")
 
 
-class SequentialReplayBuffer(ReplayCustody):
+class SequentialReplayBuffer(StagedReplay):
     """
     Replay buffer that maintains temporal structure for LSTM training.
 
@@ -326,6 +328,18 @@ class SequentialReplayBuffer(ReplayCustody):
         self.next_episode_id = self.next_transition_id = 0
         self._priority: _PriorityState | None = None
         self._init_device_custody(device)
+
+    def _highest_stage(self) -> int:
+        if not self._configured:
+            raise ValueError("eligible stages require configured replay; the unconfigured row transport records no stage")
+        stages: list[int] = [episode["collected_stage"] for episode in self.episodes]
+        return max([-1, *stages])
+
+    def _eligible_episodes(self) -> Sequence[Episode]:
+        eligible = self._eligible_stages
+        if eligible is None:
+            return self.episodes
+        return [episode for episode in self.episodes if eligible[episode["collected_stage"]]]
 
     @replay_read
     def __len__(self) -> int:
@@ -407,12 +421,13 @@ class SequentialReplayBuffer(ReplayCustody):
             if self.legality_mode != "unconstrained":
                 raise HistoricalLegalityUnavailable("captured replay requires store_captured_episode with actual successor legality")
             assert self.action_dim is not None
+            stage = self._unstaged_adapter()
             dones = episode.get("dones")
             if not isinstance(dones, torch.Tensor) or dones.dtype != torch.bool or dones.ndim != 1:
                 raise ValueError("unconstrained episode requires bool[rows] dones")
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
             recorded = torch.ones_like(dones, dtype=torch.bool)
-            self._store_captured_episode(episode, next_action_masks=masks, legality_recorded=recorded)
+            self._store_captured_episode(episode, next_action_masks=masks, legality_recorded=recorded, collected_stage=stage)
             return
         seq_len = self._unconfigured_store_length(episode, prefix=ReplayPrefix(planning=False))
         # Move episode to correct device
@@ -520,7 +535,10 @@ class SequentialReplayBuffer(ReplayCustody):
         self._check_sequence_counts(batch_size, seq_len)
 
         # Find episodes long enough for the requested sequence length
-        valid_episodes = [ep for ep in self.episodes if len(ep["observations"]) >= seq_len]
+        candidates = self._eligible_episodes()
+        if not candidates:
+            raise ValueError("Cannot sample: no retained episode was collected in an eligible stage")
+        valid_episodes = [ep for ep in candidates if len(ep["observations"]) >= seq_len]
 
         if not valid_episodes:
             # Provide detailed error message for debugging
@@ -774,6 +792,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 self.replay_options = policy
                 self.next_episode_id, self.next_transition_id = material.next_episode_id, material.next_transition_id
                 self._priority = priority
+                self._eligible_stages = None
 
             self._validate_replay(handle, lease)
             self._publish_replay(handle, publish)
@@ -921,7 +940,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 self._check_sequence_counts(size, length)
             except ValueError:
                 return None, ()
-            eligible = [episode for episode in self.episodes if len(episode["observations"]) >= length]
+            eligible = [episode for episode in self._eligible_episodes() if len(episode["observations"]) >= length]
             if not eligible:
                 return None, ()
             return self.device, tuple(episode[key] for episode in eligible for key in SEQUENTIAL_EPISODE_KEYS)
@@ -933,12 +952,13 @@ class SequentialReplayBuffer(ReplayCustody):
             return None, ()
         if not ready.ready:
             return None, ()
-        candidates, population = self._sampleable(request)
+        candidates, _ = self._sampleable(self._eligible_episodes(), request)
         state = self._priority
         if state is None:
             return self.device, tuple(candidates)
         _require_priority_material(state)
         lengths = {domain.sequence_length for domain in state.domains}
+        _, population = self._sampleable(self.episodes, request)  # Priorities cover every window, eligible or not.
         exhausted = request.sequence_length not in lengths and population > _MAX_ID - state.next_unit_id
         lengths.add(request.sequence_length)
         if exhausted:
@@ -961,7 +981,7 @@ class SequentialReplayBuffer(ReplayCustody):
     ) -> tuple[torch.device | None, tuple[object, ...]]:
         keys = {"episode"}
         if route != "store_episode":
-            keys.update(("next_action_masks", "legality_recorded"))
+            keys.update(("next_action_masks", "legality_recorded", "collected_stage"))
         if len(args) > 1 or (args and "episode" in kwargs) or set(kwargs) - keys or set(kwargs) | ({"episode"} if args else set()) != keys:
             return None, ()  # Python refuses the call before entering the producer body.
         episode = cast(Episode, self._replay_argument(args, kwargs, 0, "episode"))
@@ -975,6 +995,8 @@ class SequentialReplayBuffer(ReplayCustody):
             _require_plain_episode(episode)
             _require_plain_payload((masks, recorded))
             policy, action_dim = self._configuration()
+            if route != "store_episode":
+                self._admitted_stage(kwargs["collected_stage"])
             adapter = route == "store_episode"
             if adapter:
                 if self.legality_mode != "unconstrained":
@@ -1084,6 +1106,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 self.replay_options = material.replay_options
                 self.next_episode_id, self.next_transition_id = material.next_episode_id, material.next_transition_id
                 self._priority = material.priority
+                self._eligible_stages = None
 
             self._publish_native_replay_data(data, publish)
 
@@ -1123,6 +1146,7 @@ class SequentialReplayBuffer(ReplayCustody):
             self._priority,
             rng=self._clone_rng(self._priority.rng),
             max_priority=_INITIAL_PRIORITY,
+            floor_lowered=False,
             domains=(),
             initialization={"kind": "current_uniform_owner"},
         )
@@ -1348,7 +1372,7 @@ class SequentialReplayBuffer(ReplayCustody):
             capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode, reward_layout=reward_layout
         )
         result._priority = _PriorityState(
-            config, cls._effective_beta(config, tick), tick, owned_rng, _INITIAL_PRIORITY, 0, (), {"kind": "explicit_factory"}
+            config, cls._effective_beta(config, tick), tick, owned_rng, _INITIAL_PRIORITY, False, 0, (), {"kind": "explicit_factory"}
         )
         return result
 
@@ -1567,16 +1591,19 @@ class SequentialReplayBuffer(ReplayCustody):
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def store_captured_episode(
-        self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor
+        self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor, collected_stage: int
     ) -> None:
-        """Store captured successor legality with rows supplied as a plain mapping or its read-only view."""
-        self._store_captured_episode(episode, next_action_masks=next_action_masks, legality_recorded=legality_recorded)
+        """Store captured successor legality and the collection stage with rows from a plain mapping or its read-only view."""
+        self._store_captured_episode(
+            episode, next_action_masks=next_action_masks, legality_recorded=legality_recorded, collected_stage=collected_stage
+        )
 
     def _store_captured_episode(
-        self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor
+        self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor, collected_stage: int
     ) -> None:
         _require_plain_episode(episode)
         _require_plain_payload((next_action_masks, legality_recorded))
+        stage = self._admitted_stage(collected_stage)
         policy, action_dim = self._configuration()
         width = self._observation_width()
         rows = self._captured_rows(
@@ -1600,6 +1627,7 @@ class SequentialReplayBuffer(ReplayCustody):
             start_offset=0,
             original_length=count,
             transition_ids=torch.arange(self.next_transition_id, self.next_transition_id + count, dtype=torch.int64, device=device),
+            collected_stage=stage,
         )
         retained = deque(self.episodes)
         retained.append(owned)
@@ -1639,10 +1667,11 @@ class SequentialReplayBuffer(ReplayCustody):
             raise ValueError("sequence request policy must match the persisted replay_options")
         return request
 
-    def _sampleable(self, request: SequentialReplayRequest) -> tuple[list[Episode], int]:
+    @staticmethod
+    def _sampleable(episodes: Sequence[Episode], request: SequentialReplayRequest) -> tuple[list[Episode], int]:
         valid = []
         count = 0
-        for episode in self.episodes:
+        for episode in episodes:
             length = len(episode["actions"])
             if request.policy.sequence_mode == "adaptive_prefix":
                 valid.append(episode)
@@ -1658,21 +1687,28 @@ class SequentialReplayBuffer(ReplayCustody):
 
     def _readiness(self, request: ReplayRequest) -> ReplayReadiness:
         request = self._check_request(request)
-        valid, population = self._sampleable(request)
-        if self.num_transitions < request.min_transitions:
-            return ReplayReadiness(False, self.num_transitions, population, "warmup")
+        episodes: Sequence[Episode] = self.episodes
+        eligible = self.num_transitions
+        if self._eligible_stages is not None:
+            episodes = self._eligible_episodes()
+            eligible = sum(len(episode["actions"]) for episode in episodes)
+            if self.num_transitions and not eligible:
+                return ReplayReadiness(False, self.num_transitions, 0, 0, "no_eligible_examples")
+        valid, population = self._sampleable(episodes, request)
+        if eligible < request.min_transitions:
+            return ReplayReadiness(False, self.num_transitions, eligible, population, "warmup")
         if not population:
-            return ReplayReadiness(False, self.num_transitions, 0, "window_unavailable")
+            return ReplayReadiness(False, self.num_transitions, eligible, 0, "window_unavailable")
         # Episodes too short to hold a window are retained but never sampled: they do not warm up.
         if sum(len(episode["actions"]) for episode in valid) < request.min_transitions:
-            return ReplayReadiness(False, self.num_transitions, population, "warmup")
+            return ReplayReadiness(False, self.num_transitions, eligible, population, "warmup")
         if (
             request.policy.type == "sequential_prioritized"
             and request.policy.sampling_mode == per_sampling.SUCCESSIVE
             and request.batch_size > population
         ):
-            return ReplayReadiness(False, self.num_transitions, population, "batch_unavailable")
-        return ReplayReadiness(True, self.num_transitions, population, "ready")
+            return ReplayReadiness(False, self.num_transitions, eligible, population, "batch_unavailable")
+        return ReplayReadiness(True, self.num_transitions, eligible, population, "ready")
 
     @replay_device_sample
     def sample_batch(self, request: ReplayRequest, *, lineage: RNGOperation | None) -> SequentialReplayBatch:
@@ -1684,7 +1720,7 @@ class SequentialReplayBuffer(ReplayCustody):
         assert type(request) is SequentialReplayRequest
         if request.policy.type == "sequential_prioritized":
             return self._sample_prioritized(request)
-        windows = self._windows(self.episodes, request.sequence_length, request.policy.sequence_mode)
+        windows = self._windows(self._eligible_episodes(), request.sequence_length, request.policy.sequence_mode)
         selected = [random.choice(windows) for _ in range(request.batch_size)]
         population = len(windows)
         proposals = np.full(request.batch_size, 1.0 / population, dtype=np.float64)
@@ -1702,8 +1738,13 @@ class SequentialReplayBuffer(ReplayCustody):
         staged = self._refresh_priority(state, self.episodes, (request.sequence_length,), policy)
         domain = next(item for item in staged.domains if item.sequence_length == request.sequence_length)
         rng = self._clone_rng(staged.rng)
+        windows = self._windows(self.episodes, request.sequence_length, request.policy.sequence_mode)
+        priorities, eligible = domain.priorities, self._eligible_stages
+        if eligible is not None:
+            positions = np.flatnonzero([eligible[episode["collected_stage"]] for episode, _, _ in windows])
+            priorities = priorities[positions]
         receipt = per_sampling.sample_units(
-            domain.priorities,
+            priorities,
             alpha=staged.config.alpha,
             beta=staged.beta,
             batch_size=request.batch_size,
@@ -1714,7 +1755,8 @@ class SequentialReplayBuffer(ReplayCustody):
         if request.policy.objective == "anchor_transition":
             objective = "anchor_transition"
         receipt = replace(receipt, objective_unit=objective)
-        windows = self._windows(self.episodes, request.sequence_length, request.policy.sequence_mode)
+        if eligible is not None:
+            receipt = replace(receipt, indices=positions[receipt.indices])
         selected = [windows[int(index)] for index in receipt.indices]
         ids = np.asarray([domain.unit_ids[int(index)] for index in receipt.indices], dtype=np.int64)
         batch = self._pack_selected(request, selected, receipt, ids)
@@ -1875,6 +1917,33 @@ class SequentialReplayBuffer(ReplayCustody):
         committed = replace(state, domains=tuple(domains), max_priority=maximum)
         self._priority = committed
 
+    @replay_mutation
+    def remap_priorities(self, rule: PriorityRule, *, active_stage: int) -> None:
+        """Apply a stage change's rule to every retained window's priority, eligible or not, and to the running maximum."""
+        state = self._priority
+        if state is None:
+            raise ValueError("remap_priorities requires explicitly prioritized sequence replay")
+        policy, _ = self._configuration()
+        assert policy.type == "sequential_prioritized"
+        stages: list[int] = []
+        for domain in state.domains:
+            stages.extend(
+                episode["collected_stage"] for episode, _, _ in self._windows(self.episodes, domain.sequence_length, policy.sequence_mode)
+            )
+        priorities = np.concatenate([np.empty(0, dtype=np.float64), *(domain.priorities for domain in state.domains)])
+        mapped, maximum = mapped_priorities(
+            rule, priorities, np.asarray(stages, dtype=np.int64), maximum=state.max_priority, active_stage=active_stage
+        )
+        domains, start = [], 0
+        for domain in state.domains:
+            end = start + len(domain.unit_ids)
+            domains.append(self._owned_domain(domain.sequence_length, domain.window_keys, domain.unit_ids, mapped[start:end]))
+            self._support(state, domains[-1], policy)
+            start = end
+        maximum = max(maximum, float(mapped.max(initial=0.0)))
+        lowered = any((state.floor_lowered, maximum < _INITIAL_PRIORITY, bool((mapped < _PRIORITY_EPSILON).any())))
+        self._priority = replace(state, domains=tuple(domains), max_priority=maximum, floor_lowered=lowered)
+
     def _priority_payload(self, state: _PriorityState, policy: SequentialPrioritizedReplayPolicy) -> dict[str, Any]:
         config = state.config
         return {
@@ -1895,6 +1964,7 @@ class SequentialReplayBuffer(ReplayCustody):
             "initial_priority": _INITIAL_PRIORITY,
             "priority_epsilon": _PRIORITY_EPSILON,
             "max_priority": state.max_priority,
+            "floor_lowered": state.floor_lowered,
             "next_unit_id": state.next_unit_id,
             "initialization": dict(state.initialization),
             "rng": self._encode_rng(state.rng),
@@ -1943,7 +2013,13 @@ class SequentialReplayBuffer(ReplayCustody):
         }
         if any(type(payload[name]) is not type(value) or payload[name] != value for name, value in declarations.items()):
             raise ValueError("priority receipt/algorithm declarations contradict resolved replay options or version1")
-        maximum = self._priority_float(payload["max_priority"], "max_priority", minimum=_INITIAL_PRIORITY, maximum=float("inf"))
+        lowered = payload["floor_lowered"]
+        if type(lowered) is not bool:
+            raise ValueError("priority floor_lowered must be an exact bool")
+        floor, lowest_maximum = _PRIORITY_EPSILON, _INITIAL_PRIORITY
+        if lowered:
+            floor = lowest_maximum = math.ulp(0.0)  # A stage-change rule may give any positive priority.
+        maximum = self._priority_float(payload["max_priority"], "max_priority", minimum=lowest_maximum, maximum=float("inf"))
         next_id = self._priority_int(payload["next_unit_id"], "next_unit_id", minimum=0)
         initialization = payload["initialization"]
         if not isinstance(initialization, Mapping):
@@ -1985,13 +2061,13 @@ class SequentialReplayBuffer(ReplayCustody):
             handles = tuple(ids.tolist())
             if any(handle < 0 or handle >= next_id or handle in known for handle in handles) or len(set(handles)) != size:
                 raise ValueError("priority domain unit_ids must be globally unique active handles below next_unit_id")
-            if bool(((priorities < _PRIORITY_EPSILON) | (priorities > maximum)).any()):
+            if bool(((priorities < floor) | (priorities > maximum)).any()):
                 raise ValueError("priority domain priorities must respect epsilon and recorded running maximum")
             known.update(handles)
             if not prefix.planning:
                 domains.append(self._owned_domain(length, keys, handles, priorities.detach().numpy()))
             last_length = length
-        return _PriorityState(config, floats["beta"], tick, rng, maximum, next_id, tuple(domains), dict(initialization))
+        return _PriorityState(config, floats["beta"], tick, rng, maximum, lowered, next_id, tuple(domains), dict(initialization))
 
     def _serialize_current(self) -> dict[str, Any]:
         policy, action_dim = self._configuration()
@@ -2073,7 +2149,7 @@ class SequentialReplayBuffer(ReplayCustody):
         for record in state["episodes"]:
             if not isinstance(record, Mapping) or set(record) != expected_episode:
                 raise ValueError("Sequential captured fragment key set mismatch")
-            if any(type(record[name]) is not int for name in ("episode_id", "original_length", "start_offset")):
+            if any(type(record[name]) is not int for name in ("episode_id", "original_length", "start_offset", "collected_stage")):
                 raise ValueError("Sequential captured fragment metadata requires exact integers")
             rows = self._captured_rows(
                 {name: record[name] for name in self._captured_fields},
@@ -2091,6 +2167,7 @@ class SequentialReplayBuffer(ReplayCustody):
             episode_id = self._require_int(record["episode_id"], "episode_id", minimum=0, maximum=_MAX_ID)
             original_length = self._require_int(record["original_length"], "original_length", minimum=1, maximum=_MAX_ID)
             offset = self._require_int(record["start_offset"], "start_offset", minimum=0, maximum=_MAX_ID)
+            stage = check_stage(record["collected_stage"], "Sequential checkpoint collected_stage")
             if offset + length > original_length or episode_id <= last_episode or episode_id >= next_episode:
                 raise ValueError("Sequential fragment bounds or episode identity ordering are inconsistent")
             if policy.retention_mode == "whole_episode" and (offset != 0 or length != original_length):
@@ -2108,7 +2185,9 @@ class SequentialReplayBuffer(ReplayCustody):
                 first, last = int(ids[0]), int(ids[-1])
                 if first <= last_transition or last >= next_transition:
                     raise ValueError("Sequential transition IDs overlap or exceed their persisted next-ID counter")
-            rows.update(episode_id=episode_id, start_offset=offset, original_length=original_length, transition_ids=ids)
+            rows.update(
+                episode_id=episode_id, start_offset=offset, original_length=original_length, transition_ids=ids, collected_stage=stage
+            )
             prefix.values.append(rows)
             episodes.append(rows if prefix.planning else self._own_fragment(rows, device=rows["observations"].device))
             total += length

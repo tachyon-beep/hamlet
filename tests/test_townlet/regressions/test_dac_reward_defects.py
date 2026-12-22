@@ -552,6 +552,7 @@ def test_recurrent_padding_cannot_turn_into_a_lesson():
         },
         next_action_masks=torch.tensor([[True]]),
         legality_recorded=torch.tensor([True]),
+        collected_stage=0,
     )
     replay.load_from_serialized(replay.serialize(), lineage=None)
     batch = replay.sample_batch(SequentialReplayRequest(1, 1, 4, policy), lineage=None)

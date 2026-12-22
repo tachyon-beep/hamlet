@@ -39,7 +39,7 @@ def test_scale_count_matches_the_replay_window_and_local_update_clock(mode, vali
     learner = LearnerConfig.model_validate(data)
 
     def restore(count, updates=2):
-        payload = {"policy": data["reward_transform"], "scale": {"count": count, "sum_squares": 3.0}}
+        payload = {"policy": data["reward_transform"], "scale": {"count": count, "sum_squares": 3.0, "origin_updates": 0}}
         return VectorizedPopulation._validate_reward_transform(payload, learner=learner, updates=updates)
 
     for n in valid:
@@ -49,6 +49,24 @@ def test_scale_count_matches_the_replay_window_and_local_update_clock(mode, vali
             restore(n)
     with pytest.raises(ValueError, match="reward_transform"):
         restore(0, updates=0)  # A fresh optimizer cannot have nonzero sum of squares.
+
+
+def test_scale_count_is_measured_from_the_update_where_the_scale_began():
+    data = yaml.safe_load(Path("configs/test/bac_remediation/feedforward/levels/L0_0_minimal/learner.yaml").read_text())["learner"]
+    _scale(data)
+    data["replay"].update(batch_size=2)
+    learner = LearnerConfig.model_validate(data)
+
+    def restore(count, origin, squares=3.0):
+        payload = {"policy": data["reward_transform"], "scale": {"count": count, "sum_squares": squares, "origin_updates": origin}}
+        return VectorizedPopulation._validate_reward_transform(payload, learner=learner, updates=5)
+
+    assert restore(10, 0).origin_updates == 0
+    assert restore(4, 3).origin_updates == 3
+    assert restore(0, 5, 0.0).count == 0
+    for count, origin, message in ((10, 3, "count"), (4, 0, "count"), (0, 6, "origin_updates exceeds"), (4, True, "origin_updates")):
+        with pytest.raises(ValueError, match=message):
+            restore(count, origin)
 
 
 @pytest.mark.parametrize("family", ["feedforward", "recurrent"])

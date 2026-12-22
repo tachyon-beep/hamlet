@@ -74,6 +74,7 @@ def _store(owner: SequentialReplayBuffer, *, width: int, offset: float) -> None:
             episode,
             next_action_masks=torch.ones((3, 2), dtype=torch.bool),
             legality_recorded=torch.ones(3, dtype=torch.bool),
+            collected_stage=0,
         )
     else:
         owner.store_episode(episode)

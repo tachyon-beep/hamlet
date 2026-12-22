@@ -35,7 +35,13 @@ def _exercise(family: str) -> None:
     reward = scores
     for buffer in (origin, healthy):
         buffer.push_recorded(
-            values, torch.tensor([0, 1]), reward, values + 1, torch.tensor([False, True]), torch.ones(2, 2, dtype=torch.bool)
+            values,
+            torch.tensor([0, 1]),
+            reward,
+            values + 1,
+            torch.tensor([False, True]),
+            torch.ones(2, 2, dtype=torch.bool),
+            collected_stage=0,
         )
     domain = process_rng_domain()
     real_sync = torch.cuda.synchronize

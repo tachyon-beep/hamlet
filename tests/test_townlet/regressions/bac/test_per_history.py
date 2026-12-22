@@ -45,7 +45,7 @@ def rows(numbers):
 
 
 def push(owner, numbers):
-    api(owner, "push_recorded")(*rows(numbers))
+    api(owner, "push_recorded")(*rows(numbers), collected_stage=0)
 
 
 def equal(left, right):
@@ -232,5 +232,5 @@ def test_per_unconstrained_adapter_requires_declared_geometry_before_qualified_s
     arguments = list(rows([0]))
     arguments[-1] = torch.ones((1, 4), dtype=torch.bool)
     with pytest.raises(ValueError):
-        api(owner, "push_recorded")(*arguments)
+        api(owner, "push_recorded")(*arguments, collected_stage=0)
     equal(owner.serialize(), before)

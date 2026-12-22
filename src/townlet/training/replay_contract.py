@@ -966,28 +966,29 @@ class SequentialReplayRequest(ReplayRequest):
             raise ValueError("sequence request requires a sequential replay policy")
 
 
-ReadinessReason = Literal["ready", "warmup", "batch_unavailable", "window_unavailable"]
+ReadinessReason = Literal["ready", "warmup", "batch_unavailable", "window_unavailable", "no_eligible_examples"]
 
 
 @dataclass(frozen=True, slots=True)
 class ReplayReadiness:
+    """Eligible transitions are the retained ones whose collection stage the learner may use now."""
+
     ready: bool
     retained_transitions: int
+    eligible_transitions: int
     sampleable_units: int
     reason: ReadinessReason
 
     def __post_init__(self) -> None:
         _integer("retained_transitions", self.retained_transitions, 0)
+        _integer("eligible_transitions", self.eligible_transitions, 0)
         _integer("sampleable_units", self.sampleable_units, 0)
-        if type(self.ready) is not bool or self.reason not in (
-            "ready",
-            "warmup",
-            "batch_unavailable",
-            "window_unavailable",
-        ):
+        if type(self.ready) is not bool or self.reason not in get_args(ReadinessReason):
             raise ValueError("ready/reason must describe a recognized readiness result")
         if self.ready != (self.reason == "ready") or (self.ready and self.sampleable_units == 0):
             raise ValueError("ready must agree with reason and a nonempty sampleable population")
+        if self.eligible_transitions > self.retained_transitions:
+            raise ValueError("eligible transitions cannot exceed retained transitions")
 
 
 @dataclass(frozen=True, slots=True)
