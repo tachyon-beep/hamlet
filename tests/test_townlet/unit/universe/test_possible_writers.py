@@ -9,6 +9,7 @@ import msgpack  # type: ignore[import-untyped]
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.command_pack import LEVEL, member, modify, write_command_pack
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.inspection import possible_writers
@@ -23,10 +24,14 @@ def _compile(pack: Path) -> CompiledUniverse:
 
 def _rows(universe: CompiledUniverse, level: str) -> set[tuple[str, str, str]]:
     rows = possible_writers(universe, level)
-    assert all(set(row) == {"variable", "writer", "kind"} for row in rows)
+    assert all(set(row) == {"variable", "writer", "kind", "reads"} for row in rows)
     found = [(row["variable"], row["writer"], row["kind"]) for row in rows]
     assert len(found) == len(set(found)), "each variable and writer appears once"
     return set(found)
+
+
+def _reads(universe: CompiledUniverse, level: str) -> dict[tuple[str, str], list[str]]:
+    return {(row["variable"], row["writer"]): row["reads"] for row in possible_writers(universe, level)}
 
 
 @pytest.fixture(scope="module")
@@ -93,3 +98,38 @@ def test_a_formula_lists_what_it_reads_and_a_drawn_variable_its_own_draw(tmp_pat
         ("price", "money", "formula"),
         ("price", "rate", "formula"),
     }
+    reads = _reads(_compile(pack), "L0")
+    # `price` is worked out from both, and `rate` from its draw alone.
+    assert reads["price", "money"] == ["money"] and reads["rate", "var:rate"] == []
+
+
+def test_each_kind_of_writer_names_the_variables_it_reads(schoolyard: CompiledUniverse) -> None:
+    curriculum = _reads(_compile(ROOT / "configs/default_curriculum"), "L3_temporal_mechanics")
+    assert curriculum["health", "hunger_hurts_health"] == ["satiation"]
+    # Another write of the same offer reads other variables. `mood_factor` is worked out from mood.
+    assert "mood" in curriculum["money", "WORK"] and "satiation" not in curriculum["money", "WORK"]
+    assert _reads(schoolyard, "L0")["health", "exhaustion"] == ["tiredness"]
+    workshop = _reads(_compile(ROOT / "configs/reference/workshop"), "L0")
+    assert workshop["key", "OPEN_DOOR"] == ["key"] and workshop["blank", "BUY_BLANK"] == ["blank", "coins"]
+    lunchbox = _reads(_compile(ROOT / "configs/reference/lunchbox"), "L0")
+    assert lunchbox["energy", "nourished"] == ["boost", "energy"] and lunchbox["item.servings", "lunchbox"] == ["item.servings"]
+
+
+def test_a_command_reads_through_its_let_names_and_the_conditions_around_it(tmp_path: Path) -> None:
+    pack = write_command_pack(
+        tmp_path / "pack",
+        {
+            "MIX": [
+                {"let": "share", "value": "a * 2.0"},
+                {
+                    "if": "b > 0.0",
+                    "then": [modify("out", "share")],
+                    "else": [{"sample": "uniform", "params": {"min": 0.0, "max": "c"}, "store_in": "drawn"}],
+                },
+                modify("other", "d"),
+            ]
+        },
+        members=[member(name) for name in ("a", "b", "c", "d", "out", "drawn", "other")],
+    )
+    reads = _reads(_compile(pack), LEVEL)
+    assert (reads["out", "MIX"], reads["drawn", "MIX"], reads["other", "MIX"]) == (["a", "b"], ["b", "c"], ["d"])

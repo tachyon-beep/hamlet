@@ -64,7 +64,7 @@ from townlet.demo.viewer_sessions import (
     gap,
 )
 from townlet.device import process_device
-from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
+from townlet.environment.reward_ledger import RunningLedger, derive_composition
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.scoped_curiosity import CuriosityBank
@@ -175,7 +175,8 @@ class _ServedEpisode:
     attempt: str
     #: The worlds that are shown. The others are played with them.
     lanes: tuple[int, ...]
-    reward_rows: dict[int, list[RewardRow]]
+    #: By shown world: what its decisions were paid so far.
+    ledgers: dict[int, RunningLedger]
     #: By shown world: its capture from the first decision on, why it ended and its latest offer readings.
     captures: dict[int, DecisionCapture]
     reasons: dict[int, CompletionReason]
@@ -1120,7 +1121,7 @@ class LiveInferenceServer:
             agents=agents,
             attempt=os.urandom(16).hex(),
             lanes=shown,
-            reward_rows={lane: [] for lane in shown},
+            ledgers={lane: RunningLedger() for lane in shown},
             captures={},
             reasons={},
             offers={},
@@ -1214,17 +1215,17 @@ class LiveInferenceServer:
                 actions=actions, q_values=q_values[lane], rewards=rewards, observations=population.current_obs, dones=dones, info=info
             )
             served.offers[lane] = list(record["offers"])
-            components, rows = record["components"], served.reward_rows[lane]
-            rows.append(
+            components, ledger = record["components"], served.ledgers[lane]
+            ledger.add(
                 (record["reward"], components["extrinsic"], components["intrinsic"], components["shaping"], components["adjustment"])
             )
-            total, totals = self._reward_totals(rows)
+            total, totals = self._reward_totals(ledger)
             if capture.done:
                 served.reasons[lane] = "authored_terminal"
             elif served.steps >= served.max_steps:
                 served.reasons[lane] = "cap"
             update = self.viewed.decision(
-                {**record, "episode_reward": total},
+                record,
                 run_id=self.source_run_id,
                 attempt=served.attempt,
                 status="observed",
@@ -1262,8 +1263,8 @@ class LiveInferenceServer:
         return messages
 
     @staticmethod
-    def _reward_totals(rows: Sequence[RewardRow]) -> tuple[float, dict[str, float]]:
-        total, extrinsic, intrinsic, shaping, adjustment = accumulate_rows(rows)
+    def _reward_totals(ledger: RunningLedger) -> tuple[float, dict[str, float]]:
+        total, extrinsic, intrinsic, shaping, adjustment = ledger.totals
         composition = derive_composition(total, extrinsic, intrinsic, shaping, adjustment)
         return total, dict(zip(REWARD_COMPONENTS, (extrinsic, intrinsic, shaping, adjustment, composition), strict=True))
 
@@ -1288,8 +1289,8 @@ class LiveInferenceServer:
 
     def _episode_end(self, served: _ServedEpisode, env: ViewerWorld, lane: int, measurements: Any) -> Message:
         assert self.viewed is not None
-        metric, steps = self.evaluation_view.reward_metric, len(served.reward_rows[lane])
-        total, totals = self._reward_totals(served.reward_rows[lane])
+        metric, steps = self.evaluation_view.reward_metric, served.ledgers[lane].rows
+        total, totals = self._reward_totals(served.ledgers[lane])
         telemetry = self._build_agent_telemetry()
         ticks = [{"name": offer["name"], "count": offer["interaction_ticks"]} for offer in served.offers[lane]]
         return {
@@ -1364,7 +1365,7 @@ class LiveInferenceServer:
 
     def _open_recording(self, episode: object, world_id: str) -> RecordingSource:
         """Read and verify one recording, named by its episode and world."""
-        assert self.viewed is not None
+        assert self.viewed is not None and self.env is not None
         if type(episode) is not int or episode < 0:
             raise CommandRefusedError(
                 "follow", f"Following a recording requires a nonnegative integer 'episode', got {json.dumps(episode)}.", private=False
@@ -1396,6 +1397,7 @@ class LiveInferenceServer:
         return RecordingSource(
             recording,
             self.viewed,
+            space=self.env.substrate,
             run_id=self.source_run_id,
             world_id=world_id,
             lane=lanes[0],

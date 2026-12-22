@@ -23,6 +23,18 @@ it('shows four interaction ticks, two interruptions and no completion as three s
   expect(wrapper.text()).not.toMatch(/favou?rite|visits/i)
 })
 
+it('says why a count is missing, for the offers it concerns', async () => {
+  const reason = 'Nothing tells where the episode began.'
+  const readings = [offer('Forge', { occupied_ticks: 4, arrivals: null, uncounted: reason }), offer('Bell', { arrivals: 2 })]
+  const wrapper = table({ offers: [deployed('Forge'), deployed('Bell')], readings })
+  expect(cells(wrapper, 'Forge')).toMatchObject({ occupied_ticks: '4', arrivals: '—' })
+  expect(wrapper.findAll('[data-uncounted]').map(note => note.text())).toEqual([`Forge · ${reason}`])
+  await wrapper.setProps({ readings: readings.map(reading => ({ ...reading, uncounted: 'This world has no places.' })) })
+  expect(wrapper.findAll('[data-uncounted]').map(note => note.text())).toEqual(['This world has no places.'])
+  await wrapper.setProps({ readings: [offer('Forge'), offer('Bell')] })
+  expect(wrapper.find('[data-uncounted]').exists()).toBe(false)
+})
+
 it('lists all six deployed offers, including those never visited and one with no reading', () => {
   const names = ['A', 'B', 'C', 'D', 'E', 'F']
   const wrapper = table({

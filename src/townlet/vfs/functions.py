@@ -14,6 +14,7 @@ Names belong to the author. No name, file or line enters a program's identity.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
@@ -202,6 +203,19 @@ class FunctionProgram:
         """Every name ``run`` needs on its context, with the old value of each written variable."""
         own = {_slot_name(slot) for slot in range(len(self.slots))}
         return frozenset({*self.writes}.union(*(read_paths(step.value) for step in self.steps))) - own
+
+    @property
+    def write_reads(self) -> dict[str, frozenset[str]]:
+        """For each written variable, every name its new value is worked out from, through the slots between."""
+        slots: dict[str, frozenset[str]] = {_slot_name(slot): frozenset() for slot in range(self.inputs)}
+        found: defaultdict[str, frozenset[str]] = defaultdict(frozenset)
+        for step in self.steps:
+            reads = frozenset[str]().union(*(slots[name] if name in slots else {name} for name in read_paths(step.value)))
+            if step.slot is not None:
+                slots[_slot_name(step.slot)] = reads
+            if step.write is not None:
+                found[step.write] |= reads
+        return found
 
     @property
     def requires(self) -> frozenset[str]:

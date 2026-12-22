@@ -541,6 +541,9 @@ def test_inspection_shows_each_action_with_what_it_runs(tmp_path):
     assert "standard_move returns the move it is given and is never run" in text
     writers = {(row["variable"], row["writer"], row["kind"]) for row in possible_writers(universe, LEVEL)}
     assert {("speed", "drift", "function"), ("speed", "stop", "function")} <= writers
+    reads = {row["writer"]: row["reads"] for row in possible_writers(universe, LEVEL) if row["kind"] == "function"}
+    # `gust` shapes the move and not the speed.
+    assert reads == {"drift": ["speed"], "stop": []}
 
 
 @pytest.mark.parametrize("writer", ["move", "command"])

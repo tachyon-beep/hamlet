@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import torch
@@ -47,6 +48,50 @@ def accumulate_rows(rows: Sequence[RewardRow]) -> RewardRow:
         return 0.0, 0.0, 0.0, 0.0, 0.0
     delivered, extrinsic, intrinsic, shaping, adjustment = zip(*rows, strict=True)
     return accumulate(delivered), accumulate(extrinsic), accumulate(intrinsic), accumulate(shaping), accumulate(adjustment)
+
+
+@dataclass(frozen=True, slots=True)
+class RunningTotal:
+    """A sum that grows by one value at a time and equals ``accumulate`` over all of them, to the bit.
+
+    ``partials`` add up to the exact sum and do not overlap, so there are few of them however many
+    values went in. They are the partial sums that ``math.fsum`` keeps. Start with ``RunningTotal(())``.
+    """
+
+    partials: tuple[float, ...]
+
+    def plus(self, value: float) -> RunningTotal:
+        kept = []
+        for partial in self.partials:
+            if abs(value) < abs(partial):
+                value, partial = partial, value
+            total = value + partial
+            if lost := partial - (total - value):
+                kept.append(lost)
+            value = total
+        return RunningTotal((*kept, value))
+
+    @property
+    def value(self) -> float:
+        """The sum, rounded once. Refuses a sum that is not finite."""
+        return accumulate(self.partials)
+
+
+class RunningLedger:
+    """The totals of ``accumulate_rows``, brought up to date by each row instead of summed again."""
+
+    def __init__(self) -> None:
+        self.rows = 0
+        self._columns = [RunningTotal(())] * 5
+
+    def add(self, row: RewardRow) -> None:
+        self._columns = [column.plus(value) for column, value in zip(self._columns, row, strict=True)]
+        self.rows += 1
+
+    @property
+    def totals(self) -> RewardRow:
+        delivered, extrinsic, intrinsic, shaping, adjustment = (column.value for column in self._columns)
+        return delivered, extrinsic, intrinsic, shaping, adjustment
 
 
 def _require_finite(terms: tuple[float, ...]) -> None:

@@ -1,5 +1,5 @@
 /**
- * Viewer protocol 6.0.0. The one place the viewer states what crosses the WebSocket.
+ * Viewer protocol 7.0.0. The one place the viewer states what crosses the WebSocket.
  *
  * Every message is JSON with `type` and `protocol`. The viewer refuses any other version and any
  * message without its required fields before it changes what is on screen. A restricted view can
@@ -9,7 +9,9 @@
  * source        what this connection follows. First message, and again on every change.
  *   offers: [{ name, label, coordinates: number[] | null }] | null
  *                                                             every deployed offer
- *   dependencies: [{ variable, writer, kind }] | null         declared possibilities, never causes
+ *   dependencies: [{ variable, writer, kind, reads: [variable] }] | null
+ *                                                             declared possibilities, never causes. `reads`: what
+ *                                                             the writer reads to decide or to work out this value
  *   retained_range: { first, last } | null                    for a recording, its first and last frame
  *   worlds: [world_id]                                        the worlds this connection can follow
  *   playback: { paused, speed }                               the state of this connection
@@ -21,11 +23,14 @@
  *                                                             what the actor had when it chose
  *   successor: { observation: [{ name, value }], action_masks, position }
  *                                                             what the choice led to
+ *   observation[].name: type[entity].feature                  type[slot].feature in a restricted view, where the
+ *                                                             name would tell of something the actor has not observed
  *   position: number[] | null                                 at any rank, with or without a map
  *   resolution: { attempted: 'INTERACT' | null, resolved: name | null,
  *                 fell_through: [{ offer, reason: string | null }] | null }
  *                                                             null: the source or the view does not say
- *   offers: [{ name, available, occupied_ticks, arrivals, interaction_ticks, interruptions, completions }]
+ *   offers: [{ name, available, occupied_ticks, arrivals, uncounted, interaction_ticks, interruptions, completions }]
+ *                                                             uncounted: why occupied_ticks or arrivals is null, or null
  *   totals: { provisional, accepted, retained }               delivered payment of the followed world in its
  *                                                             current episode. Each decision counts once, in one of them.
  *   grid.blocked, substrate.blocked: [[x, y]] | null          the walls
@@ -47,7 +52,7 @@
  *
  * A server that stops closes the connection with one of STOP_CODES.
  */
-export const VIEWER_PROTOCOL = '6.0.0'
+export const VIEWER_PROTOCOL = '7.0.0'
 
 export const SOURCE_KINDS = {
   training: 'Training',

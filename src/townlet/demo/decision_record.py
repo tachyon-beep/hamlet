@@ -8,15 +8,16 @@ see is decided later, by ``townlet.demo.viewer_frames``.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, TypedDict, cast
 
 import torch
 
 from townlet.environment.interaction import InteractionBatch, interaction_record
-from townlet.environment.reward_ledger import derive_composition, reward_inputs_for_lane
+from townlet.environment.reward_ledger import RunningTotal, derive_composition, reward_inputs_for_lane
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.recording.data_structures import RecordedEffect, RecordedInteraction
+from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.compilers.terminals import EventBatch, EventRecord, event_record
 
 #: The delivered reward's parts, in ledger order.
@@ -24,20 +25,26 @@ REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping", "adjustment")
 REWARD_COMPONENTS = (*REWARD_CONTRIBUTORS, "composition")
 
 
-class OfferReading(TypedDict):
-    """One deployed offer: whether it was available on entry, and this episode's counts up to this decision.
+class OfferCounts(TypedDict):
+    """One deployed offer's counts since the episode began.
 
     An offer is occupied when the decision leaves the actor in its place, and an arrival is an occupied tick
-    that began elsewhere. Both are ``None`` where the world has no places.
+    that began elsewhere. Both are ``None`` where the world has no places. ``arrivals`` is also ``None`` where
+    nothing tells whether one of those ticks began elsewhere.
     """
 
     name: str
-    available: bool
     occupied_ticks: int | None
     arrivals: int | None
     interaction_ticks: int
     interruptions: int
     completions: int
+
+
+class OfferReading(OfferCounts):
+    """The counts up to this decision, and whether the offer was available on entry."""
+
+    available: bool
 
 
 class EntryReading(TypedDict):
@@ -95,6 +102,67 @@ def host_copy(tensors: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
     return copied
 
 
+def occupied_offers(substrate: SpatialSubstrate, positions: torch.Tensor, places: Mapping[str, torch.Tensor]) -> list[frozenset[str]]:
+    """The offers whose place holds each of these positions. A world without places has none.
+
+    ``positions`` has one row per position, and each of ``places`` a single row.
+    """
+    if substrate.position_dim == 0:
+        return [frozenset()] * len(positions)
+    here = {name: substrate.is_on_position(positions, place).tolist() for name, place in places.items()}
+    return [frozenset(name for name, inside in here.items() if inside[row]) for row in range(len(positions))]
+
+
+class OfferTally:
+    """Counts one world's decisions for each offer. Live decisions and recorded ones are counted here alike."""
+
+    def __init__(self, names: Sequence[str], *, placed: bool) -> None:
+        start: int | None = None
+        if placed:
+            start = 0
+        self._rows: dict[str, OfferCounts] = {
+            name: {
+                "name": name,
+                "occupied_ticks": start,
+                "arrivals": start,
+                "interaction_ticks": 0,
+                "interruptions": 0,
+                "completions": 0,
+            }
+            for name in names
+        }
+
+    def count(self, facts: RecordedInteraction, *, before: Collection[str] | None, after: Collection[str]) -> None:
+        """Add one decision that led from the offers ``before`` to the offers ``after``.
+
+        ``before`` is ``None`` when nothing tells where the decision began. Whether it arrived at an offer in
+        ``after`` is then unknown, and so is that offer's number of arrivals from here on.
+        """
+        for name in after:
+            self._add(name, "occupied_ticks")
+            if before is None:
+                self._rows[name] = {**self._rows[name], "arrivals": None}
+            elif name not in before:
+                self._add(name, "arrivals")
+        if facts["resolved"] is not None:
+            self._add(facts["resolved"], "interaction_ticks")
+            if facts["completed"]:
+                self._add(facts["resolved"], "completions")
+        if facts["interrupted"] is not None:
+            self._add(facts["interrupted"], "interruptions")
+
+    def _add(self, name: str, count: str) -> None:
+        # A new row each time, so that the rows handed out before stay as they were.
+        row = self._rows[name]
+        value = row[count]  # type: ignore[literal-required]
+        if value is not None:
+            self._rows[name] = cast(OfferCounts, {**row, count: value + 1})
+
+    def rows(self) -> tuple[OfferCounts, ...]:
+        """The counts so far. Later decisions do not change them."""
+        return tuple(self._rows.values())
+
+
 class DecisionCapture:
     """Read one world's decisions out of a batch, in the order ``begin``, then ``enter`` and ``leave`` per tick.
 
@@ -115,17 +183,10 @@ class DecisionCapture:
     def begin(self) -> None:
         """Start an episode once its layout and starting position are installed."""
         self._layout = host_copy({name: self.env.affordance_layout[name][self._row] for name in self._names})
-        self._counts = {
-            name: {"occupied_ticks": 0, "arrivals": 0, "interaction_ticks": 0, "interruptions": 0, "completions": 0} for name in self._names
-        }
-        self._episode_reward = 0.0
+        self._tally = OfferTally(self._names, placed=self._placed)
+        self._episode_reward = RunningTotal(())
         self._entry = None
         self.done = False
-
-    def _occupancy(self, position: torch.Tensor) -> dict[str, bool]:
-        if not self._placed:
-            return {}
-        return {name: bool(self.env.substrate.is_on_position(position, self._layout[name])[0]) for name in self._names}
 
     def enter(self, *, observations: torch.Tensor, epsilon: torch.Tensor, optimizer_updates: int) -> None:
         """Keep the entry readings that the step replaces. They stay on the device until ``leave``."""
@@ -202,9 +263,11 @@ class DecisionCapture:
             "reward_components": lane_of("components."),
             "intrinsic_weight": host["intrinsic_weight"],
         }
-        episode_reward = self._episode_reward + delivered
+        episode_reward = self._episode_reward.plus(delivered)
         self.done = bool(host["done"][0])
-        self._count(facts, self._occupancy(host["entry.position"]), self._occupancy(host["position"]))
+        positions = torch.cat((host["entry.position"], host["position"]))
+        before, after = occupied_offers(env.substrate, positions, self._layout)
+        self._tally.count(facts, before=before, after=after)
         record: DecisionRecord = {
             "tick": interaction["entry_tick"],
             "entry": {
@@ -228,16 +291,13 @@ class DecisionCapture:
             "reward": delivered,
             "components": ledger,
             "reward_inputs": reward_inputs_for_lane(inputs, env.level.reward_program, 0),
-            "episode_reward": episode_reward,
+            "episode_reward": episode_reward.value,
             "successor": {"observation": host["successor"][0].tolist(), "action_masks": host["successor_masks"][0].tolist()},
             "position": host["position"][0].tolist(),
             "state": host["state"][0].tolist(),
             "interaction_progress": self._progress(int(host["progress"][0])) if self._multi_tick else None,
             "active_effects": list(env.effect_records_for_lane(self.lane)),
-            "offers": [
-                cast(OfferReading, {"name": name, "available": bool(host[f"entry.available.{name}"][0]), **self._offer_counts(name)})
-                for name in self._names
-            ],
+            "offers": [{**counts, "available": bool(host[f"entry.available.{counts['name']}"][0])} for counts in self._tally.rows()],
             "layout": (
                 {name: position[0].tolist() for name, position in self._layout.items()}
                 if self._placed
@@ -251,7 +311,7 @@ class DecisionCapture:
 
     def miss(self, *, reward: float, done: bool) -> None:
         """Account for a decision that could not be described, so that later totals stay right."""
-        self._episode_reward += reward
+        self._episode_reward = self._episode_reward.plus(reward)
         self.done = done
 
     def _progress(self, ticks: int) -> float:
@@ -260,19 +320,3 @@ class DecisionCapture:
             return 0.0
         duration = self.env.affordance_engine.get_duration_ticks(offer)
         return ticks / duration if duration > 0 else 0.0
-
-    def _count(self, facts: RecordedInteraction, before: dict[str, bool], after: dict[str, bool]) -> None:
-        for name, here in after.items():
-            self._counts[name]["occupied_ticks"] += here
-            self._counts[name]["arrivals"] += here and not before[name]
-        if facts["resolved"] is not None:
-            self._counts[facts["resolved"]]["interaction_ticks"] += 1
-            self._counts[facts["resolved"]]["completions"] += facts["completed"]
-        if facts["interrupted"] is not None:
-            self._counts[facts["interrupted"]]["interruptions"] += 1
-
-    def _offer_counts(self, name: str) -> dict[str, int | None]:
-        counts: dict[str, int | None] = dict(self._counts[name])
-        if not self._placed:
-            counts.update(occupied_ticks=None, arrivals=None)
-        return counts

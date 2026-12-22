@@ -96,7 +96,7 @@ There is no lint script.
 
 ## Protocol
 
-The viewer speaks protocol `6.0.0` and refuses every other version. `src/stores/protocol.js` is the
+The viewer speaks protocol `7.0.0` and refuses every other version. `src/stores/protocol.js` is the
 one place that states the messages, their required fields and the commands. `src/stores/fixtures.js`
 builds the same shapes for tests.
 
@@ -141,11 +141,14 @@ record refusals, and the panel says that too.
 
 The offers table keeps five counts apart: ticks occupied, arrivals, interaction ticks,
 interruptions and completions. A dash means the source supplied no reading. Zero means none.
+A recording gives the same counts as live training did. If it cannot, a note under the table says why.
 A participant who cannot observe every offer sees only those it has observed or used, with a note that
-the full list is not supplied. The map says the same of walls and offers that the view withholds.
+the full list is not supplied. Its **Observations** still list every value the policy received. A row about
+something it has not observed carries a slot number instead of a name. The map says when walls and offers
+are withheld.
 
-**Possible causes** under a meter lists what the pack declares could change it. It records nothing
-that happened.
+**Possible causes** under a meter lists what the pack declares could change it, and the variables
+each of them reads. It records nothing that happened.
 
 Alerts and decisions are counted by decision, at any playback speed. The page keeps the latest
 1,000 decisions. **Clear Log** empties the alert log and changes no reading or count.

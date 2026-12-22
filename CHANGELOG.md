@@ -22,6 +22,14 @@ compatibility promises between versions; see the [README](README.md#project-stat
   each element. See [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic).
 - Move more than one cell in a tick. The agent stops at the first wall on its path.
 - Fall, glide and land in the [side view example](examples/side_view/README.md).
+- The viewer's **Possible causes** name the variables that each possible writer reads.
+
+### Fixed
+
+- Playing a recording shows ticks occupied and arrivals for each offer, as live training does.
+  It says why when the recording cannot tell.
+- The participant view no longer names offers, item variables or walls that the agent has not observed.
+- Following a long recording or a long episode of policy play no longer slows down as it goes on.
 
 ## [0.2.1] - 2026-12-20
 

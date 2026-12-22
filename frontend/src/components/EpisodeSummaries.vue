@@ -8,20 +8,22 @@
       <div class="heading"><b>Episode {{ row.episode }}</b><span>{{ row.steps }} steps</span></div>
       <div class="heading">
         <span class="reason">{{ row.terminalId ?? row.reason }}</span>
-        <span>Delivered {{ row.ledger.delivered }}</span>
+        <span :title="row.ledger.delivered">Delivered {{ formatNumber(row.ledger.delivered) }}</span>
       </div>
       <template v-if="row.measurements">
         <div v-for="(reading, name) in row.measurements.aggregates" :key="name" class="reading">
           <div class="heading">
             <b>{{ name }}</b>
-            <span>{{ reading.value ?? 'No sample' }}</span>
+            <span :title="reading.value">{{ reading.value == null ? 'No sample' : formatNumber(reading.value) }}</span>
           </div>
           <span class="context">
             {{ row.measurements.measure_declarations[name].perspective }} ·
             {{ row.measurements.measure_declarations[name].better ?? 'unranked' }} ·
             {{ reading.samples }} included · {{ reading.excluded }} excluded
           </span>
-          <p v-if="reading.samples + reading.excluded > 1">This world · {{ row.measurements.measures[name] ?? 'excluded' }}</p>
+          <p v-if="reading.samples + reading.excluded > 1">
+            This world · {{ row.measurements.measures[name] == null ? 'excluded' : formatNumber(row.measurements.measures[name]) }}
+          </p>
         </div>
       </template>
       <details>
@@ -46,6 +48,7 @@
 
 <script setup>
 import RewardLedger from './RewardLedger.vue'
+import { formatNumber } from '../utils/formatting'
 defineProps({
   summaries: { type: Array, required: true },
   replay: { type: Boolean, required: true },

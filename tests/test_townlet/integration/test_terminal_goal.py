@@ -365,6 +365,7 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         recorded = RecordingSource(
             {"metadata": replay.metadata, "steps": replay.steps, "affordances": replay.affordances},
             server.viewed,
+            space=server.env.substrate,
             run_id="terminal-viewer",
             world_id=roster.world_ids[0],
             lane=0,
