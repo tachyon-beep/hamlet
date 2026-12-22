@@ -234,7 +234,7 @@ class UnifiedServer:
                 tensorboard_dir = training_event_directory(self.metrics_db, run_id=training_run.run_id)
                 logger.info("Live viewer WebSocket: ws://%s:%s/ws", self.inference_host, self.inference_port)
                 logger.info("Frontend: cd frontend && npm run dev")
-                logger.info("Training metrics: tensorboard --logdir %s --bind_all", tensorboard_dir)
+                logger.info("Training metrics: uv run tensorboard --logdir %s", tensorboard_dir)
                 logger.info("Press Ctrl+C to stop gracefully")
 
             # Block until shutdown requested

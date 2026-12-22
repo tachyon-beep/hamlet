@@ -15,12 +15,26 @@ import logging
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 from townlet.config.presentation_config import PresentationConfig
-from townlet.recording.video_export import batch_export_videos, export_episode_video
 from townlet.universe.errors import CompilationError
 
 logger = logging.getLogger(__name__)
+
+
+# The video exporter needs the `recording` extra. It is imported when an export runs, so that
+# --help works without the extra and a missing package is reported in a sentence.
+def export_episode_video(**kwargs: Any) -> bool:
+    from townlet.recording.video_export import export_episode_video as export
+
+    return export(**kwargs)
+
+
+def batch_export_videos(**kwargs: Any) -> int:
+    from townlet.recording.video_export import batch_export_videos as export
+
+    return export(**kwargs)
 
 
 def _positive_int(text: str) -> int:
@@ -153,6 +167,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command is None:
         parser.print_help()
+        return 1
+
+    try:
+        import townlet.recording.video_export  # noqa: F401
+    except ModuleNotFoundError as exc:
+        if exc.name is None or exc.name.partition(".")[0] not in ("matplotlib", "PIL"):
+            raise
+        logger.error(
+            "Video export needs matplotlib and Pillow, and %s is not installed. Install the `recording` extra "
+            "(in a clone: uv sync --all-extras). Export also needs the ffmpeg program on PATH.",
+            exc.name,
+        )
         return 1
 
     try:

@@ -1,6 +1,5 @@
 """N-dimensional continuous substrate (N≥4 dimensions)."""
 
-import warnings
 from typing import Literal
 
 from townlet.environment.action_config import ActionConfig
@@ -55,9 +54,6 @@ class ContinuousNDSubstrate(ContinuousGeometry):
 
         Raises:
             ValueError: If dimensions < 4 or bounds invalid
-
-        Warnings:
-            UserWarning: If dimensions >= 10 (action space size warning)
         """
         # Validate dimension count
         num_dims = len(bounds)
@@ -66,15 +62,6 @@ class ContinuousNDSubstrate(ContinuousGeometry):
                 f"ContinuousND requires at least 4 dimensions, got {num_dims}. "
                 f"Use Continuous1DSubstrate (1D), Continuous2DSubstrate (2D), or "
                 f"Continuous3DSubstrate (3D) instead."
-            )
-
-        # Warn at N≥10 (action space grows large)
-        if num_dims >= 10:
-            warnings.warn(
-                f"ContinuousND with {num_dims} dimensions has {2 * num_dims + 1} substrate actions. "
-                f"Large action spaces may be challenging to train. "
-                f"Verify this is intentional for your research.",
-                UserWarning,
             )
 
         super().__init__(bounds, boundary, movement_delta, interaction_radius, distance_metric)

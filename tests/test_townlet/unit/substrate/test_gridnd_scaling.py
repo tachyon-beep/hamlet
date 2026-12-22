@@ -1,6 +1,5 @@
 """Test GridND scaling behavior for 7D, 10D substrates."""
 
-import pytest
 import torch
 
 from townlet.substrate.gridnd import GridNDSubstrate
@@ -26,16 +25,15 @@ def test_gridnd_7d_initialization():
     assert (positions < 3).all()
 
 
-def test_gridnd_10d_initialization_with_warning():
-    """Test 10D grid substrate (warning threshold)."""
-    with pytest.warns(UserWarning, match="10 dimensions"):
-        substrate = GridNDSubstrate(
-            dimension_sizes=[2] * 10,  # Small sizes to keep fast
-            boundaries=("clamp",) * len([2] * 10),
-            distance_metric="manhattan",
-            topology="hypercube",
-            blocked=(),
-        )
+def test_gridnd_10d_initialization():
+    """Test 10D grid substrate."""
+    substrate = GridNDSubstrate(
+        dimension_sizes=[2] * 10,  # Small sizes to keep fast
+        boundaries=("clamp",) * len([2] * 10),
+        distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
+    )
 
     assert substrate.position_dim == 10
     assert len(substrate.get_default_actions()) == 21  # 2*10 + 1

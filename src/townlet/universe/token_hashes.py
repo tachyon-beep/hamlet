@@ -5,8 +5,8 @@ Home of the three token-observation identity hashes:
 - ``token_type_schema_hash`` — the TRANSFER contract (per-type payload schemas);
 - ``layout_hash`` — the FLAT-NET contract (capacities, slot bindings, total_dims);
 - ``observation_schema_hash`` — REDEFINED at the unit-3 cut over the TokenSpec
-  type-schema + slot-binding CONTENT (spec §5): it occupies slot 2 of the unchanged
-  four-term ``compute_vfs_hash`` composition (vfs/schema_hashes.py), so ``vfs_hash``
+  type-schema + slot-binding CONTENT (spec §5): it occupies slot 2 of the
+  five-term ``compute_vfs_hash`` composition (vfs/schema_hashes.py), so ``vfs_hash``
   moves everywhere at the cut as a consequence.
 
 These lived in ``vfs/schema_hashes.py`` while the token path ran alongside the old
@@ -120,8 +120,8 @@ def canonical_observation_schema(spec: TokenSpec) -> dict[str, Any]:
 def compute_observation_schema_hash(spec: TokenSpec) -> str:
     """SHA-256 of the canonical observation-schema payload (type schema + slot content).
 
-    This is the value that enters slot 2 of ``compute_vfs_hash``'s four-term composition
-    — the composition itself is structurally untouched.
+    This is the value that enters slot 2 of ``compute_vfs_hash``'s five-term composition
+    (see vfs/schema_hashes.py).
     """
     return _hash_payload(canonical_observation_schema(spec))
 

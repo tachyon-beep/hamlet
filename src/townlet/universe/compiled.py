@@ -113,7 +113,7 @@ from townlet.universe.token_hashes import (
 )
 from townlet.vfs.history import collect_history_requirements
 from townlet.vfs.namespace import expression_sources
-from townlet.vfs.profiles import CompiledGlobalProfile
+from townlet.vfs.profiles import CompiledGlobalProfile, CompiledItemProfile
 from townlet.vfs.schema import VariableDef
 from townlet.vfs.schema_hashes import (
     EXPRESSION_SEMANTICS_VERSION,
@@ -356,7 +356,7 @@ class CompiledVFSProfiles:
     # A compiled agent profile is a CompiledGlobalProfile: both compile through
     # VFSProfileCompiler.compile_profile (townlet/universe/compilers/vfs.py).
     agent_profile: CompiledGlobalProfile | None = None
-    item_profiles: dict[str, Any] | None = None  # TODO: Add CompiledItemProfile type
+    item_profiles: dict[str, CompiledItemProfile] | None = None
 
     def __post_init__(self):
         # Make item_profiles immutable

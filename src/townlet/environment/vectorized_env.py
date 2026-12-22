@@ -355,8 +355,6 @@ class VectorizedHamletEnv:
     All state is stored as PyTorch tensors on specified device.
     """
 
-    EFFECT_OBS_SLOTS = 8  # Fixed number of observable effect slots per agent
-
     runtime_registry: AgentRuntimeRegistry | None
     positions: torch.Tensor
     _velocity: torch.Tensor

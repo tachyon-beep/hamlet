@@ -54,15 +54,16 @@ def test_gridnd_get_all_positions_raises_on_huge_grid():
         substrate.get_all_positions()
 
 
-def test_gridnd_above_100_warns_about_generated_moves():
-    with pytest.warns(UserWarning, match="203 substrate actions"):
-        GridNDSubstrate(
-            dimension_sizes=[3] * 101,  # 101 dimensions
-            boundaries=("clamp",) * len([3] * 101),
-            distance_metric="manhattan",
-            topology="hypercube",
-            blocked=(),
-        )
+def test_gridnd_above_100_generates_moves():
+    substrate = GridNDSubstrate(
+        dimension_sizes=[3] * 101,  # 101 dimensions
+        boundaries=("clamp",) * len([3] * 101),
+        distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
+    )
+
+    assert len(substrate.get_default_actions()) == 203  # 2*101 + 1
 
 
 def test_gridnd_asymmetric_bounds():

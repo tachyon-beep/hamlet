@@ -446,14 +446,15 @@ class TestGridNDValidationEdgeCases:
     """
 
     def test_action_space_above_one_hundred_axes(self):
-        with pytest.warns(UserWarning, match="203 substrate actions"):
-            GridNDSubstrate(
-                dimension_sizes=[5] * 101,  # 101 dimensions
-                boundaries=("clamp",) * len([5] * 101),
-                distance_metric="manhattan",
-                topology="hypercube",
-                blocked=(),
-            )
+        substrate = GridNDSubstrate(
+            dimension_sizes=[5] * 101,  # 101 dimensions
+            boundaries=("clamp",) * len([5] * 101),
+            distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
+        )
+
+        assert len(substrate.get_default_actions()) == 203  # 2*101 + 1
 
     def test_invalid_boundary_mode_raises_error(self):
         """Should raise ValueError for unsupported boundary mode.

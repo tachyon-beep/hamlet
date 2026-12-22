@@ -2540,14 +2540,6 @@ class VectorizedPopulation(PopulationManager):
         }
         return payload
 
-    def update_curriculum_tracker(self, rewards: torch.Tensor, dones: torch.Tensor) -> None:
-        """Update curriculum tracker with episode rewards/dones."""
-        self._require_operation_idle()
-        if self._failed_step or self._owned_reset_pending or self._vector_steps or self._pending_batch_commit is not None:
-            raise RuntimeError("Pending population work cannot update curriculum telemetry")
-        if hasattr(self.curriculum, "tracker") and self.curriculum.tracker is not None:
-            self.curriculum.tracker.update_step(rewards, dones)
-
     def get_training_metrics(self) -> dict:
         """Get recent training metrics for logging.
 

@@ -50,24 +50,12 @@ class GridNDSubstrate(DiscreteGridSubstrate):
 
         Raises:
             ValueError: If dimensions < 4 or any size <= 0
-
-        Warnings:
-            UserWarning: If dimensions >= 10 (action space size warning)
         """
         # Validate dimension count
         num_dims = len(dimension_sizes)
         if num_dims < 4:
             raise ValueError(
                 f"GridND requires at least 4 dimensions, got {num_dims}. Use Grid2DSubstrate (2D) or Grid3DSubstrate (3D) instead."
-            )
-
-        # Warn at N≥10 (action space grows large)
-        if num_dims >= 10:
-            warnings.warn(
-                f"GridND with {num_dims} dimensions has {2 * num_dims + 1} substrate actions. "
-                f"Large action spaces may be challenging to train. "
-                f"Verify this is intentional for your research.",
-                UserWarning,
             )
 
         # Validate dimension sizes

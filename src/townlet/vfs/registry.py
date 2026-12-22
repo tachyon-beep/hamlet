@@ -151,7 +151,7 @@ class VariableRegistry:
         registry = VariableRegistry(
             variables=[
                 VariableDef(id="energy", scope="agent", type="scalar", ...),
-                VariableDef(id="position", scope="agent", type="vecNf", dims=2, ...),
+                VariableDef(id="wind", scope="global", type="vecNf", dims=2, ...),
             ],
             num_agents=4,
             device=torch.device("cpu"),
