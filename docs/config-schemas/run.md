@@ -255,7 +255,7 @@ after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 41 saves at the initial boundary or after a completed
+Checkpoint format 42 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.

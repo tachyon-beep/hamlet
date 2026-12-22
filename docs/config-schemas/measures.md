@@ -85,7 +85,6 @@ Add this reading to [Schoolyard](../../openspec/recovery/examples/schoolyard/wor
 under `measures`. Keep the existing `saved` rate and `ticks` mean.
 
 ```yaml
-# doc-guard: skip
 saver_duration:
   source: {episode: live_transitions, stat: final}
   select: "selected.saved_up"

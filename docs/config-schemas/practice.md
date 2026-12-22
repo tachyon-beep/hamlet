@@ -14,10 +14,11 @@ and a far counter. The plan opens one counter at a time.
 
 ```bash
 uv run python -m townlet.universe validate configs/test/practice_counters
+uv run python -m townlet.universe compile configs/test/practice_counters
 uv run python -m townlet.universe inspect configs/test/practice_counters --level L0_counters
 ```
 
-Inspection says which stage opens what, lists every condition and names each reader of a
+`inspect` reads the compiled artifact, so compile first. It says which stage opens what, lists every condition and names each reader of a
 setting.
 
 ```yaml

@@ -431,13 +431,19 @@ Neither membership nor the observation projection changes spatial state.
 
 ### Effect Conditions
 
-A pack's `effects` declaration (`effects.md`). A `modify` command's `value` is the new value,
+A pack's [`effects` declaration](effects.md). A pack with commands declares its
+[`execution_limits`](effects.md#execution-limits). A `modify` command's `value` is the new value,
 so an increment reads its target:
 
 ```yaml
 effects:
   version: "1.0"
   traits: {}
+  execution_limits:
+    max_work_per_world_tick: 100000
+    max_pending_per_world: 10000
+    max_delay_ticks: 1000
+    max_cascade_depth: 10
   max_active_effects:
     global: 0
     agent: 1
@@ -467,7 +473,6 @@ A level's `items_appearance` declaration (`items.md`); `is_winter` is a declared
 `bool`, and the predicate reads it and the world's agent's meter:
 
 ```yaml
-# doc-guard: skip
 items_appearance:
   version: "1.0"
   items:
@@ -679,7 +684,6 @@ supplies the agents. There is no group argument. Quote the expression in YAML so
 the colons stay inside the string.
 
 ```yaml
-# doc-guard: skip
 expression: "mean_over(health, where: health > 0.0, empty: 0.0)"
 ```
 
@@ -940,31 +944,15 @@ energy + 1 # Type: float (energy is float, promotes 1 to 1.0)
 
 ### Type Errors
 
-Type checker raises `TypeCheckError` with descriptive messages:
+An expression whose types do not fit is refused when the pack compiles:
 
-**Unknown variable:**
-```
-Expression: unknown_var + 10
-Error: Path 'unknown_var' not found in schema. Available paths: ['energy', 'health']
-```
+| Expression | Message |
+| --- | --- |
+| `"hello" + 5` | `Arithmetic operator + requires numeric operands, got incompatible types str and int` |
+| `energy and health` | `Logical operator and requires bool operands, got incompatible types float and float` |
+| `if energy > 0.5 then 1 else "two"` | `If branches must have same type. Got int (true) and str (false)` |
 
-**Type mismatch (arithmetic):**
-```
-Expression: "hello" + 5
-Error: Arithmetic operator + requires numeric operands, got incompatible types str and int
-```
-
-**Type mismatch (logical):**
-```
-Expression: energy and health
-Error: Logical operator and requires bool operands, got incompatible types float and float
-```
-
-**Conditional branch mismatch:**
-```
-Expression: if condition then 1 else "two"
-Error: If branches must have same type. Got int (true) and str (false)
-```
+The compiler puts the file, line and field in front. See [error messages](#error-messages).
 
 ## Examples
 
@@ -985,7 +973,6 @@ expression: "duration_remaining"  # Effect local (elapsed_ticks is the third)
 
 **Path access:**
 ```yaml
-# doc-guard: skip
 expression: "energy"            # Agent's energy meter
 expression: "is_night"      # Global VFS variable
 ```
@@ -994,7 +981,6 @@ expression: "is_night"      # Global VFS variable
 
 **Meter modifications:**
 ```yaml
-# doc-guard: skip
 # Energy regeneration
 value: "energy + 0.05"
 
@@ -1007,7 +993,6 @@ value: "health - (0.02 * intensity)"
 
 **Computed values:**
 ```yaml
-# doc-guard: skip
 # Average of two meters
 expression: "(energy + health) / 2.0"
 
@@ -1020,7 +1005,6 @@ expression: "1.0 - energy"
 
 **Curves:**
 ```yaml
-# doc-guard: skip
 # Exponential decay: a rule write that keeps e^-0.05 of the value each tick
 expression: "heat * exp(-0.05)"
 
@@ -1038,7 +1022,6 @@ expression: "step(0.2, energy)"
 
 **Crisis detection:**
 ```yaml
-# doc-guard: skip
 # Single resource crisis
 expression: "energy < 0.2"
 
@@ -1071,7 +1054,6 @@ where: "item.durability > 0"
 
 **Context-aware bonuses:**
 ```yaml
-# doc-guard: skip
 # Crisis bonus (1.0 in crisis, 0.0 otherwise)
 expression: "if energy < 0.2 then 1.0 else 0.0"
 
@@ -1084,7 +1066,6 @@ expression: "if health > 0.8 then 10.0 else 5.0"
 
 **Nested conditionals:**
 ```yaml
-# doc-guard: skip
 # Tiered bonuses
 expression: "if energy < 0.2 then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 
@@ -1134,7 +1115,6 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
 
 **Effect modifications:**
 ```yaml
-# doc-guard: skip
 # Energy regeneration with time-of-day scaling
 value: "energy + (0.05 * intensity * (if is_night then 1.5 else 1.0))"
 
@@ -1150,7 +1130,6 @@ from history, or one shared with other consumers, declare it as an expression va
 it by name:
 
 ```yaml
-# doc-guard: skip
 # In the agent group's members
 - id: in_crisis
   type: bool
@@ -1168,15 +1147,16 @@ it by name:
 shaping:
   - id: crisis_penalty
     kind: step
+    eligibility: continuing
     when: 'in_crisis'
     value: '-0.1'
+    weight: '1.0'
 ```
 
 ### Function Call Examples
 
 **Range clamping:**
 ```yaml
-# doc-guard: skip
 # Add energy, clamp to [0,1]
 value: "clamp(energy + 0.2, 0.0, 1.0)"
 
@@ -1186,7 +1166,6 @@ value: "max(health - 0.05, 0.0)"
 
 **Math operations:**
 ```yaml
-# doc-guard: skip
 # Absolute value
 expression: "abs(energy - 0.5)"
 
@@ -1215,37 +1194,38 @@ Type checking occurs during UAC (Universe Compiler) parsing, before any expressi
 
 ### Error Messages
 
-Type checker provides actionable error messages with context:
+Each message starts with a code, the file and the line, and names the field. The code
+depends on the declaration that holds the expression. The examples below are
+wrapped to fit.
 
-**Unknown variable:**
+**Unknown name** in an effect command, `motivation + 0.1`:
 ```
-Expression: motivation + 0.1
-Error: Variable 'motivation' not found in schema.
-       Available variables: ['duration_remaining', 'elapsed_ticks', 'intensity']
-```
-
-**Unknown path:**
-```
-Expression: stamina < 0.5
-Error: Path 'stamina' not found in schema.
-       Available paths: ['energy', 'health', 'mood']
+[EFFECT-COMPILE] effects.yaml:19 - Effect 'probe': effect_definitions[0].on_tick[0].value:
+expression 'motivation + 0.1' is refused: 'motivation' names no variable or item state an effect
+pipeline can read. A variable is its bare id, read in this world by its declared scope; the state
+of the item a context is bound to is 'item.<name>'.
 ```
 
-**Type mismatch:**
-```
-Expression: energy and health
-Error: Logical operator and requires bool operands, got incompatible types float and float
+A reward term that reads an undeclared `stamina` gets the same text under `DRIVE-TERM`, with
+`a drive term can read`.
 
-Fix: Use comparison first: (energy > 0.5) and (health > 0.5)
+**Type mismatch** in a reward term's `when`, `energy and health`:
+```
+[DRIVE-TERM] drive.yaml:10 - levels/L1_full_observability/drive:extrinsic[0].when: expression
+'energy and health' does not type-check: Logical operator and requires bool operands, got
+incompatible types float and float
 ```
 
-**Branch type mismatch:**
-```
-Expression: if energy < 0.2 then 1 else 0.5
-Error: If branches must have same type. Got int (true) and float (false). Multiply the int by 1.0 to make it a float
+Compare first: `(energy > 0.5) and (health > 0.5)`.
 
-Fix: Make both branches same type: if energy < 0.2 then 1.0 else 0.5
+**Branch type mismatch** in a reward term's `value`, `if energy < 0.2 then 1 else 0.5`:
 ```
+[DRIVE-TERM] drive.yaml:11 - levels/L1_full_observability/drive:extrinsic[0].value: expression
+'if energy < 0.2 then 1 else 0.5' does not type-check: If branches must have same type. Got int
+(true) and float (false). Multiply the int by 1.0 to make it a float
+```
+
+Give both branches one type: `if energy < 0.2 then 1.0 else 0.5`.
 
 ### Schema Requirements
 
@@ -1300,7 +1280,6 @@ evaluation checks its own inputs and performs its own work. See
 Precedence rules are correct but not always intuitive. Use parentheses to make intent explicit:
 
 ```yaml
-# doc-guard: skip
 # Ambiguous
 expression: "energy * 2 + health / 5"
 
@@ -1319,7 +1298,6 @@ Write `clamp` yourself for a range narrower than the bounds, for an unbounded va
 where a later command in the same pipeline reads the value before the engine clamps it:
 
 ```yaml
-# doc-guard: skip
 # energy is bounded [0, 1]: the engine holds the write to its bounds
 value: "energy + 0.2"
 
@@ -1332,7 +1310,6 @@ value: "clamp(energy + 0.2, 0.0, 0.8)"
 Both branches must have the same type:
 
 ```yaml
-# doc-guard: skip
 # Bad - type mismatch (int vs float)
 expression: "if energy < 0.2 then 1 else 0.0"
 
@@ -1345,7 +1322,6 @@ expression: "if energy < 0.2 then 1.0 else 0.0"
 Break complex expressions into VFS computed variables:
 
 ```yaml
-# doc-guard: skip
 # Bad - hard to read (an effect command's value)
 value: "if (energy < 0.2 or health < 0.2) and (tick % 24 >= 18) then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 ```
@@ -1353,7 +1329,6 @@ value: "if (energy < 0.2 or health < 0.2) and (tick % 24 >= 18) then 2.0 else (i
 Good - name the parts as VFS variables:
 
 ```yaml
-# doc-guard: skip
 # Excerpts from the complete declarations under Complex Expressions.
 # In the agent group's members
 - id: is_crisis
@@ -1367,7 +1342,6 @@ Good - name the parts as VFS variables:
 ```
 
 ```yaml
-# doc-guard: skip
 # In effects.yaml, the command's value reads them by name:
 value: "if is_crisis and is_night then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 ```
@@ -1377,7 +1351,6 @@ value: "if is_crisis and is_night then 2.0 else (if energy < 0.5 then 1.0 else 0
 Choose descriptive names for expression variables in the agent group's `members`.
 
 ```yaml
-# doc-guard: skip
 # Bad
 - id: x
   type: bool
@@ -1413,7 +1386,6 @@ Add YAML comments explaining non-obvious expressions:
 ```
 
 ```yaml
-# doc-guard: skip
 # Tiered crisis bonuses: 2x for severe (<0.1), 1.5x for moderate (<0.2)
 value: "if energy < 0.1 then 2.0 else (if energy < 0.2 then 1.5 else 1.0)"
 ```
@@ -1430,7 +1402,6 @@ then steps the level and reports, among other things, a rule whose condition nev
 Use `max()` to ensure non-zero denominators:
 
 ```yaml
-# doc-guard: skip
 # Bad - can divide by zero
 expression: "energy / health"
 
@@ -1443,7 +1414,6 @@ expression: "energy / max(health, 0.001)"
 For simple clamping, use functions instead of if-then-else:
 
 ```yaml
-# doc-guard: skip
 # Verbose
 expression: "if energy < 0.0 then 0.0 else energy"
 
