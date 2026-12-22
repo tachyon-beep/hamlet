@@ -24,7 +24,7 @@
         </p>
         <p v-if="source.kind === 'training'" data-standing>{{ STANDINGS[standing] ?? standing }}</p>
       </template>
-      <p v-if="source.retained_range">Available: decisions {{ source.retained_range.first }} to {{ source.retained_range.last }}</p>
+      <p v-if="available" data-available>Available: decisions {{ available.first }} to {{ available.last }}</p>
       <p v-for="(gap, index) in gaps" :key="index" class="gap" data-gap>
         Missing decisions {{ gap.first }} to {{ gap.last }}: {{ gap.reason }}
       </p>
@@ -98,6 +98,16 @@ const kind = ref('training')
 const world = ref('')
 const cursor = ref(0)
 const behind = computed(() => props.frame.latest_cursor - props.frame.cursor)
+// The source states its range only when it is described. Later decisions and gaps show how far that has moved.
+const available = computed(() => {
+  const range = props.source.retained_range
+  if (!range && !props.frame) return null
+  const overwritten = props.gaps.filter(gap => gap.reason === 'overwritten').map(gap => gap.last + 1)
+  return {
+    first: Math.max(range?.first ?? 0, ...overwritten),
+    last: Math.max(range?.last ?? 0, props.frame?.latest_cursor ?? 0),
+  }
+})
 
 function discardText({ episode, reason, replay }) {
   const why = DISCARD_REASONS[reason]

@@ -49,6 +49,18 @@ it('reports the three totals separately', () => {
   expect(wrapper.get('[data-totals]').text()).toMatch(/Provisional 1.35 · accepted 0 ·\s+retained -2/)
 })
 
+it('keeps the available range up to date between two descriptions of the source', async () => {
+  const wrapper = panel({ source: source({ retained_range: { first: 0, last: 20 } }), frame: null })
+  const shown = () => wrapper.get('[data-available]').text()
+  expect(shown()).toBe('Available: decisions 0 to 20')
+  await wrapper.setProps({ frame: frame(3, { cursor: 30, latest_cursor: 52 }) })
+  expect(shown()).toBe('Available: decisions 0 to 52')
+  await wrapper.setProps({ gaps: [{ first: 4, last: 9, reason: 'overwritten' }, { first: 31, last: 33, reason: 'not recorded' }] })
+  expect(shown()).toBe('Available: decisions 10 to 52')
+  await wrapper.setProps({ source: source({ retained_range: null }), frame: null, gaps: [] })
+  expect(wrapper.find('[data-available]').exists()).toBe(false)
+})
+
 it('sends the choices of this connection only', async () => {
   const wrapper = panel({ source: source({ retained_range: { first: 10, last: 20 } }) })
   expect(wrapper.get('[data-action="step"]').attributes('disabled')).toBeDefined()
