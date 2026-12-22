@@ -6,6 +6,9 @@ later observation or network changes can be compared against a fixed, reproducib
 baseline at the same env-step budget. It only drives shipped code. Greedy evaluation of
 any brain family is scripts/evaluate_policy.py.
 
+A run measures the engine in this checkout. Compare it only with other runs of the same engine.
+The baseline in scripts/l2_token_regression.py was recorded on the old raster observations.
+
 Subcommands:
   train  --seed N --episodes E [--run-root runs/l2_baseline]
          Copy configs/default_curriculum with ONLY the L2 seed rewritten; run

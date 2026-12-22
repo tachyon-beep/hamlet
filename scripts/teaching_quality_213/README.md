@@ -106,7 +106,7 @@ A policy that reaches the cap takes about 50 to 70 s for its 20 held-out world e
 | `harness_check.txt` | WAIT and the uniform baseline against the study; the two stand-ins against the trained policies. |
 | `<level>__heldout.md` | Every table for the study's cohort: policies against WAIT, per world, per episode, actions, legality, state changes, discounted returns, starts. |
 | `<level>__dev.md` | The same tables for the cohort the policies were written on. |
-| `<level>__<cohort>__episodes.csv` | One line per policy, world and episode. The repository ignores `*.csv`, so these four were added with `git add -f`. |
+| `<level>__<cohort>__episodes.csv` | One line per policy, world and episode. |
 | `<level>__dev__exploration.md` | What epsilon-greedy exploration around WAIT meets. |
 | `declarations__<level>.txt` | Output of `describe.py`. |
 | `summary.json` | The numbers behind the findings document. |
@@ -242,9 +242,9 @@ All 200 processes together took 58,966 s. A 120,000-step fit on the larger set u
 | File | Content |
 | --- | --- |
 | `representation__<level>.md` | Cohorts, the network, every fit, agreement by decision type and action, closed loop per run, the declared rule, steps and returns per world and episode, money, first departures, correction rollouts. |
-| `representation__<level>__episodes.csv` | One line per run, round, seed, exploration rate, world and episode. Added with `git add -f`. |
-| `representation__<level>__agreement.csv` | Agreement per run, round, seed, set and group. Added with `git add -f`. |
-| `representation__<level>__loss.csv` | The loss curve of every fit, one point per 250 steps. Added with `git add -f`. |
+| `representation__<level>__episodes.csv` | One line per run, round, seed, exploration rate, world and episode. |
+| `representation__<level>__agreement.csv` | Agreement per run, round, seed, set and group. |
+| `representation__<level>__loss.csv` | The loss curve of every fit, one point per 250 steps. |
 | `representation_summary.json` | The numbers behind the findings document. |
 | `representation_timings.txt` | Seconds per data collection, fit and rollout. |
 
@@ -367,7 +367,7 @@ for source in sorted(Path(sys.argv[1]).glob("training__*")):
 PY
 ```
 
-The CSV files need `git add -f`. Keep databases, recordings, checkpoints and
+Keep databases, recordings, checkpoints and
 the rest of the run directory out of version control. The
 [publication tests](../../tests/test_townlet/unit/scripts/test_teaching_quality_publication.py)
 check the patch separators and final newline, reconstruct fresh medians and

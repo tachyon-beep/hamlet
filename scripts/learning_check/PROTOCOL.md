@@ -25,7 +25,7 @@ and workers. Both import Townlet from the checkout's `src` directory.
 
 ```sh
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES='' \
-  python scripts/learning_check/run.py --repo . --out .cache/a09-frozen --gpus '' --jobs 12
+  uv run python scripts/learning_check/run.py --repo . --out .cache/a09-frozen --gpus '' --jobs 12
 ```
 
 Each arm trains one fresh `DemoRunner` per seed **42, 43, 44**. Each of the twelve

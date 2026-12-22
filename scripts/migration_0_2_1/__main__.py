@@ -1,4 +1,4 @@
-"""Migrate Townlet 0.2.0 configuration files to a new 0.2.1 directory."""
+"""Copy 0.2.0 or 0.2.1 configuration files to a new directory and convert them for the current loader."""
 
 import argparse
 from pathlib import Path
