@@ -1,17 +1,18 @@
 # Vision
 
-This page says what Townlet is for, who it serves, what it deliberately refuses to be, and what
+This page says what Hamlet is for, who it serves, what it deliberately refuses to be, and what
 has been demonstrated so far. It condenses the project's product record as of December 2026; the
-full decision history is in git.
+full decision history is in git. Hamlet is the project. `townlet` is its Python package, so
+commands and code use that name.
 
 ## From playing a game to writing one
 
-Townlet started as a teaching tool: students would learn graduate-level reinforcement learning
+Hamlet started as a teaching tool: students would learn graduate-level reinforcement learning
 by playing something that felt like The Sims. Its purpose has since moved one level up. **The
 interesting activity is no longer playing the simulation but authoring it.**
 
-Townlet is a deep-RL substrate expressed as configuration. The whole universe (variables,
-observations, spatial topology, affordances, effects, items, rewards and curriculum) is declared
+Hamlet is a language for composing machine learning experiments as configuration. The whole universe (variables,
+observations, spatial topology, affordances, effects, items, rewards and lessons) is declared
 in YAML, compiled into a frozen, hash-stamped `CompiledUniverse`, and executed on PyTorch tensors
 (on a GPU when one is available). Someone with an idea for a game mechanic should be able to
 turn it into a running, trainable and reproducible environment by writing config: no environment
@@ -26,15 +27,16 @@ can declare this":
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
 | VTC (transition compiler) | Action writes, transition rules (passive dynamics and how one variable drives another) and terminal conditions |
 | Drive | Extrinsic and shaping terms with a `when` gate and a `value` expression for each step or terminal. Potential shaping pays γ·Φ(s′) − Φ(s). |
-| Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
+| Strata | The kind of space, from worlds with no map to grids with many axes, and each level's arena: extent, walls, zones, placement and spawn. The pack writes the functions that decide how each action moves an agent. |
 | BAC (brain as code) | The brain's encoder, memory and value head. The [learner](config-schemas/learner.md) declares the algorithm, optimizer, loss, replay, update schedule, behaviour policy, curiosity bonus and target reward transform. |
+| Practice | [Lessons](config-schemas/practice.md) that move one learner forward and back on evidence from its own training, and [which model to keep](config-schemas/candidate.md) |
 | Evaluation | Ordered held-out worlds, baseline policies and [declared measures](config-schemas/measures.md) shared with training |
 
 The longer arc has three steps. First, the world is config, written in one general language.
-Typed variables, expressions, transition rules, action writes, authored success and failure
-terminals and rewards written as terms have shipped, and the demonstration world is written in
-that language: its meters are bounded variables, its cascades are transition rules and its
-deaths are failure terminals. Second, the
+Typed variables, expressions, transition rules, action writes, authored events and stops,
+measures of success and rewards written as terms have shipped, and the demonstration world is
+written in that language: its meters are bounded variables, its cascades are transition rules
+and its deaths are events that stop the world. Second, the
 agent's mind is config too. Today a brain declares its encoder, memory and value head, and a
 separate learner declares how it trains. The design is a fixed pipeline (perceive, remember,
 evaluate, filter, act) whose overrides and vetoes are an ordered list of declared action filters,
@@ -65,18 +67,22 @@ an authorability gap, and the most telling kind.
   models of the real world who wants a trained agent for their own system. They author a
   simplified scenario, train against it, and leave with a model plus an interface contract. The
   contract is the declared variables and actions, not the substrate, so a policy trained on a
-  coarse world should drop into a higher-fidelity one that exposes the same telemetry. A
+  coarse world should drop into a higher-fidelity one that exposes the same telemetry. They must
+  be able to keep training that brain in their own game, and they own the game plugin. A
   model-export path does not exist yet and is the main gap for this user.
 - **The novice author,** someone with a mechanic idea and no RL engineering background. They are
-  the standard the framework is judged by rather than a current user. Every barrier that needs
+  the standard Hamlet is judged by rather than a current user. Every barrier that needs
   Python is a defect against them.
 - **Students and instructors,** now as authors rather than players.
 - **Later, three entry paths:** learner, gamer and researcher, each with its own authoring
   grammar and tooling over the same substrate and compiled artifact. None is designed yet.
 
 It is **not** for teams that want a production RL training platform, an agent-serving runtime or
-a Gym-compatible environment zoo. Townlet favours expressiveness, authorability and provenance
-over generality and API stability.
+a Gym-compatible environment zoo.
+
+**The long-term ambition** is for Hamlet to become an industry-standard compiler for declarative
+machine learning experiments. Until 1.0, when that ambition and the language pull apart, Hamlet
+favours expressiveness, authorability and provenance over API stability and wide adoption.
 
 ## What it refuses to be
 
@@ -95,8 +101,9 @@ over generality and API stability.
   removed.
 - **Domain-aware in the runtime.** The engine never branches on what a variable means or is
   called. Domain meaning lives in compiled artifacts.
-- **The judge of success.** The author declares what winning and losing mean, through success
-  and failure terminals. Survival is example content, not the engine's yardstick.
+- **The judge of success.** The author declares what counts as doing well, through
+  [measures](config-schemas/measures.md). Ending a world carries no verdict of its own. Survival
+  is example content, not the engine's yardstick.
 
 ## What has been demonstrated
 
@@ -140,6 +147,8 @@ the gate has not been re-run since its templates changed.
 
 ## Known gaps
 
+- **Several agents in one world.** Each world holds one agent today. Two workers in one world is
+  the [next milestone](../openspec/recovery/README.md#first-milestone-after-recovery).
 - **Brain as code** beyond network and training choices: declared action filters (ordered
   overrides and vetoes) and a decision trace.
 - **Model export** for the prototyping modeller.
