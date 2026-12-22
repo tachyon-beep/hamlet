@@ -42,7 +42,7 @@ export const status = (attempt, standing, fields = {}) => message('status', {
 })
 
 export const offer = (name, fields = {}) => ({
-  name, available: true, occupied_ticks: 0, arrivals: 0, interaction_ticks: 0, interruptions: 0, completions: 0, ...fields,
+  name, available: true, occupied_ticks: 0, arrivals: 0, uncounted: null, interaction_ticks: 0, interruptions: 0, completions: 0, ...fields,
 })
 
 export const payments = {

@@ -1,7 +1,7 @@
 # Visualisation
 
 **22 December 2026.** The training feed, server and viewer described below use viewer
-protocol 6.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
+protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
 [six commitments for visualisation](../../openspec/recovery/visualisation-review.md#decisions-from-this-review).
 [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
@@ -112,7 +112,7 @@ decision must remain identifiable.
 | Question | Producer and meaning | Evidence at this revision |
 | --- | --- | --- |
 | Who acted and when? | [Runtime](RUNTIME.md#5-one-tick-end-to-end) identifies the source, run, level, world, episode sequence, participant, decision tick and resulting tick. With several controllers retain the brain copy, policy version and memory owner at decision time. | The event record names world, actor and both ticks. A lane index is meaningful only with its roster. Every frame names its decision, and its cursor within the source starts at zero. |
-| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds position and stored agent scalars after stepping, which cannot reconstruct the entry tokens. |
+| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds where the episode began, and the position and stored agent scalars after each step. That gives every entry position but cannot reconstruct the entry tokens. |
 | What could it do? | [UAC](UAC.md) supplies the compiled vocabulary, enabled choices and entry legality. [BAC](BAC.md) supplies action values and the selection rule. | Both streams carry entry and successor masks separately. Use the entry mask with the recorded scores, action and decision clock. The successor mask belongs to the next choice. |
 | What happened? | Preserve attempted action, resolved target, progress, interruption, completion and resulting state. Later filters, arbitration and simultaneous claims need their own evidence. | Interaction and event facts identify the actual subject. An attempted interaction can resolve to nothing. Training and policy play also name the offers that refused first and, for the operator, why. |
 | What did it receive? | The [reward ledger](../config-schemas/drive.md) separates ordinary reward, novelty, shaping, delivery adjustment and rounding. Learner target transforms occur later. | The viewer carries term inputs and delivered totals. Live play can also select a component as its metric. Replay selects the recorded total. The [measure](../config-schemas/measures.md) has its own perspective, eligible count and exclusions. |
@@ -149,7 +149,8 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   lists every deployed offer, including those never visited, with its availability
   at entry. Occupied ticks, arrivals, interaction ticks, interruptions and
   completions are separate columns. Two interrupted two-tick attempts at a
-  three-tick job read as four, two and zero.
+  three-tick job read as four, two and zero. A recording is counted by the same code as
+  live decisions, from its recorded start and positions.
 * **Alerts.** Each decision with a meter past a declared threshold is one entry
   for that meter. Wall-clock time suppresses nothing. Clearing the log changes no
   reading or count.
@@ -175,8 +176,8 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   [presentation](../config-schemas/presentation.md) or draw a neutral marker. An
   offer named Bed or Job gets no colour from its name.
 * **Explanations.** [Possible writers](../../src/townlet/universe/inspection.py)
-  come from compiled declarations. The viewer calls them possible causes that were
-  not observed. A fuller inspector can later show conditions, operands, phase,
+  come from compiled declarations, with the variables that each reads. The viewer calls
+  them possible causes that were not observed. A fuller inspector can later show conditions, operands, phase,
   combination and bounds. Label reconstructions and missing evidence.
 * **Positions.** The protocol carries the actor's entry and successor positions
   and every offer's position at any rank. Where no map shows the actor, the
@@ -218,7 +219,7 @@ The protocol calls steps divided by the evaluation episode cap
 Keep authored age and training progress separate.
 
 The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
-`6.0.0`. [Recording format 10](../../src/townlet/recording/data_structures.py)
+`7.0.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
 is a separate contract. Training, policy play and recordings are described by
 [one frame builder](../../src/townlet/demo/viewer_frames.py). Null marks a reading
 that the source does not hold. Playback of a recording sends its entire recorded
@@ -232,7 +233,7 @@ distinct from the database’s lane-zero summary and batch totals.
 | View | What leaves the server |
 | --- | --- |
 | `operator` | Everything, including hidden variables, effects, reward terms, scores, reasons for refusals and the [declared possible writers](../../src/townlet/universe/inspection.py) of each variable. |
-| `participant` | What the agent itself may know in the one watched world: its entry inputs, legal actions, choice, payment and public results. Every object is rebuilt from named fields, so a new field stays withheld until someone allows it. `source.withheld` says that something is missing, without naming it. Where a whole list is withheld, such as the walls and offers under partial vision, it is null. An empty list says that there are none. Recordings can be filtered only by what their rows show. |
+| `participant` | What the agent itself may know in the one watched world: its entry inputs, legal actions, choice, payment and public results. Every object is rebuilt from named fields, so a new field stays withheld until someone allows it. `source.withheld` says that something is missing, without naming it. An observation row about something unseen carries its slot's number. Where a whole list is withheld, such as the walls and offers under partial vision, it is null. An empty list says that there are none. Recordings can be filtered only by what their rows show. |
 
 **Playback.** [Each connection](../../src/townlet/demo/viewer_sessions.py) has its own
 source, cursor, speed and pause, and one task that sends to it. A client that stops

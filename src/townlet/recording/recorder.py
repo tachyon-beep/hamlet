@@ -20,6 +20,7 @@ from townlet.recording.data_structures import (
     RECORDING_FORMAT_VERSION,
     EpisodeEndMarker,
     EpisodeMetadata,
+    RecordedPosition,
     RecordedStep,
     validate_recording_episode,
 )
@@ -46,11 +47,21 @@ class _Boundary:
     marker: EpisodeEndMarker
     ticket: RecordingTicket
     accepted_frames: int
+    start: RecordedPosition | None
 
 
 @dataclass(frozen=True)
 class _Discard:
     """The bound episode was never committed; its provisional frames are dropped."""
+
+
+def _recorded_position(position: torch.Tensor, dtype: torch.dtype) -> RecordedPosition:
+    # tolist() erases tensor precision, even for an empty aspatial position.
+    if not isinstance(position, torch.Tensor):
+        raise TypeError("Recording positions must be a tensor")
+    if position.dtype != dtype:
+        raise ValueError(f"Recording position tensor has dtype {position.dtype}, expected {dtype} for the substrate")
+    return tuple(position.tolist())
 
 
 class EpisodeRecorder:
@@ -83,7 +94,8 @@ class EpisodeRecorder:
         self._shutdown_result = None
         self._shutdown_error = None
         self._sequence = 0
-        self._active_episode = None
+        self._active_episode: int | None = None
+        self._start: RecordedPosition | None = None
         self._open_frames = 0
         self.queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
         self.writer = RecordingWriter(
@@ -98,13 +110,19 @@ class EpisodeRecorder:
         if self.writer.errors:
             raise RuntimeError("Recording writer has failed") from self.writer.errors[0]
 
-    def begin_episode(self, episode):
+    def begin_episode(self, episode, *, start: torch.Tensor, position_dtype: torch.dtype):
+        """Bind the next frames to ``episode``. ``start`` is where the recorded world's actor stood before its first decision."""
         with self._admission:
             self._ensure_accepting()
             if type(episode) is not int or episode < 0:
                 raise ValueError("Recording episode must be a nonnegative integer")
             if self._active_episode is not None or self._open_frames:
                 raise ValueError("Recording episode is already bound or has provisional frames")
+            position = _recorded_position(start, position_dtype)
+            # A world without places has an empty position, which the recording keeps as null.
+            self._start = None
+            if position:
+                self._start = position
             self._active_episode = episode
 
     def record_bound_step(
@@ -189,11 +207,7 @@ class EpisodeRecorder:
             self._ensure_accepting()
             if self._active_episode is None:
                 raise ValueError("Capture requires begin_episode")
-            # tolist() erases tensor precision, even for an empty aspatial position.
-            if not isinstance(positions, torch.Tensor):
-                raise TypeError("Recording positions must be a tensor")
-            if positions.dtype != position_dtype:
-                raise ValueError(f"Recording position tensor has dtype {positions.dtype}, expected {position_dtype} for the substrate")
+            position = _recorded_position(positions, position_dtype)
             q_tuple = None
             if q_values is not None:
                 q_tuple = tuple(q_values.tolist() if isinstance(q_values, torch.Tensor) else q_values)
@@ -203,7 +217,7 @@ class EpisodeRecorder:
             )
             frame = RecordedStep(
                 step=step,
-                position=tuple(positions.tolist()),
+                position=position,
                 state=tuple(state.tolist()),
                 action=action,
                 interaction=interaction,
@@ -242,7 +256,7 @@ class EpisodeRecorder:
             if episode != self._active_episode:
                 raise ValueError("Episode end conflicts with the bound recording episode")
             ticket = RecordingTicket(self._sequence, episode, self.lane)
-            self.queue.put_nowait(_Boundary(EpisodeEndMarker(metadata=frozen), ticket, self._open_frames))
+            self.queue.put_nowait(_Boundary(EpisodeEndMarker(metadata=frozen), ticket, self._open_frames, self._start))
             self._sequence += 1
             self._active_episode = None
             self._open_frames = 0
@@ -343,7 +357,7 @@ class RecordingWriter:
                     self._frame_tickets.clear()
                     self._frame_sequences.clear()
                 elif isinstance(item, _Boundary):
-                    self._process_episode_end(item.marker.metadata, item.ticket, item.accepted_frames)
+                    self._process_episode_end(item.marker.metadata, item.ticket, item.accepted_frames, item.start)
                 else:
                     self.errors.append(TypeError("Unsupported recording queue item"))
             finally:
@@ -357,7 +371,7 @@ class RecordingWriter:
     def _resolve(self, tickets, status, path, index_id, error):
         self.receipts.extend(RecordingReceipt(ticket, status, path, index_id, error, self.storage_mode) for ticket in tickets)
 
-    def _process_episode_end(self, metadata, ticket, accepted_frames):
+    def _process_episode_end(self, metadata, ticket, accepted_frames, start):
         tickets = [*self._frame_tickets, ticket]
         self._publication_path = None
         self._end_sequence = ticket.sequence
@@ -365,10 +379,10 @@ class RecordingWriter:
             if accepted_frames != len(self.episode_buffer):
                 raise ValueError(f"Incomplete recording capture: accepted={accepted_frames}, actual={len(self.episode_buffer)}")
             # Validate even unselected work; incomplete accepted capture is an error.
-            payload = self._payload(metadata)
+            payload = self._payload(metadata, start)
             validate_recording_episode(payload, expected_episode_id=metadata.episode_id)
             if self._should_record_episode(metadata):
-                path, index_id = self._write_episode(metadata)
+                path, index_id = self._write_episode(metadata, start)
                 self._resolve(tickets, "persisted", path, index_id, None)
             else:
                 logger.debug("Skipped episode %s (not selected by periodic criterion)", metadata.episode_id)
@@ -394,15 +408,16 @@ class RecordingWriter:
         """Periodic selection is the only declared criterion."""
         return metadata.episode_id % self.periodic.interval == 0
 
-    def _payload(self, metadata):
+    def _payload(self, metadata, start):
         return {
             "version": RECORDING_FORMAT_VERSION,
             "metadata": asdict(metadata),
+            "start_position": start,
             "steps": [asdict(step) for step in self.episode_buffer],
             "affordances": metadata.affordance_layout,
         }
 
-    def _write_episode(self, metadata: EpisodeMetadata):
+    def _write_episode(self, metadata: EpisodeMetadata, start: RecordedPosition | None):
         phase = "admission"
         index_id = None
         canonical_state = index_state = "not_attempted"
@@ -413,7 +428,7 @@ class RecordingWriter:
                         self.database.recording_publication(run_id=self.run_id, episode_id=metadata.episode_id, lane=self.lane)
                     )
                 phase = "artifact"
-                payload = self._payload(metadata)
+                payload = self._payload(metadata, start)
                 validate_recording_episode(payload, expected_episode_id=metadata.episode_id)
                 serialized = msgpack.packb(payload, use_bin_type=True)
                 compressed = self.codec.encode(serialized)

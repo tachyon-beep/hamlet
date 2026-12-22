@@ -50,14 +50,16 @@ describe('MeterPanel', () => {
     const wrapper = mountPanel()
     expect(wrapper.find('.meter-writers').exists()).toBe(false)
     await wrapper.setProps({ dependencies: [
-      { variable: 'coins', writer: 'Bank', kind: 'affordance' },
-      { variable: 'coins', writer: 'BARTER', kind: 'action' },
-      { variable: 'elsewhere', writer: 'Mill', kind: 'rule' },
+      { variable: 'coins', writer: 'Bank', kind: 'affordance', reads: ['vigor', 'rate'] },
+      { variable: 'coins', writer: 'BARTER', kind: 'action', reads: [] },
+      { variable: 'elsewhere', writer: 'Mill', kind: 'rule', reads: ['coins'] },
     ] })
     const hints = wrapper.get('[data-meter="coins"] .meter-writers')
     expect(hints.get('summary').text()).toBe('Possible causes')
     expect(hints.text()).toContain('Not observed on this tick')
-    expect(hints.findAll('[data-writer]').map(writer => writer.text())).toEqual(['Bank (affordance)', 'BARTER (action)'])
+    expect(hints.findAll('[data-writer]').map(writer => writer.text())).toEqual([
+      'Bank (affordance) · reads vigor, rate', 'BARTER (action)',
+    ])
     expect(wrapper.find('[data-meter="vigor"] .meter-writers').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Mill')
   })

@@ -26,17 +26,17 @@
       <p v-if="transition.interaction?.interrupted">Interrupted · {{ transition.interaction.interrupted }}</p>
       <details v-if="transition.inputs">
         <summary>Reward inputs</summary>
-        <div class="amount"><span>Combined</span><b>{{ transition.inputs.subtotal }}</b></div>
+        <div class="amount"><span>Combined</span><b>{{ format(transition.inputs.subtotal) }}</b></div>
         <p v-for="term in transition.inputs.terms" :key="term.id">
           {{ term.ledger }} · {{ term.id }} ·
-          <span v-if="term.fired">{{ term.value }} × {{ term.weight }} = {{ term.contribution }}</span>
+          <span v-if="term.fired">{{ format(term.value) }} × {{ format(term.weight) }} = {{ format(term.contribution) }}</span>
           <span v-else>inactive</span>
         </p>
         <p v-if="transition.inputs.novelty.fired">
-          Novelty {{ transition.inputs.novelty.raw }} ·
-          base weight {{ transition.inputs.novelty.base_weight }} ·
-          base weighted {{ transition.inputs.novelty.base_weighted }} ·
-          scale {{ transition.inputs.novelty.scale }} · weight {{ transition.inputs.novelty.weight }}
+          Novelty {{ format(transition.inputs.novelty.raw) }} ·
+          base weight {{ format(transition.inputs.novelty.base_weight) }} ·
+          base weighted {{ format(transition.inputs.novelty.base_weighted) }} ·
+          scale {{ format(transition.inputs.novelty.scale) }} · weight {{ format(transition.inputs.novelty.weight) }}
         </p>
       </details>
     </template>

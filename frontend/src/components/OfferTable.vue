@@ -25,6 +25,7 @@
         </tbody>
       </table>
     </div>
+    <p v-if="uncounted" class="note" data-uncounted>{{ uncounted }}</p>
     <p v-if="rows.length" class="note">An open offer can still refuse. Its own requirement is checked when the choice resolves.</p>
   </section>
 </template>
@@ -66,6 +67,9 @@ const rows = computed(() => {
     }
   })
 })
+
+// Why no offer has a count of ticks occupied or of arrivals. Null where they have.
+const uncounted = computed(() => props.readings.find(reading => reading.uncounted)?.uncounted ?? null)
 </script>
 
 <style scoped>

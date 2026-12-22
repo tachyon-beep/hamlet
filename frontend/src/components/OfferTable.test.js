@@ -23,6 +23,16 @@ it('shows four interaction ticks, two interruptions and no completion as three s
   expect(wrapper.text()).not.toMatch(/favou?rite|visits/i)
 })
 
+it('says why a world without places has no ticks occupied and no arrivals', async () => {
+  const reason = 'This world has no places.'
+  const nowhere = { occupied_ticks: null, arrivals: null, uncounted: reason }
+  const wrapper = table({ offers: [deployed('Forge'), deployed('Bell')], readings: [offer('Forge', nowhere), offer('Bell', nowhere)] })
+  expect(cells(wrapper, 'Forge')).toMatchObject({ occupied_ticks: '—', arrivals: '—', completions: '0' })
+  expect(wrapper.findAll('[data-uncounted]').map(note => note.text())).toEqual([reason])
+  await wrapper.setProps({ readings: [offer('Forge'), offer('Bell')] })
+  expect(wrapper.find('[data-uncounted]').exists()).toBe(false)
+})
+
 it('lists all six deployed offers, including those never visited and one with no reading', () => {
   const names = ['A', 'B', 'C', 'D', 'E', 'F']
   const wrapper = table({

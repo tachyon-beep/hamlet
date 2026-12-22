@@ -1,3 +1,5 @@
+import math
+import random
 from dataclasses import asdict
 from types import SimpleNamespace
 
@@ -5,7 +7,14 @@ import pytest
 import torch
 
 from tests.test_townlet.utils.builders import make_test_recorded_step
-from townlet.environment.reward_ledger import reward_inputs_for_lane
+from townlet.environment.reward_ledger import (
+    NonFiniteRewardError,
+    RunningLedger,
+    RunningTotal,
+    accumulate,
+    accumulate_rows,
+    reward_inputs_for_lane,
+)
 from townlet.recording.data_structures import deserialize_step
 
 
@@ -128,3 +137,39 @@ def test_recorded_novelty_preserves_scale_then_base_rounding_without_ordinary_te
     inputs["subtotal"] = reordered.item()
     with pytest.raises(ValueError, match="intrinsic ledger"):
         deserialize_step(step)
+
+
+@pytest.mark.parametrize("scale", [0, 8, 40], ids=["ordinary", "mixed", "far apart"])
+def test_a_running_total_is_the_whole_sum_at_every_length(scale):
+    draw = random.Random(scale)
+    values = [draw.uniform(-1.0, 1.0) * 2.0 ** draw.randint(-scale, scale) for _ in range(2000)]
+    # Cancellation, a rounding tie, signed zeros and the smallest number.
+    values[100:100] = [2.0**53, 1.0, 1.0, -(2.0**53), -0.0, 5e-324, 0.1, 0.2, -0.3]
+    total, largest = RunningTotal(()), 0
+    assert total.value == 0.0
+    for index, value in enumerate(values):
+        total = total.plus(value)
+        largest = max(largest, len(total.partials))
+        expected = accumulate(values[: index + 1])
+        assert total.value == expected and math.copysign(1.0, total.value) == math.copysign(1.0, expected)
+    # Two thousand values are held in the few parts that a float's range allows.
+    assert largest <= 40
+
+
+def test_a_running_ledger_has_the_totals_of_its_rows():
+    draw = random.Random(3)
+    rows = [tuple(draw.uniform(-1.0, 1.0) for _ in range(5)) for _ in range(50)]
+    ledger = RunningLedger()
+    assert (ledger.rows, ledger.totals) == (0, accumulate_rows([]))
+    for index, row in enumerate(rows):
+        ledger.add(row)
+        assert (ledger.rows, ledger.totals) == (index + 1, accumulate_rows(rows[: index + 1]))
+
+
+@pytest.mark.parametrize("values", [(math.inf,), (1.0, math.nan), (1.7e308, 1.7e308)])
+def test_a_running_total_that_is_not_finite_is_refused(values):
+    total = RunningTotal(())
+    for value in values:
+        total = total.plus(value)
+    with pytest.raises(NonFiniteRewardError):
+        _ = total.value

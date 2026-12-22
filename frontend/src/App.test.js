@@ -13,7 +13,7 @@ it('shows a mapless decision with its recorded target, positions as numbers and 
   store.isConnected = true
   store.handleMessage(source({
     offers: [{ name: 'Gate', label: 'Gate', coordinates: [1, 2, 3, 4] }, { name: 'Bell', label: 'Bell', coordinates: [1, 2, 3, 4] }],
-    dependencies: [{ variable: 'heat', writer: 'Bell', kind: 'affordance' }],
+    dependencies: [{ variable: 'heat', writer: 'Bell', kind: 'affordance', reads: [] }],
   }))
   store.handleMessage(connected({
     meters: [{ name: 'heat', index: 0, bounds: { min: 0, max: 1 } }], action_labels: { 0: 'USE' },

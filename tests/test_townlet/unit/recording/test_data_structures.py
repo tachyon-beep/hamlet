@@ -378,7 +378,7 @@ class TestRequiredArtifactContract:
     def test_recording_format_has_one_current_constant(self):
         from townlet.recording import data_structures
 
-        assert data_structures.RECORDING_FORMAT_VERSION == 10
+        assert data_structures.RECORDING_FORMAT_VERSION == 11
 
     def test_current_dtos_roundtrip_flat_positions_and_canonical_rewards(self):
         from tests.test_townlet.utils.builders import make_test_recording_payload
@@ -396,17 +396,29 @@ class TestRequiredArtifactContract:
         assert step.shaping_reward == 0.125
 
 
+def _elsewhere(payload):
+    """Leave only the start where the default payload has its positions."""
+    for row in payload["steps"]:
+        row["position"] = [0, 0]
+
+
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
         (lambda payload: payload["steps"][0].update(position=[8, 0]), "outside its arena"),
+        (lambda payload: payload.update(start_position=[8, 0]), "outside its arena"),
+        (lambda payload: payload["metadata"]["substrate"].update(blocked=[[3, 4]]) or _elsewhere(payload), "blocked cell"),
+        (lambda payload: payload.update(start_position=None), "where its episode began"),
+        (lambda payload: payload.update(start_position=[3]), "rank disagree"),
+        (lambda payload: payload.update(start_position=[3.0, 4.0]), "must be int"),
+        (lambda payload: payload.pop("start_position"), "Unsupported recording payload fields"),
         (
             lambda payload: payload.update(affordances={"Bed": [0, 8]}) or payload["metadata"].update(affordance_layout={"Bed": [0, 8]}),
             "outside its arena",
         ),
         (lambda payload: payload["metadata"]["substrate"].update(rank=3), "grid rank"),
     ],
-    ids=["step", "affordance", "rank"],
+    ids=["step", "start", "start_in_a_wall", "no_start", "short_start", "real_start", "absent_start", "affordance", "rank"],
 )
 def test_recording_positions_must_lie_in_their_recorded_arena(mutate, message):
     from tests.test_townlet.utils.builders import make_test_recording_payload
@@ -434,6 +446,7 @@ def _continuous_payload(*, step: list[float], bed: list[float]) -> dict:
     payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal", substrate=substrate)
     for row in payload["steps"]:
         row["position"] = list(step)
+    payload["start_position"] = [0.0, 0.0]
     payload["affordances"] = {"Bed": list(bed)}
     payload["metadata"]["affordance_layout"] = {"Bed": list(bed)}
     return payload
@@ -502,6 +515,7 @@ def _aspatial_payload(*, rank: object = 0) -> dict:
     payload["metadata"]["substrate"] = {"kind": "aspatial", "rank": rank}
     for row in payload["steps"]:
         row["position"] = []
+    payload["start_position"] = None
     payload["affordances"] = {"Bed": []}
     payload["metadata"]["affordance_layout"] = {"Bed": []}
     return payload
@@ -512,6 +526,13 @@ def test_aspatial_recording_rejects_boolean_rank():
 
     with pytest.raises(ValueError, match="Aspatial rank must be integer 0"):
         validate_recording_episode(_aspatial_payload(rank=False), expected_episode_id=7)
+
+
+def test_a_world_without_places_records_its_start_as_null_only():
+    from townlet.recording.data_structures import validate_recording_episode
+
+    with pytest.raises(ValueError, match="must be null in a world without places"):
+        validate_recording_episode(_aspatial_payload() | {"start_position": []}, expected_episode_id=7)
 
 
 def test_aspatial_recording_round_trips_integer_zero_rank():

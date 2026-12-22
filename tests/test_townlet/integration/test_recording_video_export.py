@@ -293,6 +293,7 @@ class TestVideoExport:
             episode_data = {
                 "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
+                "start_position": steps[0].position,
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
             }

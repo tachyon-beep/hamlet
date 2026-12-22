@@ -39,10 +39,9 @@ def test_recording_handles_2d_positions():
             locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
-        recorder.begin_episode(0)
 
-        # Record step with 2D position
         positions = torch.tensor([3, 4], dtype=torch.long)  # [2] for single agent
+        recorder.begin_episode(0, start=positions, position_dtype=torch.long)
         meters = torch.rand(8)
         action = 2  # LEFT
 
@@ -124,10 +123,9 @@ def test_recording_handles_aspatial_positions():
             locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
-        recorder.begin_episode(0)
 
-        # Record step with aspatial position (empty tuple)
         positions = torch.tensor([], dtype=torch.long)  # Empty position
+        recorder.begin_episode(0, start=positions, position_dtype=torch.long)
         meters = torch.rand(8)
         action = 4  # INTERACT
 

@@ -2349,10 +2349,11 @@ class DemoRunner:
                 recorded_lane: int | None = None
                 if self.recorder is not None:
                     recorded_lane = self.recorder.lane
-                if self.recorder is not None:
                     affordance_layout = {
-                        name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=self.recorder.lane).items()
+                        name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=recorded_lane).items()
                     }
+                    # Where the actor stands before its first decision. The world moves it from here on.
+                    recorded_start = self.env.positions[recorded_lane].clone()
                 episode_intrinsic_scales = torch.zeros(num_agents, device=self.env.device)
                 batch_episode_steps = 0
                 episode_live_agent_transitions = 0
@@ -2514,7 +2515,9 @@ class DemoRunner:
                         action_masks = agent_state.info["entry_action_masks"][k]
 
                         if step == 0:
-                            self.recorder.begin_episode(self.current_episode)
+                            self.recorder.begin_episode(
+                                self.current_episode, start=recorded_start, position_dtype=self.env.substrate.position_dtype
+                            )
                         # Derive the frame residual from its stored terms, not the device telemetry.
                         delivered = float(agent_state.rewards[k].item())
                         extrinsic, intrinsic, shaping, adjustment = (

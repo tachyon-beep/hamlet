@@ -106,7 +106,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Record a step
             positions = torch.tensor([3, 5])
@@ -165,7 +165,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Create tensors on CPU device for determinism
             positions = torch.tensor([3, 5], device=cpu_device)
@@ -218,7 +218,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             positions = torch.tensor([0, 0])
             meters = torch.tensor([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
@@ -269,7 +269,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             positions = torch.tensor([4, 4])
             meters = torch.tensor([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])
@@ -322,7 +322,7 @@ class TestEpisodeRecorder:
             )
 
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             walk_training_lanes(parent, env.affordance_layout["SLEEP"])
             expected = []
@@ -380,7 +380,7 @@ class TestEpisodeRecorder:
                 locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
-            recorder.begin_episode(100)
+            recorder.begin_episode(100, start=torch.tensor([0, 0]), position_dtype=torch.long)
 
             # Create metadata
             metadata = EpisodeMetadata(
@@ -433,7 +433,7 @@ class TestEpisodeRecorder:
             recorder = EpisodeRecorder(
                 recording_config(max_queue_size=100), Path(tmpdir), None, None, run_id="integration-run", lane=0, locator_root=Path(tmpdir)
             )
-            recorder.begin_episode(0)
+            recorder.begin_episode(0, start=torch.tensor([0, 0]), position_dtype=torch.long)
             frame_ticket = _record(
                 recorder,
                 step=0,
@@ -628,7 +628,7 @@ class TestRecordingWriter:
                 composition_reward=0.0,
             )
             marker = EpisodeEndMarker(metadata=metadata)
-            test_queue.put(_Boundary(marker, RecordingTicket(sequence=1, episode=1, lane=0), 1))
+            test_queue.put(_Boundary(marker, RecordingTicket(sequence=1, episode=1, lane=0), 1, start=(3, 5)))
 
             # Both queue items must pass through the actual consumer.
             writer_thread = threading.Thread(target=writer.writer_loop, daemon=True)

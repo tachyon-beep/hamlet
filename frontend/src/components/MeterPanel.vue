@@ -33,7 +33,7 @@
             <summary>Possible causes</summary>
             <p>Declared to change this value. Not observed on this tick.</p>
             <p v-for="writer in row.writers" :key="`${writer.kind}/${writer.writer}`" data-writer>
-              {{ writer.writer }} ({{ writer.kind }})
+              {{ writer.writer }} ({{ writer.kind }})<span v-if="writer.reads.length"> · reads {{ writer.reads.join(', ') }}</span>
             </p>
           </details>
           <div class="meter-bar-container">
@@ -116,7 +116,7 @@ const props = defineProps({
     type: Object,
     default: null
   },
-  // Declared possible writers, from the source's `dependencies`: { variable, writer, kind }.
+  // Declared possible writers, from the source's `dependencies`: { variable, writer, kind, reads }.
   dependencies: {
     type: Array,
     required: true

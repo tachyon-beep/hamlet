@@ -85,11 +85,16 @@ launch receives. No command can widen it.
   naming what is missing. Where a whole list is withheld it is `null`, and an empty list means that there are none:
   `offers` and `dependencies` in `source`, `blocked` in `substrate` and `grid`, `grid.affordances` for a recording,
   `presentation.affordances`, `events.matched` and the `events` of `episode_end`. Under global vision the agent sees every
-  wall and offer, so they are listed. If an offer refused the agent before another one resolved, only the operator learns of it.
+  wall and offer, so they are listed. The policy gets a row for every slot, so `observation` has every row, but a row
+  is named after its slot, as in `affordance[2].presence`, where the entity's name would tell of something unseen.
+  An offer, and a variable that belongs to it, is named exactly when `offers` lists it: under global vision, when either
+  observation of the decision shows it, or once the agent has used it. A variable of an item group is named when an
+  observation shows one of its rows. Wall regions are named only under global vision. If an offer refused the agent
+  before another one resolved, only the operator learns of it.
 
-## WebSocket Protocol 6.0.0
+## WebSocket Protocol 7.0.0
 
-Every server message has a `type` and `"protocol": "6.0.0"`. The viewer refuses any other version.
+Every server message has a `type` and `"protocol": "7.0.0"`. The viewer refuses any other version.
 Each connection has its own source, place, speed and pause. A slow client delays only itself.
 
 ### Sources
@@ -99,14 +104,14 @@ places, the pause or the speed changes, and when the source ends.
 
 ```javascript
 {
-  "type": "source", "protocol": "6.0.0",
+  "type": "source", "protocol": "7.0.0",
   "source_id": "4be1…",
   "kind": "training",            // training, checkpoint, fresh_policy or recording
   "run_id": "run-…", "level": "L0_0_minimal", "world_id": "w0", "lane": 0,
   "view": "operator", "withheld": false,
   "worlds": ["w0", "w1"],        // the worlds this view may follow
   "offers": [{"name": "SLEEP", "label": "Sleep", "coordinates": [2, 0]}],
-  "dependencies": [{"variable": "energy", "writer": "SLEEP", "kind": "affordance"}],
+  "dependencies": [{"variable": "energy", "writer": "SLEEP", "kind": "affordance", "reads": ["energy"]}],
   "retained_range": {"first": 0, "last": 41},   // null before the first decision
   "ended": null,                 // complete, unrecorded or unknown
   "playback": {"paused": false, "speed": 1.0}
@@ -114,8 +119,9 @@ places, the pause or the speed changes, and when the source ends.
 ```
 
 A new connection follows training if the run writes a feed, and otherwise plays the latest save, or a
-fresh policy before the first save. `dependencies` lists what the pack's declarations could change. It says
-nothing about what did change on a tick, and a participant receives `null`. Policy play takes a decision only when
+fresh policy before the first save. `dependencies` lists what the pack's declarations could change. `reads` names
+the variables that the writer reads for that change: in its value, its conditions and the functions it calls. None of it
+says what did change on a tick, and a participant receives `null`. Policy play takes a decision only when
 somebody asks for one that nobody has seen yet. Loading a newer save starts a new source.
 
 `ended` is `null` while the source may show another decision and `complete` when it cannot. It is `unrecorded` if
@@ -155,7 +161,7 @@ Each decision is one `state_update`. This one comes from a recording and is shor
 
 ```javascript
 {
-  "type": "state_update", "protocol": "6.0.0",
+  "type": "state_update", "protocol": "7.0.0",
   "source_id": "recording-…", "cursor": 25, "latest_cursor": 49,
   "decision": {
     "run_id": "run-…", "level": "L1_full_observability", "world_id": "w0", "world_episode": 101, "actor": 0, "tick": 25,
@@ -172,7 +178,7 @@ Each decision is one `state_update`. This one comes from a recording and is shor
   },
   "resolution": {"attempted": "INTERACT", "resolved": "Job", "fell_through": null},
   "offers": [
-    {"name": "Job", "available": null, "occupied_ticks": null, "arrivals": null,
+    {"name": "Job", "available": null, "occupied_ticks": 6, "arrivals": 3, "uncounted": null,
      "interaction_ticks": 4, "interruptions": 2, "completions": 0}
   ],
   "totals": {"provisional": 0.0, "accepted": 0.0, "retained": 25.0},
@@ -184,10 +190,13 @@ Each decision is one `state_update`. This one comes from a recording and is shor
 ```
 
 In training and policy play, `observation` is a list of `{name, value}` and `fell_through` is a list of
-`{offer, reason}`. Recording format 10 holds neither, nor occupancy, arrivals or the learner
+`{offer, reason}`. Recording format 11 holds neither, nor which offers were available or the learner
 updates. Those fields are `null`, which means not recorded. A participant's `fell_through` is always `null`.
 
-`offers` counts since the start of the world's episode. `totals` holds the episode's delivered payment once,
+`offers` counts since the start of the world's episode. `occupied_ticks` counts the decisions that ended at the offer
+and `arrivals` those of them that began elsewhere. A recording gives the same counts as the live feed, worked out from its
+recorded start and positions. Both counts are `null` in a world without places. `uncounted` then gives the reason, and
+is `null` otherwise. `totals` holds the episode's delivered payment once,
 under its present standing. `reward` and `cumulative_total_reward` are what the brain received.
 `step_reward` and `cumulative_reward` follow the evaluation's `reward_metric` in policy play and the delivered total elsewhere.
 `reward_inputs` gives each term's ID, ledger, eligibility, value, weight and contribution. Novelty includes its
@@ -258,7 +267,7 @@ The list covers every world the served run recorded, newest episode first. A run
 
 // Response
 {
-  "type": "recordings_list", "protocol": "6.0.0",
+  "type": "recordings_list", "protocol": "7.0.0",
   "recordings": [
     {
       "run_id": "run-…", "world_id": "w0", "lane": 0, "episode_id": 100,
@@ -284,13 +293,18 @@ ws.send(JSON.stringify({command: "resume"}));
 ### Storage Format
 
 - Recordings contain MessagePack. The default `compression: lz4` writes `episode_{id:06d}.msgpack.lz4`. Set `compression: none` to write raw `episode_{id:06d}.msgpack`.
-- Format 10 stores the world and episode identities, closure reason,
+- Format 11 stores the world and episode identities, closure reason,
   selected stop, measurements and reward ledger. Every step includes
   the realised reward inputs, interaction, active effects, matched events
   and both the entry and successor action masks. The reader checks terms
   and component totals in their original calculation order. In a measured
   episode, each sample count plus exclusions equals `measurements.world_count`.
   The selected lane constrains its duration, terminal rates and aggregate.
+- `start_position` is where the recorded world's agent stood before its first decision, once per episode. It is
+  `null` in a world without places and required everywhere else. The reader checks its rank and number type
+  against the arena and that it lies inside, off any wall. Each step holds the `position` after its decision, so the
+  start and the steps together say where every decision began. The reader cannot check how far the first decision
+  moved, because the pack's own [move function](../config-schemas/movement.md) decides that.
 - Every step's `interaction` names the affordance that `resolved`, whether it `completed`, the one
   `interrupted` and the attempt's `elapsed_ticks`. To count a recorded lane's completions, count the
   steps with `completed: true`. They match that lane's

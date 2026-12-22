@@ -15,8 +15,10 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
+import torch
+
 from townlet.demo.attempts import AttemptRecord, AttemptStatus, WithdrawalReason
-from townlet.demo.decision_record import REWARD_COMPONENTS
+from townlet.demo.decision_record import REWARD_COMPONENTS, OfferCounts, OfferTally, occupied_offers
 from townlet.demo.training_feed import FeedReader, SourceEnd
 from townlet.demo.viewer_frames import (
     VIEWER_PROTOCOL,
@@ -27,10 +29,12 @@ from townlet.demo.viewer_frames import (
     decision_status,
     totals_by_standing,
 )
-from townlet.environment.reward_ledger import accumulate
+from townlet.environment.reward_ledger import RunningTotal
 
 if TYPE_CHECKING:
     from fastapi import WebSocket
+
+    from townlet.substrate.base import SpatialSubstrate
 
 logger = logging.getLogger(__name__)
 
@@ -395,6 +399,7 @@ class RecordingSource:
         episode: Mapping[str, Any],
         level: ViewedLevel,
         *,
+        space: SpatialSubstrate,
         run_id: str,
         world_id: str,
         lane: int,
@@ -407,6 +412,12 @@ class RecordingSource:
         self._layout: Layout = episode["affordances"]
         self._level, self._run_id, self._attempt, self._status = level, run_id, attempt, status
         self._steps, self._metadata = episode["steps"], metadata
+        #: Where the actor stood before each decision and after the last one. Without places, all are empty.
+        self._positions = [episode["start_position"] or [], *(step["position"] for step in episode["steps"])]
+        #: After each decision: the counts of every offer and the delivered payment. Any cursor reads its own.
+        self._counts: list[tuple[OfferCounts, ...]] = []
+        self._totals: list[float] = []
+        self._add_up(space)
 
     def range(self) -> tuple[int, int]:
         return 0, len(self._steps) - 1
@@ -435,28 +446,24 @@ class RecordingSource:
     def close(self) -> None:
         """Nothing is open."""
 
-    def _offers(self, cursor: int) -> list[Message]:
-        """The recording keeps what each decision resolved. It keeps neither availability nor occupancy."""
-        facts = [step["interaction"] for step in self._steps[: cursor + 1]]
-        return [
-            {
-                "name": name,
-                "available": None,
-                "occupied_ticks": None,
-                "arrivals": None,
-                "interaction_ticks": sum(fact["resolved"] == name for fact in facts),
-                "interruptions": sum(fact["interrupted"] == name for fact in facts),
-                "completions": sum(fact["resolved"] == name and fact["completed"] for fact in facts),
-            }
-            for name in self._level.requirements
-        ]
+    def _add_up(self, space: SpatialSubstrate) -> None:
+        """Go through the decisions once, in order, counting as the live feed does."""
+        positions = torch.tensor(self._positions, dtype=space.position_dtype)
+        places = {name: torch.tensor([place], dtype=space.position_dtype) for name, place in self._layout.items()}
+        tally, total = OfferTally(tuple(self._layout), placed=space.position_dim > 0), RunningTotal(())
+        occupied = occupied_offers(space, positions, places)
+        for step, before, after in zip(self._steps, occupied[:-1], occupied[1:], strict=True):
+            tally.count(step["interaction"], before=before, after=after)
+            total = total.plus(step["reward"])
+            self._counts.append(tally.rows())
+            self._totals.append(total.value)
 
     def read(self, cursor: int) -> Frame | str:
         return Frame(self._message(cursor), self._layout)
 
     def _message(self, cursor: int) -> Message:
         step, metadata, events = self._steps[cursor], self._metadata, self._steps[cursor]["events"]
-        total = accumulate(row["reward"] for row in self._steps[: cursor + 1])
+        total = self._totals[cursor]
         placed = self._level.substrate["rank"] > 0
         last = cursor + 1 == len(self._steps)
         # Null marks a reading that the recording format does not hold.
@@ -481,7 +488,7 @@ class RecordingSource:
                 "action_masks": step["action_masks"],
                 "q_values": step["q_values"],
                 "epsilon": metadata["epsilon"] if step["epsilon"] is None else step["epsilon"],
-                "position": self._steps[cursor - 1]["position"] if placed and cursor else None,
+                "position": self._positions[cursor] if placed else None,
             },
             "successor": {
                 "observation": None,
@@ -489,7 +496,8 @@ class RecordingSource:
                 "position": step["position"] if placed else None,
             },
             "resolution": self._level.resolution(step["action"], step["interaction"]["resolved"], None),
-            "offers": self._offers(cursor),
+            # The recording does not keep which offers were available.
+            "offers": self._level.offer_rows(self._counts[cursor]),
             "totals": totals_by_standing(self._status, total),
             **self._level.world(position=step["position"], layout=self._layout, action=step["action"], state=step["state"]),
             # The recording names its own state roster.

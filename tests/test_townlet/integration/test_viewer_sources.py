@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 import shutil
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -171,7 +172,7 @@ async def test_a_displayed_payment_moves_between_totals_and_is_never_in_two(offe
             accepted = (await client.until("status"))[-1]
             assert accepted == {
                 "type": "status",
-                "protocol": "6.0.0",
+                "protocol": "7.0.0",
                 "source_id": source["source_id"],
                 "attempt": paid["decision"]["attempt"],
                 "status": "accepted",
@@ -474,12 +475,44 @@ async def test_what_the_agent_cannot_see_is_withheld_and_not_shown_as_absent(tmp
         assert replayed["grid"]["affordances"] is not None and replayed["grid"]["blocked"] == walls
     else:
         assert places == [None] * 4
-        seen = {row["name"]: row["value"] for row in frame["successor"]["observation"]}
+        full = shown["operator"][2]
+        seen = {row["name"]: row["value"] for row in full["successor"]["observation"]}
         expected = {name for name in ("Bed", "Job") if seen[f"affordance[{name}].presence"]}
         assert "Job" not in expected and {offer["type"] for offer in frame["grid"]["affordances"]} == expected
-        assert "Job" not in {offer["name"] for offer in frame["offers"]}
+        # The policy is given a row for Job and for each wall region. The readings are all there and name neither.
+        for role in ("entry", "successor"):
+            assert [row["value"] for row in frame[role]["observation"]] == [row["value"] for row in full[role]["observation"]]
+            names = {told["name"]: row["name"] for told, row in zip(full[role]["observation"], frame[role]["observation"], strict=True)}
+            assert re.fullmatch(r"affordance\[\d+\]\.presence", names["affordance[Job].presence"])
+            assert "structure[0].presence" in names.values()
+            assert names["variable_element[energy].value_0"] == "variable_element[energy].value_0"
+        assert "Job" not in json.dumps(frame) and "region:" not in json.dumps(frame)
         # The recording does not say what the agent saw.
         assert replayed["grid"]["affordances"] is None and replayed["grid"]["blocked"] is None
+
+
+@pytest.mark.parametrize(
+    ("pack", "level", "row", "owner", "hidden"),
+    [
+        ("configs/test/item_profile_rows", "L0_items", "variable_element[battery.charge[1]].presence", None, "battery"),
+        ("configs/reference/orbital_foundry", "L0", "variable_element[output[1]].presence", "affordance[PALLAS].presence", "output[1]"),
+    ],
+    ids=["an item's variable", "an offer's variable"],
+)
+def test_a_variable_that_belongs_to_something_unseen_is_not_named(pack: str, level: str, row: str, owner: str | None, hidden: str) -> None:
+    viewed = ViewedLevel(UniverseCompiler().compile(Path(pack), write_cache=False), level, {"kind": "aspatial", "rank": 0}, action_names={})
+    view = ParticipantView(viewed, "w0")
+    names = [observed.name for observed in viewed.observed_values]
+
+    def shown(*present: str) -> list[Message]:
+        reading = {"observation": viewed.named([float(name in present) for name in names]), "action_masks": [], "position": None}
+        rows = view._reading(reading, view._seen(reading["observation"]))["observation"]
+        assert [entry["value"] for entry in rows] == [float(name in present) for name in names]
+        return rows
+
+    assert hidden not in json.dumps(shown())
+    named = {entry["name"] for entry in shown(row, *([owner] if owner else []))}
+    assert row in named and "variable_element[0].presence" not in named
 
 
 def test_a_continuous_space_is_described_by_named_fields_only(offers: Path) -> None:
@@ -495,7 +528,8 @@ def test_a_continuous_space_is_described_by_named_fields_only(offers: Path) -> N
 async def test_the_operator_reads_the_declared_writers_and_the_participant_does_not(offers: Path, tmp_path: Path) -> None:
     train(offers, tmp_path, level=OFFER_LEVEL, follow=None, max_episodes=1)
     declared = possible_writers(UniverseCompiler().compile(offers, write_cache=False), OFFER_LEVEL)
-    assert {"variable": "shift", "writer": "Job", "kind": "affordance"} in declared
+    job = next(row for row in declared if (row["variable"], row["writer"], row["kind"]) == ("shift", "Job", "affordance"))
+    assert "shift" in job["reads"]
     for view, expected in (("operator", declared), ("participant", None)):
         async with _server(tmp_path, offers, view=view) as server:
             client, source = await _join(server)

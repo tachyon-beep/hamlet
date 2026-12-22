@@ -670,6 +670,7 @@ async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live
     client = SteppedViewer(live_server)
     payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
     _name_world(payload, "viewer-0")
+    payload["start_position"] = list(position) or None
     for row in payload["steps"]:
         row["position"] = list(position)
     payload["metadata"]["substrate"] = description
@@ -887,6 +888,7 @@ def _publish_aspatial_recordings(live_server: LiveInferenceServer, tmp_path: Pat
             for episode_id in episodes:
                 payload = make_test_recording_payload(episode_id=episode_id, completion_reason="budget")
                 _name_world(payload, live_server.world_roster.world_ids[lane])
+                payload["start_position"] = None
                 for row in payload["steps"]:
                     row["position"] = []
                     _scale_recorded_inputs(row["reward_inputs"], lane + 1)
@@ -917,6 +919,7 @@ async def test_replay_lists_and_loads_across_every_admitted_recording_root(live_
         for episode_id, root in ((3, "recordings"), (5, "moved/recordings")):
             payload = make_test_recording_payload(episode_id=episode_id, completion_reason="budget")
             _name_world(payload, "viewer-0")
+            payload["start_position"] = None
             for row in payload["steps"]:
                 row["position"] = []
             payload["metadata"]["substrate"] = substrate.describe()

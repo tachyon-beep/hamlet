@@ -67,13 +67,6 @@ class MovementProgram:
         """The attached functions that can change a move, each once."""
         return tuple(dict.fromkeys(name for _, name, program in self.move.attached() if program.result_input is None))
 
-    def writers(self) -> Iterator[tuple[int, str, str]]:
-        """Each action id with a function it attaches and one variable that function writes."""
-        for hook in (self.move, self.after_move):
-            for action, name, program in hook.attached():
-                for variable in program.writes:
-                    yield action, name, variable
-
 
 def lower_movement(
     attached: Sequence[tuple[str, str | None]],

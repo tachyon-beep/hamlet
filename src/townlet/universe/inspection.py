@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
-from itertools import chain
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
-from townlet.universe.behavior_check import _command_targets
+from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.functions import pack_functions, pack_programs
 from townlet.universe.compilers.practice import setting_readers, stage_openings
@@ -17,8 +16,9 @@ from townlet.universe.source_map import SourceMap, variable_location_key
 from townlet.vfs.functions import FunctionLibrary, FunctionProgram
 from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CompiledVariable
-from townlet.world.expression.ast_nodes import ASTNode, Variable, walk_nodes
+from townlet.world.expression.ast_nodes import ASTNode, Variable, read_paths, walk_nodes
 from townlet.world.expression.checked import Origin, parse_expr, written_form
+from townlet.world.expression.references import ITEM_ROOT
 from townlet.world.expression.sharing import written_out
 
 
@@ -564,6 +564,41 @@ class PossibleWriter(TypedDict):
     variable: str
     writer: str
     kind: str
+    #: The variables that the declared change reads, in its value or in a condition on it.
+    reads: list[str]
+
+
+def _command_writes(
+    nodes: Iterable[CommandNode], gates: frozenset[str], bound: Mapping[str, frozenset[str]]
+) -> Iterator[tuple[str, frozenset[str]]]:
+    """Every variable a command list can write, with what the value and each condition around it read.
+
+    ``bound`` holds what each ``let`` name in reach was worked out from.
+    """
+    bound = dict(bound)
+
+    def reads(*asts: ASTNode | None) -> frozenset[str]:
+        names = frozenset[str]().union(*(read_paths(ast) for ast in asts if ast is not None))
+        return gates.union(*(bound[name] if name in bound else {name} for name in names))
+
+    for node in nodes:
+        if node.path is not None and node.type is CommandType.MODIFY:
+            yield node.path, reads(node.value_ast)
+        if node.path is not None and node.type is CommandType.LET:
+            bound[node.path] = reads(node.value_ast)
+        if node.sample_store_path is not None and node.type is CommandType.SAMPLE:
+            yield node.sample_store_path, reads(*(node.sample_param_asts or {}).values())
+        within = reads(node.condition_ast, node.collection_ast, node.switch_ast, node.delay_ticks_ast)
+        if node.collection is not None:
+            within |= {node.collection}
+        nested = [node.then_commands, node.else_commands, node.body, node.parallel_commands, node.delay_commands]
+        for commands in nested:
+            yield from _command_writes(commands, within, bound)
+        # A case is reached only after the ones before it did not match.
+        for when, commands in node.case_asts or ():
+            within |= reads(when)
+            yield from _command_writes(commands, within, bound)
+        yield from _command_writes(node.default_commands, within, bound)
 
 
 def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWriter]:
@@ -575,42 +610,87 @@ def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWrit
     name the variable's own expression reads). Actions the level disables and affordances it does
     not deploy are left out. Conditions are not evaluated, so a listed writer may never fire.
     A write through a bound item keeps its authored ``item.<name>`` spelling.
+
+    ``reads`` comes from the checked expressions: the value written, the conditions on that write and
+    on its writer, and the functions they call. A variable worked out from others is listed with those.
+    Names that a program binds for itself, such as a ``let`` or an effect's ``intensity``, are left out.
     """
     level = compiled.get_level(name)
     enabled = {action.name for action in level.action_metadata.actions if action.enabled}
     deployed = set(level.settings.enabled_affordances)
-    schedule = level.transition_schedule
-    found: list[tuple[str, str, str]] = []
+    schedule, checked = level.transition_schedule, level.level_expressions
+    formulas = {variable: read_paths(ast) for variable, ast in _formulas(compiled).items()}
+    found: defaultdict[tuple[str, str, str], set[str]] = defaultdict(set)
+
+    def add(writes: Iterable[tuple[str, Iterable[str]]], writer: str, kind: str) -> None:
+        for variable, reads in writes:
+            found[variable, writer, kind].update(reads)
+
+    def gate(*keys: str) -> frozenset[str]:
+        return frozenset[str]().union(*(read_paths(checked[key].ast) for key in keys if key in checked))
 
     for write in schedule.action_write_program.writes:
         if write.action_name in enabled:
-            found.append((write.variable_id, write.action_name, "action"))
+            reads = read_paths(write.authored_expression.ast) | gate(f"actions:{write.action_name}:when")
+            if write.authored_condition_ast is not None:
+                reads |= read_paths(write.authored_condition_ast)
+            add([(write.variable_id, reads)], write.action_name, "action")
     for action, commands in level.interactions.custom_actions.items():
         if action in enabled:
-            found.extend((target, action, "action") for target in _command_targets(commands))
-    for affordance, program in level.interactions.affordances.items():
-        if affordance in deployed:
-            stages = chain(program.on_start, program.per_tick, program.on_completion)
-            found.extend((target, affordance, "affordance") for target in _command_targets(stages))
+            add(_command_writes(commands, gate(f"actions:{action}:when"), {}), action, "action")
+    for index, affordance in enumerate(level.affordances.affordances):
+        if affordance.name in deployed:
+            key = f"levels/{name}/affordances:affordances[{index}]"
+            gates = gate(f"{key}.available_when", f"{key}.requires")
+            program = level.interactions.affordances[affordance.name]
+            for stage in (program.on_start, program.per_tick, program.on_completion):
+                add(_command_writes(stage, gates, {}), affordance.name, "affordance")
     if (movement := schedule.movement_program) is not None:
         names = [action.name for action in level.action_metadata.actions]
-        found.extend((variable, function, "function") for action, function, variable in movement.writers() if names[action] in enabled)
-    found.extend((rule.variable_id, rule.rule_id, "rule") for rule in schedule.transition_rule_program.rules)
+        for hook in (movement.move, movement.after_move):
+            for number, function, lowered in hook.attached():
+                if names[number] in enabled:
+                    add(lowered.write_reads.items(), function, "function")
+    for rule in schedule.transition_rule_program.rules:
+        reads = read_paths(rule.authored_expression.ast)
+        if rule.authored_condition_ast is not None:
+            reads |= read_paths(rule.authored_condition_ast)
+        add([(rule.variable_id, reads)], rule.rule_id, "rule")
     if (catalog := compiled.compiled_effect_catalog) is not None:
         for effect in catalog.effects.values():
-            hooks = chain(effect.on_spawn, effect.on_tick, effect.on_despawn, effect.on_interrupt)
-            found.extend((target, effect.id, "effect") for target in _command_targets(hooks))
-    if level.interactions.items is not None:
-        for item in level.interactions.items.item_types:
-            found.extend((target, item.id, "item") for target in _command_targets(chain(*item.programs.values())))
+            for stage in (effect.on_spawn, effect.on_tick, effect.on_despawn, effect.on_interrupt):
+                add(_command_writes(stage, frozenset(), {}), effect.id, "effect")
+    if (items := level.interactions.items) is not None:
+        for item in items.item_types:
+            for label, stage in item.programs.items():
+                gates = frozenset[str]().union(*(read_paths(action.where.ast) for action in items.actions if action.run == label))
+                add(_command_writes(stage, gates, {}), item.id, "item")
     if (profiles := compiled.compiled_vfs_profiles) is not None:
         for profile in (profiles.global_profile, profiles.agent_profile):
             if profile is None:
                 continue
             for variable in profile.variables:
                 if variable.sample_site is not None:
-                    found.append((variable.name, variable.sample_site, "sample"))
+                    reads = frozenset()
+                    if variable.name in formulas:
+                        reads = formulas[variable.name]
+                    add([(variable.name, reads)], variable.sample_site, "sample")
                 if variable.ast is not None:
-                    reads = (node.name for node in walk_nodes((variable.ast,)) if isinstance(node, Variable))
-                    found.extend((variable.name, read, "formula") for read in reads)
-    return [{"variable": variable, "writer": writer, "kind": kind} for variable, writer, kind in dict.fromkeys(found)]
+                    for node in walk_nodes((variable.ast,)):
+                        if isinstance(node, Variable):
+                            add([(variable.name, {node.name})], node.name, "formula")
+
+    declared = {variable.id for variable in level.vfs_variables}
+
+    def through_formulas(reads: set[str]) -> list[str]:
+        reached, pending = set(reads), list(reads)
+        while pending:
+            if (read := pending.pop()) in formulas:
+                pending.extend(formulas[read] - reached)
+                reached |= formulas[read]
+        return sorted(read for read in reached if read in declared or read.startswith(f"{ITEM_ROOT}."))
+
+    return [
+        {"variable": variable, "writer": writer, "kind": kind, "reads": through_formulas(reads)}
+        for (variable, writer, kind), reads in found.items()
+    ]

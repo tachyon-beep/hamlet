@@ -337,11 +337,9 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
             assert replay.steps == payload["steps"]
             for index in (0, 1, 0, 1):
                 assert replay.seek(index)
-                assert replay.get_current_cumulative_reward() == pytest.approx(
-                    sum(frame["reward"] for frame in payload["steps"][: index + 1])
-                )
+                assert replay.get_current_step() == payload["steps"][index]
             replay.reset()
-            assert replay.get_current_cumulative_reward() == pytest.approx(payload["steps"][0]["reward"])
+            assert replay.get_current_step() == payload["steps"][0]
     monkeypatch.chdir(run.root)
 
     server = LiveInferenceServer(

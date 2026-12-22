@@ -105,6 +105,34 @@ describe('episode facts and payment', () => {
     expect(panel.text()).not.toMatch(/death|survival|failure|success|winner|best/i)
   })
 
+  it('rounds what it shows and keeps the exact amounts in tooltips', () => {
+    const store = useSimulationStore()
+    const exact = 32.419737339019775
+    store.handleMessage(protocol.source())
+    store.handleMessage({
+      ...frame, reward_inputs: {
+        terms: [{ id: 'work', ledger: 'extrinsic', value: exact, weight: 0.1 + 0.2, contribution: 9.725921201705933, fired: true }],
+        subtotal: exact, novelty: { ...frame.reward_inputs.novelty, raw: exact, base_weighted: exact },
+      },
+    })
+    store.handleMessage({
+      type: 'episode_end', protocol: VIEWER_PROTOCOL, source_id: 'live', ...payments, episode: 3, total_reward: exact, steps: 10,
+      final_meters: {}, affordance_stats: [], events: [], reason: 'cap', terminal_id: null,
+      measurements: {
+        ...measurements, measures: { ...measurements.measures, health: exact },
+        aggregates: { ...measurements.aggregates, health: { value: exact / 3, samples: 2, excluded: 0 } },
+      },
+    })
+    const summary = mount(EpisodeSummaries, { props: { summaries: store.visibleSummaries, replay: false } })
+    expect(summary.text()).toContain('Delivered 32.4197')
+    expect(summary.text()).toContain('health10.8066')
+    expect(summary.text()).toContain('This world · 32.4197')
+    expect(summary.find(`[title="${exact}"]`).text()).toBe('Delivered 32.4197')
+    const inputs = mount(RewardPanel, { props: { transition: store.transition } })
+    expect(inputs.text()).toContain('32.41974 × 0.3 = 9.725921')
+    for (const panel of [summary, inputs]) expect(panel.text()).not.toMatch(/\d\.\d{7}/)
+  })
+
   it('keeps a recorded result separate from live history and clears it on replay restart', () => {
     const store = useSimulationStore()
     store.handleMessage(protocol.recording(10, { lane: 3 }))

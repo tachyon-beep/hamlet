@@ -211,8 +211,8 @@ Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon 
 
 What could change a meter comes from the compiled declarations, not from this file.
 `possible_writers(compiled, level)` in `src/townlet/universe/inspection.py` lists each variable
-with the actions, affordances, rules, effects, items, samples and formulas declared to write it. The
-viewer labels them **Possible causes**. They are not observed on any tick.
+with the actions, affordances, rules, effects, items, samples and formulas declared to write it, and the
+variables that each reads to do so. The viewer labels them **Possible causes**. They are not observed on any tick.
 
 ## Failure modes (all loud, all at compile time)
 

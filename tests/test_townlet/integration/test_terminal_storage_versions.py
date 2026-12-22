@@ -38,7 +38,7 @@ def test_schema_seven_is_refused_by_db_open_and_recording_readers(tmp_path, capl
     assert caplog.text.count(message) == 2
 
 
-@pytest.mark.parametrize("version", [5, 7])
+@pytest.mark.parametrize("version", [5, 7, RECORDING_FORMAT_VERSION - 1])
 def test_old_recording_format_names_version_in_listing_replay_and_exports(tmp_path, caplog, monkeypatch, version):
     monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     path = tmp_path / "latest.db"

@@ -31,6 +31,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 - Number fields refuse `true`, `false` and quoted numbers, and integer fields refuse `64.0`.
   Write `1e-4` as `1.0e-4`. See [numbers](docs/config-schemas/declarations.md#numbers).
 - Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
+- Recordings move to format 11, which stores where each episode began. Older recordings are refused.
+  Record those episodes again to replay or export them.
 
 What a 0.2.1 pack must add:
 
@@ -60,9 +62,13 @@ What a 0.2.1 pack must add:
   [server guide](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
 - Move more than one cell in a tick. The agent stops at the first wall on its path.
 - Fall, glide and land in the [side view example](examples/side_view/README.md).
+- The viewer's **Possible causes** name the variables that each possible writer reads.
 
 ### Fixed
 
+- Playing a recording shows ticks occupied and arrivals for each offer, as live training does.
+- The participant view no longer names offers, item variables or walls that the agent has not observed.
+- Following a long recording or a long episode of policy play no longer slows down as it goes on.
 - A reach shorter than a step in continuous space is reported as
   [`STEP_OVER_TARGET`](docs/compiler-diagnostics.md#step-over-target) at its own line, for each level it affects.
 

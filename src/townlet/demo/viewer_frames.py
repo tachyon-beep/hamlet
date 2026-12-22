@@ -1,4 +1,4 @@
-"""Viewer protocol 6.0.0: what the server says, and what each audience may read.
+"""Viewer protocol 7.0.0: what the server says, and what each audience may read.
 
 ``ViewedLevel`` turns a decision into the operator's message, whichever source it came from. The operator sees
 everything. ``ParticipantView`` rebuilds each message from the fields a participant may have: what the agent
@@ -9,18 +9,19 @@ forbidden ones, so a new field or message stays withheld until someone allows it
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, Literal, get_args
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import Any, Literal, NamedTuple, get_args
 
 from townlet.demo.attempts import AttemptStatus
-from townlet.demo.decision_record import REWARD_COMPONENTS, DecisionRecord
+from townlet.demo.decision_record import REWARD_COMPONENTS, DecisionRecord, OfferCounts, OfferReading
 from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.substrate.description import SubstrateDescription
 from townlet.universe.compiled import CompiledUniverse
-from townlet.universe.dto.token_spec import TokenSpec
+from townlet.universe.dto.token_spec import TokenSpec, identity_keys
 from townlet.universe.inspection import possible_writers
+from townlet.vfs.schema import VariableScope
 
-VIEWER_PROTOCOL = "6.0.0"
+VIEWER_PROTOCOL = "7.0.0"
 
 View = Literal["operator", "participant"]
 VIEWS: tuple[View, ...] = get_args(View)
@@ -42,20 +43,46 @@ def totals_by_standing(status: DecisionStatus, reward: float) -> dict[str, float
 _TOTALS: dict[str, DecisionStatus] = {"provisional": "observed", "accepted": "accepted", "retained": "retained"}
 
 
-def observation_names(spec: TokenSpec) -> tuple[str, ...]:
-    """One name per compact observation value, from the compiled layout: ``type[binding].feature``."""
-    layout = spec.compact_layout()
-    names: list[str] = []
+#: An entity that the agent learns of only by observing it: the token type of its own rows, and its name.
+Entity = tuple[str, str]
+
+
+class ObservedValue(NamedTuple):
+    """What one compact observation value is, from the compiled layout."""
+
+    #: ``type[binding].feature``.
+    name: str
+    #: The same with the slot's number for the binding. The layout alone tells that much.
+    unnamed: str
+    #: The entity that ``name`` gives away, or ``None`` if it tells nothing the agent has to observe first.
+    reveals: Entity | None
+    #: Whether a nonzero value means that the row's entity is observed.
+    presence: bool
+
+
+def observed_values(spec: TokenSpec) -> tuple[ObservedValue, ...]:
+    layout, keys = spec.compact_layout(), identity_keys(spec)
+    values: list[ObservedValue] = []
     for token_type in spec.types:
-        features = layout.get_type(token_type.type_name)
+        kind = token_type.type_name
+        features = layout.get_type(kind)
         assert features is not None
-        for binding in token_type.slot_bindings:
+        for index, binding in enumerate(token_type.slot_bindings):
             subject: object = binding.filler_ref
+            reveals: Entity | None = None
             if binding.filler_kind != "static":
                 # A dynamic slot is bound to a filler at runtime, so only its number is a fact of the layout.
                 subject = binding.slot_index
-            names.extend(f"{token_type.type_name}[{subject}].{feature}" for feature in features.dynamic_features)
-    return tuple(names)
+            elif kind in ("affordance", "structure"):
+                reveals = kind, binding.filler_ref
+            elif binding.scope in (VariableScope.AFFORDANCE, VariableScope.ITEM):
+                # The variable belongs to one offer, or to one kind of item.
+                reveals = binding.scope.value, keys[kind][index].owner
+            values.extend(
+                ObservedValue(f"{kind}[{subject}].{feature}", f"{kind}[{binding.slot_index}].{feature}", reveals, feature == "presence")
+                for feature in features.dynamic_features
+            )
+    return tuple(values)
 
 
 class ViewedLevel:
@@ -66,7 +93,7 @@ class ViewedLevel:
         self.level_name = level_name
         self.substrate = substrate
         self.action_names = action_names
-        self.observation_names = observation_names(level.token_spec)
+        self.observed_values = observed_values(level.token_spec)
         self._practice = level.practice_program
         self.meters = build_bar_roster(compiled, level_name)
         self.presentation = presentation_payload(compiled.presentation)
@@ -85,6 +112,10 @@ class ViewedLevel:
         #: Whether the agent observes every offer, or every wall, wherever it stands.
         self.offers_observed = everywhere and "affordance" in published
         self.walls_observed = everywhere and "structure" in published
+        #: Why no offer can be occupied, if none can.
+        self._no_places: str | None = None
+        if substrate["rank"] == 0:
+            self._no_places = "This world has no places."
 
     def offers(self, layout: Mapping[str, Sequence[int | float]] | None) -> list[Message]:
         """Every deployed offer with its place in this episode, or ``None`` before the episode or without places."""
@@ -100,7 +131,11 @@ class ViewedLevel:
     def named(self, observation: Sequence[float] | None) -> list[Message] | None:
         if observation is None:
             return None
-        return [{"name": name, "value": value} for name, value in zip(self.observation_names, observation, strict=True)]
+        return [{"name": observed.name, "value": value} for observed, value in zip(self.observed_values, observation, strict=True)]
+
+    def offer_rows(self, readings: Iterable[OfferReading | OfferCounts]) -> list[Message]:
+        """Each offer's readings, with the reason why its ``occupied_ticks`` and ``arrivals`` are ``None``, if they are."""
+        return [{"available": None, **reading, "uncounted": self._no_places} for reading in readings]
 
     def meter_values(self, state: Sequence[float]) -> dict[str, float]:
         """Each drawn variable's value, from the agent state roster."""
@@ -179,7 +214,7 @@ class ViewedLevel:
                 "position": record["position"] if placed else None,
             },
             "resolution": self.resolution(record["action"], record["interaction"]["resolved"], record["refused_offers"]),
-            "offers": record["offers"],
+            "offers": self.offer_rows(record["offers"]),
             "totals": totals_by_standing(status, record["episode_reward"]),
             **self.world(position=record["position"], layout=record["layout"], action=record["action"], state=record["state"]),
             "temporal": {
@@ -345,18 +380,30 @@ class ParticipantView:
             "day_length": None,
         }
 
-    def _seen(self, *readings: list[Message] | None) -> set[str]:
-        """The offers whose rows are present in what the agent observed."""
-        values = {row["name"]: row["value"] for reading in readings for row in reading or () if row["value"]}
-        return {offer for offer in self._level.requirements if f"affordance[{offer}].presence" in values}
-
-    def _reading(self, reading: Mapping[str, Any]) -> Message:
-        """What the agent observed and could choose, before or after its decision."""
-        observation = reading["observation"]
+    def _seen(self, *readings: list[Message] | None) -> set[Entity]:
+        """The entities whose rows are present in what the agent observed."""
         return {
-            **_only(reading, "action_masks", "position"),
-            "observation": None if observation is None else _rows(observation, "name", "value"),
+            observed.reveals
+            for reading in readings
+            if reading is not None
+            for observed, row in zip(self._level.observed_values, reading, strict=True)
+            if observed.reveals is not None and observed.presence and row["value"]
         }
+
+    def _reading(self, reading: Mapping[str, Any], known: Collection[Entity]) -> Message:
+        """What the agent observed and could choose, before or after its decision.
+
+        The policy is given a row for every slot, so none is left out. A row whose name would give away an entity
+        outside ``known`` carries its slot's number instead.
+        """
+        observation = reading["observation"]
+        named = {None, *known}
+        if observation is not None:
+            observation = [
+                {"name": observed.name if observed.reveals in named else observed.unnamed, "value": row["value"]}
+                for observed, row in zip(self._level.observed_values, observation, strict=True)
+            ]
+        return {**_only(reading, "action_masks", "position"), "observation": observation}
 
     def _state_update(self, message: Message) -> Message:
         entry, successor, events = message["entry"], message["successor"], message["events"]
@@ -364,12 +411,19 @@ class ParticipantView:
         known = self._seen(entry["observation"], successor["observation"])
         here: set[str] | None = None
         if self._level.offers_observed:
-            here = known = set(self._level.requirements)
+            here = set(self._level.requirements)
+            known |= {("affordance", offer) for offer in here}
         elif successor["observation"] is not None:
-            here = self._seen(successor["observation"])
+            here = {name for kind, name in self._seen(successor["observation"]) if kind == "affordance"}
         used = {interaction[role] for role in ("resolved", "interrupted")}
-        offers = [row for row in message["offers"] if row["name"] in known | used or row["interaction_ticks"]]
-        counts = ("name", "occupied_ticks", "arrivals", "interaction_ticks", "interruptions", "completions")
+        used |= {row["name"] for row in message["offers"] if row["interaction_ticks"]}
+        offers = [row for row in message["offers"] if ("affordance", row["name"]) in known or row["name"] in used]
+        # The readings name exactly the offers that are listed.
+        known |= {("affordance", row["name"]) for row in offers}
+        if not self._level.walls_observed:
+            # A region's name holds one of its cells, whichever cells the agent saw.
+            known = {entity for entity in known if entity[0] != "structure"}
+        counts = ("name", "occupied_ticks", "arrivals", "uncounted", "interaction_ticks", "interruptions", "completions")
         return {
             **_only(message, "source_id", "cursor", "latest_cursor", "last_action", "episode_id"),
             **_only(message, "reward", "cumulative_total_reward", "completion_reason", "terminal_id"),
@@ -378,8 +432,8 @@ class ParticipantView:
                 "optimizer_updates": None,
                 "stage": None,
             },
-            "entry": {**self._reading(entry), "q_values": None, "epsilon": None},
-            "successor": self._reading(successor),
+            "entry": {**self._reading(entry, known), "q_values": None, "epsilon": None},
+            "successor": self._reading(successor, known),
             "resolution": {**_only(message["resolution"], "attempted", "resolved"), "fell_through": None},
             "interaction": _only(interaction, "resolved", "completed", "interrupted", "elapsed_ticks"),
             "offers": [{**row, "available": None} for row in _rows(offers, *counts)],

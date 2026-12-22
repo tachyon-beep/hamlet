@@ -90,7 +90,7 @@ def test_record_step_uses_recording_output_dir_fixture(mock_thread, mock_writer_
     mock_writer_class.return_value = Mock(receipts=[], errors=[], running=True)
     recorder = _recorder(recording_output_dir, recording_config(max_queue_size=10))
     assert isinstance(recorder, EpisodeRecorder)
-    recorder.begin_episode(0)
+    recorder.begin_episode(0, start=torch.tensor([3, 5]), position_dtype=torch.long)
     recorder.record_bound_step(**_frame(positions=torch.tensor([0, 1]), action=1, reward=0.5, extrinsic_reward=0.5))
 
     assert recording_output_dir.exists()
@@ -118,11 +118,13 @@ def test_recorder_requires_a_declared_scope(recording_output_dir):
 def test_wrong_position_dtype_is_refused_before_admission(recording_output_dir, coordinates, expected, wrong):
     recorder = _recorder(recording_output_dir, recording_config())
     try:
-        recorder.begin_episode(7)
         # Conversion would erase the difference, including for an empty position.
         invalid = torch.tensor(coordinates, dtype=wrong)
         valid = torch.tensor(coordinates, dtype=expected)
         assert invalid.tolist() == valid.tolist()
+        with pytest.raises(ValueError, match="position.*dtype"):
+            recorder.begin_episode(7, start=invalid, position_dtype=expected)
+        recorder.begin_episode(7, start=valid, position_dtype=expected)
         with pytest.raises(ValueError, match="position.*dtype"):
             recorder.record_bound_step(**_frame(positions=invalid, position_dtype=expected))
         ticket = recorder.record_bound_step(**_frame(positions=valid, position_dtype=expected))
@@ -151,7 +153,7 @@ class TestEpisodeRecorderEdgeCases:
 
         recorder = _recorder(recording_output_dir, config)
         assert isinstance(recorder, EpisodeRecorder)
-        recorder.begin_episode(0)
+        recorder.begin_episode(0, start=torch.tensor([3, 5]), position_dtype=torch.long)
 
         meters = torch.tensor([1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85])
 
@@ -186,7 +188,7 @@ class TestEpisodeRecorderEdgeCases:
 
         recorder = _recorder(recording_output_dir, config)
         assert isinstance(recorder, EpisodeRecorder)
-        recorder.begin_episode(0)
+        recorder.begin_episode(0, start=torch.tensor([3, 5]), position_dtype=torch.long)
 
         meters = torch.tensor([1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85])
 
@@ -216,7 +218,7 @@ class TestEpisodeRecorderEdgeCases:
     def test_queue_full_is_refused_without_changing_admission(self, mock_thread, mock_writer_class, recording_output_dir, route):
         mock_writer_class.return_value = Mock(receipts=[], errors=[], running=True)
         recorder = _recorder(recording_output_dir, recording_config(max_queue_size=1), lane=2)
-        recorder.begin_episode(100)
+        recorder.begin_episode(100, start=torch.tensor([3, 5]), position_dtype=torch.long)
         recorder.record_bound_step(**_frame())
         accepted = recorder.queue.queue[0]
         state = (recorder._sequence, recorder._active_episode, recorder._open_frames, recorder.queue.unfinished_tasks)
@@ -248,7 +250,7 @@ class TestEpisodeRecorderEdgeCases:
             assert recorder.shutdown() == ()
             assert recorder.queue.unfinished_tasks == 0
             with pytest.raises(RuntimeError, match="admission is closed"):
-                recorder.begin_episode(1)
+                recorder.begin_episode(1, start=torch.tensor([3, 5]), position_dtype=torch.long)
             with pytest.raises(RuntimeError, match="admission is closed"):
                 recorder.record_bound_step(**_frame())
             with pytest.raises(RuntimeError, match="admission is closed"):
@@ -317,7 +319,7 @@ class TestRecordingWriterProcessing:
             custom_action_uses={"WAIT": 1},
         )
         test_queue.put(_Capture(step, 0, RecordingTicket(0, 37, 0)))
-        test_queue.put(_Boundary(EpisodeEndMarker(metadata=metadata), RecordingTicket(1, 37, 0), 1))
+        test_queue.put(_Boundary(EpisodeEndMarker(metadata=metadata), RecordingTicket(1, 37, 0), 1, start=(3, 5)))
         writer.stop()
         worker = threading.Thread(target=writer.writer_loop, daemon=True)
         worker.start()
@@ -392,6 +394,7 @@ class TestRecordingWriterProcessing:
                     "interaction_progress": 0.75,
                 }
             ],
+            "start_position": [3, 5],
             "affordances": {"Bed": [2, 3]},
         }
 
@@ -439,7 +442,7 @@ class TestRecordingWriterProcessing:
         writer.episode_buffer.append(make_test_recorded_step(done=True))
         metadata = make_test_episode_metadata(live_transitions=1, total_reward=1.0)
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
-        writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
+        writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer), start=(3, 5))
 
         assert writer.episode_buffer == []
         assert len(writer.receipts) == 1
@@ -482,8 +485,8 @@ class TestRecordingWriterProcessing:
             patch.object(writer, "_write_episode", wraps=writer._write_episode) as mock_write,
             patch("townlet.recording.recorder.logger") as mock_logger,
         ):
-            writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
-            mock_write.assert_called_once_with(metadata)
+            writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer), start=(3, 5))
+            mock_write.assert_called_once_with(metadata, (3, 5))
             mock_logger.info.assert_called_once()
         assert writer.receipts[0].status == "persisted"
         assert expected_path.is_file()
@@ -522,7 +525,7 @@ class TestRecordingWriterProcessing:
 
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
         with patch.object(writer, "_write_episode") as mock_write, patch("townlet.recording.recorder.logger") as mock_logger:
-            writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
+            writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer), start=(3, 5))
             mock_write.assert_not_called()
             mock_logger.debug.assert_called_once()
         assert writer.receipts[0].status == "not_selected"
@@ -543,7 +546,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(compression="lz4"))
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        writer._write_episode(make_test_episode_metadata(episode_id=42, live_transitions=1, total_reward=1.0))
+        writer._write_episode(make_test_episode_metadata(episode_id=42, live_transitions=1, total_reward=1.0), start=(3, 5))
 
         expected_path = recording_output_dir / "episode_000042.msgpack.lz4"
         assert expected_path.exists()
@@ -553,7 +556,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(compression="none"))
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        writer._write_episode(make_test_episode_metadata(episode_id=99, live_transitions=1, total_reward=1.0))
+        writer._write_episode(make_test_episode_metadata(episode_id=99, live_transitions=1, total_reward=1.0), start=(3, 5))
 
         expected_path = recording_output_dir / "episode_000099.msgpack"
         assert expected_path.exists()
@@ -570,7 +573,7 @@ class TestRecordingWriterProcessing:
         writer.episode_buffer.append(make_test_recorded_step(done=True))
         metadata = make_test_episode_metadata(episode_id=55, live_transitions=1, total_reward=1.0)
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
-        writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
+        writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer), start=(3, 5))
 
         mock_database.recording_publication.assert_called_once_with(run_id="unit-run", episode_id=55, lane=0)
         mock_database.insert_scoped_recording.assert_called_once()
