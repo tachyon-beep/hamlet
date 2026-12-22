@@ -22,7 +22,7 @@ Packs also declare their [execution limits](docs/config-schemas/effects.md#execu
 and [movement functions](docs/config-schemas/movement.md).
 
 **Exit check · 23 December 2026.** The check found further defects,
-which are corrected. The GPU checks on the corrected code are still to run. See
+which are corrected. The CPU and CUDA checks pass, and the exit decision is open. See
 [what it found](openspec/recovery/recovery-exit.md#what-the-exit-check-found) and
 [what decides exit](openspec/recovery/recovery-exit.md#the-exit-decision).
 [Two workers in one world](openspec/recovery/README.md#first-milestone-after-recovery)

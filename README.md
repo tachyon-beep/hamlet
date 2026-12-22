@@ -61,7 +61,7 @@ and [decide what every move does](docs/config-schemas/movement.md), such as fall
 gliding. You can [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows).
 
 The [gap analysis](GAP_ANALYSIS.md) compares the design with 0.2.1 and tracks
-recovery work. The check that would end recovery still needs its GPU runs. Packs and
+recovery work. The check that would end recovery has run, and the decision is open. Packs and
 checkpoints can break between versions. Check the
 [changelog](CHANGELOG.md) before upgrading.
 

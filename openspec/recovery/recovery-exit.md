@@ -6,8 +6,8 @@ changed the answer. Extending one world changed a frozen policy’s next
 decision in another. Any one of these can invalidate a comparison.
 
 **Status, 23 December 2026.** All eight repairs are built. The exit check
-[found further defects](#what-the-exit-check-found), which are corrected. The
-[exit decision](#the-exit-decision) is still open.
+[found further defects](#what-the-exit-check-found), which are corrected and
+checked on CPU and CUDA. The [exit decision](#the-exit-decision) is John’s.
 
 **John’s ruling, 20 December 2026.** Fix the defects we find and restore
 demonstrably lost author and operator capabilities before exit. Skip
@@ -414,12 +414,18 @@ corrected.
 
 Three things from the check stay as they are. A formula with no declared
 bounds still gives no clipping warning, because its range is unknown.
-Recording and replay copies were small beside a CPU run and have not been
-measured on a GPU. A space with ten or more axes prints a Python warning
+Recording and replay copies were small beside a CPU run. On a GPU, saving
+every episode of a six-batch run made no measurable difference (47 seconds
+with it, 45 and 48 without). A space with ten or more axes prints a Python warning
 about its number of actions.
 
-**Not yet checked on the corrected code.** The CUDA suite, a CUDA launch of
-the new memory check and the README quick start on CUDA.
+**What ran on the corrected code.** The full CPU suite and the CUDA suite ran
+on `513b2e4b601`. They found three test files that still expected the old rules.
+Those pass on `52a6ab9d358`, which changes only tests. The local gate and the
+README quick start pass there too, and the dispatcher comparison ran on CUDA.
+A CUDA launch declaring 186 GB of replay was refused at its own line before
+allocating anything. GitHub CI has not run, and no MP4 was encoded because
+the machine has no `ffmpeg`.
 
 ## The exit decision
 

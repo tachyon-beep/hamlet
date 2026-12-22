@@ -13,7 +13,8 @@ in both directions, [keeps a candidate](../../docs/config-schemas/candidate.md) 
 [one world while it trains](../../docs/architecture/VISUALISATION.md#the-training-feed).
 Packs declare [execution limits](../../docs/config-schemas/effects.md#execution-limits)
 and [movement functions](../../docs/config-schemas/movement.md). The [exit check](recovery-exit.md#what-the-exit-check-found)
-found further defects, which are corrected. Exit waits for the GPU checks.
+found further defects, which are corrected. The CPU and
+CUDA checks pass, and the exit decision is John’s.
 
 **[One worker runs](uac-gap-analysis.md#one-worker-from-declarations-to-training).**
 The author can vary wages, visibility and opening hours. On the baseline,
