@@ -9,7 +9,7 @@ config is nested inside stratum.yaml.
 """
 
 from townlet.substrate.aspatial import AspatialSubstrate
-from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.base import MoveRequestError, SpatialSubstrate
 from townlet.substrate.continuous import Continuous1DSubstrate, Continuous2DSubstrate, Continuous3DSubstrate
 from townlet.substrate.continuousnd import ContinuousNDSubstrate
 from townlet.substrate.factory import SubstrateFactory
@@ -18,6 +18,7 @@ from townlet.substrate.grid3d import Grid3DSubstrate
 from townlet.substrate.gridnd import GridNDSubstrate
 
 __all__ = [
+    "MoveRequestError",
     "SpatialSubstrate",
     "Grid2DSubstrate",
     "Grid3DSubstrate",

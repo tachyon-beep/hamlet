@@ -5,6 +5,7 @@ from abc import abstractmethod
 from collections.abc import Iterator
 from fractions import Fraction
 from functools import lru_cache
+from typing import NamedTuple
 
 import torch
 
@@ -12,11 +13,17 @@ from townlet.config.arena_config import Boundary, GridCell, GridRegion, blocked_
 from townlet.substrate.base import (
     SpatialSubstrate,
     reflect_grid_moves,
+    refuse_moves,
     require_entity_batch,
+    require_move_batch,
     require_position_batch,
     wrap_grid_moves,
 )
 from townlet.substrate.description import DistanceMetric, GridDescription, GridTopology
+from townlet.substrate.grid_paths import NO_PERIOD, cells_covered, distinct_steps, drop_laps, next_mover, step_counts
+
+# float32 holds every whole number up to 2**24. That one is refused because 2**24 + 1 rounds to it.
+WHOLE_CELL_LIMIT = 2**24
 
 
 @lru_cache(maxsize=128)
@@ -62,6 +69,16 @@ def _move(positions: torch.Tensor, deltas: torch.Tensor, sizes: tuple[int, ...],
     return endpoint.clamp(min=endpoint.new_zeros(()), max=high)
 
 
+class _PathAxes(NamedTuple):
+    """Per-axis edge rules as tensors on one device."""
+
+    edge: torch.Tensor  # the last cell
+    period: torch.Tensor  # steps before the axis repeats, or NO_PERIOD
+    clamp: torch.Tensor
+    sticky: torch.Tensor
+    bounce: torch.Tensor
+
+
 class DiscreteGridSubstrate(SpatialSubstrate):
     """The shared edge rules, distance and visibility for existing grid topologies."""
 
@@ -89,6 +106,9 @@ class DiscreteGridSubstrate(SpatialSubstrate):
         self._has_sticky = "sticky" in boundaries
         self._wrap_sizes = tuple(size if mode == "wrap" else 0 for size, mode in zip(sizes, boundaries, strict=True))
         self._periods: dict[torch.device, torch.Tensor] = {}
+        # One trip along each axis in turn, there and back where it bounces. This bounds a path's work.
+        self._turn = sum(2 * max(size - 1, 1) if mode == "bounce" else size for size, mode in zip(sizes, boundaries, strict=True))
+        self._path_axes: dict[torch.device, _PathAxes] = {}
 
     def describe(self) -> GridDescription:
         return {
@@ -164,6 +184,85 @@ class DiscreteGridSubstrate(SpatialSubstrate):
         if self._blocked:
             return torch.where(self._targets_blocked(target).unsqueeze(-1), positions, target)
         return target
+
+    def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        require_move_batch(positions, moves, self.position_dim)
+        if not len(moves):
+            return positions, moves
+        # A NaN fails the first comparison and an infinity fails it too.
+        refused = ~(moves.abs() < WHOLE_CELL_LIMIT) | (moves != moves.trunc())
+        asked = moves.long()
+        axes = self._axes_on(positions.device)
+        # Clamp shortens an axis and sticky drops one that would cross. Wrap and bounce carry on.
+        # Compare against the room left: adding first could overflow near the end of a huge axis.
+        fitted = torch.minimum(torch.maximum(asked, -positions), axes.edge - positions)
+        steps = torch.where(axes.clamp, fitted, asked.masked_fill(axes.sticky & (fitted != asked), 0))
+        longest = 0
+        if self._blocked:
+            path = step_counts(steps.abs(), self.enable_diagonals).sum(-1).max()
+            any_refused, longest = torch.stack([refused.any().long(), path]).tolist()
+        else:
+            any_refused = bool(refused.any())
+        if any_refused:
+            raise refuse_moves(moves, refused, f"A grid move must be a whole number of cells below {WHOLE_CELL_LIMIT} on each axis.")
+        if longest > 1:
+            steps = self._walk(positions, steps, longest)
+        target = self._boundary_targets(positions, steps)
+        if self._blocked and longest <= 1:
+            wall = self._targets_blocked(target).unsqueeze(-1)
+            target, steps = torch.where(wall, positions, target), steps.masked_fill(wall, 0)
+        covered = torch.where(axes.bounce, target - positions, steps)
+        # Return the request itself where it was met, so even the sign of a zero survives.
+        return target, torch.where(covered == asked, moves, covered.to(moves.dtype))
+
+    def _axes_on(self, device: torch.device) -> _PathAxes:
+        if device not in self._path_axes:
+            periods = [
+                size if mode == "wrap" else 2 * max(size - 1, 1) if mode == "bounce" else NO_PERIOD
+                for size, mode in zip(self.sizes, self.boundaries, strict=True)
+            ]
+            self._path_axes[device] = _PathAxes(
+                torch.tensor([size - 1 for size in self.sizes], dtype=torch.long, device=device),
+                torch.tensor([min(period, NO_PERIOD) for period in periods], dtype=torch.long, device=device),
+                torch.tensor([mode == "clamp" for mode in self.boundaries], device=device),
+                torch.tensor([mode == "sticky" for mode in self.boundaries], device=device),
+                torch.tensor([mode == "bounce" for mode in self.boundaries], device=device),
+            )
+        return self._path_axes[device]
+
+    def _walk(self, positions: torch.Tensor, steps: torch.Tensor, longest: int) -> torch.Tensor:
+        """Signed cells covered on each axis when each row stops before its first wall.
+
+        A path longer than the arena is cut to its part that does not repeat. If that is still
+        longer than ``turn * (2 * turn + 1)`` steps, whole laps are dropped in proportion until
+        the most travelled axis keeps ``2 * turn`` of them. That is enough for a nearly flat
+        path to go all the way round between two steps of any one other axis.
+        """
+        cells, direction, diagonals = steps.abs(), steps.sign(), self.enable_diagonals
+        movers = step_counts(cells, diagonals)
+        length = movers.sum(-1)
+        if longest > self._turn:
+            periods = self._axes_on(positions.device).period
+            length = distinct_steps(cells, movers, periods)
+            shorten = length > self._turn * (2 * self._turn + 1)
+            cells = torch.where(shorten.unsqueeze(-1), drop_laps(cells, periods, 2 * self._turn), cells)
+            movers = step_counts(cells, diagonals)
+            length = torch.where(shorten, movers.sum(-1), length)
+            longest = int(length.max())
+        taken = torch.zeros_like(movers)
+        stopped = torch.zeros_like(length, dtype=torch.bool)
+        for step in range(longest):
+            walking = ~stopped & (step < length)
+            # Look up from a long walk only at powers of two: each look waits for the device.
+            if step >= 32 and step & (step - 1) == 0 and not bool(walking.any()):
+                break
+            mover = next_mover(taken, movers)
+            ahead = taken.scatter_add(-1, mover, torch.ones_like(mover))
+            wall = self._targets_blocked(self._boundary_targets(positions, cells_covered(ahead, cells, diagonals) * direction))
+            stopped |= walking & wall
+            taken = torch.where((walking & ~wall).unsqueeze(-1), ahead, taken)
+        # A path that ran out of new cells has met every wall it ever will.
+        return torch.where(stopped.unsqueeze(-1), cells_covered(taken, cells, diagonals) * direction, steps)
 
     def _targets_blocked(self, targets: torch.Tensor) -> torch.Tensor:
         device = targets.device
