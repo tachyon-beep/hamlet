@@ -110,9 +110,11 @@ def replaceable_creations(raw: ParsedPack, level: ParsedLevel) -> dict[str, str]
             elif node.spawn_effect in effects:
                 index, effect = effects[node.spawn_effect]
                 carrier: frozenset[str] = frozenset()
-                if effect.scope is EffectScope.ITEM:
+                if effect.scope is EffectScope.ITEM and node.target in ENTITY_NAMES:
+                    carrier = entities
+                elif effect.scope is EffectScope.ITEM:
                     # An expression can name any item's row.
-                    carrier = entities if node.target in ENTITY_NAMES else frozenset(items)
+                    carrier = frozenset(items)
                 known = carriers.get(node.spawn_effect)
                 if known is None or not carrier <= known:
                     # Run the hooks again when the effect can be on another type.

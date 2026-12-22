@@ -160,14 +160,16 @@ reward, ending, learning update or draw.
 
 **CPU gate at `c77a8b473e0`, 22 December 2026.** Python 3.14.10 with the dev
 and recording extras: 16,800 passed, 326 skipped and none failed. Ruff,
-Black, mypy, the no-defaults lint, the function table and pack validation
-were clean.
+Black, mypy, the function table and pack validation were clean. The
+no-defaults lint failed on one conditional expression in the reachability
+check. A later commit rewrote it as separate branches with the same meaning
+and reran that lint and the tests of the check.
 
 **CUDA checks at the same revision.** One process on one 16 GB card shared
 with another program: 2,273 passed, 8 skipped and none failed. The skipped
 cases in `test_replay_cuda_activation.py` need two visible cards and were
-not run. Performance tests were not run on either device. Later edits
-changed only documentation and one docstring.
+not run. Performance tests were not run on either device. Apart from that
+rewrite, later edits changed only documentation and one docstring.
 
 All six findings reproduced on the earlier source before they were repaired.
 
