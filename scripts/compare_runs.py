@@ -110,6 +110,7 @@ def _run(report: dict[str, Any], name: str) -> dict[str, Any]:
         "protocol": _protocol(report),
         "publication": report["comparison_contract"]["publication"],
         "sources": report["comparison_contract"]["sources"],
+        "play_draws": report["comparison_contract"]["play_draws"],
         "pay_draws": report["comparison_contract"]["pay_draws"],
         "summary": summary,
     }
@@ -123,7 +124,9 @@ def _differences(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
 
 def _information_mismatches(a: dict[str, Any], b: dict[str, Any], publications: dict[str, Any]) -> list[str]:
     left, right = a["comparison_contract"], b["comparison_contract"]
-    reasons = list(_differences(left["projection"], right["projection"]))
+    # This treatment claims that both policies met the same events, which a draw that play can change breaks.
+    reasons = [*left["play_draws"], *right["play_draws"]]
+    reasons.extend(_differences(left["projection"], right["projection"]))
     reasons.extend(_differences(left["state_fields"], right["state_fields"]))
     if not publications:
         reasons.append("no information publication changed")
@@ -151,22 +154,28 @@ def _information_mismatches(a: dict[str, Any], b: dict[str, Any], publications: 
     return reasons
 
 
+CHANCE_NOTE = (
+    "Play can change some random values, named in play_draws. After the two policies part, each meets its own chance, "
+    "and mean_a_minus_b includes it."
+)
+
+
 def _inputs_match(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
+    """Why the external inputs both sides reached do not agree. Draws that play can change are not among them."""
     left, right = a["comparison_contract"], b["comparison_contract"]
-    reasons = [*left["unverified_inputs"], *right["unverified_inputs"]]
     sources = left["sources"]
     if sources != right["sources"]:
-        return [*reasons, "different external input sources"]
+        return ["different external input sources"]
     for report in (a, b):
         order = [(episode, world_id, episode) for episode in range(1, report["episodes"] + 1) for world_id in report["run"]["world_ids"]]
         if [(row["episode"], row["world_id"], row["world_episode_seq"]) for row in report["worlds"]] != order:
-            return [*reasons, "incomplete or unexpected ordered world episodes"]
+            return ["incomplete or unexpected ordered world episodes"]
     if len(a["worlds"]) != len(b["worlds"]):
-        return [*reasons, "different world episode counts"]
+        return ["different world episode counts"]
     names = {source["site"]: source["name"] or source["site"] for source in sources}
     for x, y in zip(a["worlds"], b["worlds"], strict=True):
         if any(x[key] != y[key] for key in ("episode", "world_id", "world_episode_seq")):
-            return [*reasons, "different ordered world episodes"]
+            return ["different ordered world episodes"]
         for row in (x, y):
             expected = [
                 (tick, source["site"])
@@ -175,13 +184,13 @@ def _inputs_match(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
                 if due(source["timing"], episode=row["world_episode_seq"], tick=tick)
             ]
             if [(item["tick"], item["site"]) for item in row["input_digests"]] != expected:
-                return [*reasons, f"incomplete external inputs for {row['world_id']} episode {row['episode']}"]
+                return [f"incomplete external inputs for {row['world_id']} episode {row['episode']}"]
         # Both lists are complete and in tick order, so the shorter one covers exactly the decisions both trials made.
         for left_item, right_item in zip(x["input_digests"], y["input_digests"], strict=False):
             if left_item != right_item:
                 where = f"{x['world_id']} episode {x['episode']} tick {left_item['tick']}"
-                return [*reasons, f"different external inputs ({names[left_item['site']]}) for {where}"]
-    return reasons
+                return [f"different external inputs ({names[left_item['site']]}) for {where}"]
+    return []
 
 
 def _paired_scores(
@@ -305,6 +314,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
         "unmatched_input_events": {side: sum(len(row[side]["unmatched_inputs"]) for row in worlds) for side in runs},
         "paired_world_episodes": sum(int(row["eligible"]) for row in worlds),
         "mean_a_minus_b": difference,
+        "chance_note": CHANCE_NOTE if not reasons and runs["a"]["play_draws"] else None,
     }
 
 

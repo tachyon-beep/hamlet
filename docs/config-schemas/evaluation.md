@@ -163,7 +163,7 @@ published inputs, physical declarations, execution limits and external sources.
 Each entry of `sources` gives the draw's `site`, its `reading` (`variable`,
 `availability`, `spawn`, `placement` or `items`), the `name` that is read and its
 `timing`: before every `decision`, before the first of each `episode`, or before
-the first of the `first_episode` only. `unverified_inputs` says which draws play can
+the first of the `first_episode` only. `play_draws` says which draws play can
 change and how. `pay_draws` lists the draws in the reward. See
 [which random values must match](comparison.md#which-random-values-must-match).
 `input_digests` associate source readings at each live decision with their

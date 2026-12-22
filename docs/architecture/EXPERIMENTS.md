@@ -193,7 +193,7 @@ different choices and receive different results.
 | `--treatment reward` (default) | The [Dispatch comparison](../config-schemas/comparison.md#try-the-dispatch-experiment) varies sorting incentives. Training seeds, rosters, brains and learners may also differ. Inspect `family_differences` and describe the joint change if several vary. |
 | [`--treatment information`](../config-schemas/comparison.md#compare-what-a-policy-sees) | Change only publication through `exposed_to` and the semantic type and normalisation required for that publication. Both sides retain the underlying variables, read and write rights and physical input generation. |
 
-The [information checks](../../scripts/compare_runs.py#L106) also hold
+The [information checks](../../scripts/compare_runs.py#L125) also hold
 reward, learner, brain, training seed, horizon, requested limits, prior
 budget cuts, transfer report digest and completed batch episodes fixed.
 Actual transitions and updates can differ. The
@@ -204,10 +204,11 @@ amount in one copy and the flag in the other. The comparison matches
 all 64 ordered inputs across two worlds. Equal observation width cannot
 establish this.
 
-[Input matching](../../scripts/compare_runs.py#L154) checks the sources,
+[Input matching](../../scripts/compare_runs.py#L163) checks the sources,
 sequence and digests of recorded external inputs at every decision both
 policies made. If one policy stops early, the inputs only the other met are
-reported as unmatched. A draw that play can change withholds the pair. A
+reported as unmatched. A draw that play can change withholds an information
+pair. A reward pair stands and discloses it. A
 mismatch leaves independently valid scores with `paired: false` and no
 paired difference. See [which random values must match](../config-schemas/comparison.md#which-random-values-must-match).
 A future external event protocol must distinguish a fixed offer from
@@ -225,7 +226,7 @@ For example, suppose both policies finish an easy shift equally quickly
 and only B finishes a hard shift. A duration measure restricted to
 completed shifts reports a tie on the one common shift. B completed two
 out of two and A completed one. Report eligible counts on each side,
-the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py#L166).
+the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py#L196).
 Keep the declared denominator. Use a separate completion measure to ask
 how often each policy finishes. Pairing alone cannot isolate the effect
 of an incentive when the brain or learner changed too.

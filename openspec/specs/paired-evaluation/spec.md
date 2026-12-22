@@ -31,6 +31,23 @@ Hamlet SHALL preserve reward comparisons and support an explicitly labelled info
 - **THEN** the report identifies both publications and pairs the 64 common input events by world and step
 - **AND** the policies can act differently and produce different consequences without losing the pair
 
+#### Scenario: One policy ends its world sooner
+- **GIVEN** a reward or information comparison in which one policy stops a world after 4 decisions and the other plays 32
+- **WHEN** every external input agrees at the 4 decisions both made
+- **THEN** the pair stands and the report counts the inputs only one side reached as unmatched, separately for each side
+- **AND** an unmatched input is never a mismatch, while a different or missing input at a shared decision withholds the pair
+
+#### Scenario: Play causes a random value in a reward comparison
+- **WHEN** two policies trained with different rewards play a world where an action draws its payoff or a taken item is replaced at random
+- **THEN** the comparison reports the paired measure, names each draw that play can change and says how play reaches it
+- **AND** it states that chance after the policies part is included in the difference
+- **AND** the external inputs both sides reached must still match
+
+#### Scenario: Play causes a random value in an information comparison
+- **WHEN** the same kind of draw occurs in a comparison of what the policies see
+- **THEN** the report names the draw and withholds the pair, because the two policies need not have met the same events
+- **AND** each side's own scores remain available
+
 #### Scenario: A second difference changes the problem
 - **WHEN** a physical rule, write permission, vision range, external draw, evaluation cap or selected measure differs, or the common inputs cannot be established
 - **THEN** the report identifies the mismatch and withholds a paired claim

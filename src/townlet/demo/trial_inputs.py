@@ -127,8 +127,8 @@ class _Play:
 def input_sites(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> tuple[list[InputSite], list[str]]:
     """Every draw the level can make in its worlds, as an input both trials share or as one that play can change.
 
-    The second list says in words what each remaining draw is and how play reaches it. Never certify
-    one of those from a matching prefix. ``pay_draws`` lists the draws that only price what happened.
+    The second list says in words what each remaining draw is and how play reaches it. The two trials
+    need not meet those alike, even from one seed and a matching prefix. ``pay_draws`` lists the draws that only price what happened.
     """
     play = _Play(compiled, level)
     sites: list[InputSite] = []
@@ -329,7 +329,7 @@ def comparison_contract(
         "state_fields": fields,
         "publication": publication,
         "sources": [asdict(source) for source in sources],
-        "unverified_inputs": unverified,
+        "play_draws": unverified,
         "pay_draws": pay_draws(level),
         "execution_limits": {} if level.execution_limits is None else {limit.name: limit.value for limit in level.execution_limits},
         "vision": {"mode": level.settings.active_vision, "range": level.settings.vision_range},

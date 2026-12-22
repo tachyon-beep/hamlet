@@ -148,24 +148,37 @@ readings by digest. It permits different choices, fatigue and payments.
 
 ## Which random values must match
 
-Both treatments sort every random draw in the level into one of three kinds.
+Every random draw in the level is one of three kinds.
 
 - **An external input** is a draw that no choice can reach. Its value
   depends only on the clock, constants, other external inputs and its own
   past. The weather in [variables](variables.md#random-draws) is
   one. Others are a random starting value, the random layout and start of
   an [arena](declarations.md) and the first placement of items. Both sides
-  must have met the same values.
+  must have met the same values, under either treatment.
 - **A draw that play can change** is one that a policy can cause, prevent
   or alter, directly or through another value. Examples are a draw in an
   action, an affordance, an effect, an item program or a `requires`, the
   replacement of an item, and a rule that draws around the worker's
-  fatigue. The same seed does not make these alike for two policies, so
-  the pair is withheld. `mismatches` names each draw and what reaches it.
-  A drawn change to a value that actions also write counts too.
+  fatigue. A drawn change to a value that actions also write counts too.
+  The same seed does not make these alike for two policies.
+  `runs.a.play_draws` and `runs.b.play_draws` name each draw and what
+  reaches it.
 - **A draw in the reward** sets what a step pays after the step has
   happened. No world, policy or measure reads it, so it never withholds
   a pair. `runs.a.pay_draws` and `runs.b.pay_draws` name these draws.
+
+What a draw that play can change does to the pair depends on the treatment.
+
+- **Reward.** The pair stands. A random payoff or a replaced item is a
+  consequence of what the policy did, so it belongs in the difference.
+  `chance_note` says that the difference includes chance after the two
+  policies part. Use more `--episodes` or evaluation worlds to average it.
+- **Information.** The pair is withheld and `mismatches` names each draw,
+  because this treatment claims that both policies met the same events.
+
+If a draw is an external input in one run and play can change it in the
+other, the two worlds differ and neither treatment pairs them.
 
 A value kept between episodes with `lifetime: persistent` counts as
 changed by play when the level has a stop, because a policy can end an

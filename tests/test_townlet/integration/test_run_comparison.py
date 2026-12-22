@@ -13,6 +13,7 @@ import torch
 import yaml
 
 from scripts.compare_runs import _compare, main
+from tests.test_townlet.helpers.command_pack import LEVEL, member, write_command_pack
 from tests.test_townlet.helpers.movement import add_standard_movement
 from tests.test_townlet.helpers.transactions import transaction_pack
 from townlet.demo.policy_evaluation import evaluate_policy
@@ -252,10 +253,10 @@ def test_dispatch_reward_and_activity_reward_compared_by_dispatch_rate(tmp_path)
         assert row["b"]["terminal_id"] == "missed_pickup"
 
 
-def _initial_policy(pack, root, *, episodes=1):
-    with DemoRunner(pack, root / "run.db", root / "models", level_name="L0", max_episodes=0) as runner:
+def _initial_policy(pack, root, *, episodes=1, level="L0"):
+    with DemoRunner(pack, root / "run.db", root / "models", level_name=level, max_episodes=0) as runner:
         runner.run()
-    return evaluate_policy(config=pack, level="L0", checkpoint=Path(runner.result.checkpoint["path"]), episodes=episodes, overrides={})
+    return evaluate_policy(config=pack, level=level, checkpoint=Path(runner.result.checkpoint["path"]), episodes=episodes, overrides={})
 
 
 def test_periodic_and_final_publications_of_one_learner_cannot_count_as_two(tmp_path):
@@ -475,7 +476,7 @@ def test_state_dependent_source_does_not_certify_an_information_pair(tmp_path):
 
 
 def _always(monkeypatch, choices):
-    """Give each pack's fresh network the one action named for that pack's directory, whatever it sees."""
+    """Make each pack's fresh network take the first legal action listed for that pack's directory, whatever it sees."""
     capture = DemoRunner._capture_native_boundary
 
     def choose(runner):
@@ -483,7 +484,9 @@ def _always(monkeypatch, choices):
         with torch.no_grad():
             for parameter in runner.population.q_network.parameters():
                 parameter.zero_()
-            layers[-1].bias[runner.env.action_ids[choices[Path(runner.config_dir).name]]] = 1.0
+            wanted = choices[Path(runner.config_dir).name]
+            for rank, name in enumerate(wanted):
+                layers[-1].bias[runner.env.action_ids[name]] = float(len(wanted) - rank)
         return capture(runner)
 
     monkeypatch.setattr(DemoRunner, "_capture_native_boundary", choose)
@@ -491,7 +494,7 @@ def _always(monkeypatch, choices):
 
 def _uneven_pair(tmp_path, monkeypatch, treatment, episodes=2):
     """A tires and stops after four decisions. B stays silent for all 32."""
-    _always(monkeypatch, {"pack-a": "ALERT", "pack-b": "SILENT"})
+    _always(monkeypatch, {"pack-a": ["ALERT"], "pack-b": ["SILENT"]})
     reports = []
     for side, shown in (("a", "amount"), ("b", "flag")):
         pack = transaction_pack(tmp_path / f"pack-{side}", information=shown if treatment == "information" else None)
@@ -524,10 +527,23 @@ def test_a_policy_that_ends_its_world_sooner_still_pairs_on_the_inputs_both_met(
     assert not changed["paired"] and changed["mismatches"] == ["different external inputs (amount) for eval0 episode 1 tick 3"]
 
 
+def _assert_play_draws(result, treatment, *names):
+    """A reward pair stands and discloses the draws. An information pair is withheld and names them."""
+    for side in result["runs"].values():
+        assert all(name in " ".join(side["play_draws"]) for name in names)
+        assert side["summary"]["samples"] == 2
+    if treatment == "reward":
+        assert result["paired"] and result["mismatches"] == [] and result["paired_world_episodes"] == 2
+        assert "each meets its own chance" in result["chance_note"]
+    else:
+        assert not result["paired"] and result["mean_a_minus_b"] is None and result["chance_note"] is None
+        assert result["mismatches"] == result["runs"]["a"]["play_draws"]
+
+
 @pytest.mark.parametrize("treatment", ["reward", "information"])
 @pytest.mark.parametrize("source", ["write", "command"])
-def test_a_draw_that_an_action_makes_is_withheld_from_a_pair(tmp_path, treatment, source):
-    """Two policies that choose differently meet different amounts, so one seed does not make the inputs common."""
+def test_a_draw_that_an_action_makes_is_part_of_a_reward_difference_only(tmp_path, monkeypatch, treatment, source):
+    _always(monkeypatch, {"pack-a": ["ALERT"], "pack-b": ["SILENT"]})
     reports = []
     for side, shown in (("a", "amount"), ("b", "flag")):
         pack = transaction_pack(tmp_path / f"pack-{side}", information=shown if treatment == "information" else None)
@@ -540,11 +556,72 @@ def test_a_draw_that_an_action_makes_is_withheld_from_a_pair(tmp_path, treatment
             else:
                 action["commands"] = [{"modify": "amount", "value": drawn["expression"]}]
         path.write_text(yaml.safe_dump(world, sort_keys=False))
+        edit(pack / "learning.yaml", "measures", "fatigue_end", "source", "variable", value="amount")
         reports.append(_initial_policy(pack, tmp_path / side))
     result = _compare(*reports, "fatigue_end", treatment)
-    assert not result["paired"] and result["mean_a_minus_b"] is None
-    assert all(name in " ".join(result["mismatches"]) for name in ("ALERT", "SILENT", "amount"))
-    assert all(side["summary"]["samples"] == 2 for side in result["runs"].values())
+    _assert_play_draws(result, treatment, "ALERT", "SILENT", "amount")
+    if treatment == "reward":
+        assert result["mean_a_minus_b"] not in (None, 0.0) and result["paired_input_events"] == 0
+
+
+@pytest.mark.parametrize("treatment", ["reward", "information"])
+def test_a_random_replacement_of_an_item_is_part_of_a_reward_difference_only(tmp_path, monkeypatch, treatment):
+    """A takes the apple under it, and chance decides when the next one comes. B leaves it."""
+    _always(monkeypatch, {"pack-a": ["GET", "WAIT"], "pack-b": ["WAIT"]})
+    reports = []
+    for side, shown in (("a", "sun"), ("b", "rain")):
+        view = {
+            "exposed_to": ["agent"],
+            "semantic_type": "custom",
+            "normalization": {"kind": "minmax", "clip": True, "min": 0.0, "max": 1.0},
+        }
+        members = [
+            member(name, readable_by=["engine", "agent"], **(view if treatment == "reward" or name == shown else {}))
+            for name in ("sun", "rain")
+        ]
+        pack = write_command_pack(tmp_path / side, {}, members=[*members, member("taken")])
+        pack = pack.rename(pack.with_name(f"pack-{side}"))
+        level = pack / "levels" / LEVEL
+        edit(level / "arena.yaml", "arena", "spawn", value={"type": "fixed", "at": [2, 2]})
+        edit(level / "level.yaml", "level", "episode", "time_limit", value=20)
+        edit(level / "evaluation.yaml", "evaluation", "epsilon", value=0.0)
+        apple = {
+            "item_type": "apple",
+            "max_total": None,
+            "when": None,
+            "spawn_count": 1,
+            "placement": {"mode": "fixed", "fixed_positions": [[2, 2]]},
+            "schedule": {"type": "poisson", "rate": 0.3},
+        }
+        edit(level / "items.yaml", "items_appearance", "items", value=[apple])
+        items = yaml.safe_load((pack / "items.yaml").read_text())
+        items["items"]["item_types"][0]["programs"]["take"] = [{"modify": "taken", "value": "taken + 1.0"}, {"remove_item": "item"}]
+        (pack / "items.yaml").write_text(yaml.safe_dump(items, sort_keys=False))
+        measure = {
+            "source": {"variable": "taken", "stat": "final"},
+            "select": "true",
+            "perspective": "actor",
+            "aggregate": {"over": "worlds", "by": "mean"},
+            "empty": None,
+            "better": "higher",
+        }
+        (pack / "measures.yaml").write_text(yaml.safe_dump({"measures": {"taken": measure}}))
+        reports.append(_initial_policy(pack, tmp_path / side, level=LEVEL))
+    result = _compare(*reports, "taken", treatment)
+    _assert_play_draws(result, treatment, "items:apple:replacement")
+    if treatment == "reward":
+        # More than the first apple, so replacements came and were taken.
+        assert result["mean_a_minus_b"] > 1.0
+
+
+@pytest.mark.parametrize("treatment", ["reward", "information"])
+def test_a_draw_external_on_one_side_and_changed_by_play_on_the_other_never_pairs(tmp_path, treatment):
+    a = transaction_pack(tmp_path / "pack-a", information="amount")
+    b = transaction_pack(tmp_path / "pack-b", information="flag" if treatment == "information" else "amount")
+    edit(b / "world.yaml", "actions", "custom_actions", 0, "commands", value=[{"modify": "amount", "value": "50.0"}])
+    result = _compare(_initial_policy(a, tmp_path / "a"), _initial_policy(b, tmp_path / "b"), "fatigue_end", treatment)
+    assert not result["paired"] and "different external input sources" in result["mismatches"]
+    assert result["runs"]["a"]["play_draws"] == [] and "ALERT writes amount" in result["runs"]["b"]["play_draws"][0]
 
 
 def test_a_drawn_payment_is_named_and_leaves_the_pair_standing(tmp_path):
@@ -553,6 +630,7 @@ def test_a_drawn_payment_is_named_and_leaves_the_pair_standing(tmp_path):
     result = _compare(_initial_policy(a, tmp_path / "a"), _initial_policy(b, tmp_path / "b"), "fatigue_end", "reward")
     assert result["paired"] and result["paired_input_events"] == 64
     assert result["runs"]["a"]["pay_draws"] == [] and result["runs"]["b"]["pay_draws"] == ["drive:alert_value:value"]
+    assert result["chance_note"] is None
 
 
 def test_an_evaluation_is_the_same_after_a_fresh_cached_or_reloaded_compile(tmp_path, monkeypatch):
