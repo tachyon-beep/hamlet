@@ -25,6 +25,7 @@ from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
+from townlet.curriculum.practice_state import PracticeState
 from townlet.demo.database import read_attempt_history, read_recording_roots, read_scoped_recordings, read_system_state
 from townlet.demo.decision_record import REWARD_COMPONENTS, DecisionCapture
 from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, recorded_episode_limit
@@ -416,6 +417,10 @@ class LiveInferenceServer:
             training_seed=run.identity.seed,
             lane_world_ids=world_ids,
         )
+        practice = level_meta.practice_program
+        if practice is not None:
+            # A fresh policy plays where training starts. A checkpoint brings its own stage.
+            self.env.select_practice_stage(practice.stage_names[practice.initial_stage])
         self.viewed = ViewedLevel(compiled, self.level_name, self.env.substrate.describe(), action_names=self.env.get_action_names())
         evaluation_hash = level_meta.evaluation_hash
         assert evaluation_hash is not None
@@ -608,6 +613,11 @@ class LiveInferenceServer:
             self.compiled_universe.get_level(self.level_name).run.identity.seed,
             self.env.semantic_execution_identity,
         )
+        practice = self.compiled_universe.get_level(self.level_name).practice_program
+        stage: str | None = None
+        if practice is not None:
+            saved = PracticeState.from_state(practice, checkpoint["practice_state"], completed_batches=checkpoint["episode"])
+            stage = practice.stage_names[saved.stage]
         population_state = checkpoint["population_state"]
         policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
         curiosity_consumed = policy.strategy != "none" and self.evaluation_view.curiosity_initialization == "source_snapshot"
@@ -628,6 +638,9 @@ class LiveInferenceServer:
         serving_curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
         if not held_out:
             self.env.install_view(kind=boundary["kind"], world=world, persistent=checkpoint["vfs_persistent_state"])
+            # Held-out worlds have no stage until the evaluation names one.
+            if stage is not None:
+                self.env.select_practice_stage(stage)
         self._bind_serving_curiosity(serving_curiosity)
         self.population.q_network.load_state_dict(population_state["q_network"])
 

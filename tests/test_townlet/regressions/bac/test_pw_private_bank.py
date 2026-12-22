@@ -681,7 +681,7 @@ class _Harness:
             self.begin(0)
 
     def begin(self, batch: int) -> None:
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.env.validate_episode_reservation(reservation)
         record = self.env.reset(reservation=reservation)
         self.accepted = record.accepted
@@ -795,7 +795,7 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     authority = _bind(env, curiosity, population, boundary)
     manual = env.bind_manual_execution(population_owner=population)
     release = env.install_boundary_release(authority.bootstrap())
-    reservation = env.prepare_episode(batch_episode=0, release=release)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
     env.validate_episode_reservation(reservation)
     reset = env.reset(reservation=reservation)
     accepted = reset.accepted

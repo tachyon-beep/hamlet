@@ -204,7 +204,7 @@ Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is r
 The [evaluation report](evaluation.md#report-identity) records the training
 seed in `seeds.training` and includes it in `run_hash`. Use
 `evaluate_policy.py --seed` to choose the evaluation seed. In
-`policy-evaluation-v13`, `randomness` records which seed each simulation
+`policy-evaluation-v14`, `randomness` records which seed each simulation
 and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the
@@ -255,7 +255,7 @@ after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 40 saves at the initial boundary or after a completed
+Checkpoint format 41 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.

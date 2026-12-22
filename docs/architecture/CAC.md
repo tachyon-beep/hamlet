@@ -10,8 +10,7 @@ the declared evidence warrants it.
 
 | Scope | What it means |
 | --- | --- |
-| Available today | One selected level, per-world progress samples and optional curiosity annealing. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). The compiler checks both, the world applies a stage it is given and evaluation plays a named stage. |
-| Not connected yet | Training does not choose a stage, so a level with a plan cannot train yet. No candidate is selected or saved. |
+| Available today | One selected level, per-world progress samples and optional curiosity annealing. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
 | [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | One learner advances, holds and retreats between two compatible stages. Practice and VFS replay eligibility follow the plan and survive resume. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
@@ -64,13 +63,16 @@ stages of one learner on one level, the world settings each stage fixes, a windo
 progress samples and the ordered conditions that move between stages. It also holds
 the replay rules of §6. The compiler lowers it to a
 [program](../../src/townlet/curriculum/practice_program.py) that evaluates these rules
-and keeps no state. At reset the world receives a stage, writes its settings before
+and keeps no state. The runner keeps the window and the counts. At each accepted batch
+it adds the batch's eligible samples, takes at most one transition and applies the plan's
+replay rules to the learner. The next batch practises the chosen stage. The batch receipt
+records the evidence, the rule and the outcome. At reset the world receives a stage, writes its settings before
 anything reads them and holds them for the episode. Every world of a batch gets the
 same stage.
 
-**What does not.** The training runner gathers no window, asks for no transition and
-records none. The rest of this section describes the target for that work and for
-plans beyond the first case.
+**What does not.** One plan controls one learner through one window on one level. More
+learners, several controls and stages that span levels remain the target. The rest of this
+section describes both.
 
 A full plan names **stages** and **controls**. A stage describes an
 allowed configuration. A control names the learner, evidence, VFS
@@ -282,12 +284,20 @@ the existing compiler or checkpoint checks.
 **What exists.** `practice_hash` gates resume. `candidate_hash` is recorded and does not.
 A plan must say which examples are eligible after a change, and what happens to
 priorities and the reward scale where the learner has them. Each world's episode
-reservation carries its stage. An [evaluation](../config-schemas/evaluation.md) records the
-stage it played with its settings. A [comparison](../config-schemas/comparison.md) pairs
+reservation carries its stage.
+
+Each accepted batch first scores the lesson that finished, which can select a
+[candidate](../config-schemas/candidate.md#after-a-restart). It then decides the next stage and
+applies the replay rules once. One checkpoint holds the batch and both answers. A restart
+continues from the latest save with its stage, window, counts and candidates, so it takes the
+same decisions again. A completion that fails and is retried keeps its first answers.
+
+An [evaluation](../config-schemas/evaluation.md) records the
+stage it played with its settings, and the candidate if one played. A [comparison](../config-schemas/comparison.md) pairs
 two results only when both match.
 
-**What does not.** The training runner applies no replay rule, logs no transition, saves
-no practice history and selects no candidate. The rest of this section is the target.
+**What does not.** Manual interventions, scheduled reward changes, rescoring and saves
+inside an episode are not built. The rest of this section includes that target.
 
 Record the learner, measure, reading, rule, boundary, prior and resulting
 stage. Preserve any history needed by the next condition, schedule
@@ -325,7 +335,7 @@ reject unavailable operands and specify how priorities, scaling and
 target updates respond to the changed objective.
 
 The [runner today](RUNTIME.md) admits the selected level and its
-checkpoint identity at a safe boundary. It has no stage transition log.
+checkpoint identity at a safe boundary.
 The [completed-turn save design](../../openspec/recovery/execution-review.md#save-the-turn-you-just-finished)
 will also have to preserve active learning and curriculum state within
 an episode. Saving, measuring progress and resetting the world have

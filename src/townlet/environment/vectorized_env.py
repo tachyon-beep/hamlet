@@ -870,16 +870,14 @@ class VectorizedHamletEnv:
         """The stage of the current or last episode. 0 on a level without a practice plan."""
         return self._practice_stage
 
-    def _require_practice_stage(self, stage: int | None) -> int:
-        """The stage an episode starts in. A level with a plan never picks one for its caller."""
+    def _require_practice_stage(self, stage: int) -> int:
+        """The stage an episode starts in. A level without a plan has exactly one, 0."""
         program = self.level.practice_program
-        if program is None:
-            if stage is not None and (type(stage) is not int or stage != 0):
-                raise ValueError(f"Level {self.level_name!r} declares no practice, so its only stage is 0, not {stage!r}")
-            return 0
-        if stage is None:
-            raise ValueError(f"Level {self.level_name!r} declares practice. Name the stage to run: {list(program.stage_names)}")
-        return program.require_stage(stage)
+        if program is not None:
+            return program.require_stage(stage)
+        if type(stage) is not int or stage != 0:
+            raise ValueError(f"Level {self.level_name!r} declares no practice, so its only stage is 0, not {stage!r}")
+        return stage
 
     def _publish_practice_settings(self) -> None:
         """Write the stage's settings into every world. The compiler refuses any authored write to them."""
@@ -1884,7 +1882,10 @@ class VectorizedHamletEnv:
             if expected is None:
                 raise ValueError("reset-time VFS draws require a validated reservation projection")
         else:
-            self._require_phase("active-awaiting-activation", "active", "boundary-pending", "closed-awaiting-release", "released-completed")
+            # A draw reads the accepted identity and the tick, and changes neither. Preparing the initial participation
+            # may therefore draw for its legal mask. Every operation that writes refuses that window itself.
+            self._check_usable()
+            self._check_phase("active-awaiting-activation", "active", "boundary-pending", "closed-awaiting-release", "released-completed")
             expected = self._current_vfs_context()
         if self.vfs_randomness.context != expected:
             raise ValueError("VFS draw context contradicts ENV world identity")
@@ -2207,8 +2208,15 @@ class VectorizedHamletEnv:
 
     def _require_phase(self, *phases: str) -> None:
         self._participation_ingress()
+        self._check_phase(*phases)
+
+    def _check_phase(self, *phases: str) -> None:
         if self._world_phase not in phases:
             raise ValueError(f"operation is unavailable in world phase {self._world_phase}")
+
+    def _check_usable(self) -> None:
+        if self._world_restore_terminal:
+            raise ValueError("receiver is terminal after failed restore composition")
 
     def _record(self, kind: str, payload: Mapping[str, Any]) -> WorldRecord:
         result = WorldRecord(kind, self, self._world_generation, frozen_value(payload))
@@ -2324,11 +2332,11 @@ class VectorizedHamletEnv:
         return release
 
     @env_guard
-    def prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int | None = None) -> WorldEpisodeReservation:
-        """Reserve the next batch at ``practice_stage``. A level that declares practice requires one."""
+    def prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int) -> WorldEpisodeReservation:
+        """Reserve the next batch at ``practice_stage``, which is 0 on a level that declares no practice."""
         return self._prepare_episode(batch_episode=batch_episode, release=release, practice_stage=practice_stage)
 
-    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int | None) -> WorldEpisodeReservation:
+    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int) -> WorldEpisodeReservation:
         self._require_phase("bootstrap-ready", "released-completed")
         self._check_committed_participation()
         self._require_release(release)
@@ -2443,14 +2451,12 @@ class VectorizedHamletEnv:
 
     def validate_accepted_episode(self, *, accepted: WorldAcceptedEpisode) -> None:
         """Authenticate current token identity; callers retain their phase checks."""
-        if self._world_restore_terminal:
-            raise ValueError("receiver is terminal after failed restore composition")
+        self._check_usable()
         self._accepted(accepted)
 
     def _participation_ingress(self) -> None:
         """Synchronous cooperative fence, not an inter-thread lock."""
-        if self._world_restore_terminal:
-            raise ValueError("receiver is terminal after failed restore composition")
+        self._check_usable()
         if self._participation_busy or self._participation_pending is not None:
             raise ValueError("initial participation owns the current operation window")
 

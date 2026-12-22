@@ -2,12 +2,14 @@
 """Evaluate a published checkpoint or a named baseline on the experiment's held-out worlds.
 
     evaluate_policy.py --config PATH --level NAME --checkpoint PATH --episodes N
-                       [--practice-stage NAME] [--baseline NAME] [--episode-cap N] [--seed N] [--epsilon X] [--policy-mode MODE]
+                       [--practice-stage NAME] [--candidate | --baseline NAME] [--episode-cap N] [--seed N]
+                       [--epsilon X] [--policy-mode MODE]
                        [--reward-metric METRIC] [--curiosity-source-world-ids ID ...] [--output PATH]
 
 Unspecified view fields come from the selected level's declared evaluation protocol;
 named overrides are validated there and recorded in the report. A level that declares practice
-needs ``--practice-stage``, because the stage decides the task. Survival, reward components
+needs ``--practice-stage``, because the stage decides the task. ``--candidate`` plays
+the model that the run's training results selected instead of the learner it resumes from. Survival, reward components
 and end reason are reported per world. Learning quality requires comparison. The
 importable core is ``townlet.demo.policy_evaluation.evaluate_policy``.
 
@@ -63,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkpoint", type=Path, required=True, help="a published checkpoint file")
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--practice-stage", help="the declared stage to play, required exactly when the level declares practice")
+    parser.add_argument(
+        "--candidate", action="store_true", help="play the selected candidate in this checkpoint, not the learner that the run resumes"
+    )
     parser.add_argument("--baseline", help="name in evaluation.baselines, using the checkpoint as the validated reference")
     parser.add_argument("--curiosity-source-world-ids", nargs="+", help="one explicit per-world snapshot source per held-out world")
     parser.add_argument("--episode-cap", type=int)
@@ -81,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
             episodes=args.episodes,
             overrides=overrides,
             practice_stage=args.practice_stage,
+            candidate=args.candidate,
             baseline=args.baseline,
         )
     except (CompilationError, ValueError, OSError) as exc:

@@ -421,7 +421,7 @@ class _Run:
             raise
 
     def reset(self, batch, *, retired_world_ids):
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.env.validate_episode_reservation(reservation)
         reset = self.env.reset(reservation=reservation)
         try:
@@ -841,12 +841,12 @@ def test_real_env_requires_explicit_roster_seed_binding(compiled):
 def test_reservation_and_failed_preflight_are_pure(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
     before = _state(run.env)
-    first = run.env.prepare_episode(batch_episode=0, release=run.release)
-    second = run.env.prepare_episode(batch_episode=0, release=run.release)
+    first = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
+    second = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
     assert first.world_ids == second.world_ids == IDS
     assert first.world_episode_seqs == second.world_episode_seqs == (1, 1)
     foreign = _Run(_env(compiled), **_baseline_inputs(compiled))
-    foreign_reservation = foreign.env.prepare_episode(batch_episode=0, release=foreign.release)
+    foreign_reservation = foreign.env.prepare_episode(batch_episode=0, release=foreign.release, practice_stage=0)
     before = _state(run.env)
     with pytest.raises(ValueError):
         run.env.validate_episode_reservation(foreign_reservation)
@@ -867,7 +867,7 @@ def test_authority_bootstrap_binding_and_consumption(compiled):
     with pytest.raises(ValueError):
         run.authority.bootstrap()
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=1, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release, practice_stage=0)
     assert run.env.reset(reservation=reservation) is reset
 
 
@@ -896,7 +896,7 @@ def test_reset_retry_after_rollout_owns_original_observation(compiled, monkeypat
 
 def test_activation_requires_owned_matching_receipts(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
     reset = run.env.reset(reservation=reservation)
     accepted = reset.accepted
     run.adopt_reset(reservation, reset, retired_world_ids=())
@@ -916,7 +916,7 @@ def test_activation_requires_owned_matching_receipts(compiled):
 
 def test_late_reset_failure_quarantines_without_false_rollback(compiled, monkeypatch):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
 
     def fail_late():
         raise RuntimeError("injected late encoding failure")
@@ -948,7 +948,7 @@ def test_close_alone_blocks_save_next_release_is_save_independent(compiled):
     with pytest.raises(ValueError):
         run.completed((0,))
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=1, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release, practice_stage=0)
     run.release_closed(0, closure, dispositions)
     assert run.env.install_boundary_release(run.release) is run.release
     # No checkpoint call between release and the next successful reset.
@@ -991,7 +991,7 @@ def test_empty_abandon_is_not_completion_or_initial(compiled):
     with pytest.raises(ValueError):
         run.initial()
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=1, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release, practice_stage=0)
 
 
 def test_participating_episode_cannot_claim_empty_abandon(compiled):
@@ -1179,7 +1179,7 @@ def test_completed_binding_corruption_refuses_before_install(compiled, damage):
 
 def test_step_before_activation_and_changed_reservation_refuse(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release, practice_stage=0)
     run.env.reset(reservation=reservation)
     before = _state(run.env)
     with pytest.raises(ValueError):

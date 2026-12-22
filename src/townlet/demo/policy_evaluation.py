@@ -1,6 +1,8 @@
 """Current declared policy evaluation for every brain family.
 
 ``evaluate_policy`` measures a published checkpoint or a declared baseline in fresh held-out worlds.
+A checkpoint holds the learner that a run resumes and, on a level that declares ``candidate``, the
+models its training results selected. The learner plays unless the caller asks for the candidate.
 The pack is resolved by canonical discovery and the view by the compiled
 evaluation declaration plus named overrides, through the same serving owner
 the live viewer uses. Each episode is one population reset (recurrent memory fresh once per
@@ -40,15 +42,18 @@ from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
+from townlet.training.candidate import Candidate, CandidateState, candidate_rule_hash
 from townlet.training.checkpoint_utils import follow_checkpoint_seed, load_checkpoint_publication
 from townlet.training.reward_identity import learner_reward_parameters
 from townlet.training.transfer import parameter_digest
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto.token_spec import degraded_lines
 
 # v11 adds verified training evidence, event-based measures and the checked held-out inputs.
 # v12 records the declared execution limits among the comparison inputs.
 # v13 records the practice stage every episode was played in, null on a level without a practice plan.
-EVALUATION_SCHEMA = "policy-evaluation-v13"
+# v14 records the selected candidate that played, null when the resumable learner or a baseline did.
+EVALUATION_SCHEMA = "policy-evaluation-v14"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
@@ -190,6 +195,33 @@ def _run_episode(
     return records, measurements
 
 
+def _saved_candidate(payload: Mapping[str, Any], level: CompiledUniverse.LevelMetadata, name: str, practice_stage: str | None) -> Candidate:
+    """The model this checkpoint holds for the played stage, or the reason there is none."""
+    program, practice = level.candidate_program, level.practice_program
+    if program is None:
+        raise ValueError(f"Level {name!r} declares no candidate, so its checkpoints hold no selected model to play")
+    ledger = payload["population_state"]["clock_ledger"]
+    state = CandidateState.from_state(
+        payload["candidate_state"], completed_batches=payload["episode"], optimizer_updates=ledger["optimizer_updates"]
+    )
+    if state.rule_hash != candidate_rule_hash(level):
+        raise ValueError(
+            "This checkpoint was saved under another candidate rule or measure than the pack declares, so it holds no candidate for this "
+            "rule. Evaluate it with the declarations it was trained on"
+        )
+    stage = 0
+    if practice is not None:
+        assert practice_stage is not None
+        stage = practice.stage_index(practice_stage)
+    chosen = state.held_for(program, stage)
+    if chosen is not None:
+        return chosen
+    if practice is not None and state.held:
+        others = [practice.stage_names[entry.stage] for entry in state.held]
+        raise ValueError(f"This checkpoint holds no candidate for stage {practice_stage!r}, only for {others}")
+    raise ValueError("This checkpoint holds no candidate: no accepted batch had given an eligible score when it was saved")
+
+
 @preserve_evaluation_rng()
 def evaluate_policy(
     *,
@@ -199,6 +231,7 @@ def evaluate_policy(
     episodes: int,
     overrides: Mapping[str, object],
     practice_stage: str | None = None,
+    candidate: bool = False,
     baseline: str | None = None,
     observer: StepObserver | None = None,
 ) -> dict[str, Any]:
@@ -206,6 +239,10 @@ def evaluate_policy(
 
     A level that declares practice needs an explicit ``practice_stage``: the stage names the
     task, and a checkpoint's own stage is no reason to test on it.
+
+    ``candidate`` plays the model that training results selected instead of the learner the run
+    resumes from. A rule that compares within a stage holds one model per stage, and the played
+    stage picks it. This only reads the checkpoint. The run still resumes its latest learner.
     """
     if type(episodes) is not int or episodes < 1:
         raise ValueError("episodes must be a positive integer")
@@ -226,6 +263,8 @@ def evaluate_policy(
             raise ValueError(f"Unknown evaluation baseline {baseline!r}. Declared choices: {sorted(baselines)}")
         if {"epsilon", "policy_mode"} & overrides.keys():
             raise ValueError("A declared baseline has no epsilon or policy_mode override")
+        if candidate:
+            raise ValueError("A declared baseline plays no saved model. Choose the candidate or the baseline")
         policy = baselines[baseline]
     path = Path(checkpoint).resolve()
     ref, payload = load_checkpoint_publication(path, source_run_id=None, requested_mode="inference")
@@ -234,6 +273,9 @@ def evaluate_policy(
     compiled = follow_checkpoint_seed(payload, launch.compiled, launch.level_name)
     selected = compiled.get_level(launch.level_name)
     roster = selected.run.identity.world_roster
+    chosen = None
+    if candidate:
+        chosen = _saved_candidate(payload, selected, launch.level_name, practice_stage)
     server = LiveInferenceServer(
         path.parent.parent,
         config_dir=launch.root,
@@ -251,6 +293,9 @@ def evaluate_policy(
         if practice_stage is not None:
             assert server.env is not None
             server.env.select_practice_stage(practice_stage)
+        if chosen is not None:
+            assert server.population is not None
+            server.population.q_network.load_state_dict(chosen.weights)
         view = server.evaluation_view
         curiosity = server._require_serving_curiosity().describe()
         inputs, unverified = input_sites(compiled, selected)
@@ -287,9 +332,10 @@ def evaluate_policy(
     randomness = policy_randomness(mode, simulation_seed=view.seed, policy_seed=view.seed)
     evaluation_identity = canonical_hash(
         {
-            "schema": "held-out-evaluation-v3",
+            "schema": "held-out-evaluation-v4",
             # The settings too: two plans can give one stage name different values.
             "practice": contract["practice"],
+            "candidate_rule": None if chosen is None else chosen.rule_hash,
             "randomness": randomness,
             "world_identity": view.world_identity,
             "reward_identity": reward_identity,
@@ -301,6 +347,16 @@ def evaluate_policy(
             "baseline": choice,
         }
     )
+    played_candidate: dict[str, Any] | None = None
+    weights = payload["population_state"]["q_network"]
+    if chosen is not None:
+        weights = chosen.weights
+        # The score is training evidence. This report's own results are the held-out ones.
+        played_candidate = {**chosen.summary(), "evidence": "in_sample"}
+        # A stage name, as the batch receipt gives it. A level without a plan has none.
+        played_candidate["stage"] = None
+        if selected.practice_program is not None:
+            played_candidate["stage"] = selected.practice_program.stage_names[chosen.stage]
     report: dict[str, Any] = {
         "schema": EVALUATION_SCHEMA,
         "training": payload["training_evidence"],
@@ -317,8 +373,9 @@ def evaluate_policy(
         "degraded": list(degraded_lines(selected.binding_degradations)) if policy is None else [],
         "policy": {
             "identity": view.policy_identity if policy is None else canonical_hash(choice),
-            "parameter_digest": parameter_digest(payload["population_state"]["q_network"]) if policy is None else None,
+            "parameter_digest": parameter_digest(weights) if policy is None else None,
             "baseline": choice,
+            "candidate": played_candidate,
             "encoder": selected.brain.encoder.type if policy is None else None,
             "memory": selected.brain.memory.type if policy is None else None,
             "head": selected.brain.head.type if policy is None else None,

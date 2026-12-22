@@ -236,7 +236,7 @@ class Rig:
     def begin(self, batch):
         if self.release is None:
             self.release = self.env.install_boundary_release(self.authority.bootstrap())
-        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
+        reservation = self.env.prepare_episode(batch_episode=batch, release=self.release, practice_stage=0)
         self.env.validate_episode_reservation(reservation)
         reset = self.env.reset(reservation=reservation)
         self.accepted, self.observation = reset.accepted, reset.observation

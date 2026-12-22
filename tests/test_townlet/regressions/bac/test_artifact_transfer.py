@@ -603,7 +603,9 @@ def _verify_install(population, donor, before, report):
 def _next_receiving_step(runner):
     pop = runner.population
     tick = pop.total_steps
-    reserve = runner.env.prepare_episode(batch_episode=pop.clock_ledger.completed_batch_episodes, release=runner.boundary_release)
+    reserve = runner.env.prepare_episode(
+        batch_episode=pop.clock_ledger.completed_batch_episodes, release=runner.boundary_release, practice_stage=0
+    )
     pop.bind_episode_worlds(world_ids=reserve.world_ids, world_episode_seqs=reserve.world_episode_seqs)
     pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).settings.episode.time_limit)
     record, receipt = pop.reset(reservation=reserve, retired_world_ids=())

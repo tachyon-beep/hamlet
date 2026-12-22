@@ -13,7 +13,7 @@ from townlet.universe.compiled import CompiledUniverse
 
 
 def reset_manual_episode(
-    env: VectorizedHamletEnv, *, training_seed: int, practice_stage: int | None = None
+    env: VectorizedHamletEnv, *, training_seed: int, practice_stage: int = 0
 ) -> tuple[WorldRecord, ManualPhysicalSession, WorldReceiptIssuer, CuriosityBank]:
     policy = env.universe.exploration_policy_for_level(env.level_name)
     descriptor = WorldCuriosityDescriptor.from_policy(
@@ -42,7 +42,7 @@ def reset_manual_episode(
 
 
 def start_manual_episode(
-    env: VectorizedHamletEnv, *, training_seed: int | None = None, practice_stage: int | None = None
+    env: VectorizedHamletEnv, *, training_seed: int | None = None, practice_stage: int = 0
 ) -> tuple[torch.Tensor, Callable[[torch.Tensor], ManualPhysicalStepResult]]:
     """Activate the authored test environment and return its reset reading and physical step."""
     reset, session, issuer, bank = reset_manual_episode(

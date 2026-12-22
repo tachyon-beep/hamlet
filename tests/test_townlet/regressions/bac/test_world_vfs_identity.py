@@ -396,7 +396,7 @@ def bootstrap(owners):
 
 def accept(owners, release, *, retired_world_ids):
     env = owners.env
-    reservation = env.prepare_episode(batch_episode=release.next_batch_episode, release=release)
+    reservation = env.prepare_episode(batch_episode=release.next_batch_episode, release=release, practice_stage=0)
     result = env.reset(reservation=reservation)
     try:
         owners.adopt(reservation, result, retired_world_ids=retired_world_ids)
@@ -638,8 +638,8 @@ def test_reset_projects_reservation_before_evaluation_and_retry_never_resamples(
     env = owners.env
     release = bootstrap(owners)
     before, rng = env.vfs_random_state(), torch.get_rng_state().clone()
-    reservation = env.prepare_episode(batch_episode=0, release=release)
-    assert env.prepare_episode(batch_episode=0, release=release).world_episode_seqs == (1, 1)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
+    assert env.prepare_episode(batch_episode=0, release=release, practice_stage=0).world_episode_seqs == (1, 1)
     assert env.vfs_random_state() == before
     assert torch.equal(torch.get_rng_state(), rng)
     observed = []
@@ -677,7 +677,7 @@ def test_late_reset_failure_quarantines_candidate_without_accepting(compiled, mo
     owners = bound(compiled, ("a", "b"), ("a", "b"))
     env = owners.env
     release = bootstrap(owners)
-    reservation = env.prepare_episode(batch_episode=0, release=release)
+    reservation = env.prepare_episode(batch_episode=0, release=release, practice_stage=0)
     real_evaluate = env._evaluate_vfs_profiles
     observed = []
 
@@ -1073,7 +1073,8 @@ def test_component_vfs_mixed_then_all_active_two_real_boundaries(compiled):
         assert state["vfs_random_context"]["world_episode_seqs"] == [batch + 1, batch + 1]
         assert len(state["accepted_bindings"]) == 1
         release = owners.release
-    assert owners.env.prepare_episode(batch_episode=release.next_batch_episode, release=release).world_episode_seqs == (3, 3)
+    upcoming = owners.env.prepare_episode(batch_episode=release.next_batch_episode, release=release, practice_stage=0)
+    assert upcoming.world_episode_seqs == (3, 3)
 
 
 @pytest.mark.parametrize(

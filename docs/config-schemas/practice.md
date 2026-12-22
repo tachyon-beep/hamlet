@@ -106,6 +106,36 @@ not been overwritten. Write `priority: "priority"` to keep priorities and
 Rules over training records use double precision. Functions listed as float32 in the
 [expression reference](expressions.md) keep that precision.
 
+## After a restart
+
+Every checkpoint holds the active stage, the window and the counts as they stood after its last
+accepted batch. The replay buffer holds the stage that collected each example. A run continues
+from its latest save, or from an older one with
+[`--rewind-to-sequence`](../manual/UNIFIED_SERVER_USAGE.md#resume-and-branch). It then practises the saved
+stage, and any batch after that save is played and decided again. The replay rules do not run
+again for a change that the save already contains.
+
+The viewer plays a loaded save on the stage it holds, and a fresh policy on `initial`. The stage
+appears in its messages as a position in `stages`.
+
+## What each batch records
+
+The metrics database keeps one receipt for each accepted batch, in `system_state` under
+`townlet.owned-batch:N` for batch `N`. Its `practice` entry is null without a plan. Otherwise it holds
+
+| Field | Meaning |
+| --- | --- |
+| `learner` | The level that trained |
+| `stage`, `next_stage` | The stage this batch practised, and the one the next batch practises |
+| `outcome` | `changed`, `hold`, or `no_samples` when the batch added none |
+| `rule` | The `order`, `when` and file location of the transition that applied, else null |
+| `measure` | The progress measure behind the samples |
+| `samples_added` | Eligible samples from this batch |
+| `window_count`, `window_sum` | The window the rules read, before a change could clear it |
+| `batches_at_stage`, `samples_at_stage` | The counts the rules read, including this batch |
+
+A [candidate](candidate.md#what-each-batch-records) is scored first, on the stage the batch practised.
+
 ## Identity
 
 `practice_hash` stamps the plan. It gates resume, so a changed condition cannot continue an

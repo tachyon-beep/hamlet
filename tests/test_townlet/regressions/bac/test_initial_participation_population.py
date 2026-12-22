@@ -39,7 +39,7 @@ def reserve(rig: ParentFixture, batch: int = 0) -> Any:
         rig.bind()
         rig.release = rig.boundary.bootstrap()
         rig.env.install_boundary_release(rig.release)
-    reservation = rig.env.prepare_episode(batch_episode=batch, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=batch, release=rig.release, practice_stage=0)
     rig.env.validate_episode_reservation(reservation)
     rig.population.bind_episode_worlds(world_ids=IDS, world_episode_seqs=reservation.world_episode_seqs)
     rig.population.begin_batch_episode(batch, planned_horizon=20)
@@ -65,7 +65,7 @@ def unowned(compiled: Any, level_name: str = "L0_test") -> ParentFixture:
     rig.bind()
     rig.release = rig.boundary.bootstrap()
     rig.env.install_boundary_release(rig.release)
-    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
+    reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release, practice_stage=0)
     rig.record = rig.env.reset(reservation=reservation)
     rig.population.current_obs = rig.record.observation
     return rig

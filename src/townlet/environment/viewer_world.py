@@ -44,6 +44,15 @@ class ViewerWorld(VectorizedHamletEnv):
             raise ValueError(f"Level {self.level_name!r} declares no practice, so it has no stage {name!r}")
         self._selected_stage = program.stage_index(name)
 
+    def _stage_to_play(self) -> int:
+        """A viewer never picks a stage for its caller. A level without a plan has only stage 0."""
+        program = self.level.practice_program
+        if program is None:
+            return 0
+        if self._selected_stage is None:
+            raise ValueError(f"Level {self.level_name!r} declares practice. Name the stage to run: {list(program.stage_names)}")
+        return self._selected_stage
+
     def _serving_reward(
         self, curiosity: ServingCuriosity, predecessor: torch.Tensor, actions: torch.Tensor, active: torch.Tensor
     ) -> tuple[torch.Tensor, None]:
@@ -77,7 +86,7 @@ class ViewerWorld(VectorizedHamletEnv):
     @env_guard
     def begin_viewer_episode(self) -> torch.Tensor:
         self._require_phase("fresh-unbound", "viewer-ready")
-        self._practice_stage = self._require_practice_stage(self._selected_stage)
+        self._practice_stage = self._stage_to_play()
         cursors = {world: sequence + 1 for world, sequence in self._world_cursors.items()}
         draws = self._viewer_draws(cursors)
         self._world_cursors, self.vfs_randomness = cursors, draws

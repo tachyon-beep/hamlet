@@ -5,14 +5,27 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
-from typing import Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from torch import Tensor
 
+from townlet.config.world_roster import canonical_hash
 from townlet.curriculum.practice_program import CandidateProgram
+
+if TYPE_CHECKING:
+    from townlet.universe.compiled import CompiledUniverse
 
 type Weights = dict[str, Tensor]
 SelectionReason = Literal["first_score", "rule"]
+
+
+def candidate_rule_hash(level: CompiledUniverse.LevelMetadata) -> str | None:
+    """Identify the rule and the measure it compares. Scores of two different measures have no order."""
+    program = level.candidate_program
+    if program is None:
+        return None
+    assert level.measures is not None
+    return canonical_hash({"candidate": level.candidate_hash, "measure": level.measures.measures[program.measure].model_dump(mode="json")})
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +85,10 @@ class CandidateState:
             return self
         return CandidateState(rule_hash, (), (*self.closed, *self.held))
 
+    def held_for(self, program: CandidateProgram, stage: int) -> Candidate | None:
+        """The model that a score at ``stage`` competes with: the run's only one, or that stage's own."""
+        return next((entry for entry in self.held if program.compare_within == "run" or entry.stage == stage), None)
+
     def accept(
         self,
         program: CandidateProgram,
@@ -93,7 +110,7 @@ class CandidateState:
             return self, decided("not_due")
         if score is None or samples < program.min_samples:
             return self, decided("no_score")
-        best = next((entry for entry in self.held if program.compare_within == "run" or entry.stage == stage), None)
+        best = self.held_for(program, stage)
         reason: SelectionReason = "first_score"
         if best is not None:
             reason = "rule"

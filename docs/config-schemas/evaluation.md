@@ -73,6 +73,10 @@ The cap otherwise comes from `level.episode.time_limit`.
 A level that declares [practice](practice.md) needs `--practice-stage NAME`. The
 evaluator refuses a missing name, an unknown name and a name on a level without a plan.
 
+`--candidate` plays the model that training results [selected](candidate.md#play-the-candidate)
+instead of the learner that the run resumes. It refuses a checkpoint that holds none, and
+cannot be combined with `--baseline`. Playing a candidate writes nothing to the run.
+
 ## Pairing and isolation
 
 The evaluator validates the publication against its original training roster,
@@ -166,9 +170,17 @@ a level without a plan. `comparison_contract.practice` adds the stage's settings
 `evaluation_identity` binds both. The plan's other rules decide only what training
 plays next, so `run.world_identity` leaves them out.
 
+`policy.candidate` is null unless a candidate played. It then gives the batch and practice stage
+that earned its score, the `score`, `samples` and `measure`, the learner's `optimizer_updates` at
+that batch and the `rule_hash`. Its `evidence` is `in_sample`, because the score comes from
+training. `policy.parameter_digest` identifies the weights that played. The `training` record and
+`policy.checkpoint` still describe the save and its latest learner, and a `source_snapshot` of
+curiosity comes from that learner. `evaluation_identity` binds the rule, so a candidate and the
+learner never share one.
+
 ## Episode results
 
-In `policy-evaluation-v13`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v14`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without

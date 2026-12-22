@@ -47,7 +47,7 @@ def _start_physical_session(env):
     authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
     session = env.bind_manual_execution(population_owner=owner)
     release = env.install_boundary_release(authority.bootstrap())
-    reset = env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
+    reset = env.reset(reservation=env.prepare_episode(batch_episode=0, release=release, practice_stage=0))
     accepted = reset.accepted
     env.activate_episode(
         accepted=accepted,
