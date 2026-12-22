@@ -363,7 +363,7 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         live, end = server._advance_served_episode()
         assert end["reason"] == "authored_terminal"
         recorded = RecordingSource(
-            {"metadata": replay.metadata, "steps": replay.steps, "affordances": replay.affordances},
+            replay.read_episode(0),
             server.viewed,
             space=server.env.substrate,
             run_id="terminal-viewer",
