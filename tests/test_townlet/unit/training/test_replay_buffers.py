@@ -557,6 +557,7 @@ class TestReplayBufferStatsAPI:
             + 10 * 5 * 4  # next_observations (float32)
             + 10 * 1  # dones (bool)
             + 10 * 1  # legality_recorded (bool)
+            + 10 * 4  # collected_stage (int32)
         )
 
         assert stats["memory_bytes"] == expected_bytes
@@ -685,7 +686,9 @@ class TestReplayBufferSerialization:
 
         def push(buffer, i):
             obs = torch.tensor([[float(i), float(i * 2)]])
-            buffer.push_recorded(obs, torch.tensor([i % 2]), obs[:, 0], obs + 1, torch.tensor([False]), torch.tensor([[True, i % 2 == 0]]))
+            buffer.push_recorded(
+                obs, torch.tensor([i % 2]), obs[:, 0], obs + 1, torch.tensor([False]), torch.tensor([[True, i % 2 == 0]]), collected_stage=0
+            )
 
         for i in range(pushes):
             push(live, i)
@@ -805,6 +808,7 @@ class TestCompactReplayCheckpointABI:
             "reward_evidence",
             "next_action_masks",
             "legality_recorded",
+            "collected_stage",
         }
 
     @pytest.mark.parametrize("invalid_version", (8.0, True))
@@ -1621,6 +1625,7 @@ def test_incremental_capture_preserves_ring_order_across_eviction_restore_and_mu
             torch.zeros(count, dtype=torch.bool),
             torch.ones((count, 1), dtype=torch.bool),
             synthetic_evidence(layout, payment),
+            collected_stage=0,
         )
         total += count
 
@@ -1628,7 +1633,7 @@ def test_incremental_capture_preserves_ring_order_across_eviction_restore_and_mu
         push(count)
         captured = replay.capture_rows(expected_obs_dim=1)
         assert captured.copied_rows == count
-        assert captured.copied_bytes == count * (2 * 4 + 8 + 4 + 3 + layout.width * 4)
+        assert captured.copied_bytes == count * (2 * 4 + 8 + 4 + 3 + 4 + layout.width * 4)
         assert replay.capture_rows(expected_obs_dim=1).copied_rows == 0
         snapshots.append((captured, replay.serialize()))
     push(4)

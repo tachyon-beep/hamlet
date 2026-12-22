@@ -89,10 +89,10 @@ def test_disabled_is_bit_exact_and_zero_history_uses_float64_floor(device):
     unchanged, state = target_rewards(rewards, real, policy=NoRewardTransformConfig(type="none"), scale=None)
     assert torch.equal(unchanged.view(torch.int32), original) and state is None
     policy = RunningScaleConfig(type="running_scale", min_scale=1e-60)
-    scaled, state = target_rewards(rewards, real, policy=policy, scale=RewardScale.initial(policy))
+    scaled, state = target_rewards(rewards, real, policy=policy, scale=RewardScale.initial(policy, updates=0))
     assert scaled.device == rewards.device and scaled.dtype == rewards.dtype
     assert torch.equal(scaled, torch.zeros_like(rewards))
-    assert state == RewardScale(count=3, sum_squares=0.0)
+    assert state == RewardScale(count=3, sum_squares=0.0, origin_updates=0)
 
 
 @pytest.mark.parametrize("double", [False, True])

@@ -248,6 +248,7 @@ class TestUniformReplayConfigValidation:
             next_observations=torch.tensor([[3.0]]),
             dones=torch.tensor([False]),
             next_action_masks=torch.tensor([[True]]),
+            collected_stage=0,
         )
         ready = buffer.readiness(request)
         assert ready.retained_transitions == ready.sampleable_units == config.min_size

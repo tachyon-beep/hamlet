@@ -65,7 +65,9 @@ def episode(numbers, components, terminal):
 
 def store(owner, numbers, components, terminal):
     data, masks = episode(numbers, components, terminal)
-    api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=torch.ones(len(numbers), dtype=torch.bool))
+    api(owner, "store_captured_episode")(
+        data, next_action_masks=masks, legality_recorded=torch.ones(len(numbers), dtype=torch.bool), collected_stage=0
+    )
     return data, masks
 
 
@@ -354,7 +356,7 @@ def test_captured_admission_refuses_atomically(defect):
         data["rewards"][0] = float("nan")
     source = copy.deepcopy((data, masks, recorded))
     with pytest.raises(ValueError):
-        api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=recorded)
+        api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=recorded, collected_stage=0)
     equal(owner.serialize(), before)
     if defect != "nan":
         equal((data, masks, recorded), source)
@@ -441,7 +443,9 @@ def test_captured_outputs_detach_autograd_inputs():
     data, masks = episode([0, 1], True, False)
     for name in ("observations", "next_observations", "rewards"):
         data[name].requires_grad_()
-    api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=torch.ones(2, dtype=torch.bool))
+    api(owner, "store_captured_episode")(
+        data, next_action_masks=masks, legality_recorded=torch.ones(2, dtype=torch.bool), collected_stage=0
+    )
     batch = api(owner, "sample_batch")(request(policy, 1, 2, 0), lineage=None)
     for name in ("observations", "next_observations", "rewards"):
         assert not getattr(batch, name).requires_grad

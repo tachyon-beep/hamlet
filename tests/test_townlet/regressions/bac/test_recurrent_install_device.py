@@ -12,7 +12,10 @@ from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 def test_install_uses_materialized_storage_without_resolving_a_new_destination(monkeypatch):
     owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     owner.store_captured_episode(
-        _episode(), next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool)
+        _episode(),
+        next_action_masks=torch.ones(3, 2, dtype=torch.bool),
+        legality_recorded=torch.ones(3, dtype=torch.bool),
+        collected_stage=0,
     )
     state = owner.serialize()
     handle = owner.prepare_serialized(state, expected_obs_dim=1, lineage=None)
@@ -63,7 +66,10 @@ def test_foreign_install_refuses_before_caller_metaclass_or_handle_callbacks():
 def test_stale_handle_refuses_before_planning_its_tensor_copies():
     owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     owner.store_captured_episode(
-        _episode(), next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool)
+        _episode(),
+        next_action_masks=torch.ones(3, 2, dtype=torch.bool),
+        legality_recorded=torch.ones(3, dtype=torch.bool),
+        collected_stage=0,
     )
     handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
     owner.clear()

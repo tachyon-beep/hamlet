@@ -518,6 +518,7 @@ class _Run:
                     observations[active],
                     dones[active],
                     info["successor_action_masks"][active],
+                    collected_stage=0,
                 )
             handoff = info["intrinsic_transition"]
             receipts = self.runtime.admit_and_service(context=handoff.context, stamp=handoff.stamp, accepted=handoff.accepted)
@@ -1416,8 +1417,8 @@ def test_component_two_cycles_capture_replay_then_single_service_and_earned_effe
         calls.append(("reward", kwargs))
         return result
 
-    def observed_push(observations, actions, rewards, next_observations, dones, next_action_masks):
-        result = push(observations, actions, rewards, next_observations, dones, next_action_masks)
+    def observed_push(observations, actions, rewards, next_observations, dones, next_action_masks, *, collected_stage):
+        result = push(observations, actions, rewards, next_observations, dones, next_action_masks, collected_stage=collected_stage)
         calls.append(
             (
                 "replay",

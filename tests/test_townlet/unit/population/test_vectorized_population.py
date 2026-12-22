@@ -357,6 +357,7 @@ class TestPopulationCheckpointSchema:
             torch.zeros(2, dtype=torch.bool, device=cpu_device),
             torch.ones((2, population.action_dim), dtype=torch.bool, device=cpu_device),
             synthetic_evidence(population._reward_layout, rewards),
+            collected_stage=0,
         )
         return population
 

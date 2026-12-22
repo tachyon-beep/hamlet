@@ -82,7 +82,7 @@ def _push(owner: ReplayBuffer | PrioritizedReplayBuffer, rows: dict[str, torch.T
     rewards = rows["rewards"]
     arguments = (rows["observations"], rows["actions"], rewards, rows["next_observations"], rows["dones"])
     if recorded:
-        owner.push_recorded(*arguments, rows["next_action_masks"])
+        owner.push_recorded(*arguments, rows["next_action_masks"], collected_stage=0)
     else:
         owner.push(*arguments)
 
@@ -1535,14 +1535,14 @@ def test_bad_observation_prefix_keeps_necessary_gpu_sources(family: str, prefix:
     arguments = (rows["observations"], rows["actions"], rewards, rows["next_observations"], rows["dones"])
     if prefix == "recorded":
         arguments = (*arguments, _CUDAData(rows["next_action_masks"], 2))
-    method = "push_recorded" if prefix == "recorded" else "push"
+    method, stage = ("push_recorded", {"collected_stage": 0}) if prefix == "recorded" else ("push", {})
     owner.device = torch.device("cuda:3")
     selected, devices = _metadata_plan(owner, method, arguments, False, simulated_cuda)
     assert selected is None and devices == (2,)
     if public:
         revision = owner._replay_revision
         with pytest.raises(ValueError, match="observations"):
-            getattr(owner, method)(*arguments)
+            getattr(owner, method)(*arguments, **stage)
         events = list(simulated_cuda.events)
         assert owner._replay_revision > revision
         _assert_tree_equal(owner.serialize(), before)
@@ -1705,7 +1705,7 @@ def test_recorded_mask_metadata_precedes_tensor_effects(
     with monkeypatch.context() as scoped:
         scoped.setattr(torch, "cuda", _NoCUDA())
         with pytest.raises(ValueError):
-            owner.push_recorded(*arguments)
+            owner.push_recorded(*arguments, collected_stage=0)
     assert simulated_cuda.events == [] and owner._replay_revision > revision and len(owner) == 0
 
 
@@ -1735,7 +1735,7 @@ def test_later_metadata_refusal_retains_only_earlier_effects(family: str, route:
             rows["next_observations"] = torch.ones(4)
         rewards = rows["rewards"]
         arguments = (rows["observations"], rows["actions"], rewards, rows["next_observations"], rows["dones"])
-        method = "push_recorded" if route == "recorded" else "push"
+        method, stage = ("push_recorded", {"collected_stage": 0}) if route == "recorded" else ("push", {})
         if route == "recorded":
             arguments = (*arguments, rows["next_action_masks"])
     owner.device = torch.device("cuda:4")
@@ -1754,7 +1754,7 @@ def test_later_metadata_refusal_retains_only_earlier_effects(family: str, route:
         if route == "raw":
             owner.validate_serialized(*arguments, expected_obs_dim=2)
         else:
-            getattr(owner, method)(*arguments)
+            getattr(owner, method)(*arguments, **stage)
     events = list(simulated_cuda.events)
     _assert_tree_equal(owner.serialize(), before)
     assert owner._replay_revision > revision if route != "raw" else owner._replay_revision == revision

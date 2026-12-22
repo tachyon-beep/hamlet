@@ -87,7 +87,11 @@ def training_opportunity(
     retained: int,
     budget: int | None,
 ) -> TrainingOpportunity:
-    """Intersect remaining whole steps with the lifetime cadence and replay admission order."""
+    """Intersect remaining whole steps with the lifetime cadence and replay admission order.
+
+    ``retained`` counts every retained row, whichever practice stage collected it. A later stage change can
+    make any of them eligible again, so counting only those eligible now would not bound the opportunity.
+    """
     update, replay = learner.update, learner.replay
     sequential = replay.type in ("sequential_uniform", "sequential_prioritized")
     successive = replay.type == "uniform"

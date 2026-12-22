@@ -130,7 +130,7 @@ def _flat_rows(offset: float = 0.0) -> tuple[torch.Tensor, torch.Tensor, torch.T
 
 def _flat() -> ReplayBuffer:
     owner = ReplayBuffer(capacity=8, device=_CPU)
-    owner.push_recorded(*_flat_rows())
+    owner.push_recorded(*_flat_rows(), collected_stage=0)
     return owner
 
 
@@ -144,7 +144,7 @@ def _per(*, local: bool) -> PrioritizedReplayBuffer:
         sampling_mode="successive_without_replacement",
         rng=np.random.default_rng(10),
     )
-    owner.push_recorded(*_flat_rows())
+    owner.push_recorded(*_flat_rows(), collected_stage=0)
     if local:
         owner.configure_sampling(sampling_mode=_SUCCESSIVE, rng=np.random.Generator(np.random.PCG64(719)), origin="authored")
     return owner
@@ -207,6 +207,7 @@ def _sequence_qualified(*, prioritized: bool) -> SequentialReplayBuffer:
         episode,
         next_action_masks=torch.tensor([[True, True], [True, True], [True, True]], dtype=torch.bool),
         legality_recorded=torch.tensor([True, True, True], dtype=torch.bool),
+        collected_stage=0,
     )
     return owner
 
@@ -490,7 +491,7 @@ def test_same_owner_clear_waits_until_real_sample_finishes() -> None:
     the current sample call must gain explicit lineage at GREEN.
     """
     owner = _PausingReplayBuffer()
-    owner.push_recorded(*_flat_rows())
+    owner.push_recorded(*_flat_rows(), collected_stage=0)
     sample_done, clear_done = threading.Event(), threading.Event()
     results: list[object] = []
 
@@ -544,7 +545,7 @@ def test_flat_prepared_restore_is_stale_after_same_owner_clear() -> None:
     owner = _flat()
     candidate = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
     owner.clear()
-    owner.push_recorded(*_flat_rows(offset=20.0))
+    owner.push_recorded(*_flat_rows(offset=20.0), collected_stage=0)
     before = owner.serialize()
     with pytest.raises(ValueError, match="[Pp]repared|[Dd]estination|[Ss]tale"):
         owner.load_prepared(candidate, lineage=None)
@@ -569,7 +570,7 @@ def test_per_prepared_restore_is_bound_to_issuing_owner() -> None:
     source.update_unit_priorities(np.array([0], dtype=np.int64), torch.tensor([9.0], dtype=torch.float32))
     source.sample_batch(_per_request(), lineage=None)
     other.clear()
-    other.push_recorded(*_flat_rows(offset=30.0))
+    other.push_recorded(*_flat_rows(offset=30.0), collected_stage=0)
     other.update_unit_priorities(np.array([3], dtype=np.int64), torch.tensor([0.02], dtype=torch.float32))
     other.configure_sampling(sampling_mode=_SUCCESSIVE, rng=np.random.Generator(np.random.PCG64(1337)), origin="authored")
     candidate = source.prepare_serialized(source.serialize(), expected_obs_dim=1, lineage=None)
@@ -584,7 +585,7 @@ def test_flat_prepared_restore_refuses_intervening_peer_operation() -> None:
     owner = _flat()
     source = _flat()
     source.clear()
-    source.push_recorded(*_flat_rows(offset=40.0))
+    source.push_recorded(*_flat_rows(offset=40.0), collected_stage=0)
     peer, participant = _peer()
     candidate = owner.prepare_serialized(source.serialize(), expected_obs_dim=1, lineage=None)
     with process_rng_domain().operation(participant=participant, operation_kind="hold", lineage=None):
@@ -637,7 +638,7 @@ def test_validated_replay_cannot_bless_stale_destination_width(kind: str) -> Non
     validated = owner.validate_serialized(saved, expected_obs_dim=1)
     observations, actions, rewards, successors, dones, masks = _flat_rows(offset=20.0)
     owner.clear()
-    owner.push_recorded(observations.repeat(1, 2), actions, rewards, successors.repeat(1, 2), dones, masks)
+    owner.push_recorded(observations.repeat(1, 2), actions, rewards, successors.repeat(1, 2), dones, masks, collected_stage=0)
     before = _live_replay_state(owner)
     with pytest.raises(ValueError, match="[Oo]bs|[Ww]idth"):
         owner.prepare_serialized(saved, expected_obs_dim=2, lineage=None)
@@ -754,7 +755,7 @@ def test_held_outer_preparation_refuses_intervening_work(kind: str, interference
             assert sibling.sample(1, lineage=lease)["observations"].shape == (1, 1)
         else:
             owner.clear()
-            owner.push_recorded(*_flat_rows(offset=20.0))
+            owner.push_recorded(*_flat_rows(offset=20.0), collected_stage=0)
         before = _live_replay_state(owner)
         with pytest.raises(ValueError, match="[Pp]repar|[Dd]estination|[Ss]tale|[Cc]urrency"):
             owner.load_prepared(candidate, lineage=lease)
@@ -799,7 +800,7 @@ def _publication_owner(kind: str) -> _ObservedFlatReplay | _ObservedPrioritizedR
             rng=np.random.default_rng(10),
         )
         owner.configure_sampling(sampling_mode=_SUCCESSIVE, rng=np.random.Generator(np.random.PCG64(719)), origin="authored")
-    owner.push_recorded(*_flat_rows())
+    owner.push_recorded(*_flat_rows(), collected_stage=0)
     return owner
 
 

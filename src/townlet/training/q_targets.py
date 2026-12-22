@@ -1,7 +1,7 @@
 """Detached DQN targets using only recorded successor legality."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 from torch import Tensor
@@ -12,14 +12,18 @@ from townlet.training.replay_contract import validate_successor_masks
 
 @dataclass(frozen=True, slots=True)
 class RewardScale:
-    """Cumulative second moment of real rewards sampled by this learner."""
+    """Cumulative second moment of real rewards sampled by this learner since ``origin_updates``.
+
+    The origin is the learner update count at which this history began.
+    """
 
     count: int
     sum_squares: float
+    origin_updates: int
 
     @classmethod
-    def initial(cls, policy: RewardTransformConfig) -> RewardScale | None:
-        return cls(0, 0.0) if policy.type == "running_scale" else None
+    def initial(cls, policy: RewardTransformConfig, *, updates: int) -> RewardScale | None:
+        return cls(0, 0.0, updates) if policy.type == "running_scale" else None
 
 
 @torch.no_grad()
@@ -45,7 +49,7 @@ def target_rewards(
     else:
         assert scale is not None
         values = sampled.double()
-        scale = RewardScale(scale.count + values.numel(), scale.sum_squares + values.square().sum().item())
+        scale = replace(scale, count=scale.count + values.numel(), sum_squares=scale.sum_squares + values.square().sum().item())
         if not math.isfinite(scale.sum_squares):
             raise ValueError("running reward sum of squares must be finite")
         divisor = max(policy.min_scale, math.sqrt(scale.sum_squares / scale.count))

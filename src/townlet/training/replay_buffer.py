@@ -22,7 +22,6 @@ from townlet.training.replay_contract import (
     ModeSamplingReceipt,
     PreparedReplay,
     ReplayBatch,
-    ReplayCustody,
     ReplayPrefix,
     ReplayReadiness,
     ReplayRequest,
@@ -36,17 +35,19 @@ from townlet.training.replay_contract import (
     replay_row_selector,
     validate_successor_masks,
 )
+from townlet.training.replay_stages import EligibleSlots, StagedReplay, StageRuns
 from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
-REPLAY_BUFFER_FORMAT_VERSION = 9
+REPLAY_BUFFER_FORMAT_VERSION = 10  # Each row records the practice stage it was collected in.
 REPLAY_BUFFER_KIND = "standard"
 _ROW_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
-_STORAGE_FIELDS = (*_ROW_FIELDS, "reward_evidence", "next_action_masks", "legality_recorded")
+_STORAGE_FIELDS = (*_ROW_FIELDS, "reward_evidence", "next_action_masks", "legality_recorded", "collected_stage")
 REPLAY_BUFFER_STATE_KEYS = frozenset({"replay_kind", "format_version", "capacity", "size", "position", *_ROW_FIELDS}) | {
     "action_dim",
     "legality_mode",
     "next_action_masks",
     "legality_recorded",
+    "collected_stage",
     "reward_evidence",
     "reward_layout",
 }
@@ -73,6 +74,7 @@ class _ReplayRows:
     dones: torch.Tensor | None
     next_action_masks: torch.Tensor | None
     legality_recorded: torch.Tensor | None
+    collected_stage: torch.Tensor | None
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class _ReplayRestoreCandidate(_ReplayRows):
     has_wrapped: bool
     action_dim: int | None
     legality_mode: str
+    stage_runs: StageRuns
 
 
 @dataclass(frozen=True)
@@ -126,7 +129,7 @@ class CapturedRows:
         return result
 
 
-class ReplayBuffer(ReplayCustody):
+class ReplayBuffer(StagedReplay):
     """FIFO uniform storage."""
 
     _flat_wire_version = REPLAY_BUFFER_FORMAT_VERSION
@@ -179,7 +182,9 @@ class ReplayBuffer(ReplayCustody):
                 return self.device, values
             return None, values
         if route in ("sample", "sample_batch"):
-            return self._sample_inventory(route, args, kwargs, retained, size=self.size, mode=None, with_replacement=False, strict=True)
+            return self._sample_inventory(
+                route, args, kwargs, retained, size=self._eligible_rows(), mode=None, with_replacement=False, strict=True
+            )
         return None, retained
 
     def __init__(self, capacity: int, device: torch.device, *, reward_layout: RewardLayout | None = None):
@@ -201,12 +206,25 @@ class ReplayBuffer(ReplayCustody):
         self.dones: torch.Tensor | None = None
         self.next_action_masks: torch.Tensor | None = None
         self.legality_recorded: torch.Tensor | None = None
+        self.collected_stage: torch.Tensor | None = None
+        self._stage_runs = StageRuns(())
         self._init_custody(device)
 
     @property
     @replay_read
     def retained_transitions(self) -> int:
         return self.size
+
+    def _highest_stage(self) -> int:
+        return self._stage_runs.highest
+
+    def _eligible_rows(self) -> int:
+        if self._eligible_stages is None:
+            return self.size
+        return self._stage_runs.eligible_rows(self._eligible_stages)
+
+    def _eligible_slots(self, eligible: tuple[bool, ...]) -> EligibleSlots:
+        return self._stage_runs.eligible_slots(eligible, oldest=(self.position - self.size) % self.capacity, capacity=self.capacity)
 
     def _validate_push(
         self,
@@ -256,11 +274,13 @@ class ReplayBuffer(ReplayCustody):
 
         After an action vocabulary has been supplied, this adapter explicitly
         declares every action in it legal. Constrained callers use push_recorded.
+        Its rows belong to stage 0, the only stage without a practice plan.
         """
+        stage = self._unstaged_adapter()
         masks = None
         if self.action_dim is not None:
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
-        self._push(observations, actions, rewards, next_observations, dones, masks, None)
+        self._push(observations, actions, rewards, next_observations, dones, masks, None, stage)
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def push_recorded(
@@ -272,12 +292,15 @@ class ReplayBuffer(ReplayCustody):
         dones: torch.Tensor,
         next_action_masks: torch.Tensor,
         reward_evidence: torch.Tensor | None = None,
+        *,
+        collected_stage: int,
     ) -> None:
-        """Store delivered rewards and actual successor action sets."""
+        """Store delivered rewards, actual successor action sets and the stage the rows were collected in."""
+        stage = self._admitted_stage(collected_stage)
         if not isinstance(next_action_masks, torch.Tensor) or next_action_masks.ndim != 2:
             raise ValueError("next_action_masks must be a bool tensor of shape [batch, action_dim]")
         validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
-        self._push(observations, actions, rewards, next_observations, dones, next_action_masks, reward_evidence)
+        self._push(observations, actions, rewards, next_observations, dones, next_action_masks, reward_evidence, stage)
 
     def _push(
         self,
@@ -288,6 +311,7 @@ class ReplayBuffer(ReplayCustody):
         dones: torch.Tensor,
         masks: torch.Tensor | None,
         reward_evidence: torch.Tensor | None,
+        stage: int,
     ) -> None:
         prefix = ReplayPrefix(planning=False)
         batch_size = self._validate_push(observations, actions, rewards, next_observations, dones, prefix=prefix)
@@ -309,6 +333,7 @@ class ReplayBuffer(ReplayCustody):
         if reward_evidence is not None:
             values["reward_evidence"] = reward_evidence
         values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
+        values["collected_stage"] = torch.full((batch_size,), stage, dtype=torch.int32, device=dones.device)
         moved = {name: value.detach().to(self._effective_replay_device).clone() for name, value in values.items()}
         if masks is not None:
             moved["next_action_masks"] = masks.detach().to(self._effective_replay_device).clone()
@@ -332,6 +357,7 @@ class ReplayBuffer(ReplayCustody):
             self.legality_mode = "recorded"
         else:
             self.legality_mode = "unconstrained"
+        self._stage_runs.append(batch_size, stage, evicted=max(0, self.size + batch_size - self.capacity))
         self.position = (self.position + batch_size) % self.capacity
         self.size = min(self.size + batch_size, self.capacity)
         if self._captured_rows is not None:
@@ -345,7 +371,13 @@ class ReplayBuffer(ReplayCustody):
             raise ValueError(f"Buffer size ({self.size}) < batch_size ({batch_size})")
         if self.observations is None:
             raise ValueError("Cannot sample an unallocated empty replay buffer")
-        return torch.randperm(self.size, device=self._effective_replay_device)[:batch_size]
+        if self._eligible_stages is None:
+            return torch.randperm(self.size, device=self._effective_replay_device)[:batch_size]
+        eligible = self._eligible_slots(self._eligible_stages)
+        if eligible.count < batch_size:
+            raise ValueError(f"Eligible rows ({eligible.count}) < batch_size ({batch_size})")
+        positions = torch.randperm(eligible.count, device=self._effective_replay_device)[:batch_size]
+        return torch.from_numpy(eligible.slots(positions.cpu().numpy())).to(self._effective_replay_device)
 
     @replay_device_sample
     def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict[str, torch.Tensor]:
@@ -376,15 +408,18 @@ class ReplayBuffer(ReplayCustody):
     def _readiness(self, request: ReplayRequest) -> ReplayReadiness:
         self._check_request(request)
         qualified = self.action_dim is not None and self.legality_recorded is not None and bool(self.legality_recorded[: self.size].all())
+        eligible = self._eligible_rows()
         if qualified:
-            sampleable = self.size
+            sampleable = eligible
         else:
             sampleable = 0
-        if self.size < request.min_transitions:
-            return ReplayReadiness(False, self.size, sampleable, "warmup")
+        if self.size and not eligible:
+            return ReplayReadiness(False, self.size, eligible, sampleable, "no_eligible_examples")
+        if eligible < request.min_transitions:
+            return ReplayReadiness(False, self.size, eligible, sampleable, "warmup")
         if sampleable < request.batch_size:
-            return ReplayReadiness(False, self.size, sampleable, "batch_unavailable")
-        return ReplayReadiness(True, self.size, sampleable, "ready")
+            return ReplayReadiness(False, self.size, eligible, sampleable, "batch_unavailable")
+        return ReplayReadiness(True, self.size, eligible, sampleable, "ready")
 
     @replay_device_sample
     def sample_batch(self, request: ReplayRequest, *, lineage: RNGOperation | None) -> UniformReplayBatch:
@@ -399,8 +434,8 @@ class ReplayBuffer(ReplayCustody):
         receipt = ModeSamplingReceipt(
             indices.detach().cpu().numpy().astype(np.int64, copy=True),
             weights,
-            self.size,
-            1.0 / (self.size - np.arange(request.batch_size, dtype=np.float64)),
+            ready.sampleable_units,
+            1.0 / (ready.sampleable_units - np.arange(request.batch_size, dtype=np.float64)),
             "transition",
             "unit_weights",
             mode="uniform_without_replacement",
@@ -439,6 +474,7 @@ class ReplayBuffer(ReplayCustody):
         self.legality_mode = "unconstrained"
         for name in _STORAGE_FIELDS:
             setattr(self, name, None)
+        self._stage_runs = StageRuns(())
 
     @replay_read
     def stats(self) -> dict[str, Any]:
@@ -494,6 +530,9 @@ class ReplayBuffer(ReplayCustody):
         recorded = columns["legality_recorded"]
         if recorded.dtype != torch.bool or recorded.shape != (count,) or not bool(recorded.all()):
             raise HistoricalLegalityUnavailable("Captured replay contains unrecorded successor legality")
+        stages = columns["collected_stage"]
+        if stages.dtype != torch.int32 or stages.shape != (count,) or bool((stages < 0).any()):
+            raise ValueError("Captured replay requires one nonnegative int32 collected_stage per row")
         prefix.masks(columns["next_action_masks"], dones, action_dim=self.action_dim)
         require_evidence(self.reward_layout, columns.get("reward_evidence"), rewards, prefix=prefix)
         return _RowBlock(start, count, columns)
@@ -666,6 +705,11 @@ class ReplayBuffer(ReplayCustody):
         if recorded.device != observations.device:
             raise ValueError("Replay checkpoint legality devices must agree with rows")
         tensors["legality_recorded"] = recorded
+        stages = self._require_tensor(state, "collected_stage", dtype=torch.int32, shape=(size,), prefix=prefix)
+        if stages.device != observations.device:
+            raise ValueError("Replay checkpoint collected_stage device must agree with rows")
+        prefix.require(lambda: not bool((stages < 0).any()), "Replay checkpoint collected_stage must be nonnegative", (stages,))
+        tensors["collected_stage"] = stages
         if mode == "recorded":
             assert action_dim is not None
             masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, action_dim), prefix=prefix)
@@ -727,6 +771,9 @@ class ReplayBuffer(ReplayCustody):
                 allocated = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
                 allocated[: state.size].copy_(value.to(self._effective_replay_device))
                 storage[name] = allocated
+        stage_runs = StageRuns(())
+        if state.collected_stage is not None:
+            stage_runs = StageRuns.from_column(state.collected_stage.cpu().numpy(), oldest=(state.position - state.size) % self.capacity)
         return _ReplayRestoreCandidate(
             **storage,
             reward_layout=self.reward_layout,
@@ -735,6 +782,7 @@ class ReplayBuffer(ReplayCustody):
             has_wrapped=state.size == self.capacity,
             action_dim=state.action_dim,
             legality_mode=state.legality_mode,
+            stage_runs=stage_runs,
         )
 
     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ReplayRestoreCandidate:
@@ -771,6 +819,7 @@ class ReplayBuffer(ReplayCustody):
                     setattr(self, name, value)
                 self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self._stage_runs, self._eligible_stages = material.stage_runs.copy(), None
 
             self._validate_replay(candidate, lease)
             self._publish_replay(candidate, publish)
@@ -812,6 +861,7 @@ class ReplayBuffer(ReplayCustody):
                     setattr(self, name, getattr(material, name))
                 self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self._stage_runs, self._eligible_stages = material.stage_runs.copy(), None
 
             self._publish_native_replay_data(data, publish)
 

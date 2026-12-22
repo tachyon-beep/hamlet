@@ -346,6 +346,7 @@ class LocalProducerOwners:
                     observation[active],
                     dones[active],
                     info["successor_action_masks"][active],
+                    collected_stage=0,
                 )
             handoff = info["intrinsic_transition"]
             receipts = self.runtime.admit_and_service(context=handoff.context, stamp=handoff.stamp, accepted=handoff.accepted)

@@ -314,7 +314,9 @@ def _episode(pop, rows, *, reward=1.0, terminal=False):
 
 def _store(pop, rows, **kwargs):
     episode, masks = _episode(pop, rows, **kwargs)
-    pop.replay_buffer.store_captured_episode(episode, next_action_masks=masks, legality_recorded=torch.ones(rows, dtype=torch.bool))
+    pop.replay_buffer.store_captured_episode(
+        episode, next_action_masks=masks, legality_recorded=torch.ones(rows, dtype=torch.bool), collected_stage=0
+    )
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -607,7 +609,7 @@ def _numerical_batch(pop, objective, poison, weights=(2.0, 0.5), reward=1.0):
         episode["next_observations"][:, 0] = torch.tensor(successors)
         masks[:, alternative] = True
         pop.replay_buffer.store_captured_episode(
-            episode, next_action_masks=masks, legality_recorded=torch.ones(len(observations), dtype=torch.bool)
+            episode, next_action_masks=masks, legality_recorded=torch.ones(len(observations), dtype=torch.bool), collected_stage=0
         )
     if pop.use_per:
         # Admit another L-domain first: real stable IDs then differ from sampler positions.
@@ -1121,6 +1123,7 @@ def test_constructor_inspection_preserves_nullable_limits_and_owns_per_stream(tm
         torch.zeros(2, dtype=torch.bool),
         pop.env.get_action_masks(),
         reward_evidence=synthetic_evidence(pop._reward_layout, rewards),
+        collected_stage=0,
     )
     before = copy.deepcopy(np.random.get_state())
     seeded = np.random.PCG64(pop.run_config.identity.seed).state

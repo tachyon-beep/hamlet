@@ -17,6 +17,7 @@ def populated() -> ReplayBuffer:
         observations + 1,
         torch.tensor([False]),
         torch.tensor([[False, True]]),
+        collected_stage=0,
     )
     return buffer
 

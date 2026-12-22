@@ -198,6 +198,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
                 "dones",
                 "next_observations",
                 "next_action_masks",
+                "collected_stage",
                 "legality_recorded",
                 "transition_ids",
                 "episode_id",
