@@ -205,25 +205,52 @@ def _changes(root: Path) -> list[tuple[int, str]]:
     return [(b["batch_episode"], b["practice"]["next_stage"]) for b in _batches(root) if b["practice"]["outcome"] == "changed"]
 
 
+class LostError(RuntimeError):
+    pass
+
+
+def _quick(pack: Path) -> None:
+    """Easy to advance and easy to fall back, so that ordinary play moves both ways."""
+    rules = ["window_count >= 5 and window_sum >= 2.0", "batches_at_stage >= 2"]
+    _set(pack, "practice", lambda plan: [entry.update(when=rule) for entry, rule in zip(plan["transitions"], rules, strict=True)])
+
+
+def _retreat(root: Path) -> int:
+    """A batch that moves practice back, with the last save some batches behind it."""
+    changes = _changes(root)
+    assert {stage for _, stage in changes} == {"near", "far"}
+    return next(batch for batch, stage in changes if stage == "near" and batch % 4 not in (0, 3))
+
+
+def _lose(pack: Path, root: Path, monkeypatch: pytest.MonkeyPatch, owner: Any, method: str, side: str, *, batch: int) -> None:
+    """Fail once, before or after ``method`` runs in ``batch``."""
+    real, hits = getattr(owner, method), []
+
+    def fail(self: Any, *args: Any, **options: Any) -> Any:
+        due = runner.current_episode == batch and not hits
+        result = None if due and side == "before" else real(self, *args, **options)
+        if due:
+            hits.append(method)
+            raise LostError
+        return result
+
+    with _runner(pack, root, max_episodes=EPISODES) as runner, monkeypatch.context() as patch:
+        patch.setattr(owner, method, fail)
+        with pytest.raises(LostError):
+            runner.run()
+    assert hits == [method]
+
+
 @pytest.mark.parametrize("replay", REPLAYS)
 def test_an_interruption_anywhere_gives_the_uninterrupted_history(
     pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replay: str
 ) -> None:
-    """Every interruption hits a batch that changes practice, with the last save some batches behind it."""
-    # Easy to advance and easy to fall back, so that ordinary play moves both ways.
-    rules = ["window_count >= 5 and window_sum >= 2.0", "batches_at_stage >= 2"]
-    _set(pack, "practice", lambda plan: [entry.update(when=rule) for entry, rule in zip(plan["transitions"], rules, strict=True)])
+    _quick(pack)
     REPLAYS[replay](pack)
     whole = _run(pack, tmp_path / "whole", max_episodes=EPISODES)
     history = _batches(tmp_path / "whole")
-    changes = _changes(tmp_path / "whole")
-    assert {stage for _, stage in changes} == {"near", "far"}
     assert whole.population.clock_ledger.optimizer_updates > 0
-    target = next(batch for batch, stage in changes if stage == "near" and batch % 4 not in (0, 3))
-
-    class LostError(RuntimeError):
-        pass
-
+    batch = _retreat(tmp_path / "whole")
     sites = [
         (VectorizedPopulation, "step_population", "after"),
         (DemoRunner, "_select_candidate", "after"),
@@ -235,31 +262,28 @@ def test_an_interruption_anywhere_gives_the_uninterrupted_history(
     ]
     for index, (owner, method, side) in enumerate(sites):
         root = tmp_path / f"cut{index}"
-        real = getattr(owner, method)
-        hits = []
-
-        def fail(self: Any, *args: Any, real: Any = real, side: str = side, hits: list = hits, **options: Any) -> Any:
-            runner = active[0]
-            due = runner.current_episode == target and not hits
-            if due and side == "before":
-                hits.append(method)
-                raise LostError
-            result = real(self, *args, **options)
-            if due:
-                hits.append(method)
-                raise LostError
-            return result
-
-        with _runner(pack, root, max_episodes=EPISODES) as runner, monkeypatch.context() as patch:
-            active = [runner]
-            patch.setattr(owner, method, fail)
-            with pytest.raises(LostError):
-                runner.run()
-        assert hits == [method]
+        _lose(pack, root, monkeypatch, owner, method, side, batch=batch)
         resumed = _run(pack, root, max_episodes=EPISODES)
         assert_checkpoint_equal(_learned(resumed), _learned(whole))
         decisions = [(batch["practice"], batch["candidate"], batch["lanes"]) for batch in _batches(root)]
         assert decisions == [(batch["practice"], batch["candidate"], batch["lanes"]) for batch in history], (method, side)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("replay", REPLAYS)
+def test_a_cuda_run_changes_lessons_and_resumes_the_same(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replay: str) -> None:
+    pack = copy_counters(tmp_path)
+    _set(pack, "run", lambda run: (run["identity"].update(worlds=10, episodes=60), run["envelope"].update(checkpoint_interval=4)))
+    _quick(pack)
+    REPLAYS[replay](pack)
+    whole = _run(pack, tmp_path / "whole", max_episodes=EPISODES)
+    assert whole.population.device.type == "cuda" and whole.population.clock_ledger.optimizer_updates > 0
+    _lose(pack, tmp_path / "cut", monkeypatch, DemoRunner, "_capture_native_boundary", "after", batch=_retreat(tmp_path / "whole"))
+    resumed = _run(pack, tmp_path / "cut", max_episodes=EPISODES)
+    assert_checkpoint_equal(_learned(resumed), _learned(whole))
+    state = _learned(whole)["candidate_state"]
+    assert {weight.device.type for held in state["held"] for weight in held["weights"].values()} == {"cpu"}
 
 
 @pytest.mark.parametrize(
@@ -312,9 +336,10 @@ def test_repeating_the_acknowledgement_repeats_no_decision(
 def test_each_change_installs_the_rules_of_the_stage_it_enters(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Only examples of the active stage may be sampled. The reward scale restarts on the way to far and survives the way back."""
     _prioritized(pack)
+    _set(pack, "learner", lambda learner: learner["replay"].update(capacity=1000))
     _set(pack, "practice", lambda plan: plan["replay"].update(eligible="collected_stage == active_stage"))
     _play(monkeypatch, 8, 3)
-    advance, seen = DemoRunner._advance_practice, []
+    advance, seen, eligible = DemoRunner._advance_practice, [], []
 
     def observe(runner: DemoRunner, work: dict[str, Any]) -> None:
         scale = runner.population._learner.reward_scale
@@ -323,9 +348,20 @@ def test_each_change_installs_the_rules_of_the_stage_it_enters(pack: Path, tmp_p
         kept = runner.population._learner.reward_scale.count == before
         seen.append((runner.population.practice_stage, runner.population.replay_buffer.eligible_stages, before > 0, kept))
 
+    publish = DemoRunner._publish_episode_telemetry
+
+    def read(runner: DemoRunner, *args: Any, **options: Any) -> None:
+        publish(runner, *args, **options)
+        reading = runner._last_episode_scalars.by_episode
+        eligible.append((reading["Replay/Size"], reading["Replay/Eligible"]))
+
+    monkeypatch.setattr(DemoRunner, "_publish_episode_telemetry", read)
     monkeypatch.setattr(DemoRunner, "_advance_practice", observe)
     _run(pack, tmp_path / "run", max_episodes=2)
     assert seen == [(1, (False, True), True, False), (0, (True, False), True, True)]
+    # During far, only the examples collected in that batch count.
+    (first, admitted), (second, fresh) = eligible
+    assert admitted == first < second and fresh == second - first
 
 
 def test_a_learner_without_its_restored_stage_refuses_to_step(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -46,7 +46,6 @@ class CompletionCurriculum(CurriculumManager):
         self._state: dict[str, Any] = {}
         self._owner_token = object()
         self.num_agents = 0
-        self.transition_events: list[dict[str, Any]] = []
         self._native_states: weakref.WeakKeyDictionary[PreparedNativeCurriculum, dict[str, Any]] = weakref.WeakKeyDictionary()
         self._native_participant: Any = None
 
@@ -78,7 +77,6 @@ class CompletionCurriculum(CurriculumManager):
             },
         }
         self._owner_token = object()
-        self.transition_events = []
 
     def _body(self) -> dict[str, Any]:
         if not self.num_agents:
@@ -337,7 +335,7 @@ class CompletionCurriculum(CurriculumManager):
         """Own and validate the entire current snapshot before replacing live state."""
         owned = deepcopy(state)
         self.validate_checkpoint_state(owned)
-        self._state, self._owner_token, self.transition_events = owned, object(), []
+        self._state, self._owner_token = owned, object()
 
     def prepare_native_state(self, state: dict[str, Any], *, parent_plan: Any) -> PreparedNativeCurriculum:
         """Prepare data only; this never grants or performs live installation."""
@@ -411,7 +409,6 @@ class CompletionCurriculum(CurriculumManager):
                     "generation": generation,
                     "state": owned,
                     "new_token": object(),
-                    "events": [],
                     "consumed": False,
                 }
                 self._native_state_record(prepared, parent_plan)
@@ -496,7 +493,7 @@ class CompletionCurriculum(CurriculumManager):
         record = self._native_state_record(prepared, parent_plan)
         validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
         record["consumed"] = True
-        self._state, self._owner_token, self.transition_events = record["state"], record["new_token"], record["events"]
+        self._state, self._owner_token = record["state"], record["new_token"]
 
     def _stage_info(self, agent_idx: int) -> dict[str, Any]:
         body = self._body()
