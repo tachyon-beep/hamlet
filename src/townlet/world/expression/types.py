@@ -72,9 +72,10 @@ def common_width(name: str, left: int | None, right: int | None) -> int | None:
 
 
 def branch_type(left: str, right: str) -> str | None:
-    """Unify matching types, numeric pairs, or a batch-row reference with a legal integer branch.
+    """Unify matching types, numeric pairs, vectors of one element type, or a batch-row reference with a legal integer branch.
 
-    The type checker proves the integer's world locality from the branch expression.
+    The type checker proves the integer's world locality from the branch expression, and that two
+    differently named vectors have one known width.
     """
     if left == right:
         return left
@@ -84,6 +85,10 @@ def branch_type(left: str, right: str) -> str | None:
         return left
     if right in BATCH_ROW_REFERENCE_TYPES and left == "int":
         return right
+    if left in VectorTypes and right in VectorTypes and element_type(left) == element_type(right):
+        a, b = static_vector_width(left), static_vector_width(right)
+        if a is None or b is None:
+            return vector_type(a or b, element_type(left))
     return None
 
 

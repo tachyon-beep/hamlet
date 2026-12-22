@@ -293,6 +293,8 @@ class TypeChecker(ASTVisitor):
         if result.startswith("tensor") and a is not None and b is not None and 1 in (a, b):
             # Tensor selection broadcasts singleton element axes within each row.
             return max(a, b)
+        if left[1] != right[1] and result in VectorTypes and (a is None or b is None):
+            raise VectorWidthError(f"'{name}' needs two vectors of one known width, got {left[1]} and {right[1]}")
         return common_width(name, a, b)
 
     def visit_function_call(self, node: FunctionCall) -> str:

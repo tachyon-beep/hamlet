@@ -93,6 +93,10 @@ def _same_bits(left: torch.Tensor, right: torch.Tensor) -> None:
         ("k * 0.5", "vec2f"),
         ("k + v", "vec2f"),
         ("k - n2", "vec2f"),
+        # Two names for one width and element type are one kind of value.
+        ("if b then v else n2", "vec2f"),
+        ("where(b, n2, v)", "vec2f"),
+        ("if b then n2 else n2", "vecNf"),
     ],
 )
 def test_the_checker_and_the_evaluator_agree_on_the_type_and_width(expression: str, kind: str) -> None:
@@ -253,6 +257,16 @@ def test_other_types_stay_refused(expression: str) -> None:
 def test_vector_takes_one_or_more_numbers(arguments: str) -> None:
     with pytest.raises(ExpressionCheckError):
         _check(f"vector({arguments})")
+
+
+@pytest.mark.parametrize("expression", ["if b then {} else {}", "where(b, {}, {})"])
+def test_the_branches_of_a_choice_share_their_width_and_element_type(expression: str) -> None:
+    code, message = _refused(expression.format("u", "n2"))
+    assert code == "EXPRESSION-VECTOR-WIDTH" and "widths 3 and 2" in message
+    # An integer vector is never stored as a float one because of the branch beside it.
+    assert _refused(expression.format("v", "k"))[0] is None
+    with pytest.raises(TypeCheckError, match="one known width, got vecNf and vec2f"):
+        TypeChecker({"b": "bool", "x": "vecNf", "v": "vec2f"}).check(ExpressionParser().parse(expression.format("x", "v")))
 
 
 # --- Domains -------------------------------------------------------------------------------

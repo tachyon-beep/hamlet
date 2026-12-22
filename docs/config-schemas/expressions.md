@@ -228,8 +228,9 @@ unchanged, bit for bit.
 
 `+` and `-` need two vectors of one known width. A `vec2f` and a `vecNf` with
 `dims: 2` match, and the result is a `vec2f`. The compiler refuses other widths
-with `EXPRESSION-VECTOR-WIDTH`. The branches of a selection, and the value and
-target of a `modify`, still need the same type name as well as the same width.
+with `EXPRESSION-VECTOR-WIDTH`. The branches of an `if` or `where` match in the same
+way, if both hold floats or both hold integers. The value and target of an effect or interaction `modify`
+still need the same type name as well as the same width.
 
 It refuses every other combination of vectors and numbers with
 `EXPRESSION-VECTOR-OPERATOR`. A product of two vectors could mean one result
@@ -546,7 +547,7 @@ if condition then true_branch else false_branch
 
 **Type rules:**
 - `condition` must be `bool`
-- `true_branch` and `false_branch` must have same type
+- `true_branch` and `false_branch` must have the same type. Two vectors match by [width and element type](#vector-arithmetic).
 - Returns type of branches
 
 **Examples:**
@@ -1462,6 +1463,7 @@ Not in the registry today (they fail at type check with `Unknown function`):
 
 ## See Also
 
+- [Your own functions](functions.md)
 - [Groups and members](groups.md)
 - [Item state, actions and spatial placement](items.md)
 - **VFS Configuration**: `docs/config-schemas/variables.md` - Variable definitions and computed variables
