@@ -9,7 +9,7 @@
       </p>
       <p v-if="source.ended !== null" data-ended>{{ SOURCE_ENDINGS[source.ended] ?? source.ended }}</p>
       <div v-if="discards.length || unlistedDiscards" role="status" data-discards>
-        <p v-for="row in discards" :key="row.attempt" class="gap" data-discard>{{ discardText(row) }}</p>
+        <p v-for="run in discardRuns" :key="run.attempt" class="gap" data-discard>{{ discardText(run) }}</p>
         <p v-if="unlistedDiscards" class="gap" data-unlisted>Training discarded more work that is not listed here.</p>
       </div>
       <p v-if="source.withheld" data-withheld>Some readings are withheld from this {{ source.view }} view.</p>
@@ -109,13 +109,23 @@ const available = computed(() => {
   }
 })
 
-function discardText({ episode, reason, replay }) {
+// One crash can discard every episode since the last save. Consecutive ones with the same fate share a line.
+const discardRuns = computed(() => props.discards.reduce((runs, row) => {
+  const run = runs.at(-1)
+  if (run && row.episode === run.last + 1 && row.reason === run.reason && row.replay === run.replay) run.last = row.episode
+  else runs.push({ ...row, last: row.episode })
+  return runs
+}, []))
+
+function discardText({ episode, last, reason, replay }) {
   const why = DISCARD_REASONS[reason]
+  const many = last > episode
   let then = ''
-  if (replay === 'passed') then = ', and has been played again'
+  if (replay === 'passed') then = `, and ${many ? 'have' : 'has'} been played again`
   // Nobody can say what became of the new attempt once the source has ended.
   if (replay === 'open') then = props.source.ended === null ? ', and is being played again' : ', and was being played again'
-  return `Episode ${episode} was discarded${why ? ` ${why}` : ''}${then}.`
+  const what = many ? `Episodes ${episode} to ${last} were` : `Episode ${episode} was`
+  return `${what} discarded${why ? ` ${why}` : ''}${then}.`
 }
 
 // A source is described again whenever its range or playback changes. Only a new one resets the forms.

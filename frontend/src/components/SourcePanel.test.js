@@ -49,6 +49,20 @@ it('reports the three totals separately', () => {
   expect(wrapper.get('[data-totals]').text()).toMatch(/Provisional 1.35 · accepted 0 ·\s+retained -2/)
 })
 
+it('names consecutive discarded episodes with one fate in one line', () => {
+  const lost = (episode, reason, replay) => ({ attempt: `a${episode}-${reason}`, episode, reason, replay })
+  const wrapper = panel({ discards: [
+    lost(4, 'crash', 'passed'), lost(5, 'crash', 'passed'), lost(6, 'crash', 'passed'),
+    lost(7, 'crash', 'open'), lost(7, 'shutdown', 'open'), lost(9, 'shutdown', 'open'),
+  ] })
+  expect(wrapper.findAll('[data-discard]').map(row => row.text())).toEqual([
+    'Episodes 4 to 6 were discarded when training crashed, and have been played again.',
+    'Episode 7 was discarded when training crashed, and is being played again.',
+    expect.stringMatching(/^Episode 7 was discarded .*, and is being played again\.$/),
+    expect.stringMatching(/^Episode 9 was discarded /),
+  ])
+})
+
 it('keeps the available range up to date between two descriptions of the source', async () => {
   const wrapper = panel({ source: source({ retained_range: { first: 0, last: 20 } }), frame: null })
   const shown = () => wrapper.get('[data-available]').text()

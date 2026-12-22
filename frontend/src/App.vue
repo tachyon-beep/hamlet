@@ -220,7 +220,15 @@ const connectionError = computed(() => store.connectionError)
 </script>
 
 <style scoped>
-.stopped { margin: 0 0 var(--spacing-md); text-align: center; }
+/* Over the map's lower edge, so that the last decision keeps its place. The width leaves room for the zoom control. */
+.stopped {
+  position: absolute;
+  bottom: var(--spacing-md);
+  left: var(--spacing-md);
+  max-width: 60%;
+  margin: 0;
+  z-index: 1;
+}
 
 /* ✅ Refactored to use design tokens from variables.css */
 .app {

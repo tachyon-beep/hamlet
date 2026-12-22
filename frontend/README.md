@@ -113,8 +113,8 @@ on while its decisions are no longer recorded. The panel says so, and the standi
 already shown can still change.
 
 Training discards an episode when it crashes, fails, is stopped or goes back to an earlier save. The
-panel names each discarded episode and says whether it is being played again. This includes episodes
-discarded before you connected. A participant is not told the reason.
+panel names each discarded episode, or each run of them, and says whether it is being played again.
+This includes episodes discarded before you connected. A participant is not told the reason.
 
 An operator also sees the practice stage each decision was collected in. It can change between batches.
 
