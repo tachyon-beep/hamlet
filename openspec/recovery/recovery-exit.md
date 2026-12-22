@@ -424,8 +424,7 @@ on `513b2e4b601`. They found three test files that still expected the old rules.
 Those pass on `52a6ab9d358`, which changes only tests. The local gate and the
 README quick start pass there too, and the dispatcher comparison ran on CUDA.
 A CUDA launch declaring 186 GB of replay was refused at its own line before
-allocating anything. GitHub CI has not run, and no MP4 was encoded because
-the machine has no `ffmpeg`.
+allocating anything. Three recordings exported to MP4 with one frame per step.
 
 ## The exit decision
 
