@@ -380,7 +380,7 @@ observable change of lesson. Save the learner, measure, value, rule,
 boundary, stage change and required history so the next decision survives
 resume. Changing a curiosity weight alone leaves the stage unchanged.
 
-Apply [the plan’s VFS replay rule](CAC.md#6-provenance-resume-and-comparison-target-not-built)
+Apply [the plan’s VFS replay rule](CAC.md#6-provenance-resume-and-comparison)
 before sampling under the new task. Preserve the example’s collection
 task and payment. Restore the policy, usable context, applicable
 priorities, scale and sampling streams together. Repeated acknowledgement

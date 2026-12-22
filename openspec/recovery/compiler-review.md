@@ -130,7 +130,7 @@ required before it knows which recording the operator will select.
 [Choosing examples in advance](design-review.md#manual-curricula)
 does not mark a run hand-steered. Changing the objective, reader or
 brain interface beyond the compiled choices needs a new compilation.
-[Curriculum as Code](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage-target-not-built)
+[Curriculum as Code](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage)
 keeps its own compilation step and record under q45. Q47–51 preserve
 the brain contract, population bounds, world definitions and record of
 intervention. Q55 still governs [changes to reward weights](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).

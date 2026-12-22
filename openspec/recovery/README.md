@@ -37,13 +37,12 @@ show what each author can change in VFS and what the engine enforces.
 The approvals settle design scope. They leave implementation and the
 existing [repair order](recovery-exit.md#repair-order) intact.
 
-**Proposed work for repairs 7 and 8.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
+**Repairs 7 and 8 · built on 22 December 2026.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
 follows the same practice through interruption, promotion, selection and
-rewind. See the [change proposal](../changes/connect-training-controls-and-observation/proposal.md),
+rewind. See the [evidence, cost and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established),
 [ordered work](../changes/connect-training-controls-and-observation/tasks.md)
 and [approved replay requirements](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
-The examples specify how to recognise the outcomes. The implementation
-and verification remain open.
+Check both repairs again on the exit candidate.
 
 **Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
 [baseline](#two-streams-of-work) to compare the implementation with the

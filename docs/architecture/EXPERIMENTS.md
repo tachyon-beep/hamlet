@@ -273,7 +273,7 @@ selected for the next batch. State which boundaries are eligible and
 how ties, missing evidence and rewinds affect selection.
 Protect the latest safe save for resume even when its score is poor.
 Training scores are in-sample evidence. This selection is independent
-of [changing practice](CAC.md#2-the-drift-plan-target-not-built) and
+of [changing practice](CAC.md#2-the-drift-plan) and
 q43's seeded draw of a frozen opponent.
 
 The [later validation design](../../openspec/recovery/execution-review.md#choose-which-save-to-test)

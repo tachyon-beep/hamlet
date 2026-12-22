@@ -72,7 +72,7 @@ change a declared lesson. Record interventions as such.
 ### Three spectators and a retry
 
 Follow [one decision through recovery](execution-review.md#one-decision-through-recovery)
-in the proposed [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
+in the [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
 Select the second lane by its world identity. The first spectator
 pauses on a completed decision with a provisional payment. The second
 follows live. A third joins late. Check the displayed world, actor,

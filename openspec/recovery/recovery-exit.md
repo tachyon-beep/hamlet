@@ -264,6 +264,9 @@ precedence over a cap.
 
 ### 7. Restore lost training controls
 
+**Built on 22 December 2026.** See the [evidence and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established).
+The text below states the outcome to check again on the exit candidate.
+
 **Keep the useful save.** Recover [selection by a recorded training
 result](execution-gap-analysis.md#which-checkpoint-was-best) through an
 authored criterion. Pick a candidate other than the latest, retain
@@ -309,6 +312,9 @@ can follow.
 
 ### 8. Let a spectator see what happened
 
+**Built on 22 December 2026** with repair 7. The same
+[evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established) covers it.
+
 - Restore [actual training observation](visualisation-gap-analysis.md#what-live-means)
   of a selected world and its occupancy. Match the training actions and
   payments. Pausing the display must leave the learner running unchanged.
@@ -339,7 +345,7 @@ can follow.
 
 ### How repairs 7 and 8 meet
 
-The [proposed walkthrough](execution-review.md#one-decision-through-recovery)
+The [walkthrough](execution-review.md#one-decision-through-recovery)
 uses one batch for promotion and selection. Attribute the candidate to
 the completed task, record the next task, then publish and protect the
 latest continuation independently. Interrupt an open batch and separately
@@ -349,7 +355,7 @@ the learner. Resume with matching cuts and interventions, and compare
 the next replay sample, update and retreat. Include the [interrupted
 job](vfs-remediation.md#1-correct-existing-behaviour) with zero completions.
 The [change](../changes/connect-training-controls-and-observation/proposal.md)
-connects existing obligations. Its example thresholds and cadences are
+connected existing obligations. Its example thresholds and cadences are
 author choices.
 
 ## What we need to get back

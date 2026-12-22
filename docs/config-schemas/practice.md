@@ -116,8 +116,8 @@ from its latest save, or from an older one with
 stage, and any batch after that save is played and decided again. The replay rules do not run
 again for a change that the save already contains.
 
-The viewer plays a loaded save on the stage it holds, and a fresh policy on `initial`. The stage
-appears in its messages as a position in `stages`.
+The viewer plays a loaded save on the stage it holds, and a fresh policy on `initial`. An operator
+sees the stage's name with every decision. A participant does not.
 
 ## What each batch records
 
@@ -140,7 +140,7 @@ A [candidate](candidate.md#what-each-batch-records) is scored first, on the stag
 ## Identity
 
 `practice_hash` stamps the plan. It gates resume, so a changed condition cannot continue an
-old run. [Evaluation](evaluation.md) needs an explicit stage name on a level with a plan and
+old run. Listing the same transitions in another sequence counts as a change too. [Evaluation](evaluation.md) needs an explicit stage name on a level with a plan and
 records it. `check` samples only the `initial` stage and says so.
 
 To keep a model chosen from training results, declare a [candidate](candidate.md).

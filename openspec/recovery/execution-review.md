@@ -336,7 +336,7 @@ A [level constant override](compiler-review.md#level-overrides) happens
 during compilation. A lesson can activate workers within compiled
 capacity. A larger bound or different brain interface requires a new
 compilation. Admission checks cannot authorise a live resize or an
-[incompatible stage](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage-target-not-built).
+[incompatible stage](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage).
 
 [Q21 and q50](../../docs/architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 put evolution after per-brain learners. A curriculum can schedule a
@@ -357,16 +357,18 @@ that removes the cost.
 
 ### One decision through recovery
 
-**Proposed example for [repairs 7 and 8](../changes/connect-training-controls-and-observation/proposal.md).**
+**Example for [repairs 7 and 8](../changes/connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
 This example connects the [curriculum](../../docs/architecture/CAC.md#two-tasks-in-one-run),
 the [useful candidate](../changes/connect-training-controls-and-observation/specs/training-candidates/spec.md)
 and the [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
-It specifies a future exercise. No pack, result or new default is implied.
+A small form of it runs as
+[`configs/test/practice_counters`](../../configs/test/practice_counters/), and the
+[evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
 
 Use one learner and ten worlds with one worker in each. Each worker
 practises at a near counter (A) or a far counter (B). Both
 already exist in one level. Only the selected counter takes requests.
-Start on A. Use the illustrative [ten-sample rule](../../docs/architecture/CAC.md#2-the-drift-plan-target-not-built).
+Start on A. Use the illustrative [ten-sample rule](../../docs/architecture/CAC.md#2-the-drift-plan).
 Append eligible completions in roster order. Clear the window on a
 change. Score candidates separately on each batch with eligible results.
 For this example the author explicitly ranks both tasks by the same

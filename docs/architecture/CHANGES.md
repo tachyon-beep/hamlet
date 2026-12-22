@@ -23,6 +23,25 @@ tick length. The first amends the movement-cost part of q31. Position
 stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions) and
 the [proposed change](../../openspec/changes/attach-move-functions/proposal.md).
 
+### Lessons, useful models and live training · 22 December 2026
+
+Built from John's [ruling on lesson changes](OPEN_QUESTIONS.md#changing-lessons)
+and repairs 7 and 8.
+
+- A level can declare [practice](../config-schemas/practice.md): stages that set
+  world variables, VFS conditions to advance or retreat, and what a change does to
+  replay. Training applies it at accepted batches and resumes it exactly.
+- A level can declare a [candidate](../config-schemas/candidate.md): the training
+  result that makes a model worth keeping. Every save holds it beside the learner
+  to resume, and evaluation can play either.
+- The [viewer](VISUALISATION.md) follows one training world through a bounded feed.
+  It shows what the agent saw at each decision and which work was discarded.
+  Protocol 6.0.0 replaces the earlier messages.
+- Older artifacts, checkpoints, databases and recordings are refused. Runs without
+  either declaration learn exactly as before.
+- The [evidence and limits](../../openspec/changes/connect-training-controls-and-observation/design.md#what-the-evidence-established)
+  are recorded with the change.
+
 ### Six corrected lifecycle outcomes · 22 December 2026
 
 Built from John's [ruling on retries and candidates](../../openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)

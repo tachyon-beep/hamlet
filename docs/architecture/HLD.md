@@ -199,15 +199,15 @@ when comparing older examples with the current schemas.
 
 | Scope | What to rely on |
 | --- | --- |
-| Available on this branch | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. |
-| Recovery still open | Resolve remaining defects and material losses, including the [sparse membership gap](../../openspec/recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning). Restore automatic advance and retreat for one learner, protect the latest safe save when selecting a useful candidate, and let spectators follow actual training. Recheck these outcomes on the [exit candidate](../../openspec/recovery/recovery-exit.md#the-exit-decision). |
+| Available on this branch | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
+| Recovery still open | Resolve remaining defects and material losses, including the [sparse membership gap](../../openspec/recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning). Recheck every restored outcome on the [exit candidate](../../openspec/recovery/recovery-exit.md#the-exit-decision). |
 | First after exit | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
 | Longer-term design | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
 
 [Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
 to see how a payment, a useful policy and the next task can share one
-accepted result even if a spectator sees a retry. The [OpenSpec proposal](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
-connects [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
+accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
+built [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
 The [replay decision](OPEN_QUESTIONS.md#changing-lessons) requires
 an explicit VFS eligibility rule. Keeping both tasks’ examples is one
 author's choice.

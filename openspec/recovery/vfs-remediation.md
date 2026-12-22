@@ -244,6 +244,10 @@ independent of whether the runtime uses an index or a scan.
 
 ## 4. Restore training controls and observation in parallel
 
+**Built on 22 December 2026.** See the [evidence and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established).
+The table keeps the original findings, and its source links describe the
+earlier code. The later work below stays open.
+
 ### Before exit
 
 The first two rows deliver [repair 7](recovery-exit.md#7-restore-lost-training-controls).
@@ -272,12 +276,16 @@ retained and still authorised. Compare the next sample and update
 after restoring each run against its own history. Keep original task,
 payment and draws in both.
 
+Rows marked built keep the finding that led to the work. Their source lines
+have since moved, and the [evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established)
+says what runs now.
+
 | Work and source | Design | Implementation | Deliverable and acceptance example |
 | --- | --- | --- | --- |
-| **T1 · Select a useful save.** [Periodic and final publication](../../src/townlet/demo/runner.py#L2549) supplies no independent authored selection criterion. | Approved | Missing criterion | Retain an earlier candidate using a declared, recorded training measure. Explain why it won. Resume from the independently protected latest safe point even when its score is worse. Keep held-out evidence separate. |
-| **T2 · Change a lesson.** [The factory](../../src/townlet/curriculum/factory.py#L6) installs [stage zero](../../src/townlet/curriculum/static.py#L12). It accumulates readings and episode counts. | Approved | Missing automatic transition | Compile two compatible lessons for one learner. VFS conditions over directed training evidence advance, hold and retreat at a declared boundary. Show the practice task actually changes, retain evidence and resume at the higher stage with identical subsequent learning. A cut lane contributes no sample. Require no live resize. |
-| **V1 · Explain the actual decision.** [Recording](../../src/townlet/demo/runner.py#L2254) lacks the full entry observation. [Live bars](../../src/townlet/demo/live_inference.py#L337) and [replay](../../src/townlet/demo/live_inference.py#L1460) select different readings. | Approved | Partial | Use R6 and the selected world’s permitted entry inputs, mask, scores, action and outcome. Distinguish successor state, training, checkpoint play and replay. Show zero visits, occupancy, purchases and interruptions separately. Check audience limits in the payload, late joins, independent cursors, bounded lag and unchanged learning. Operator evidence alone establishes no policy leak. |
-| **V2 · Describe the experiment faithfully.** [Eight names select colours](../../src/townlet/recording/video_renderer.py#L21). [Live status](../../src/townlet/demo/live_inference.py#L1064) calls steps and cap progress age and lifetime. [Recording metadata](../../src/townlet/recording/data_structures.py#L474) requires a nonempty [stored scalar roster](../../src/townlet/vfs/schema.py#L664). | Approved accurate reporting | Partial, empty-roster impact unknown | Use declared or neutral styles. Label elapsed steps and caps precisely. Use VFS for an actual age. Restore dependency hints, actual payment labels and recorded outcomes. Follow an otherwise legal scalar-free pack through capture and playback. If it fails, repair the format without inventing a dummy meter. |
+| **T1 · Select a useful save.** [Periodic and final publication](../../src/townlet/demo/runner.py#L2549) supplies no independent authored selection criterion. | Approved | Built | Retain an earlier candidate using a declared, recorded training measure. Explain why it won. Resume from the independently protected latest safe point even when its score is worse. Keep held-out evidence separate. |
+| **T2 · Change a lesson.** [The factory](../../src/townlet/curriculum/factory.py#L6) installs [stage zero](../../src/townlet/curriculum/static.py#L12). It accumulates readings and episode counts. | Approved | Built | Compile two compatible lessons for one learner. VFS conditions over directed training evidence advance, hold and retreat at a declared boundary. Show the practice task actually changes, retain evidence and resume at the higher stage with identical subsequent learning. A cut lane contributes no sample. Require no live resize. |
+| **V1 · Explain the actual decision.** [Recording](../../src/townlet/demo/runner.py#L2254) lacks the full entry observation. [Live bars](../../src/townlet/demo/live_inference.py#L337) and [replay](../../src/townlet/demo/live_inference.py#L1460) select different readings. | Approved | Built | Use R6 and the selected world’s permitted entry inputs, mask, scores, action and outcome. Distinguish successor state, training, checkpoint play and replay. Show zero visits, occupancy, purchases and interruptions separately. Check audience limits in the payload, late joins, independent cursors, bounded lag and unchanged learning. Operator evidence alone establishes no policy leak. |
+| **V2 · Describe the experiment faithfully.** [Eight names select colours](../../src/townlet/recording/video_renderer.py#L21). [Live status](../../src/townlet/demo/live_inference.py#L1064) calls steps and cap progress age and lifetime. [Recording metadata](../../src/townlet/recording/data_structures.py#L474) requires a nonempty [stored scalar roster](../../src/townlet/vfs/schema.py#L664). | Approved accurate reporting | Built | Use declared or neutral styles. Label elapsed steps and caps precisely. Use VFS for an actual age. Restore dependency hints, actual payment labels and recorded outcomes. Follow an otherwise legal scalar-free pack through capture and playback. If it fails, repair the format without inventing a dummy meter. |
 
 ### Later learning, assessment and presentation
 

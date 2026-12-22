@@ -552,7 +552,7 @@ compatible, permitted examples from both tasks with their priorities
 and scale. An author can instead select only examples from the active
 task. Neither policy is automatic. [Practice progression](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
 requires an exact continuation under the declared rule. Resolve conflicting
-controls explicitly under [the curriculum rules](CAC.md#5-the-compiler-checks-every-stage-target-not-built).
+controls explicitly under [the curriculum rules](CAC.md#5-the-compiler-checks-every-stage).
 
 ### Evaluation and participant decisions
 

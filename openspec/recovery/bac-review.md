@@ -355,7 +355,7 @@ Decision 3c adds concurrent, weighted objectives for a single student.
 
 Every plan uses [VFS weight functions](#calculating-teaching-weights-with-vfs).
 A constant float keeps a weight fixed. A function of progress can change
-it on a schedule. The [curriculum controls](../../docs/architecture/CAC.md#2-the-drift-plan-target-not-built)
+it on a schedule. The [curriculum controls](../../docs/architecture/CAC.md#2-the-drift-plan)
 (102–128) can trigger a stage change when a declared measure meets a
 condition. The learner evaluates the functions for the active stage.
 
@@ -374,7 +374,7 @@ shows why restoring three old reward subtotals would still leave q55 open.
 
 **Check the design.** Can an author see the planned change, the condition
 that actually fired and the weights used for the next update? Can a resumed
-run pick up partway through the change? [Curriculum](../../docs/architecture/CAC.md#6-provenance-resume-and-comparison-target-not-built)
+run pick up partway through the change? [Curriculum](../../docs/architecture/CAC.md#6-provenance-resume-and-comparison)
 describes recording triggers and restoring progress. A [lesson change](../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons)
 requires VFS eligibility over retained, permitted examples. Changing
 the weight alone confers no right to sample a lesson. Preserve the
@@ -1108,7 +1108,7 @@ function, its inputs and the effective weight so a resumed learner can
 continue the same lesson.
 
 These weights govern learning. They leave world rewards, the teacher’s
-behaviour and the student’s acting permissions intact. [Q55](../../docs/architecture/CAC.md#3-what-can-drift-the-limits-target-not-built)
+behaviour and the student’s acting permissions intact. [Q55](../../docs/architecture/CAC.md#3-what-can-drift-the-limits)
 still governs changes to reward weights. Keep [experiment measures](../../docs/architecture/VFS.md#101-two-different-reductions)
 outside the world.
 
