@@ -308,6 +308,8 @@ measure to both copies of `learning.yaml`.
 measures:
   fatigue_end:
     source: {variable: fatigue, stat: final}
+    select: "true"
+    perspective: actor
     aggregate: {over: worlds, by: mean}
     empty: null
     better: lower
