@@ -79,10 +79,10 @@ open needs explicit unattended behaviour and a stop or admission rule.
 follow. [Teaching quality](../../docs/architecture/OPEN_QUESTIONS.md#step-b-and-teaching-quality)
 remains a separate investigation.
 
-[Q22](../../docs/architecture/REFERENCE_EXPERIMENTS.md#L11-L26) calls for
+[Q22](../../docs/architecture/REFERENCE_EXPERIMENTS.md#what-can-i-run) calls for
 reference packs in CI. Use the one-worker draft for recovery checks.
 It sits [outside normal discovery](../../scripts/validate_compiler_cli.py#L12-L12).
-Keep the shipped Schoolyard reference with [A20](../../planning/release-0.2.1/ACTIVITIES.md#L121-L121).
+Keep the shipped Schoolyard reference with [A20](../../planning/release-0.2.1/ACTIVITIES.md#phase-6-reference-packs-in-ci-1-activity).
 Independent galaxies exercise isolation. The competing-empires reference
 still needs genuine rivalry. Leave the full reference commitment open.
 

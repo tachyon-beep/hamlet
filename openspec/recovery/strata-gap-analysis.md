@@ -60,7 +60,7 @@ I counted movement actions in the compiled Schoolyard variants, excluding
 | World | Actual movement choices |
 | --- | --- |
 | Continuous line | Two signed steps |
-| Continuous plane, eight directions and three magnitude bins | 16. [The generator](../../src/townlet/substrate/continuous.py#L417-L471) skips zero. |
+| Continuous plane, eight directions and three magnitude bins | 16. [The generator](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/substrate/continuous.py#L417-L471) skips zero. |
 | Cubic grid, diagonals off then on | Six then ten. [Four diagonals](../../src/townlet/substrate/grid3d.py#L146-L190) lie in the XY plane. |
 | [GridND and ContinuousND](GAP_ANALYSIS.md#changing-the-size-of-the-world) | Two per axis through rank eight. Both rejected nine, ten and 100. |
 
@@ -113,7 +113,7 @@ continuous plane could wait with just those actions enabled.
 
 The [validator](../../src/townlet/universe/validation/semantics.py#L324-L407)
 skips an open grid with every move enabled. Otherwise it checks
-round trips and movement at spawn. The [guide](../../docs/config-schemas/declarations.md#L259-L280)
+round trips and movement at spawn. The [guide](../../docs/config-schemas/declarations.md#grid-travel)
 and [tests](../../tests/test_townlet/regressions/test_arena_walls.py#L457-L482)
 confirm the restriction was deliberate. Keep the diagnostic. An authored
 return requirement or a live actor with no legal choice is a different
@@ -200,8 +200,9 @@ saved model’s compatibility before reusing it.
 **A replacement that can change a decision.** A historical pack fixture
 read Manhattan and Euclidean distances together
 (`20e9c12696e:tests/test_townlet/unit/vfs/test_spatial_expression_variables.py:130–160`).
-The [migration guide](../../docs/concepts-index.md#L50-L50) points to the
-substrate’s one metric. An author may need a walking distance and a
+The [migration guide](../../docs/concepts-index.md#rewards-drive) pointed to the
+substrate’s one metric. `distance_to_affordance` has since regained an optional
+[metric](../../docs/config-schemas/expressions.md). An author may need a walking distance and a
 straight-line reading at once. Strata still owns the rules for reach.
 
 On the merge I tried a 10 × 10 Schoolyard, starting at (0,0). Give

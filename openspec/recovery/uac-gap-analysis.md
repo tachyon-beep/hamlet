@@ -71,7 +71,7 @@ also ran. The former reached ten in ten pushes, with no need for a
 survival problem. The [authoring API](../../src/townlet/universe/authoring.py#L49-L81)
 exposes declaration schemas. The [CLI](../../src/townlet/universe/__main__.py#L25-L68)
 does not expand a named starter or write its editable files as q17
-requires. The [reference catalogue](../../configs/reference/README.md#L83-L85)
+requires. The [reference catalogue](../../configs/reference/README.md)
 still awaits Schoolyard. This draft sits outside the [pack validation
 set](../../scripts/validate_compiler_cli.py). It cannot satisfy q22's
 reference requirement on its own.
@@ -148,9 +148,9 @@ record the fact without declaring a terminal.
 
 **Changing the stopping rule can also change the payment.** With a zero
 terminal payment, the same alert on turn 500 paid zero in the first
-version and −0.31034 in the second. [Step terms](../../docs/config-schemas/drive.md#L79-L88)
+version and −0.31034 in the second. [Step terms](../../docs/config-schemas/drive.md#2-semantics)
 skip terminal transitions. Repeating the same guard and value as a
-terminal term restored −0.31034 in both. A [time cap](../../docs/architecture/RUNTIME.md#L266-L268)
+terminal term restored −0.31034 in both. A [time cap](../../docs/architecture/RUNTIME.md#6-one-batch-episode-and-lane-outcomes)
 has different learning semantics again. Show the author the final payment,
 the reason for stopping and whether the learner can use the successor.
 
@@ -174,7 +174,7 @@ It first became true on turn 503 and stayed true through turn 505.
 
 The first case already shares the logic by referring to the ending.
 The second guard is redundant here. The last two cases use the
-[same stored fact](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
+[same stored fact](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 without ending the episode at that point. The last case uses a derived
 VFS variable with [`rising_edge(ready)`](../../docs/config-schemas/variables.md#history-operators).
 The need for separate step and terminal terms to preserve ordinary
@@ -193,7 +193,7 @@ turn at `after_effects`. Only the counter's update phase differed.
 | `after_effects`, alongside the copy | 500 | true | false | 501 |
 | `after_tick`, before the copy | 500 | true | true | 500 |
 
-The [phase rules](../../docs/config-schemas/variables.md#L432-L464)
+The [phase rules](../../docs/config-schemas/variables.md#transition-phases-and-evaluation-order)
 explain the difference. In the first version, the copy saw 499 on
 entry. The final expression evaluation saw 500. In the second version,
 both saw 500. This is useful when an author wants a deliberate snapshot.
@@ -203,9 +203,9 @@ often yield the same answer.
 Trying to overwrite `ready` itself failed with `UAC-STATIC-WRITE`.
 The [compiler](../../src/townlet/universe/validation/static_access.py#L132-L142)
 identified both the rule and expression declaration. A derived value
-can change as its inputs change. A [runtime constant](../../docs/config-schemas/variables.md#L935-L940)
+can change as its inputs change. A [runtime constant](../../docs/config-schemas/variables.md#resolution-access-and-artifacts)
 keeps its initial value. The trial covers
-[both uses of the predicate](examples/transaction-alerts/README.md#save-the-answer-at-a-chosen-point)
+[both uses of the predicate](examples/transaction-alerts/README.md#remember-an-earlier-reading)
 within one pack. It establishes no cross-pack library support.
 
 ## What the viewer can hide
@@ -214,7 +214,7 @@ These findings come from source inspection. The user journeys still
 need to be exercised in the viewer.
 
 - **Where did the workers go?** [Live inference](../../src/townlet/demo/live_inference.py#L1076-L1079)
-  sends interaction counts. [Favourites](../../frontend/src/components/AgentBehaviorPanel.vue#L399-L403)
+  sends interaction counts. [Favourites](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/AgentBehaviorPanel.vue#L399-L403)
   shows only three. The player needs all six locations, including those
   with no visits, and a distinction between visits and completed purchases.
 - **Did the agent interrupt three times?** The [mapless view](../../frontend/src/App.vue#L99-L110)
@@ -227,7 +227,7 @@ need to be exercised in the viewer.
   before using the displayed alternatives to explain a purchase.
 - **Can I add a leaderboard?** The [measure schema](../../src/townlet/config/measures_config.py#L17-L69)
   summarises worlds. A [refused rank normalisation](../../src/townlet/universe/dto/token_spec.py#L1049-L1057)
-  would compare unrelated worlds. A [within-world social observation](../../docs/architecture/VFS.md#L546-L549)
+  would compare unrelated worlds. A [within-world social observation](../../docs/architecture/VFS.md#52-normalisation)
   is a separate use of rank. A spectator should be able to order
   participants by an authored VFS criterion without giving their rank
   to the agents. Same-world comparison is still blocked by population.
@@ -291,7 +291,7 @@ composition and replay cases in
 `tests/test_townlet/regressions/test_dac_reward_defects.py`.
 They covered both the total and what reached stored experience.
 
-`99a1b70b1ec` removed the block. The [recorded reason](../../docs/concepts-index.md#L99-L102)
+`99a1b70b1ec` removed the block. The [recorded reason](../../docs/concepts-index.md#removed)
 was that no pack used it and transforming the sum can invalidate the
 policy guarantee of potential shaping. Both replacement suggestions
 leave a distinct gap. Capping one term cannot cap a later sum including
@@ -468,7 +468,7 @@ admission. [Delayed commands](../../tests/test_townlet/unit/environment/test_del
 also work without an active effect declaration. Keep a scheduled event
 distinct from an effect someone can interrupt or renew.
 
-**A document trails the code.** [UAC](../../docs/architecture/UAC.md#L428-L431)
+**A document trails the code.** [UAC](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/docs/architecture/UAC.md#52-parses-but-inert)
 says `for_each: all_agents` is the only route from a global effect to an
 agent. The [working global effect](../../tests/test_townlet/unit/effects/test_effects_per_world.py#L196-L262)
 both writes `money` directly and iterates. Its changes stay in one world.
@@ -478,7 +478,7 @@ selected. Require an explicit subject where that would be ambiguous.
 **A target can disappear from the observation.** A
 [publisher test](../../tests/test_townlet/unit/environment/test_token_publishers.py#L726-L743)
 supplies an owner slot. The [environment](../../src/townlet/environment/vectorized_env.py#L1262-L1314)
-supplies −1 for every observable effect slot. The [group design](../../docs/design/a44-groups-and-capacity.md#L1230-L1232)
+supplies −1 for every observable effect slot. The [group design](../../docs/design/a44-groups-and-capacity.md#62-pre-measurement-run-for-this-plan)
 left item effects outside its scope. Run the [two-tool comparison](uac-review.md#follow-a-temporary-effect)
 with authorisation to see the target. Verify any alternative binding
 before declaring the whole capability missing. Hidden targets must

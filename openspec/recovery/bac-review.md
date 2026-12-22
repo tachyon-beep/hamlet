@@ -2034,7 +2034,7 @@ declared horizon is a separate issue from a short launch.
 
 `c8becf3fee4:docs/product/roadmap.md:80–88` asked to see the exact model
 evaluated. [Runtime 539–544, 559–563](../../docs/architecture/RUNTIME.md)
-and [Replay 361–389](../../docs/manual/REPLAY_USAGE.md#modes) distinguish live
+and [Replay](../../docs/manual/REPLAY_USAGE.md#sources) distinguish live
 refresh from recordings. If a report names save 5 and training has reached
 save 9, can the viewer identify or revisit the policy and worlds behind that
 result? What remains visible if refresh fails? Keep the question open.

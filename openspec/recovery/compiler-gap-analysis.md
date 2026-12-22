@@ -215,7 +215,7 @@ may supply many values.
 | [Transaction alerts](examples/transaction-alerts/) | 3 | 189 | 49 |
 
 Both carry 11 brain, 25 learner, seven evaluation and six run values.
-The [20-minute ambition](../../docs/architecture/EXPERIMENTS.md#L46-L72)
+The [20-minute ambition](../../docs/architecture/EXPERIMENTS.md#1-who-an-experiment-is-for)
 needs a human trial. Replacing the learner with the q17 example
 `{starter: small_dqn_v1}` produced missing learner field errors.
 [The public commands](../../src/townlet/universe/__main__.py#L538-L555)

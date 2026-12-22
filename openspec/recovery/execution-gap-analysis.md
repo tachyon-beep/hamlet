@@ -413,7 +413,7 @@ The population took the **first** multiplier
 Applying that scalar at unit rate reproduced the last column
 (`6530a73502d^:src/townlet/vfs/vtc_kernels.py:13–23`).
 These component trials do not establish a successful historical run.
-[Q19 and q45](../../docs/architecture/RUNTIME.md#L369-L375) now require
+[Q19 and q45](../../docs/architecture/RUNTIME.md#7-learner-cadence-and-the-completion-clock) now require
 progress from declared measures and a compiled curriculum.
 [Q51](../../docs/architecture/CAC.md#8-where-cac-sits-among-the-others)
 protects the fixed rules. A stage cannot rewrite the world’s physics.

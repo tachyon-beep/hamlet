@@ -75,7 +75,7 @@ R5 and R6 can proceed independently.
 **Owner decision · 21 December 2026.** John approved both repairs and
 requires [independent VFS control of both policies](uac-review.md#authoring-retries-and-placement-candidates).
 
-- **R2.** The current periodic form follows the [published interval](../../docs/config-schemas/items.md#L629).
+- **R2.** The current periodic form follows the [published interval](../../docs/config-schemas/items.md#spawning).
   An [existing comment](../../tests/test_townlet/unit/items/test_periodic_respawn.py#L174)
   expects a next-tick retry. Its assertion checks only that the timer
   survives. Retain next-tick retry as an explicit author choice in VFS.
@@ -101,7 +101,7 @@ it serves a second setting.
 | Work and source | Design | Implementation | Deliverable and acceptance example |
 | --- | --- | --- | --- |
 | **C1 · Fixed inputs and overrides.** [Family parsing](../../src/townlet/universe/declarations.py#L683) and [geometry construction](../../src/townlet/universe/compiler.py#L187) precede expression resolution. [Constant proofs](../../src/townlet/world/expression/proofs.py#L51) cover narrower uses. | Approved | Partial | Resolve deterministic typed definitions and dependencies before concrete validation and allocation. Preserve whole-family replacement. [East and West](compiler-review.md#level-overrides) get widths 20 and 12 in either order. Refuse an implicit shared split, unsupported specialisation, a live width or a private exposure grant. Trace indirect uses through hashes, budgets, layouts and transfer. |
-| **C2 · Editable libraries.** [Template expansion](../../docs/architecture/COMPILER.md#L633) is still a target. | Approved | Missing general expansion | Bind versioned parameters with definition and use sites. Show ordinary editable output, check transitive opt-ins and reject cycles. A supplied, user-written or hand-expanded clock has the same meaning, access and recurring cost. Keep provenance separately. |
+| **C2 · Editable libraries.** [Template expansion](../../docs/architecture/COMPILER.md#124-template-expansion-target-not-built) is still a target. | Approved | Missing general expansion | Bind versioned parameters with definition and use sites. Show ordinary editable output, check transitive opt-ins and reject cycles. A supplied, user-written or hand-expanded clock has the same meaning, access and recurring cost. Keep provenance separately. |
 | **C3 · Creation and owners.** [Initialisers](../../src/townlet/config/variables_config.py#L134) take literals or limited tensor modes. Derived fields are global or agent only. [Affordances](../../src/townlet/config/groups_config.py#L297) share a roster. Item members lack integer storage. | Approved | Partial | Bind typed initial and computed members to the owning instance. Draw a start once before the first decision, permit a later write, preserve it on resume and renew it only at the declared boundary. A machine keeps an exact deadline without every other offer carrying its fields. |
 | **C4 · Exact counts and observation.** [Bounds](../../src/townlet/config/variables_config.py#L241) exclude integers. [Direct integer publication](../../src/townlet/vfs/schema.py#L292) is cyclic. [Division](../../src/townlet/world/expression/types.py#L90) produces a float. | Approved precision, proposed integer quotient | Partial | Preserve integer bounds and comparisons. Publish an ordinal day or XP with explicit resolution and a separate cyclic phase. Show loss of precision. Compare a rollover counter with a checked quotient useful for batches and stacks too. |
 | **C5 · Read and capture.** [Read contexts](../../src/townlet/vfs/namespace.py#L242) differ across profiles, rules, spawn conditions, rewards and commands. [Delay bodies](../../src/townlet/effects/compiler.py#L636) lose local bindings. | Approved | Partial | Carry type, scope, permission, snapshot, draw ownership and absence into every compatible consumer. Read a collection after transfer, preserve an earlier quote per outstanding request, and diagnose a missing input at its use. Do not replay a random draw or advance history twice. |
@@ -213,7 +213,7 @@ at the [first milestone after recovery](README.md#first-milestone-after-recovery
 | **W5 · Shared work.** [One agent per group](../../src/townlet/config/groups_config.py#L131) and [one agent group](../../src/townlet/config/groups_config.py#L198) constrain the world. | Approved first after exit | Missing shared actor axis | Use the smallest available C3/C5 bindings for two workers sharing a brain. Activate the second by configuration inside the compiled bound. Keep private inputs, history, draws and credit separate. Resolve two requests for the last unit once by the authored rule. Vary sharing or tie-breaking without Python. No dependency on later direct controls or full sensors. |
 
 Reuse W1 and W2 for a machine’s maintenance interval. Extending the
-[existing clock example](../../docs/architecture/VFS.md#L148) must leave
+[existing clock example](../../docs/architecture/VFS.md#one-clock-and-two-workers) must leave
 the original schedule available. Keep Strata responsible for actual
 position and feasible motion. A dispatcher can participate without an
 invented position. Carry the chosen sensor and control semantics through

@@ -168,7 +168,7 @@ triggering one another.
 | Allow a requested stop at a safe point | Require both a pending request and no outstanding responses. | An empty queue alone leaves the experiment running. A pending response delays this requested stop. |
 | Let East retire after saving 100 | Apply the condition to East. Define West's participation and world closure separately. | Test East reaching 100 first, both reaching it together and neither reaching it. |
 
-Try [editing the bank example](examples/transaction-alerts/README.md#try-a-stopping-rule)
+Try [editing the bank example](examples/transaction-alerts/README.md#record-response-500-and-choose-when-to-stop)
 to compare a time cap, a fixed ending and a state-dependent ending.
 These are illustrative compositions. Define whose turns count and when
 the predicate reads state. If a dynamic condition never holds, a separate
