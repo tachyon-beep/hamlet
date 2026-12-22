@@ -90,7 +90,7 @@ with an agent, three item groups and an affordance.
 | Seven token types, normalisation, identity checks and binding reports | Built | [Brain inputs](../config-schemas/brain.md), §5 |
 | Exposure per experiment, presence per observation | Built | q29, §4.4 |
 | Phase writes, progress, rules, bounds and single-holder claims | Built | [Transition schedule](../../src/townlet/vfs/transition_schedule.py), §6 |
-| Several places on one offer | Source-bound typed members and authored selection, pending execution checks. One agent per world. | [Occupancy claims](#64-occupancy-claims) |
+| Several places on one offer | Built from source-bound typed members and authored selection. One agent per world. | [Occupancy claims](#64-occupancy-claims) |
 | Pure formulas, saved readings, history and reproducible sampling | Built | [Expression language](../config-schemas/expressions.md), §§3.5 and 7 |
 | In-world filtered reductions | Built for one agent | Group argument and general collection reductions pending, §10 |
 | Identity and exact resume | Built | [Schema hashes](../../src/townlet/vfs/schema_hashes.py), §8 |

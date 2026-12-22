@@ -5,7 +5,8 @@
 The [proposal](proposal.md) follows the [five approved repairs](../../recovery/vfs-remediation.md#five-approved-repairs)
 and the [architecture decision](../../../docs/architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
 of 21 December 2026. Commit `1e418bd1d2b` contains the source. The
-remediation plan marks it **source status, pending execution checks**.
+remediation plan then marked it **source status, pending execution checks**.
+The [results](#what-the-evidence-established) below replace that status.
 
 On 21 December 2026 the full suite ran on CPU at `1e418bd1d2b` with the
 dev and recording extras from `uv.lock`. CUDA was unavailable, so about
@@ -162,11 +163,56 @@ ruling that sound technical schema changes are pre-approved.
 Any engine maximum must be stated with its reason in the diagnostic and the
 reference. A fixed constant alone does not justify refusing a value, as
 the [exit costs](../../recovery/recovery-exit.md#costs-that-affect-exit) require.
+### What the evidence established
+
+**CPU gate at `ee1a4707273`, 22 December 2026.** Python 3.14.10 with the dev
+and recording extras: 16,679 passed, 326 skipped and none failed. Ruff,
+Black, mypy, the no-defaults lint, the function table and pack validation
+were clean. The baseline had 16,411 passed, 9 failed and the same 326 skipped.
+
+**CUDA checks at the same revision.** One process on one 16 GB card shared
+with another program: 2,273 passed, 8 skipped and none failed. The skipped
+cases in `test_replay_cuda_activation.py` need two visible cards and were
+not run. Performance tests were not run on either device.
+
+**Corrected in `1e418bd1d2b`.**
+
+- Type and claim refusals of an action write pointed at its expression
+  instead of the write.
+- Loading an artifact with a refused transition write gave no code or line.
+- Listing `parallel` branches in another order swapped equal random draws,
+  and an item in a reused row could be mistaken for the one that left.
+- Work cancelled before its due tick was never charged.
+- Resume refusals did not name the changed expression semantics. Checkpoints
+  now record them in format 40.
+- Spawn-cycle validation did not follow `interrupt_effect`.
+- A deep cascade could end in Python's `RecursionError`.
+- A failure's command chain named ticks without files or lines.
+
+**The defect suspected in 1.1.** The executor never crossed worlds. The
+[loop language](#the-cross-world-loop) let a number name an agent of the whole
+batch, and John's two rulings closed that gap.
+
+**What remains uncertain or limited.**
+
+- Checkpoints exist only between episodes, so no save can hold pending work.
+  The delivery spec was reworded to say so.
+- Two sibling `delay` branches may write one variable. The blocks run in
+  enqueue order, so the last one listed wins.
+- A constant delay longer than `max_delay_ticks` is refused when it is
+  scheduled, not on compilation.
+- Cycle analysis ignores capacity refusals, so it can refuse a cycle that a
+  full budget would have stopped.
+- An artifact refusal names the expected expression semantics but not the
+  recorded ones, which the artifact does not store.
+
 ## Risks / Trade-offs
 
 - Snapshot semantics can change outcomes in existing packs that relied
   on sibling order. Search shipped packs and examples for `parallel`
-  groups whose branches read a sibling's target, and list them.
+  groups whose branches read a sibling's target, and list them. The search
+  found one, the exchange in the [effects reference](../../../docs/config-schemas/effects.md#independent-branches),
+  which now runs as a test.
 - A broader conflict analysis can refuse packs that previously ran.
   Each refusal must name both paths so the author can resolve it.
 - Recording new digests without understanding what moved would hide
@@ -178,7 +224,8 @@ the [exit costs](../../recovery/recovery-exit.md#costs-that-affect-exit) require
 ## Migration Plan
 
 Packs with command programs add the execution limits with the documented
-starting values. Compiled format 1.99 refuses older artifacts. Expression semantics
+starting values. Compiled format 1.100 refuses older artifacts and
+checkpoint format 40 refuses older checkpoints. Expression semantics
 `consumer-snapshot-v2` refuses older continuations and comparisons.
 Rebuild shipped packs and re-record their identities in one commit with
 a message that states what moved and why. Keep the previous revision for

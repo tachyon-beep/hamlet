@@ -68,5 +68,5 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 
 ## 9. Close against evidence
 
-- [ ] 9.1 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full on CPU with all extras. Record the revision, device, counts and any skipped CUDA cases. Run the CUDA checks on hardware where available and record the result separately.
-- [ ] 9.2 Update the [remediation plan's source status](../../recovery/vfs-remediation.md#five-approved-repairs) and the [design](design.md) with what the evidence established, what was corrected and what remains uncertain. Keep any defect from 1.1 visible in that record.
+- [x] 9.1 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full on CPU with all extras. Record the revision, device, counts and any skipped CUDA cases. Run the CUDA checks on hardware where available and record the result separately.
+- [x] 9.2 Update the [remediation plan's source status](../../recovery/vfs-remediation.md#five-approved-repairs) and the [design](design.md) with what the evidence established, what was corrected and what remains uncertain. Keep any defect from 1.1 visible in that record.

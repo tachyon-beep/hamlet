@@ -149,18 +149,22 @@ separate from R1–R6. [Architecture decision](../../docs/architecture/OPEN_QUES
    existing numeric payload capabilities until equivalent composition
    exists. No Python policy for repeat admission, payment or ties.
 
-**Source status, pending execution checks.** The [scheduler](../../src/townlet/effects/scheduler.py)
-charges command dispatch, extra creation attempts and delivery handoffs
-against a technical limit of 100,000 per world per tick. The
-[compiler](../../src/townlet/effects/parallel.py) follows immediate calls
-and refuses potential overlap when a structural dependency cannot be
-isolated. The [runtime](../../src/townlet/effects/branch_reads.py) saves
-entry values on first mutation. Delay bodies begin a separate delivery.
-The [transition compiler](../../src/townlet/vfs/vtc.py) checks numeric
-slot width and count. The [two-place example](../../docs/config-schemas/enabled_actions.md#selecting-a-place-once)
-uses source-bound ordinary writes to two reference members. Verify
-fresh compilation, reload, order reversal, cancellation, independent
-worlds and resume before treating these paths as established.
+**Built and exercised on 22 December 2026.** Tests compile authored packs
+and run them fresh, reloaded, in both branch orders and in two worlds. The
+[design](../changes/complete-command-isolation-and-allocation/design.md#what-the-evidence-established)
+records the results, the defects corrected and what remains uncertain.
+
+- The [scheduler](../../src/townlet/effects/scheduler.py) charges command
+  dispatch, extra creation attempts and deliveries, cancelled ones included,
+  against limits the pack [declares](../../docs/config-schemas/effects.md#execution-limits).
+- The [compiler](../../src/townlet/effects/parallel.py) follows immediate
+  calls and refuses overlapping branches, naming both paths. The
+  [runtime](../../src/townlet/effects/branch_reads.py) saves entry values on
+  first mutation. Neither results nor draws depend on branch order.
+- The [transition compiler](../../src/townlet/vfs/vtc.py) checks numeric slot
+  width and count on compilation and load, at the write's own line.
+- The [two-place example](../../docs/config-schemas/enabled_actions.md#selecting-a-place-once)
+  runs as documented through reload and a resume with worlds reordered.
 
 ### Two investigations before relying on these operations
 

@@ -42,14 +42,14 @@ the same scheduler and executor.
 - Refuse a `for_each` agent row that is not provably in its own world, and
   let a loop over a null `agent_ref` visit nobody.
 - Classify and resolve the nine failing tests, re-record the shipped
-  identities for compiled format 1.99 and clear the lint and type findings.
+  identities for compiled format 1.100 and clear the lint and type findings.
 - **BREAKING** Packs with command programs must declare the execution
   limits. Shipped packs and fixtures declare the values the engine
   applies today, so their behaviour is unchanged.
 - **BREAKING** A number no longer names an agent in `for_each`. Read an
   `agent_ref` or use `all_agents`. No shipped pack is affected.
 - **BREAKING** Sibling reads in `parallel` no longer see earlier siblings'
-  writes. Compiled format 1.99 and expression semantics
+  writes. Compiled format 1.100, checkpoint format 40 and expression semantics
   `consumer-snapshot-v2` require a rebuild and refuse older artifacts
   and continuations.
 
@@ -77,7 +77,8 @@ This change covers the effects compiler, executor, scheduler and branch
 analysis, the transition write compiler, spawn-cycle validation, the
 command codec, shipped pack identities and the configuration references
 for effects, actions and variables. It changes no token layout or random
-draw domain.
+draw domain. Equal random operands in sibling `parallel` branches are
+numbered by what each branch changes, not by position.
 
 R1–R6, training controls, library syntax and shared actors stay in their
 own changes. This proposal leaves the [recovery decision](../../recovery/recovery-exit.md)
