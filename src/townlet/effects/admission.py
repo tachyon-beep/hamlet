@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from townlet.effects.scheduler import ScheduledItem, Scheduler
     from townlet.effects.streams import CommandCursors
     from townlet.items.instance import ItemInstance, SpatialParent
-    from townlet.items.manager import ItemManager, WorldItemState
+    from townlet.items.manager import FreeRows, ItemManager, WorldItemState
     from townlet.vfs.collections import CollectionSnapshot
     from townlet.vfs.registry import VariableRegistry
 
@@ -162,8 +162,8 @@ class _WorldSpawnState:
     cooldowns: dict[str, int]
     respawn_timers: dict[str, int]
     capacity_refusals: dict[str, int]
-    free_rows: set[int]
-    free_values: set[int]
+    free_rows: FreeRows
+    live: Counter[str]
     positions: dict[Any, set[int]]
     position_entries: dict[Any, set[int]]
     position_values: list[tuple[set[int], set[int]]]
@@ -181,8 +181,8 @@ class _WorldSpawnState:
             cooldowns=state.cooldown_until.copy(),
             respawn_timers=state.respawn_timers.copy(),
             capacity_refusals=state.capacity_refusals.copy(),
-            free_rows=state.free_rows,
-            free_values=state.free_rows.copy(),
+            free_rows=state.free_rows.copy(),
+            live=state.live.copy(),
             positions=state.position_index,
             position_entries=state.position_index.copy(),
             position_values=[(values, values.copy()) for values in state.position_index.values()],
@@ -205,9 +205,8 @@ class _WorldSpawnState:
         self.state.respawn_timers.update(self.respawn_timers)
         self.state.capacity_refusals.clear()
         self.state.capacity_refusals.update(self.capacity_refusals)
-        self.state.free_rows = self.free_rows
-        self.free_rows.clear()
-        self.free_rows.update(self.free_values)
+        self.state.free_rows = self.free_rows.copy()
+        self.state.live = self.live.copy()
         self.state.position_index = self.positions
         self.positions.clear()
         self.positions.update(self.position_entries)

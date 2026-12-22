@@ -75,6 +75,7 @@ from townlet.world.expression.references import (
     parse_reference,
     split_collection_path,
 )
+from townlet.world.expression.sharing import DEPTH_REASON
 from townlet.world.expression.types import element_rank
 
 if TYPE_CHECKING:
@@ -127,7 +128,7 @@ class ExpansionDepthError(SpellingError):
     """A read would exceed the consumer's AST depth budget after substitution."""
 
     def __init__(self) -> None:
-        super().__init__(f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH} after expression variable substitution")
+        super().__init__(f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH} after expression variable substitution. {DEPTH_REASON}")
 
 
 class SymbolKind(StrEnum):

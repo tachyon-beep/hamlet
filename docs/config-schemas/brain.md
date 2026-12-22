@@ -31,7 +31,8 @@ Changing a reward leaves event predicates, stopping rules and reported
 ## Encoder
 
 `flat_mlp` reads the compact observation in compiled slot order. `hidden` is a
-nonempty list of positive widths. Each hidden layer uses the declared
+list of positive widths. With `[]` the memory or head reads the observation
+itself. Each hidden layer uses the declared
 `activation` (`relu`, `gelu`, `swish`, `tanh` or `elu`), `dropout` in
 `[0, 1)` and boolean `layer_norm`. Normalization precedes activation and
 dropout follows it.
@@ -253,8 +254,8 @@ memory: {type: lstm, hidden_size: 64, num_layers: 2, dropout: 0.1}
 ```
 
 `lstm` requires sequential replay and a positive
-`learner.update.sequence_length`. `hidden_size` is positive. `num_layers`
-is 1–4. Dropout is in `[0, 1)` and must be zero for a single layer. The
+`learner.update.sequence_length`. `hidden_size` and `num_layers` are
+positive. Dropout is in `[0, 1)` and must be zero for a single layer. The
 memory reads the sequence of encoded frames and resets at episode boundaries.
 
 ## Head
@@ -290,8 +291,8 @@ head:
 ```
 
 `dueling_q` combines a scalar value and per-action advantages as
-`Q = V + (A - mean(A))`. Each stream declares a nonempty list of positive
-`hidden` widths and its own activation. The head's `layer_norm` applies to
+`Q = V + (A - mean(A))`. Each stream declares a list of positive
+`hidden` widths and its own activation. With `[]` the stream is linear. The head's `layer_norm` applies to
 both streams' hidden layers independently of the encoder.
 
 All eight encoder, memory and head combinations are supported. A level's

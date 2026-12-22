@@ -16,7 +16,7 @@ class _BrainDeclaration(BaseModel):
 
 class FlatMLPConfig(_BrainDeclaration):
     type: Literal["flat_mlp"]
-    hidden: list[Width] = Field(min_length=1)
+    hidden: list[Width]
     activation: Activation
     dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
@@ -90,7 +90,7 @@ class NoMemoryConfig(_BrainDeclaration):
 class LSTMConfig(_BrainDeclaration):
     type: Literal["lstm"]
     hidden_size: Width
-    num_layers: StrictInt = Field(ge=1, le=4)
+    num_layers: StrictInt = Field(ge=1)
     dropout: StrictFloat = Field(ge=0.0, lt=1.0)
 
     @model_validator(mode="after")
@@ -109,7 +109,7 @@ class QHeadConfig(_BrainDeclaration):
 
 
 class DuelingStreamConfig(_BrainDeclaration):
-    hidden: list[Width] = Field(min_length=1)
+    hidden: list[Width]
     activation: Activation
 
 

@@ -223,7 +223,7 @@ def test_dynamic_predicates_do_not_scan_slots_per_provider(object_env, catalog_d
 def test_batch_limit_includes_nested_temporary_shapes(object_pack, object_env, catalog_data, monkeypatch, predicate, width):
     # Six candidates fit individually. Materializing all six vectors, stacked
     # arguments or broadcast matrices at once would exceed this small budget.
-    monkeypatch.setattr("townlet.items.action_handlers.MAX_TENSOR_ELEMENTS", 20)
+    monkeypatch.setattr("townlet.items.action_handlers._CANDIDATE_BATCH_ELEMENTS", 20)
     if "rows_x" in predicate:
         path = object_pack / "groups.yaml"
         document = yaml.safe_load(path.read_text())

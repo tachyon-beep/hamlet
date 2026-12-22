@@ -509,15 +509,15 @@ def test_large_authorised_windows_use_one_ring_per_input(tmp_path: Path, depth: 
     assert _reg(env, "average") == pytest.approx([1 / depth, 1 / depth])
 
 
-def test_history_refusal_accounts_for_the_batch_before_allocation(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, [_decl("earlier", expression="lag(public_state, 500001)")])
-    run = pack / "levels" / LEVEL / "run.yaml"
-    settings = yaml.safe_load(run.read_text())
-    settings["run"]["identity"]["worlds"] = 2
-    run.write_text(yaml.safe_dump(settings, sort_keys=False))
-    with pytest.raises(CompilationError, match=r"public_state.*1000002.*1000000") as refusal:
-        _compile(pack)
-    assert "run.yaml" in str(refusal.value)
+def test_storage_lists_each_ring_with_the_expression_that_sets_its_depth(tmp_path: Path) -> None:
+    from townlet.universe.storage import world_storage
+
+    pack = _pack(tmp_path, [_decl("recent", expression="lag(public_state, 3)"), _decl("earlier", expression="lag(public_state, 500001)")])
+    universe = _compile(pack)
+    needs = world_storage(universe, universe.get_level(LEVEL), worlds=4096)
+    (ring,) = (need for need in needs if need.what == "History of public_state")
+    assert ring.shape == (4096, 500_001) and ring.bytes == 4096 * 500_001 * 4
+    assert ring.field == "earlier.expression" and universe.source_map.lookup(ring.key)
 
 
 def test_long_and_short_reads_share_a_ring_with_independent_cursors() -> None:
@@ -537,7 +537,7 @@ def test_long_and_short_reads_share_a_ring_with_independent_cursors() -> None:
         assert torch.equal(actual, expected)
 
 
-@pytest.mark.parametrize("window", [1, 2, 257, 250_000])
+@pytest.mark.parametrize("window", [1, 2, 257, 250_000, 2**21 + 3])
 def test_integer_history_preserves_low_bits_before_dividing(device: torch.device, window: int) -> None:
     """Adjacent ticks, cancelling totals and opposite int64 extremes all produce float32."""
     profile = VFSProfileCompiler().compile_profile(
@@ -551,13 +551,13 @@ def test_integer_history_preserves_low_bits_before_dividing(device: torch.device
     )
     evaluator = VFSEvaluator(history_spec=collect_history_requirements(None, profile))
     high, low = 2**63 - 1, -(2**63)
-    # Four worlds at a 250,000-sample depth exercise the full per-ring budget.
+    # Past 2**21 samples of -1 the low halves alone add up beyond a float64's whole numbers.
     part = high // max(1, window - 1)
     total = part * (window - 1)
-    before = [2**53, -(2**53), low, high]
-    after = [2**53 + 1, -(2**53) - 1, high, low]
-    seed = [part, -part, low, high]
-    current = [1 - total, total - 1, high, low]
+    before = [2**53, -(2**53), low, high, 0]
+    after = [2**53 + 1, -(2**53) - 1, high, low, 0]
+    seed = [part, -part, low, high, -1]
+    current = [1 - total, total - 1, high, low, -1]
     evaluator.begin_instant({"clock": torch.tensor(before, device=device), "debt": torch.tensor(seed, device=device)}, device)
     inputs = {"clock": torch.tensor(after, device=device), "debt": torch.tensor(current, device=device)}
     result = evaluate_profile(evaluator, profile, {}, inputs, device=device, marks={"rate", "mean"})
@@ -566,12 +566,3 @@ def test_integer_history_preserves_low_bits_before_dividing(device: torch.device
     for name, expected in (("mean", mean), ("rate", rate)):
         assert result[name].dtype == torch.float32
         assert torch.equal(result[name], torch.tensor(expected, dtype=torch.float32, device=device))
-
-
-def test_actual_history_storage_refuses_before_creating_any_ring() -> None:
-    from townlet.world.expression.history import TemporalHistory
-
-    history = TemporalHistory({"vfs.a": 1, "vfs.b": 500_001}, torch.device("cpu"))
-    with pytest.raises(ValueError, match=r"b.*1000002.*1000000"):
-        history.seed({"a": torch.zeros(2), "b": torch.zeros(2)})
-    assert not history.seeded

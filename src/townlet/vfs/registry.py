@@ -33,7 +33,6 @@ import torch
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.bounds import clamp_where, world_cells
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
@@ -206,8 +205,6 @@ class VariableRegistry:
         # Shared by the runtime programs bound to this registry. No live reads are cached.
         self.program_literals = BoundLiterals((), device=device)
         self.item_profiles: dict[str, Any] = item_profiles or {}  # Store compiled profiles
-        # Guardrail for tensor allocations
-        self._max_tensor_elements = MAX_TENSOR_ELEMENTS
 
         # Store variable definitions by ID, guarding against duplicate IDs
         self._definitions: dict[str, VariableDef] = {}
@@ -216,14 +213,6 @@ class VariableRegistry:
         for var in variables:
             if var.id in self._definitions:
                 raise ValueError(f"Duplicate variable id '{var.id}' in registry initialization")
-            # A manual world or evaluation can have a different batch width
-            # from training. Check it before allocating the shared backing slab.
-            if var.shape or var.dims is not None:
-                shape = self._compute_shape(var)
-                if math.prod(shape) > self._max_tensor_elements:
-                    raise ValueError(
-                        f"Tensor variable '{var.id}' shape {list(shape)} exceeds max supported elements ({self._max_tensor_elements})."
-                    )
             self._access_policies[var.id] = _snapshot_access_policy(var.id, var)
             self._definitions[var.id] = var
 
@@ -1098,16 +1087,6 @@ class VariableRegistry:
         for profile in self.item_profiles.values():
             max_vars = max(max_vars, len(profile.variables))
 
-        # The arena is one row per item slot of every world: N * C * V elements. It grows
-        # with the batch, so it shares the tensor-variable allocation guardrail.
-        arena_elements = self.max_items * max_vars
-        if arena_elements > self._max_tensor_elements:
-            raise ValueError(
-                f"Item arena [{self.num_worlds} worlds x {self.items_per_world} item slots, {max_vars} profile variables] "
-                f"needs {arena_elements} elements, which exceeds max supported elements ({self._max_tensor_elements}). "
-                "Reduce the world batch size, items.arena_capacity or the number of variables in the largest item group."
-            )
-
         self.item_vfs = torch.zeros(
             (self.max_items, max_vars),
             dtype=torch.float32,
@@ -1254,7 +1233,7 @@ class VariableRegistry:
         Each profile can put the same member in a different column. Check every
         binding before touching storage, then restore the declared storage dtype.
         """
-        if not rows or len(rows) > self._max_tensor_elements:
+        if not rows:
             raise ValueError(f"Invalid item read batch size {len(rows)}")
         columns: dict[str, int] = {}
         for profile, index in rows:

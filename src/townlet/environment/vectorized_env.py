@@ -62,6 +62,7 @@ from townlet.universe.compilers.legality import Gate
 from townlet.universe.compilers.terminals import EventHistory, EventRecord
 from townlet.universe.dto import RuntimeActionSpace
 from townlet.universe.dto.token_spec import encode_effect_duration
+from townlet.universe.storage import require_storage, world_storage
 from townlet.vfs.collection_reads import batch_collection_read
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.movement import HookWrites, MovementRunner
@@ -409,6 +410,7 @@ class VectorizedHamletEnv:
         self.config_pack_path = Path(universe.experiment_dir or ".")
         self.num_agents = num_agents
         self.device = torch_device
+        require_storage(universe, level_name, world_storage(universe, level, worlds=num_agents), torch_device)
         self._action_executor = ActionExecutor(self)
         self._reward_calculator = RewardCalculator(self)
         self.metadata = self.universe.level_summary(level_name)

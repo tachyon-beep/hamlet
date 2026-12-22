@@ -128,6 +128,7 @@ from townlet.universe.compilers.terminals import event_record
 from townlet.universe.dto.token_spec import degraded_lines
 from townlet.universe.error_codes import DiagnosticSeverity
 from townlet.universe.inspection import execution_lines, execution_summary
+from townlet.universe.storage import learner_storage, require_storage, world_storage
 from townlet.world.expression.domain import ExpressionDomainError
 
 logger = logging.getLogger(__name__)
@@ -1588,6 +1589,14 @@ class DemoRunner:
         )
         for issue in level_advisories(self.compiled, self._level, self.compiled.source_map):
             logger.log(logging.WARNING if issue.severity is DiagnosticSeverity.WARNING else logging.INFO, "%s", issue.format())
+        # The whole launch counts together. The environment repeats its own share when it is built.
+        device = process_device()
+        policy = self.compiled.exploration_policy_for_level(self.level_name)
+        needs = (
+            *world_storage(self.compiled, self._level, worlds=run.worlds),
+            *learner_storage(self._level, policy, worlds=run.worlds, transitions=upper, device=device),
+        )
+        require_storage(self.compiled, self.level_name, needs, device)
 
     def run(self):
         """Own the training outputs until the run has a durable termination outcome."""

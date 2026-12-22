@@ -10,7 +10,7 @@ import yaml
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import item_world_context, make_vectorized_env_from_pack
-from townlet.items.manager import ItemManager
+from townlet.items.manager import FreeRows, ItemManager
 
 
 def _environment():
@@ -94,3 +94,14 @@ def test_get_matches_only_eligible_programs_in_a_narrow_collection(tmp_path: Pat
     assert env.item_handler.execute("GET", world=1, current_tick=0)
     assert manager.collections.get(1, "bag", 0, owner=None) is coin
     assert not env._build_action_masks()[1, get]
+
+
+def test_rows_are_reused_lowest_first() -> None:
+    rows = FreeRows(4, 8)
+    assert [rows.take_lowest() for _ in range(3)] == [4, 5, 6]
+    saved = rows.copy()
+    rows.add(6)
+    rows.add(4)
+    assert rows == {4, 6, 7} and len(rows) == 3 and list(rows) == [4, 6, 7] and 5 not in rows
+    assert [rows.take_lowest() for _ in range(3)] == [4, 6, 7] and not rows
+    assert saved == {7}

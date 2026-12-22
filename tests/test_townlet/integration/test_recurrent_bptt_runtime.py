@@ -227,3 +227,40 @@ def test_training_does_not_clobber_mid_episode_rollout_memory(tmp_path: Path, mo
     completed = [(counts, active, zeros) for counts, active, zeros in observed if bool(((counts > 0) & ~active).any())]
     assert completed, "no completed lane was observed alongside a live lane"
     assert all(bool(zeros[(counts > 0) & ~active].all()) for counts, active, zeros in completed)
+
+
+def test_six_memory_layers_train_and_resume(tmp_path: Path) -> None:
+    pack = _make_pack(tmp_path, "pack", sequence_length=4)
+    path = pack / "brain.yaml"
+    brain = yaml.safe_load(path.read_text())
+    brain["brain"]["memory"] = {"type": "lstm", "hidden_size": 8, "num_layers": 6, "dropout": 0.0}
+    path.write_text(yaml.safe_dump(brain, sort_keys=False))
+
+    def run(episodes: int) -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor], int]:
+        with DemoRunner(
+            config_dir=pack,
+            db_path=tmp_path / "run.sqlite",
+            checkpoint_dir=tmp_path / "saves",
+            level_name=LEVEL_NAME,
+            max_episodes=episodes,
+        ) as runner:
+            before = {}
+            original = VectorizedPopulation.finish_native_checkpoint_data
+
+            def load(population, *args, **kwargs):
+                original(population, *args, **kwargs)
+                before.update({name: value.clone() for name, value in population.q_network.state_dict().items()})
+
+            with patch.object(VectorizedPopulation, "finish_native_checkpoint_data", new=load):
+                runner.run()
+            assert runner.population is not None
+            weights = {name: value.clone() for name, value in runner.population.q_network.state_dict().items()}
+            (steps,) = {int(state["step"]) for state in runner.population.optimizer.state.values()}
+            return before, weights, steps
+
+    _, saved, first = run(8)
+    loaded, resumed, second = run(16)
+    assert 0 < first < second
+    assert loaded.keys() == saved.keys() and all(torch.equal(loaded[name], saved[name]) for name in saved)
+    last = [name for name in saved if name.startswith("lstm.layers.5.")]
+    assert last and all(not torch.equal(saved[name], resumed[name]) for name in last)

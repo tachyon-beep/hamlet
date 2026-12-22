@@ -1,6 +1,6 @@
 """Finite, owned simulator evidence for the current single-agent-world profile."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from types import MappingProxyType
@@ -93,7 +93,7 @@ def _freeze(value: Any) -> Any:
         return MappingProxyType({_freeze(key): _freeze(item) for key, item in value.items()})
     if isinstance(value, (tuple, list)):
         return tuple(map(_freeze, value))
-    if isinstance(value, (set, frozenset)):
+    if isinstance(value, Set):
         return frozenset(map(_freeze, value))
     if is_dataclass(value) and not isinstance(value, type):
         # Delayed commands retain source paths for diagnostics. The cursor,

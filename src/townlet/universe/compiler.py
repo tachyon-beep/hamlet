@@ -43,7 +43,6 @@ from townlet.universe.token_hashes import (
     compute_token_type_schema_hash,
 )
 from townlet.vfs.history import collect_history_requirements
-from townlet.vfs.limits import check_history_storage
 from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CircularDependencyError, VariableExpressionError
 from townlet.vfs.schema import VariableScope
@@ -77,10 +76,7 @@ from .loaders.preflight import validate_config_dir
 from .pipeline import CompiledLevelBundle, SharedCompilerArtifacts
 from .source_map import SourceMap, locate, variable_location_key
 from .stages import CompilationStage
-from .validation.limits import (
-    MAX_CACHE_FILE_SIZE,
-    validate_pack_limits,
-)
+from .validation.limits import validate_pack_limits
 from .validation.references import build_symbol_table, resolve_references
 from .validation.semantics import grid_zone_error, validate_level_actions, validate_pack_semantics
 
@@ -423,18 +419,6 @@ class UniverseCompiler:
         # compile above has already refused any temporal call the runtime cannot serve.
         vfs_history_spec = collect_history_requirements(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
 
-        errors = CompilationErrorCollector(stage=CompilationStage.SHARED.label)
-        for name, level in raw.levels.items():
-            for key, depth in vfs_history_spec.items():
-                try:
-                    check_history_storage(key, level.run.identity.worlds, depth)
-                except ValueError as exc:
-                    errors.add(
-                        f"Level {name!r}: {exc}",
-                        code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
-                        location=locate(raw.source_map, f"levels/{name}/run:identity.worlds"),
-                    )
-        errors.check_and_raise()
         return SharedCompilerArtifacts(
             compiled_vfs_profiles=compiled_vfs_profiles,
             effect_metadata=self._effects_compiler.effect_metadata(raw.effects),
@@ -889,14 +873,6 @@ class UniverseCompiler:
         """
 
         try:
-            cache_size = cache_path.stat().st_size
-            if cache_size > MAX_CACHE_FILE_SIZE:
-                logger.warning(
-                    "Cache file exceeds size limit (%d bytes > %d bytes)",
-                    cache_size,
-                    MAX_CACHE_FILE_SIZE,
-                )
-                return None
             return CompiledUniverse.load_from_cache(cache_path)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("Failed to load cached universe from %s: %s", cache_path, exc)

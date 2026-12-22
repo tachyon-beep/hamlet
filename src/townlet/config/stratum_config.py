@@ -4,7 +4,7 @@ import math
 from typing import Final, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator, model_validator
 
 GRIDND_MIN_RANK = 4
 CONTINUOUSND_MIN_RANK = 4
@@ -46,16 +46,22 @@ class ActionDiscretizationConfig(BaseModel):
 
     num_directions: StrictInt = Field(
         ...,
-        ge=8,
-        description="Number of discrete directions (e.g., 8 for 45° steps)",
+        ge=1,
+        description="Evenly spaced directions, counted from +x (1 moves only along +x, 8 gives 45° steps)",
     )
     num_magnitudes: StrictInt = Field(
         ...,
-        ge=3,
-        description="Number of magnitude bins (>=3). Magnitudes span [0.0, 1.0] inclusively.",
+        description="Evenly spaced speeds from 0.0 to 1.0, both included. Speed 0.0 adds no action, so 2 gives one speed.",
     )
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("num_magnitudes")
+    @classmethod
+    def _includes_a_moving_speed(cls, count: int) -> int:
+        if count < 2:
+            raise ValueError("must be at least 2. The count includes the stationary speed 0.0, so 1 would leave no move")
+        return count
 
 
 def validate_continuous_geometry(bounds: list[tuple[float, float]], movement_delta: float, interaction_radius: float) -> None:

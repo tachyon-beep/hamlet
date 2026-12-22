@@ -204,7 +204,12 @@ class DiscreteGridSubstrate(SpatialSubstrate):
         else:
             any_refused = bool(refused.any())
         if any_refused:
-            raise refuse_moves(moves, refused, f"A grid move must be a whole number of cells below {WHOLE_CELL_LIMIT} on each axis.")
+            raise refuse_moves(
+                moves,
+                refused,
+                f"A grid move must be a whole number of cells below {WHOLE_CELL_LIMIT} on each axis. "
+                "Moves are float32, which cannot tell larger whole numbers apart.",
+            )
         if longest > 1:
             steps = self._walk(positions, steps, longest)
         target = self._boundary_targets(positions, steps)

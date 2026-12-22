@@ -11,10 +11,12 @@ from functools import lru_cache
 from random import Random
 
 from townlet.config.arena_config import BoxZone, GridArena, GridBox, GridCell, box_size, in_box
-from townlet.vfs.limits import MAX_INDEX_ENTRIES
 
 type Zone = str | None
 type Membership = frozenset[Zone]
+
+MAX_REGION_COORDINATES = 1_000_000
+"""Overlaps can multiply with every box and axis, so a few lines could ask for an endless division."""
 
 
 def _cut(box: GridBox, other: GridBox) -> Iterator[tuple[GridBox, bool]]:
@@ -122,10 +124,11 @@ def _partition(
         if not group:
             continue
         required = 2 * rank * (1 + len(regions))
-        if required > MAX_INDEX_ENTRIES:
+        if required > MAX_REGION_COORDINATES:
             raise ValueError(
-                f"Overlapping placement zones need at least {required} region coordinates "
-                f"(index budget {MAX_INDEX_ENTRIES}). Reduce the number of intersecting zones."
+                f"Overlapping placement zones divide the grid into at least {1 + len(regions)} separate pieces on {rank} axes, "
+                f"{required} coordinates in all. Each further overlap can multiply the pieces, so the division stops at "
+                f"{MAX_REGION_COORDINATES} coordinates. Reduce the number of intersecting zones."
             )
         # Pay for wall and explicit-cell indexing once, outside the world loop.
         holes = tuple(sorted(_offset(cell, bounds) for cell in occupied if in_box(cell, bounds)))

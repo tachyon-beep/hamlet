@@ -119,7 +119,8 @@ movement:
 ## Moves a space refuses
 
 A grid needs whole cells. Round the vector yourself, and keep the remainder in a variable if it should
-add up over several ticks. A fraction, a value that is not finite or a move of 16,777,216 cells or more stops the run with
+add up over several ticks. A fraction, a value that is not finite or a move of 16,777,216 cells or more (moves are float32,
+which cannot tell larger whole numbers apart) stops the run with
 the function, world, tick and vector. Nothing of that tick is kept, including what the function wrote.
 
 ## Cost, identity and inspection

@@ -35,17 +35,10 @@ def test_feedforward_config_valid():
     assert config.layer_norm is True
 
 
-def test_feedforward_config_rejects_empty_layers():
-    """FlatMLPConfig requires at least one hidden layer."""
-    with pytest.raises(ValidationError) as exc_info:
-        FlatMLPConfig(
-            type="flat_mlp",
-            hidden=[],
-            activation="relu",
-            dropout=0.0,
-            layer_norm=False,
-        )
-    assert "hidden" in str(exc_info.value)
+def test_feedforward_config_accepts_empty_layers():
+    """With no hidden layer the head reads the observation itself."""
+    config = FlatMLPConfig(type="flat_mlp", hidden=[], activation="relu", dropout=0.0, layer_norm=False)
+    assert config.hidden == []
 
 
 def test_feedforward_config_rejects_invalid_activation():

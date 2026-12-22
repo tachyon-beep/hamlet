@@ -1,6 +1,6 @@
 """Branch one seeded physical world to compare legal actions, not their observations."""
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from copy import deepcopy
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
@@ -73,7 +73,7 @@ def _bitwise(value: Any) -> Any:
         return pack("!d", value)
     if isinstance(value, Mapping):
         return {_bitwise(key): _bitwise(item) for key, item in value.items()}
-    if isinstance(value, (set, frozenset)):
+    if isinstance(value, Set):
         return frozenset(_bitwise(item) for item in value)
     if isinstance(value, (list, tuple)):
         return tuple(_bitwise(item) for item in value)

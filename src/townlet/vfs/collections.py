@@ -10,8 +10,6 @@ from typing import TYPE_CHECKING, Literal
 
 import torch
 
-from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
-
 if TYPE_CHECKING:
     from townlet.items.instance import ItemInstance
     from townlet.items.manager import ItemManager
@@ -111,14 +109,7 @@ class CollectionLayout:
                 self.pools[group] = pool
 
     def shape(self, *, worlds: int) -> tuple[int, int, int]:
-        """Return the checked [world, reference or owner, pair] tensor shape."""
-        elements = worlds * self.pairs * 2
-        if elements > MAX_TENSOR_ELEMENTS:
-            raise ValueError(
-                f"Collection storage for {worlds} worlds, {self.static} static slots and {self.pairs - self.static} "
-                f"item-owned pairs per world needs {elements} elements (max {MAX_TENSOR_ELEMENTS}). "
-                "Reduce the world batch, eligible owner count or collection capacities."
-            )
+        """The [world, reference or owner, pair] tensor shape."""
         return worlds, self.pairs, 2
 
 

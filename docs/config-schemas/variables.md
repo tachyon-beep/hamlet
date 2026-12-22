@@ -755,8 +755,8 @@ the function registry (every function whose `requires` names temporal history).
 - **Storage and work.** All reads of a key share its deepest required
   history. A 300-tick lag across two worlds reserves 600 samples and two
   cursors. A moving average of 300 reads the current value and 299 past
-  samples. Each ring must fit the VFS tensor budget of 1,000,000 samples.
-  Compilation checks the declared batch. Allocation checks actual worlds.
+  samples. The [resource estimate](declarations.md#resource-estimates) counts
+  the rings, and a launch checks them against the memory its device has free.
 - **One sample per instant.** After every expression of an instant has evaluated (reset's
   instant 0, then once per step), the engine records the committed value of each value
   some operator reads. `lag(x, n)` at instant t is x at instant t − n. Every other operator
