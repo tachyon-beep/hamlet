@@ -263,7 +263,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     import numpy as np
     import yaml
 
-    from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
+    from tests.test_townlet.regressions.bac.test_local_service import _equal
     from townlet.demo.runner import DemoRunner
     from townlet.training.checkpoint_utils import persist_checkpoint_digest, safe_torch_load
 

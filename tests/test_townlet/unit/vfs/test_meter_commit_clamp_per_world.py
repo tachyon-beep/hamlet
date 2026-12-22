@@ -195,4 +195,4 @@ def test_world0s_meter_write_never_clamps_another_worlds_row(universe: CompiledU
     # World 0 did write: its rule or action ran there and changed nothing else.
     if writer == "FLAG":
         assert float(loud[-1][0]["registry"]["flag"]) == 1.0
-    # The writing world's own row is still held at its commit (see test_verify_r12_repairs.py).
+    # The writing world's own row is still held at its commit (see test_compiled_reference_edge_cases.py).

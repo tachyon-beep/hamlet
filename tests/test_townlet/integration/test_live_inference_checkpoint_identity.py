@@ -465,7 +465,7 @@ def _serve_headless_policy(pipe, args, *, connection):
 
 @pytest.mark.usefixtures("preserve_training_process_state")
 def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_path, monkeypatch):
-    from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
+    from tests.test_townlet.regressions.bac.test_local_service import _equal
     from townlet.demo import inference_worker, unified_server
 
     monkeypatch.chdir(tmp_path)

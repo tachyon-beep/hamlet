@@ -14,7 +14,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.viewer_client import play_episode
-from tests.test_townlet.regressions.bac.test_pw_backend_factory import ACTION_DIM, OBS_DIM, _policy
+from tests.test_townlet.regressions.bac.test_backend_factory import ACTION_DIM, OBS_DIM, _policy
 from townlet.demo.evaluation_view import EvaluationRunView, ServingCuriosity
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run

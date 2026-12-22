@@ -219,7 +219,7 @@ def test_l5_declares_no_deleted_or_unwritten_relational_state() -> None:
     variables = {variable.id: variable for variable in universe.get_level(L5_LEVEL).vfs_variables}
     assert "trust" not in variables
     assert "occupied_by" not in variables
-    # The unwired literal is gone; it returned as a live history expression (test_wp14_history.py).
+    # The unwired literal is gone; it returned as a live history expression (test_history.py).
     agent_expressions = {variable.name: variable.expression for variable in universe.compiled_vfs_profiles.agent_profile.variables}
     assert agent_expressions["time_since_last_sleep"] is not None
     assert {VariableScope(variable.scope) for variable in variables.values()} <= {VariableScope.GLOBAL, VariableScope.AGENT}

@@ -1,4 +1,4 @@
-"""Repairs for the adversarial verification of 39825727 (`verify_R12/RESULTS.md`).
+"""Edge cases for declared ids, references and refusals.
 
 Each case edits a scratch copy of a shipped pack and compiles it with the public compiler.
 A refusal carries its registry code and a `file:line` inside the pack; a positive case

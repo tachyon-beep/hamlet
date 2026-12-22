@@ -4,7 +4,7 @@ Action-write and transition-rule expressions were type-checked but not shape-pro
 non-agent-row read into an agent-row action write compiled and raised at the first step,
 and an agent-shaped value into a ``global`` rule target compiled and raised at the first
 step. Each now refuses at compile with ``[VTC-WRITE-TYPE]`` and the author's ``file:line``.
-(The ``pair`` and ``message`` witnesses went with those scopes: ``test_wp15_scope_surface.py``.)
+(The ``pair`` and ``message`` witnesses went with those scopes: ``test_scope_surface.py``.)
 """
 
 from __future__ import annotations

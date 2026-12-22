@@ -1,7 +1,6 @@
-"""Re-review repair R2 (VFS writes and runtime): every write an authored pack can compile, the runtime serves.
+"""Every write an authored pack can compile, the runtime serves.
 
-Each test reproduces one re-review probe (`rereview/authoring` A1, `rereview/vfs_runtime` N1, N2,
-N3, N8) on a real pack, compiles it, and steps it: a compile that accepts what the runtime cannot
+Each test compiles one case in a real pack and steps it: a compile that accepts what the runtime cannot
 serve is the defect class these pin.
 
 - A1: a transition rule on a meter (`variable_id: bar.<m>`) commits through the meter bars, masked

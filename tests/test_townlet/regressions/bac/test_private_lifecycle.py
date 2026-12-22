@@ -13,8 +13,8 @@ import yaml
 from tests.test_townlet.fixtures.bac_curiosity import world_snapshot as snapshots
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
 from tests.test_townlet.helpers.group_declarations import add_item
-from tests.test_townlet.regressions.bac import test_pw_population_scope as private_rig
-from tests.test_townlet.regressions.bac.test_pw_local_service import _equal as equal
+from tests.test_townlet.regressions.bac import test_population_scope as private_rig
+from tests.test_townlet.regressions.bac.test_local_service import _equal as equal
 from townlet.config.exploration_policy import ExplorationRuntime
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer

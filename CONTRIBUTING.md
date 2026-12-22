@@ -72,7 +72,7 @@ training on CUDA:
 ```bash
 uv run pytest -q --no-cov -p no:cacheprovider -n 2 tests/test_townlet/integration/test_cuda_training.py \
   tests/test_townlet/unit/exploration $(grep -rl "cuda.is_available" tests --include='test_*.py') \
-  tests/test_townlet/regressions/bac/test_pw_*.py
+  tests/test_townlet/regressions/bac/test_{backend_factory,checkpoint_consumer,clock_stamp,item_rng,local_service,population_scope,private_*,rng_*,scope_*,world_snapshot_inventory}.py
 ```
 
 ### Pytest markers
@@ -149,6 +149,7 @@ A pull request that breaks these will be asked to change.
   [docs/architecture/CHANGES.md](docs/architecture/CHANGES.md): the decisions log. Every design
   ruling has a number (q1 to q66). Where merged code and a ruling disagree, the ruling stands
   until it is changed.
+- [docs/design/](docs/design/) and [docs/roadmap.md](docs/roadmap.md): the design by subject, and planned work.
 - [docs/config-schemas/](docs/config-schemas/): reference for every config declaration.
 
 Update `docs/config-schemas/` when you change a declaration schema, and update the shipped packs

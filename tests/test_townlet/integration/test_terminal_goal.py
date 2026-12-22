@@ -710,7 +710,7 @@ def test_stream_cuts_at_32_or_stops_at_500_or_503_without_repeating_the_final_pa
         ("transaction-alerts", "learning.yaml", "eligibility: live", "", "eligibility"),
     ],
 )
-def test_recovery_examples_refuse_superseded_declarations_at_source(tmp_path, example, filename, old, new, diagnostic):
+def test_examples_refuse_superseded_declarations_at_source(tmp_path, example, filename, old, new, diagnostic):
     pack = shutil.copytree(Path("examples") / example, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = pack / filename
     path.write_text(path.read_text().replace(old, new, 1))

@@ -1,4 +1,4 @@
-"""Repairs for the adversarial verification of 636192e0 (R3 verifier, V1-V7).
+"""Edge cases for random draws in VFS expressions.
 
 VFS draws are counter-based (`townlet.vfs.random_draws`): every value is a pure function of
 (training seed, exact world ID, world episode sequence, tick, site, ordinal, element).

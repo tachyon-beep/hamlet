@@ -27,7 +27,7 @@ from tensorboard.backend.event_processing.event_file_loader import EventFileLoad
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
-from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
+from tests.test_townlet.regressions.bac.test_local_service import _equal
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.run_config import RunIdentityConfig
 from townlet.demo import inference_worker, unified_server

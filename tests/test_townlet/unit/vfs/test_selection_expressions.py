@@ -7,7 +7,7 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.unit.vfs.test_integer_scalar import _commands
-from tests.test_townlet.unit.vfs.test_wp12_write_shapes import LEVEL, _action_write, _compile, _declaration, _pack, _refusal, _rule
+from tests.test_townlet.unit.vfs.test_write_shapes import LEVEL, _action_write, _compile, _declaration, _pack, _refusal, _rule
 from townlet.universe.compiled import CompiledUniverse
 
 
