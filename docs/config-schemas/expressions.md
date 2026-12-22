@@ -169,7 +169,7 @@ a ** b          # Exponentiation (right-associative)
 ```
 
 **Type rules:**
-- Operands must be numeric (`int` or `float`)
+- Operands must be numeric (`int` or `float`), or follow the rules for [vectors](#vector-arithmetic)
 - `int op int → int` (except division)
 - `int op float → float` (type promotion)
 - `float op float → float`
@@ -205,6 +205,45 @@ energy + 0.05               # Add to energy
 health * 2                  # Double health
 tick % 24          # Hour of day (0-23)
 2 ** 3                      # Power: 8
+```
+
+#### Vector Arithmetic
+
+`vector(a, b, ...)` makes a float vector from numbers. Its type is `vec2f` for
+two numbers, `vec3f` for three and otherwise a `vecNf` of that width. An `int`
+argument is stored as a float32.
+
+| Expression | Result |
+|---|---|
+| `v + w`, `v - w` | Elements added or subtracted in pairs |
+| `v * x`, `x * v` | Every element multiplied by the number |
+| `v / x` | Every element divided by the number, always as floats |
+| `-v` | Every element negated |
+| `floor(v)`, `ceil(v)`, `round(v)` | Every element rounded |
+
+Each element follows the rule for numbers. Two integer vectors, or an integer
+vector and an `int`, give an integer vector with exact int64 elements. Division
+or any float operand gives a float vector. `v * 1.0` returns a float vector
+unchanged, bit for bit.
+
+`+` and `-` need two vectors of one known width. A `vec2f` and a `vecNf` with
+`dims: 2` match, and the result is a `vec2f`. The compiler refuses other widths
+with `EXPRESSION-VECTOR-WIDTH`. The branches of a selection, and the value and
+target of a `modify`, still need the same type name as well as the same width.
+
+It refuses every other combination of vectors and numbers with
+`EXPRESSION-VECTOR-OPERATOR`. A product of two vectors could mean one result
+per element or a single number. A number added to a vector has to be written
+out, as in `v + vector(x, x)`. A `tensor1d` has no arithmetic.
+
+One element outside its domain marks the whole row, and no other row (see
+[World axis](#world-axis)). For example, `where(x != 0.0, v / x, v)` keeps `v`
+in the worlds where `x` is zero and divides in the others.
+
+```
+position + direction * 0.5       # Half a step along a direction
+round(move * 1.5)                # A longer move in whole cells
+-vector(0.0, fall_speed)         # The opposite of a fall
 ```
 
 #### Comparison Operators
@@ -651,7 +690,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-79 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+80 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis. For example, `one_hot(2, 3)` is `[3]` and
 `one_hot(slot, 3)` is `[batch, 3]`. The **Needs** column lists the context each call needs.
@@ -662,23 +701,23 @@ one row per world. Every other function joins its arguments' axes.
 
 ### Math
 
-Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared bounds. For `fraction(item.<name>)`, declare `bounds` on that member in every item group the expression can reach. An item action predicate checks its candidate groups. A program checks its own group, a collection loop checks the groups the collection holds, and an item-scoped effect checks all item groups.
+Over numbers (`xor` over two bools). `floor`, `ceil` and `round` also take a vector. `fraction(x)` scales one variable by its declared bounds. For `fraction(item.<name>)`, declare `bounds` on that member in every item group the expression can reach. An item action predicate checks its candidate groups. A program checks its own group, a collection loop checks the groups the collection holds, and an item-scoped effect checks all item groups.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `abs(x)` | int when every argument is int, else float | Absolute value. | — |
-| `ceil(x)` | int for an int argument (returned unchanged), else float | The smallest whole number `>= x`. | — |
+| `ceil(x)` | the type of `x` (an int or an integer vector returns unchanged) | The smallest whole number `>= x`, for each element of a vector. | — |
 | `clamp(x, low, high)` | int when every argument is int, else float | Clamp `x` into `[low, high]`. | — |
 | `clamp01(x)` | float | Clamp `x` into `[0.0, 1.0]`. | — |
 | `cos(x)` | float | Cosine of `x` radians, in float32. | — |
 | `exp(x)` | float | `e ** x` in float32. Outside its domain where the result is not finite (overflow or a NaN argument). | — |
-| `floor(x)` | int for an int argument (returned unchanged), else float | The largest whole number `<= x`. | — |
+| `floor(x)` | the type of `x` (an int or an integer vector returns unchanged) | The largest whole number `<= x`, for each element of a vector. | — |
 | `fraction(VARIABLE)` | float | The variable's position within its declared bounds, `(VARIABLE - low) / (high - low)` in float32. The argument must be the id of a variable that declares bounds. | the declared variable bounds on the context |
 | `lerp(a, b, t)` | float | `a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. `t = 0` yields `a` exactly; `t = 1` yields `a + (b - a)`, which may differ from `b` by rounding (by at most two float32 ulps of the larger of `\|a\|` and `\|b\|`). | — |
 | `log(x)` | float | Natural logarithm in float32. Outside its domain where `x <= 0` (or NaN). | — |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
 | `min(a, b)` | int when every argument is int, else float | Element-wise minimum of two numbers. | — |
-| `round(x)` | int for an int argument (returned unchanged), else float | The nearest whole number; a half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2). | — |
+| `round(x)` | the type of `x` (an int or an integer vector returns unchanged) | The nearest whole number, for each element of a vector. A half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2). | — |
 | `sigmoid(x)` | float | Logistic sigmoid, computed as `1 / (1 + exp(-x))` in float32; a row's result depends only on that row. | — |
 | `sign(x)` | int for an int argument, else float | -1, 0 or 1 by the sign of `x`; both zeros give 0. | — |
 | `sin(x)` | float | Sine of `x` radians, in float32. | — |
@@ -782,7 +821,7 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 
 ### Spatial
 
-Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an expression variable of type `scalar`, `int` or `bool`.
+Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `vector` has one element per argument and `one_hot` supplies its class count. `normalize`, `scatter` and the rounding functions preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths, except that [`+` and `-`](#vector-arithmetic) refuse one. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an expression variable of type `scalar`, `int` or `bool`.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -790,6 +829,7 @@ Vector inputs can be variables or expressions. Both points in a distance calcula
 | `manhattan_distance(a, b)` | float | L1 distance between two vectors of one width, measured in float. | — |
 | `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
+| `vector(a, b, ...)` | vec2f for two numbers, vec3f for three, else vecNf of that width | A vector with one element per number, in order. Each is stored as a float32. | — |
 | `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |
 
 ### Affordance
@@ -865,6 +905,7 @@ energy + 1 # Type: float (energy is float, promotes 1 to 1.0)
 - Both operands must be numeric (`int` or `float`)
 - Type promotes to `float` if either operand is `float`
 - Division always returns `float`
+- `+`, `-`, `*`, `/` and unary `-` also take vectors, under the [vector rules](#vector-arithmetic)
 
 **Comparison operators** (`==`, `!=`, `<`, `>`, `<=`, `>=`):
 - Both operands must be numeric
@@ -1413,8 +1454,6 @@ Not in the registry today (they fail at type check with `Unknown function`):
 
 - `has_item()` and `count_items()`. Use [`contains` and `count`](#named-collections) for declared collections.
 - Nearest-agent queries: `nearest_agent()`
-- Vector arithmetic with operators (`position + velocity`); vectors are consumed by the
-  spatial functions only
 - Array types (`list[int]`, `list[float]`), `len()`, `slice()`
 - Lambda expressions and higher-order functions
 

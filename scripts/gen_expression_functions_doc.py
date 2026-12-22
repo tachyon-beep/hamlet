@@ -29,7 +29,8 @@ END_MARKER = "<!-- END GENERATED: expression-functions -->"
 
 FAMILY_NOTES: dict[str, str] = {
     "Math": (
-        "Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared "
+        "Over numbers (`xor` over two bools). `floor`, `ceil` and `round` also take a vector. "
+        "`fraction(x)` scales one variable by its declared "
         "bounds. For `fraction(item.<name>)`, declare `bounds` on that member in every item group the expression "
         "can reach. An item action predicate checks its candidate groups. A program checks its own group, "
         "a collection loop checks the groups the collection holds, and an item-scoped effect checks all item groups."
@@ -94,11 +95,13 @@ FAMILY_NOTES: dict[str, str] = {
     "Spatial": (
         "Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, "
         "as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and "
-        "the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, "
+        "the last axis of `shape`. `vector` has one element per argument and `one_hot` supplies its class count. "
+        "`normalize`, `scatter` and the rounding functions preserve the input width, "
         "and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a "
         "shared branch width. A `modify` value must have the width of its destination. "
         "The compiler reports known mismatches at the expression. The evaluator checks any remaining "
-        "unknown widths. Integer and float vectors mix freely and distances are measured in float. "
+        "unknown widths, except that [`+` and `-`](#vector-arithmetic) refuse one. "
+        "Integer and float vectors mix freely and distances are measured in float. "
         "For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. "
         "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an "
         "expression variable of type `scalar`, `int` or `bool`."

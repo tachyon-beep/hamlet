@@ -42,6 +42,13 @@ def test_division_is_done_in_double_precision(pack):
     assert _next(_program(pack), 0, [0.1, 0.1, 0.1, 0.1]) == (0, 1, 1)
 
 
+def test_a_vector_divided_by_a_number_is_a_vector_in_double_precision(pack):
+    edit(pack, PRACTICE, UP, "gather(vector(window_sum, 1.0) / window_count, 0) == 1.0 / 3.0")
+    program = _program(pack)
+    assert _next(program, 0, [1.0, 0.0, 0.0]) == (0, 1, 1)
+    assert _next(program, 0, [0.0, 0.0, 0.0]) is None
+
+
 def test_no_evidence_changes_nothing(pack):
     edit(pack, PRACTICE, UP, "window_count < 10")
     program = _program(pack)

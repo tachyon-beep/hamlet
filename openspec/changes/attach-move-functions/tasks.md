@@ -10,9 +10,9 @@ failing test first in each task.
 
 ## 1. Vector values
 
-- [ ] 1.1 Add `vector(...)`, vector `+` and `-`, scaling by a number, unary minus and per-element `floor`, `ceil` and `round` to [the type rules](../../../src/townlet/world/expression/types.py), [the checker](../../../src/townlet/world/expression/type_checker.py), [the evaluator](../../../src/townlet/world/expression/evaluator.py) and [the registry](../../../src/townlet/world/expression/functions.py). Refuse vector × vector and unequal widths with a located error. Assert `v * 1.0` is bitwise equal to `v`.
-- [ ] 1.2 Assert that per-row domain errors, batch order and world isolation hold for vector results, using the existing [batch invariance test](../../../tests/test_townlet/unit/world/expression/test_batch_invariance.py) as the pattern.
-- [ ] 1.3 Regenerate the function table with `uv run python scripts/gen_expression_functions_doc.py`, update the type rules and remove vector operators from [Future Extensions](../../../docs/config-schemas/expressions.md#future-extensions). Bump the expression semantics version only if an existing expression changes meaning, and record the finding.
+- [x] 1.1 Add `vector(...)`, vector `+` and `-`, scaling by a number, unary minus and per-element `floor`, `ceil` and `round` to [the type rules](../../../src/townlet/world/expression/types.py), [the checker](../../../src/townlet/world/expression/type_checker.py), [the evaluator](../../../src/townlet/world/expression/evaluator.py) and [the registry](../../../src/townlet/world/expression/functions.py). Refuse vector × vector and unequal widths with a located error. Assert `v * 1.0` is bitwise equal to `v`.
+- [x] 1.2 Assert that per-row domain errors, batch order and world isolation hold for vector results, using the existing [batch invariance test](../../../tests/test_townlet/unit/world/expression/test_batch_invariance.py) as the pattern.
+- [x] 1.3 Regenerate the function table with `uv run python scripts/gen_expression_functions_doc.py`, update the type rules and remove vector operators from [Future Extensions](../../../docs/config-schemas/expressions.md#future-extensions). Bump the expression semantics version only if an existing expression changes meaning, and record the finding.
 
 ## 2. Authored functions
 

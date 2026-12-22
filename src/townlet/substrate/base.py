@@ -13,6 +13,41 @@ if TYPE_CHECKING:
     from townlet.substrate.description import DistanceMetric, SubstrateDescription
 
 
+class MoveRequestError(ValueError):
+    """A requested move the substrate cannot carry out as written.
+
+    ``rows`` index the batch the caller passed and ``values`` hold each row's whole
+    vector, so the caller can name the function, world and tick.
+    """
+
+    def __init__(self, rows: tuple[int, ...], values: tuple[tuple[float, ...], ...], reason: str) -> None:
+        super().__init__(rows, values, reason)
+        self.rows = rows
+        self.values = values
+        self.reason = reason
+
+    def __str__(self) -> str:
+        shown = "; ".join(f"row {row}: {value}" for row, value in zip(self.rows[:3], self.values[:3], strict=True))
+        more = len(self.rows) - 3
+        return f"{self.reason} Got {shown}{f' and {more} more' if more > 0 else ''}."
+
+
+def refuse_moves(moves: torch.Tensor, refused: torch.Tensor, reason: str) -> MoveRequestError:
+    """Read the refused rows to the host. Only a failing step pays for this."""
+    rows = refused.any(-1).nonzero().flatten()
+    values = tuple(tuple(float(x) for x in row) for row in moves[rows].tolist())
+    return MoveRequestError(tuple(int(row) for row in rows.tolist()), values, reason)
+
+
+def require_move_batch(positions: torch.Tensor, moves: torch.Tensor, position_dim: int) -> None:
+    """Refuse a batch that is not one float32 vector of standard moves per position."""
+    require_position_batch(positions, position_dim, argument="positions")
+    if moves.shape != positions.shape:
+        raise ValueError(f"moves must hold one move per position, shape {tuple(positions.shape)}, got {tuple(moves.shape)}")
+    if moves.dtype != torch.float32:
+        raise ValueError(f"moves must be float32 counts of standard moves, got {moves.dtype}")
+
+
 def movement_wall_bounds(boundary: str, bounds: Iterable[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
     """Return inclusive axis limits only for modes whose walls restrict action legality."""
     return tuple(bounds) if boundary in {"clamp", "sticky"} else ()
@@ -283,6 +318,26 @@ class SpatialSubstrate(ABC):
         Boundary handling (clamp, wrap, bounce) is substrate-specific.
         """
         pass
+
+    @abstractmethod
+    def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Resolve any requested vector against edges, walls and topology.
+
+        Args:
+            positions: [rows, position_dim] current positions
+            moves: [rows, position_dim] float32 vectors counted in standard moves: one cell
+                on a grid, one ``movement_delta`` in continuous space
+
+        Returns:
+            The new positions and the travelled vector, both [rows, position_dim].
+            ``travelled`` is float32 in the unit of ``moves``: the distance covered along a
+            wrapped axis, laps included, and the net change in position on any other. A row
+            that nothing stopped or turned back returns its request bit for bit.
+
+        Raises:
+            MoveRequestError: a value that is not finite, or on a grid is not a whole
+                number of cells that float32 can count exactly
+        """
 
     @abstractmethod
     def compute_distance(

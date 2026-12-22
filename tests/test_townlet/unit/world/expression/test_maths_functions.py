@@ -212,8 +212,11 @@ def test_the_wrong_number_of_arguments_refuses(name) -> None:
             _type(call)
 
 
-@pytest.mark.parametrize("name", [name for name in NEW if name != "xor"])
-@pytest.mark.parametrize("wrong", ["b", "v", '"s"'])
+# The rounding functions take a vector (test_vector_values.py).
+@pytest.mark.parametrize(
+    ("name", "wrong"),
+    [(name, wrong) for name in NEW if name != "xor" for wrong in ("b", "v", '"s"') if not (name in ROUNDING and wrong == "v")],
+)
 def test_a_numeric_function_refuses_a_bool_a_vector_or_a_string(name, wrong) -> None:
     arguments = ["x"] * ARITY[name]
     arguments[-1] = wrong

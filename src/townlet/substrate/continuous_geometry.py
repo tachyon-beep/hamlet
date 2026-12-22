@@ -13,7 +13,9 @@ from townlet.substrate.base import (
     continuous_axis_deltas,
     movement_wall_bounds,
     reflect_continuous_moves,
+    refuse_moves,
     require_entity_batch,
+    require_move_batch,
     require_position_batch,
     wrap_continuous_moves,
 )
@@ -99,6 +101,20 @@ class ContinuousGeometry(SpatialSubstrate):
         if self.boundary == "sticky":
             return torch.where((proposed < low) | (proposed > high), positions, proposed).to(positions.dtype)
         return proposed.clamp(low, high).to(positions.dtype)
+
+    def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        require_move_batch(positions, moves, self.position_dim)
+        refused = ~torch.isfinite(moves)
+        if bool(refused.any()):
+            raise refuse_moves(moves, refused, "A move must be finite.")
+        # Hand over standard moves. Scaling them here in float32 would lose the last partial lap.
+        target = self.apply_movement(positions, moves)
+        if self.boundary == "wrap":
+            return target, moves
+        low, high, _ = self._coordinates(positions.device)
+        proposed = positions + moves.double() * self.movement_delta
+        inside = (proposed >= low) & (proposed <= high)
+        return target, torch.where(inside, moves, ((target - positions) / self.movement_delta).float())
 
     def compute_distance(self, pos1: torch.Tensor, pos2: torch.Tensor) -> torch.Tensor:
         return self.measure_displacement(self.displacement(pos1, pos2), None)
