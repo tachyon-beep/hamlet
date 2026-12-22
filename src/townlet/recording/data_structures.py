@@ -334,7 +334,7 @@ class RecordedStep:
 
     step: int
     position: RecordedPosition
-    state: tuple[float, ...]  # The agent state roster (stored agent scalars), in state_names order.
+    state: tuple[float, ...]  # The agent state roster (stored agent scalars), in state_names order. Empty without one.
     action: int
     interaction: RecordedInteraction
     active_effects: tuple[RecordedEffect, ...]
@@ -371,8 +371,8 @@ class RecordedStep:
         object.__setattr__(self, "interaction", facts.copy())
         object.__setattr__(self, "active_effects", _validate_effects(self.active_effects))
         _position(self.position)
-        if not isinstance(self.state, (tuple, list)) or not self.state:
-            raise ValueError("Recording state must be a nonempty sequence")
+        if not isinstance(self.state, (tuple, list)):
+            raise ValueError("Recording state must be a sequence")
         for value in self.state:
             finite_recording_reward(value)
         if type(self.done) is not bool:
@@ -473,11 +473,10 @@ class EpisodeMetadata:
         layout = validate_affordance_layout(self.affordance_layout)
         if (
             not isinstance(self.state_names, (list, tuple))
-            or not self.state_names
             or any(type(name) is not str or not name for name in self.state_names)
             or len(set(self.state_names)) != len(self.state_names)
         ):
-            raise ValueError("Recording state names must be a nonempty sequence of distinct names")
+            raise ValueError("Recording state names must be a sequence of distinct names")
         object.__setattr__(self, "state_names", tuple(self.state_names))
         object.__setattr__(self, "state_bounds", _state_bounds(self.state_bounds, len(self.state_names)))
         substrate = _validate_substrate(self.substrate)

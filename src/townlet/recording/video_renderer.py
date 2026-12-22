@@ -222,6 +222,9 @@ class EpisodeVideoRenderer:
         shows its value as text only.
         """
         values = step_data["state"]
+        if not state_names:
+            ax.axis("off")  # A world may store no agent scalar. An empty chart would suggest one.
+            return
         ax.set_xlim(0, 1)
         ax.set_ylim(-0.5, len(state_names) - 0.5)
         ax.set_yticks(

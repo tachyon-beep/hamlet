@@ -63,6 +63,33 @@ class TestVideoRenderer:
         assert frame.shape[2] == 3  # RGB channels
         assert frame.dtype == np.uint8
 
+    @pytest.mark.filterwarnings("error")
+    def test_a_world_without_a_stored_scalar_gets_a_frame_without_a_meter_chart(self):
+        from townlet.recording.video_renderer import EpisodeVideoRenderer
+
+        step_data = {
+            "step": 0,
+            "position": [3, 4],
+            "state": [],
+            "action": 2,
+            "reward": 1.0,
+            "intrinsic_reward": 0.1,
+            "done": False,
+            "interaction": {"resolved": None, "completed": False, "interrupted": None, "elapsed_ticks": 0},
+            "q_values": None,
+        }
+        metadata = {
+            "episode_id": 100,
+            "live_transitions": 50,
+            "total_reward": 50.0,
+            "curriculum_stage": 2,
+            "substrate": make_recording_grid([8, 8]),
+            "state_names": [],
+            "state_bounds": [],
+        }
+        frame = EpisodeVideoRenderer(width=8, height=8, presentation=None, dpi=100, style="dark").render_frame(step_data, metadata, {})
+        assert frame.ndim == 3 and frame.std() > 0
+
     def test_render_frame_with_q_values(self):
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 

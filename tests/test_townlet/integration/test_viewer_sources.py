@@ -20,9 +20,10 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.command_pack import edit_yaml, effect, member, spawn
-from tests.test_townlet.helpers.feed_run import SteppedTraining, train
+from tests.test_townlet.helpers.feed_run import SteppedTraining, read_feed, train
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
+from tests.test_townlet.helpers.practice import LEVEL, LEVEL_FILES, compile_pack, copy_counters, edit
 from tests.test_townlet.helpers.transactions import transaction_pack
 from tests.test_townlet.helpers.viewer_client import AsgiWebSocket, Message
 from tests.test_townlet.integration.test_interaction_reporting import EPISODES, RESTARTS, SWITCHES, _follow, _pack
@@ -34,6 +35,7 @@ from townlet.demo.viewer_frames import ParticipantView, ViewedLevel
 from townlet.substrate.description import describe_continuous
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.inspection import possible_writers
+from townlet.vfs.schema import agent_state_roster
 
 EPISODE = 12
 
@@ -669,6 +671,39 @@ async def test_a_new_save_is_a_new_source(offers: Path, tmp_path: Path) -> None:
         after = await client.until("state_update")
         assert after[-1]["source_id"] == messages[-1]["source_id"] and after[-1]["cursor"] == 0
         assert after[-1]["checkpoint_episode"] == 2
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_a_world_without_a_stored_scalar_is_watched_recorded_and_replayed(tmp_path: Path) -> None:
+    """Its agent state has no column at all. Nothing may need a meter to exist."""
+    pack = copy_counters(tmp_path)
+    count = {"id": "served", "expression": None, "type": "int", "lifetime": "episode", "initial_value": 0, "bounds": None}
+    count.update(readable_by=["engine"], writable_by=["engine"], exposed_to=[])
+    edit_yaml(pack / "groups.yaml", lambda doc: agent_members(doc).__setitem__(slice(None), [count]))
+    edit(pack, f"{LEVEL_FILES}/terminals.yaml", "served >= 1.0", "served >= 1")
+    affordances = pack / LEVEL_FILES / "affordances.yaml"
+    affordances.write_text(affordances.read_text().replace('value: "1.0"', 'value: "1"'))
+    criteria = {"periodic": {"interval": 1}}
+    record = {"output_dir": "recordings", "max_queue_size": 100, "compression": "lz4", "criteria": criteria, "lane": 1}
+    edit_yaml(pack / LEVEL_FILES / "run.yaml", lambda doc: doc["run"]["envelope"].update(recording=record))
+    assert not agent_state_roster(compile_pack(pack).get_level(LEVEL).vfs_variables)
+
+    train(pack, tmp_path, level=LEVEL, follow="w1", max_episodes=1)
+    _, entries = read_feed(tmp_path)
+    async with _server(tmp_path, pack, level=LEVEL) as server:
+        client, _ = await _join(server)
+        client.command("pause")
+        client.command("follow", kind="recording", world_id="w1", episode=0)
+        await client.until(lambda message: message["type"] == "source" and message["kind"] == "recording")
+        client.command("speed", value=1000)
+        client.command("resume")
+        frames = [m for m in await client.until(_at(len(entries) - 1)) if m["type"] == "state_update"]
+        assert [frame["reward"] for frame in frames] == [entry["reward"] for entry in entries]
+        assert [[agent["x"], agent["y"]] for frame in frames for agent in frame["grid"]["agents"]] == [
+            entry["position"] for entry in entries
+        ]
+        assert all(frame["agent_meters"] == {"agent_0": {"meters": {}}} for frame in frames)
         await client.close()
 
 
