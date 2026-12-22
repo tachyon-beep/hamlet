@@ -67,14 +67,14 @@ you where. You can
 
 **What is still a goal.** Most of the vision is ahead of us.
 
-- Each world holds one agent. Two workers in one world is the [next milestone](openspec/recovery/README.md#first-milestone-after-recovery).
+- Each world holds one agent. Two workers in one world is the [next milestone](docs/roadmap.md#two-workers-in-one-world).
 - You need a text editor and a command line. There is no visual editor.
 - There are no template libraries yet, so you write each construction yourself.
 - You can't yet export a trained brain and keep training it in your own game.
 - We don't claim that agents learn well in the example worlds. See
   [what we've measured](#held-out-learning-check).
 
-The [gap analysis](GAP_ANALYSIS.md) compares the 0.2.1 design with what was built, and records
+The [gap analysis](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/GAP_ANALYSIS.md) compares the 0.2.1 design with what was built, and records
 the recovery work that ended on 23 December 2026.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name
@@ -219,7 +219,7 @@ declaration and configuration snapshot together.
 
 ## Documentation
 
-- [Explore the design by audience](openspec/recovery/capability-map.md) to see what we want people to build.
+- [Explore the design by audience](docs/design/capability-map.md) to see what we want people to build.
 - [Try the reference packs](configs/reference/README.md), from a lunchbox to an orbital foundry.
 - [Write a pack](docs/config-schemas/README.md), [browse the example packs](configs/README.md) or
   [migrate a 0.2.0 or 0.2.1 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).

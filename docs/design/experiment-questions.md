@@ -1,7 +1,7 @@
 # What does the person running the experiment want to learn?
 
-[Universe as Code](uac-review.md) · [Capability map](capability-map.md)
-· [What runs in 0.2.1](uac-gap-analysis.md)
+[Universe as Code](worlds.md) · [Capability map](capability-map.md)
+· [What runs in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md)
 
 **The player wants a surprise they can explain. The ML practitioner
 wants a comparison they can trust.** Both need to change one thing,
@@ -33,7 +33,7 @@ author could make a visit cost time, replenish a different variable or
 have no benefit at all. Use the same declarations for every location.
 
 **Check the starting cell.** With random spawn avoiding stores,
-[8 of 32 starts moved](strata-gap-analysis.md#where-the-worker-starts)
+[8 of 32 starts moved](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#where-the-worker-starts)
 in a one-worker trial. A matching seed alone cannot isolate the effect
 of adding stores. Fix the start or include the changed route in the
 explanation.
@@ -81,7 +81,7 @@ about real customers follows from this toy stream.
 
 ### Inspect the third transaction
 
-In the [CPU run](uac-gap-analysis.md#a-stream-with-no-verdict), the third
+In the [CPU run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#a-stream-with-no-verdict), the third
 amount was about 32.579. The response was an alert in all three cases.
 
 | Earlier responses | Fatigue after transaction three | Cost charged in the reward | Reward |
@@ -118,7 +118,7 @@ establishes whether anyone actually wanted that notification.
 with a flag for amounts of 80 or more, keeping both calculations in both
 experiments. How much detail does the widget need? This changes only
 the information published to the policy. In a [trial with two trained
-checkpoints](vfs-gap-analysis.md#same-transactions-two-different-reports)
+checkpoints](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#same-transactions-two-different-reports)
 both saw matching transaction streams through their respective views.
 The comparator refused the pair. Keep that question separate from the
 effect of changing the reward or the fatigue rule.
@@ -127,12 +127,12 @@ Steps 2–4 describe the desired workflow. The runnable pack deliberately
 omits measures. It establishes that the agent can act and receive reward
 without them.
 
-**Bring your own sequence.** [Execution decision 4](execution-review.md#give-the-world-a-recording)
+**Bring your own sequence.** [Execution decision 4](execution-and-training.md#give-the-world-a-recording)
 allows a declared recording to supply the amounts. At the third
-transaction of [the same four amounts](execution-gap-analysis.md#the-same-events-with-different-actions),
+transaction of [the same four amounts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-events-with-different-actions),
 an alert paid 0.20 or 0.70 depending on earlier responses. That trial
 encoded the list by hand. An efficient input reader still needs work.
-Keep each policy’s fatigue, memory and cursor across [reporting windows](execution-review.md#learn-without-resetting-the-world).
+Keep each policy’s fatigue, memory and cursor across [reporting windows](execution-and-training.md#learn-without-resetting-the-world).
 The bank widget and live connection stay with the developer.
 
 ## Two chess players as a control
@@ -164,7 +164,7 @@ triggering one another.
 | Observe 500 turns | Use a constant limit of 500 completed turns. | Count turn 500 once. At a sampling cutoff retain the successor for learning. |
 | Play a game whose rules settle the result after 500 turns | Use the same count in an authored terminal condition. | The situation is resolved. No future value follows that terminal. |
 | Finish the round once 500 turns have elapsed | Require at least 500 completed turns and a completed round. | If the round finishes at 503, do not cut at 500 or miss 503 by testing equality. |
-| Reward the same event that ends play | Define one VFS condition. Use it to end the episode and award a bonus through BAC. | In the [bank trial](uac-gap-analysis.md#one-condition-for-reward-and-stopping), the final bonus and the stop both occurred on turn 503. |
+| Reward the same event that ends play | Define one VFS condition. Use it to end the episode and award a bonus through BAC. | In the [bank trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-condition-for-reward-and-stopping), the final bonus and the stop both occurred on turn 503. |
 | Allow a requested stop at a safe point | Require both a pending request and no outstanding responses. | An empty queue alone leaves the experiment running. A pending response delays this requested stop. |
 | Let East retire after saving 100 | Apply the condition to East. Define West's participation and world closure separately. | Test East reaching 100 first, both reaching it together and neither reaching it. |
 
@@ -174,7 +174,7 @@ These are illustrative compositions. Define whose turns count and when
 the predicate reads state. If a dynamic condition never holds, a separate
 resource limit can still interrupt the run. Record the actual reason.
 A condition for orderly stopping cannot suppress an error or forced
-shutdown. See [the gap in the current terminal path](uac-gap-analysis.md#who-decides-when-to-stop).
+shutdown. See [the gap in the current terminal path](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#who-decides-when-to-stop).
 
 ## Design checks
 
@@ -183,15 +183,15 @@ the target. The last column limits what can be claimed for 0.2.1.
 
 | Area | Schoolyard | Bank widget | Evidence so far |
 | --- | --- | --- | --- |
-| UAC and Strata · WO1, WO4, AG1–2 | Two independently acting workers share one map. Six stores can use one definition. | One actor can respond without geometry or movement. | [Separate stores and one worker](uac-gap-analysis.md#one-burger-store-or-six) worked. Two workers remain the first post-recovery milestone. |
-| VFS · WO2–3, AG3–5 | A purchase changes the right worker and stock. A spectator can rank either worker by authored criteria. | A response changes later fatigue. Replaying actions preserves the seeded stream. | [The transaction trace](uac-gap-analysis.md#a-stream-with-no-verdict) worked. A shared-world leaderboard remains open. |
+| UAC and Strata · WO1, WO4, AG1–2 | Two independently acting workers share one map. Six stores can use one definition. | One actor can respond without geometry or movement. | [Separate stores and one worker](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-burger-store-or-six) worked. Two workers remain the first post-recovery milestone. |
+| VFS · WO2–3, AG3–5 | A purchase changes the right worker and stock. A spectator can rank either worker by authored criteria. | A response changes later fatigue. Replaying actions preserves the seeded stream. | [The transaction trace](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#a-stream-with-no-verdict) worked. A shared-world leaderboard remains open. |
 | BAC · BR2, EX2 | Change a brain’s incentives without changing store economics. | Change alert cost while keeping inputs and actions fixed. | One level's reward can change. Per-brain composition remains partial. |
-| Compiler · AU1–5, AU7 | Expand the store definition and check the saved policy before reuse. | Validate the stream, reward and stopping expression before training. | The store edit changes observation width. [Both experiments ran without their packs](compiler-gap-analysis.md#running-without-the-original-pack) through the engine. The launcher still needs a directory. |
+| Compiler · AU1–5, AU7 | Expand the store definition and check the saved policy before reuse. | Validate the stream, reward and stopping expression before training. | The store edit changes observation width. [Both experiments ran without their packs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack) through the engine. The launcher still needs a directory. |
 | Execution and training · EX1, EX3 | One worker can finish while the other continues. | Distinguish a completed task, a sampling limit and an interruption. | The time cap worked. Independent participant endings and arbitrary scoped stopping rules remain open. |
-| Execution and training · EX3, EX7–8, TR1 | Save a worker mid-shift after a complete tick. Resume and get exactly one payment. | Continue the stream across reports. Compare three training seeds. | [Exact episode restart](execution-gap-analysis.md#stopping-at-transaction-62) required repeating work. [Separate comparisons](execution-gap-analysis.md#three-seeds-two-rewards) exposed seed variation. |
-| Visualisation · OB1–5 | Replay two routes and inspect all six stores. | Compare individual alerts against the same stream without skipping repeated actions. | [Only one of four identical actions appeared](visualisation-gap-analysis.md#count-events-in-the-world). The [six-store view](uac-gap-analysis.md#what-the-viewer-can-hide) remains incomplete. |
+| Execution and training · EX3, EX7–8, TR1 | Save a worker mid-shift after a complete tick. Resume and get exactly one payment. | Continue the stream across reports. Compare three training seeds. | [Exact episode restart](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62) required repeating work. [Separate comparisons](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards) exposed seed variation. |
+| Visualisation · OB1–5 | Replay two routes and inspect all six stores. | Compare individual alerts against the same stream without skipping repeated actions. | [Only one of four identical actions appeared](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#count-events-in-the-world). The [six-store view](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#what-the-viewer-can-hide) remains incomplete. |
 
 A game developer has a further test. Can the trained policy keep its
 meaning and continue training in their game through their own plugin?
 These examples exercise the assumptions behind that handoff. They do
-not establish [external transfer](GAP_ANALYSIS.md#e-what-can-travel-between-runs).
+not establish [external transfer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#e-what-can-travel-between-runs).

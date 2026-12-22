@@ -2,7 +2,7 @@
 
 ## Why
 
-A worker can earn a payment just before shutdown discards its batch. Adding live observation and candidate selection independently could count that payment twice on retry or keep a candidate chosen on discarded work. [Recovery repairs 7 and 8](../../../recovery/recovery-exit.md#7-restore-lost-training-controls) need the same account of what happened.
+A worker can earn a payment just before shutdown discards its batch. Adding live observation and candidate selection independently could count that payment twice on retry or keep a candidate chosen on discarded work. [Recovery repairs 7 and 8](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) need the same account of what happened.
 
 ## What Changes
 
@@ -28,4 +28,4 @@ None. The proposal builds on pending changes listed below.
 
 This proposal builds on [training accounting](../2026-12-21-explain-training-and-comparisons/specs/training-accounting/spec.md), [payment evidence](../2026-12-21-separate-events-rewards-and-measures/proposal.md) and [interaction reporting](../2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md). It affects compilation, VFS read permissions, learner state, replay, checkpoint publication, recording and the viewer. The existing static curriculum and episode-boundary recovery remain supported.
 
-The [worked example](../../../recovery/execution-review.md#one-decision-through-recovery) applies the [approved replay rule](../../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) to two tasks with the same reward. The author chooses to keep compatible examples from both. Shared worlds, validation trials and saves within an episode retain their [later scope](../../../recovery/recovery-scope.md#training-observation-and-handoff).
+The [worked example](../../../../docs/design/execution-and-training.md#one-decision-through-recovery) applies the [approved replay rule](../../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) to two tasks with the same reward. The author chooses to keep compatible examples from both. Shared worlds, validation trials and saves within an episode retain their [later scope](../../../../docs/roadmap.md).

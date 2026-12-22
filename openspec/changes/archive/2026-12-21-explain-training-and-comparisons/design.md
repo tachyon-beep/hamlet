@@ -18,7 +18,7 @@ Allow useful comparisons while preserving experiment-specific admission.
 **Non-goals.** Keep whole vector steps, current learner families and
 episode recovery. Leave continuing worlds, live interventions, new
 save points, study orchestration, curriculum and external export to the
-[separate capabilities](../../../recovery/recovery-scope.md#training-observation-and-handoff).
+[separate capabilities](../../../../docs/roadmap.md).
 
 ## Decisions
 
@@ -130,4 +130,4 @@ through the current compiler, step and completion boundaries. Version
 changed checkpoint, database, evaluation, comparison and transfer records
 with their readers. Reject incomplete evidence before mutation. Preserve
 the previous runtime, compatible saves and packs for rollback. Recheck
-the [combined run](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
+the [combined run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).

@@ -9,7 +9,7 @@ does, [VFS](VFS.md) controls publication and [BAC](BAC.md) chooses through
 the compiled interface. [Visualisation](VISUALISATION.md) uses the reported
 geometry. Moving a label in the viewer cannot change a distance or a legal move.
 
-The [four Strata decisions](../../openspec/recovery/strata-review.md#what-belongs-in-the-design)
+The [four Strata decisions](../design/space.md#what-belongs-in-the-design)
 distinguish the core design from extensions. The table separates both from
 the current implementation. Older file and line citations refer to the
 December design reviews at `07b865072` or `00f971ec`.
@@ -142,7 +142,7 @@ Shipped examples: `configs/default_curriculum/arena.yaml` (pack scope),
 
 `stratum_hash` gates pack identity and `arena_hash` gates the selected level's resume identity.
 Resizing an empty grid with the same rank and entities can leave its
-observation width unchanged. In [two layouts](../../openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
+observation width unchanged. In [two layouts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
 the targets occupied matching normalised positions despite journeys of
 four and 49 steps. Expose a permitted distance if the distinction matters.
 
@@ -177,7 +177,7 @@ The sparse draw domain is part of `arena_hash`. World identity, seed and
 layout lifetime determine the stream. A permanent layout keeps its draw
 across resets. A fresh spawn uses the new episode's stream. An avoiding
 spawn shares the ordering of a resampled layout. See the
-[allocation measurements](../../openspec/recovery/repairs-4-to-6.md#space-and-placement).
+[allocation measurements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#space-and-placement).
 
 **Target.** Strata supplies typed membership, crossing,
 occupancy and obstruction queries. VFS defines eligible starts and their
@@ -188,7 +188,7 @@ Check statically impossible starts before launch. Preserve the declared
 distribution, avoidance, resampling lifetime and draw identity when
 selecting feasible positions. If a live predicate removes every
 candidate or all remaining weights are zero, [make the outcome
-explicit](../../openspec/recovery/strata-review.md#what-the-compiler-can-settle-before-movement).
+explicit](../design/space.md#what-the-compiler-can-settle-before-movement).
 Later, a rule can distinguish starting
 inside the yard from crossing into it during a move.
 
@@ -290,7 +290,7 @@ design includes a discrete line, which the current grid declarations
 cannot express directly. A two-axis grid with a singleton axis still
 has a second coordinate and a different movement vocabulary.
 
-**Extended design.** In an [authored network](../../openspec/recovery/strata-review.md#which-places-connect),
+**Extended design.** In an [authored network](../design/space.md#which-places-connect),
 VFS defines places, connections and conditions. Strata interprets links
 as possible travel. In A → B ↔ C → D, a drawing can put A beside D while
 travel still takes three jumps and the return is impossible. Keep the
@@ -409,14 +409,14 @@ value when Strata tests contact. Strata resolves boundaries, obstruction
 and movement, including any declared mapping to lattice steps. Preserve
 the request, actual motion, path events and reasons for rejection.
 
-[Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push)
+[Direct control](../design/space.md#how-hard-to-push)
 also lets a compatible brain request a vector or select duration and
 intensity. UAC defines commitment, interruption and costs. A learner
 with only discrete outputs needs a diagnostic for incompatible control.
 No algorithm is chosen. Direct controls and the discrete line belong
 to the intended design. Neither has a scheduled delivery here.
 
-[Path responses](../../openspec/recovery/strata-review.md#passing-the-job)
+[Path responses](../design/space.md#passing-the-job)
 can stop a move or apply an authored consequence between decisions. A
 move from 0 to 4 can cross a job at 2 without either endpoint in reach.
 A new choice waits for a decision tick. A wrap can return to its origin
@@ -534,7 +534,7 @@ payload and preserves the compiled width.
 Follow [indirect clues](UAC.md#111-declared-observation-gates-target-not-built)
 through joined subjects, derived readings and action masks. A pack may
 deliberately let an actor try a hidden door and discover the lock only
-at resolution. The [sensor design](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+at resolution. The [sensor design](../design/space.md#what-the-worker-can-see)
 also covers moving viewpoints and structured or image readings.
 The spectator's camera grants no policy access.
 
@@ -589,7 +589,7 @@ two. Withholding a finished row cannot increase the row count. For cell
 filters, bound the number of fragments across supported masks as well as
 observer positions. Diagnose insufficient capacity. Never drop a fragment
 to fit or reveal a hidden connection through grouping or row order.
-The [proposed bound](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+The [proposed bound](../design/space.md#what-the-worker-can-see)
 uses the number of potentially visible cells when a tighter proof is
 unavailable. A wall's effect on sight remains an authored choice.
 
@@ -658,14 +658,14 @@ decision tick. The next mask uses the committed successor tick.
 ## 10. Several agents per world on one stratum (target, not built)
 
 S1 has one agent per world and zero other-agent token rows.
-[Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+[Step B](../roadmap.md#two-workers-in-one-world)
 keeps worlds independent and adds multiple actors inside each one.
 Use the same world and instance identity for positions, movement,
 visibility and [state joins](VFS.md#92-identity-and-state).
 
 Under q33 the stratum declares occupancy and blocking physics. Each
 group declares whether it blocks, how it spawns and any separation.
-A stationary lookout still has a position. A [dispatcher](../../openspec/recovery/strata-review.md#who-is-in-the-yard)
+A stationary lookout still has a position. A [dispatcher](../design/space.md#who-is-in-the-yard)
 can explicitly participate without one. Give it no invented origin,
 distance, occupied cell or extra access. Diagnose missing placement
 when the author has supplied neither placement nor an explicit opt-out.

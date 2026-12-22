@@ -62,7 +62,7 @@ cells inside the candidate set. Resolve ambiguous finite overlaps by
 matching earlier draws to candidate cells. A potential exhaustion needs
 a feasible earlier draw sequence. Use counts for unrestricted spaces,
 boxes and repeated zones before considering explicit cells. This admits
-the [A–B–C strip](../../../recovery/strata-gap-analysis.md#where-the-worker-starts)
+the [A–B–C strip](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#where-the-worker-starts)
 without retrying an unlucky draw or changing its probability.
 
 For sparse unrestricted layouts sample without replacement by coordinate.
@@ -90,7 +90,7 @@ decimal window boundaries. Check exactness where a publication requires a
 conversion. The existing `time_in_window` helper requires a declared level
 period. Diagnose a missing period at that use. Elapsed work and a
 counter advanced by a VFS rule need only the decision tick. The
-[authored clock design](../../../recovery/vfs-review.md#one-clock-many-schedules)
+[authored clock design](../../../../docs/design/variables.md#one-clock-many-schedules)
 allows independent schedules over that tick.
 
 Use the compiled order when resolving `INTERACT`. Capture the active world,
@@ -147,4 +147,4 @@ Update declarations, examples and references together. Stamp affected
 compiled, placement, action, token, layout and saved identities. Record old
 and new token schema hashes with the reason and check both parity pins.
 Reject stale layouts before use. Roll back with the matched prior packs,
-runtime and untouched saves. Recheck the [combined run](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
+runtime and untouched saves. Recheck the [combined run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).

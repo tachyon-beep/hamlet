@@ -246,7 +246,7 @@ and masks, and add the path walk beside it.
 
 **Fractions.** Today a grid would cut 0.7 cells to zero without saying so,
 because the substrate converts the step to an integer. The review requires
-[an explicit mapping to legal steps](../../../recovery/strata-review.md#what-belongs-in-the-design).
+[an explicit mapping to legal steps](../../../../docs/design/space.md#what-belongs-in-the-design).
 Accept a float vector whose elements are whole, so `move * 1.0` works.
 Raise a located error for any other element. The author chooses the rounding
 and can keep the remainder in VFS until it adds up to a cell.

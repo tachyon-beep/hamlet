@@ -2,7 +2,7 @@
 
 ## Why
 
-The [VFS implementation review](../../../recovery/vfs-remediation.md#1-correct-existing-behaviour) found six ways a result can depend on unrelated work, lost precision or an inference made after the fact.
+The [VFS implementation review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#1-correct-existing-behaviour) found six ways a result can depend on unrelated work, lost precision or an inference made after the fact.
 Repair these paths before using their results to judge a more general VFS implementation.
 
 ## What Changes
@@ -40,13 +40,13 @@ and [committed interactions](../2026-12-21-preserve-world-interactions/specs/int
 It touches item scheduling, expression binding, effects, training summaries,
 recording consumers, affected identities, declarations and author references.
 
-The [owner decision](../../../recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+The [owner decision](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
 also requires authors to define both policies independently in ordinary
 VFS. Preserve the information needed to choose the next deadline and the
-number of candidates. The [authoring requirements](../../../recovery/uac-review.md#authoring-retries-and-placement-candidates)
+number of candidates. The [authoring requirements](../../../../docs/design/worlds.md#authoring-retries-and-placement-candidates)
 cover next-tick retries and multiple candidates as well as the repaired
 forms. Deliver those general facilities under I3 in the remediation plan.
 
 General object libraries, new authoring syntax, additional actors and learner
 extensions have separate work there. This proposal leaves the existing
-[recovery decision](../../../recovery/recovery-exit.md) in place.
+[recovery decision](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md) in place.

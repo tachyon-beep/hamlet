@@ -4,7 +4,7 @@
 
 On `39d876df33f`, four transaction worlds with budgets of 1, 5 and 128
 all reported completion after 0, 0 and 8 updates respectively. An operator
-needs to know [what was learned](../../../recovery/execution-gap-analysis.md#a-completed-run-with-no-work),
+needs to know [what was learned](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#a-completed-run-with-no-work),
 what survived a fault and what a comparison or transfer actually establishes.
 
 ## What Changes
@@ -38,7 +38,7 @@ what survived a fault and what a comparison or transfer actually establishes.
 
 ## Impact
 
-[Obligation 6](../../../recovery/recovery-exit.md#6-make-training-failure-and-comparison-intelligible)
+[Obligation 6](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#6-make-training-failure-and-comparison-intelligible)
 covers preflight, trainer, launchers, saves, evaluation, comparison and
 transfer. It consumes [4’s interface](../2026-12-21-preserve-world-interactions/proposal.md)
 and [5’s outcome samples](../2026-12-21-separate-events-rewards-and-measures/proposal.md).

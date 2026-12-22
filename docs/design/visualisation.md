@@ -1,7 +1,7 @@
 # Visualisation recovery review
 
 **20 December 2026** · [Capability map](capability-map.md#observation-and-comparison)
-· [Three audiences](visualisation-audience-matrix.md) · [0.2.1 findings](visualisation-gap-analysis.md)
+· [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md)
 
 **The worker walks past five new burger stores.** Stop on the last
 turn before the nearest store closes. Can you see what the worker
@@ -26,13 +26,13 @@ observations support any broader claim about learning.
 | [6 · Give an agent eyes](#give-an-agent-eyes) | Compose a sensor from VFS declarations, attach it to a face or another viewpoint and publish structured readings, images or both. | AG6, AG3, BR13, TR3 |
 
 These are design commitments. The examples and checks below apply them
-alongside earlier rulings. They set no release deadline. [Recovery exit](README.md#where-recovery-ends)
+alongside earlier rulings. They set no release deadline. [Recovery exit](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)
 remains open. The first same-world pair still follows recovery.
 
-**21 December follow-up.** The [viewer design](../../docs/architecture/VISUALISATION.md)
+**21 December follow-up.** The [viewer design](../architecture/VISUALISATION.md)
 applies VFS readings and compiler diagnostics to these decisions.
 The editor and event-triggered recording remain later work. The
-[exit checks](recovery-exit.md#8-let-a-spectator-see-what-happened)
+[exit checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened)
 already require the permitted entry view and dependency hints.
 
 ## Follow a world while it trains
@@ -48,7 +48,7 @@ tick. A gap in coverage should stay visible.
 | Training feed | Completed work in a named training world, including exploration, the policy version used and any update due | Hold my display. Learning can continue. |
 | Checkpoint play | New decisions in a separate simulation using an identified model and selection settings | Hold this demonstration. Show when a newer save exists and identify any switch. |
 | Recording | Captured facts from a particular run, world and interval | Stay on this frame. Step or seek within the recorded detail. |
-| Validation or final evaluation | A named trial, checkpoint, measure and protocol | Inspect the trial without advancing the training schedule. Keep [practice and final evidence](execution-review.md#choose-which-save-to-test) separate. |
+| Validation or final evaluation | A named trial, checkpoint, measure and protocol | Inspect the trial without advancing the training schedule. Keep [practice and final evidence](execution-and-training.md#choose-which-save-to-test) separate. |
 
 Make it possible to stay with the exact checkpoint behind a result.
 Show a fresh model, declared baseline, pending load, failed load or
@@ -60,19 +60,19 @@ queued for watching, disclose omissions and preserve the trainer’s
 random streams and update order. A slow browser must never set the
 pace of training. A promised recording or a lesson has a different
 obligation. Report incomplete capture and refuse any use that needs
-missing data. [Warn before running](design-review.md#warnings-before-a-run)
+missing data. [Warn before running](authoring-from-primitives.md#warnings-before-a-run)
 about expected processing, device transfers, storage and actual limits.
 
-For [independent inspection](recovery-exit.md#8-let-a-spectator-see-what-happened),
+For [independent inspection](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened),
 let each spectator pause or seek locally. Identify any shared presentation
 to everyone following it. An operator can separately pause training,
-[save a tick](execution-review.md#save-the-turn-you-just-finished) or
+[save a tick](execution-and-training.md#save-the-turn-you-just-finished) or
 change a declared lesson. Record interventions as such.
 
 ### Three spectators and a retry
 
-Follow [one decision through recovery](execution-review.md#one-decision-through-recovery)
-in the [training feed](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
+Follow [one decision through recovery](execution-and-training.md#one-decision-through-recovery)
+in the [training feed](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
 Select the second lane by its world identity. The first spectator
 pauses on a completed decision with a provisional payment. The second
 follows live. A third joins late. Check the displayed world, actor,
@@ -87,7 +87,7 @@ buffer sees the missing interval.
    a save. Reconnecting to the running learner shows the accepted payment
    once. Losing that connection cannot undo the update.
 3. Restart from a verified save preceding the batch. Reconcile each
-   cursor and total to the [restored history](../../docs/architecture/VISUALISATION.md#what-survives-a-retry).
+   cursor and total to the [restored history](../architecture/VISUALISATION.md#what-survives-a-retry).
    Mark gaps where evidence has expired. Replaying a model to fill a
    gap would answer a different question.
 
@@ -114,7 +114,7 @@ A trace can establish that a worker chose to wait. It may also show
 the competing scores. Those alone cannot establish why a neural model
 preferred waiting. Keep model confidence, uncertainty, exploration
 probability and scores separate. A missing reading stays unavailable.
-The [four bank responses](visualisation-gap-analysis.md#the-action-that-looked-impossible)
+The [four bank responses](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#the-action-that-looked-impossible)
 demonstrate how taking a correct reading one step late can reverse the
 explanation.
 
@@ -128,7 +128,7 @@ captured rate from a rate read at completion. Report missing evidence.
 **Try two offers.** Keep both open at entry. Let the first fail its
 requirement and the second complete. Show the resolved subject and
 only the permitted reasons. In another lane interrupt the first offer
-twice after two ticks of a three-tick job. [Count](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+twice after two ticks of a three-tick job. [Count](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
 four ticks of effort, two interruptions and zero completions there.
 Compare each recording with the summary for its own world. Keep the
 counts unchanged across playback speeds, repeated actions and seeks.
@@ -139,11 +139,11 @@ Start from a reading such as tiredness. Use the compiled dependencies
 to show which declarations **could** change it. For a particular tick,
 show which conditions fired, the values they read, their phases, writes,
 combination and bounds. Link back to the author’s rule. In a [one-shift
-trial](visualisation-gap-analysis.md#what-ended-the-shift), seven moves
+trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#what-ended-the-shift), seven moves
 left tiredness at 0.07. The shift added 0.20 and the tick added 0.01.
 The new reading was 0.28. Merely listing Job and Bed cannot explain it.
 
-The older [inspector draft](architecture-review.md) sought agreement
+The older [inspector draft](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md) sought agreement
 between live and saved evidence (`a800da6a:internal/docs/architecture-archive/hld/07-telemetry-ui-surfacing.md:97–109,135–146`).
 Keep that property for the same facts under the same permissions.
 If the operator omitted detailed writes to save space, disclose that.
@@ -151,13 +151,13 @@ Label any later reconstruction with its inputs and assumptions.
 
 ### Make an edit and check it
 
-[Q52](../../docs/architecture/COMPILER.md#125-the-authoring-format-q52) expects the web
+[Q52](../architecture/COMPILER.md#125-the-authoring-format-q52) expects the web
 front end to write most declarations. Let a person open an editable
 copy, inspect the primitives behind a template, add stores, adjust
 visibility, see the cost, fix an invalid rule and run the changed copy.
-Keep [the original fixed](compiler-review.md#what-a-fork-changes).
+Keep [the original fixed](compiler.md#what-a-fork-changes).
 Compile the same declarations as the command line.
-Use the [compiler’s authoring queries](compiler-review.md#compiler-quality)
+Use the [compiler’s authoring queries](compiler.md#compiler-quality)
 for the unsaved copy. Offer names valid for this reader, phase and type.
 Show independent errors together with their codes, the offending use,
 the supplying definition and any suggested fix. Keep compiler failures,
@@ -168,13 +168,13 @@ for level-scoped products or shared products explicitly specialised by
 level. Show any affected layout, identity, transfer eligibility and
 recurring cost before launch.
 
-Use [presentation](../../docs/config-schemas/presentation.md) to
+Use [presentation](../config-schemas/presentation.md) to
 choose labels, units and visual cues. Changing a warning colour should
-leave pay unchanged. Changing the [VFS rule](../../docs/architecture/VFS.md#experiment-values)
+leave pay unchanged. Changing the [VFS rule](../architecture/VFS.md#experiment-values)
 that defines overtime can affect both pay and the warning. Count
 matching turns, threshold crossings and visible notifications
 separately. Changing playback speed must leave world
-events, [authored measures](uac-review.md#a-question-with-no-preferred-answer)
+events, [authored measures](worlds.md#a-question-with-no-preferred-answer)
 and leaderboard rankings unchanged.
 
 ## Show a student how to do a shift
@@ -193,9 +193,9 @@ worker’s turn in the running experiment.
    Keep enough preceding context for the intended student. Leave
    machine-only facts such as the demonstrator’s Q-values absent.
 3. Select the example and its allowed use. One student can imitate
-   the human’s request. Another can learn from [the consequences](bac-review.md#one-teacher-two-learning-objectives).
+   the human’s request. Another can learn from [the consequences](brains.md#one-teacher-two-learning-objectives).
    Neither has to see more at decision time than its own role permits.
-4. Use the [same lesson checks](compiler-review.md#a-new-lesson-during-training)
+4. Use the [same lesson checks](compiler.md#a-new-lesson-during-training)
    as for a recorded teacher. Preserve the original and record the
    addition to a running curriculum. A new input contract requires
    compilation. A demonstration is evidence of one attempt, with no
@@ -217,7 +217,7 @@ private reasoning in the operator’s own trace if authorised.
   exclusions without revealing hidden values. Check the contents the
   recipient actually receives. Hiding a panel leaves its data in the file.
 - Export a video when a fixed view suffices. A recording can support
-  more inspection. A [compiled experiment](compiler-review.md#what-the-recipient-gets)
+  more inspection. A [compiled experiment](compiler.md#what-the-recipient-gets)
   can produce new outcomes. A save supports continuation. Offering any
   material as a lesson still requires permission and compatible evidence.
 
@@ -233,7 +233,7 @@ selects a lane and a periodic episode interval. This review recommends
 adding a bounded history. Queue size, compression and file location
 remain operational choices.
 
-The [earlier recording plan](visualisation-gap-analysis.md#what-the-recorder-keeps)
+The [earlier recording plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#what-the-recorder-keeps)
 wanted to preserve the lead-up to a change. Apply the general VFS
 event rule. An author might ask for ten turns before two workers claim
 the last shift and five after. Allow a declared amount of recent history
@@ -251,7 +251,7 @@ serve different questions. Continuing worlds need no artificial ending.
 From above they overlap. Select the worker’s floor, then orbit the scene.
 The job is upstairs. A burst might cross the floor below it without
 reaching it. Show the path, crossing events and stop, respecting
-[the timing of decisions](strata-review.md#passing-the-job).
+[the timing of decisions](space.md#passing-the-job).
 
 | World | What to preserve |
 | --- | --- |
@@ -259,7 +259,7 @@ reaching it. Show the path, crossing events and stop, respecting
 | One or two axes | Show position on a line or plane, continuous or discrete movement, bounds, wrap, obstacles and range. Separate a nearby target from an eligible one. |
 | Three axes | Offer a rotatable 3D camera and selectable slices. Let a person inspect occluded objects within the selected perspective. |
 | More axes | Choose displayed axes and identify the fixed coordinates, ranges or aggregation for the others. Inspect the complete permitted coordinates. Avoid enumerating every cell. |
-| Authored network | Show directions, route and cost. [Moving two dots together](strata-review.md#which-places-connect) changes no journey. |
+| Authored network | Show directions, route and cost. [Moving two dots together](space.md#which-places-connect) changes no journey. |
 | Mixed participation | Show an aspatial dispatcher beside the yard. Give it no invented marker, viewpoint or reach. |
 
 A spectator following an agent can still see a different view from
@@ -269,7 +269,7 @@ floors and changing zoom have no effects in the experiment.
 ## Ask a frozen brain a question
 
 **Decision 5.** Take one frozen bank model. Hold the amount at 50.
-Change only fatigue. [In a CPU check](visualisation-gap-analysis.md#nine-questions-for-one-network)
+Change only fatigue. [In a CPU check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#nine-questions-for-one-network)
 the preferred action changed from alerting to staying silent.
 This describes the model at three chosen inputs. It says nothing
 about how often the bank customer encountered those combinations.
@@ -285,7 +285,7 @@ brain, world, curiosity model, random streams or learning state.
 ### What does a heat map count?
 
 A worker arrives at a store, stays two more ticks, leaves and returns
-once. That is four occupied ticks and two arrivals. [Historical checks](visualisation-gap-analysis.md#four-ticks-two-arrivals)
+once. That is four occupied ticks and two arrivals. [Historical checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#four-ticks-two-arrivals)
 show why neither answers how novel a visit was.
 
 - Label the quantity, subject, interval, denominator, grouping, scale
@@ -298,7 +298,7 @@ show why neither answers how novel a visit was.
 - A graph of successive interactions describes observed order. A
   network of routes describes possible travel. To claim that a
   routine was learned, compare with a suitable baseline under
-  [matching conditions](execution-review.md#run-a-set-of-trials).
+  [matching conditions](execution-and-training.md#run-a-set-of-trials).
 
 ## Give an agent eyes
 
@@ -313,9 +313,9 @@ standing still should work. A spectator’s browser can be closed.
 | Structured readings | Publish permitted features such as relative direction, range or shape. The author decides whether identity is disclosed. |
 | Image | Supply the image to a compatible model. A model can learn from appearance without being told what an object is. |
 | Both | Bind both outputs to their source and sampling time. A caption or object label in one channel may give away what the other was meant to test. |
-| No feed | A compatible brain can use other observations or memory. Disabling new readings leaves the [declared memory rules](bac-review.md#what-happens-to-information-already-remembered) in force. |
+| No feed | A compatible brain can use other observations or memory. Disabling new readings leaves the [declared memory rules](brains.md#what-happens-to-information-already-remembered) in force. |
 
-**Turn in place.** [On the 5 × 5 board](visualisation-gap-analysis.md#turn-in-place),
+**Turn in place.** [On the 5 × 5 board](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#turn-in-place),
 Job is to the right, Bed to the left. A camera attached to the worker
 turns with it. A fixed camera stays pointed at Job. Repeat with a wall
 in front of Job. Let the author decide what blocks sight or movement.
@@ -327,10 +327,10 @@ attachment, sampling phase, delay, range, visibility, filtering and
 recipients. For images, specify the projection, resolution, channels,
 scene appearance and preprocessing that affect model inputs. A change
 to those inputs must be visible to compilation, compatibility checks,
-replay and the [studio’s integration guide](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls).
+replay and the [studio’s integration guide](../architecture/EXPORT.md#authored-sensors-and-direct-controls).
 Keep observer-only labels, highlights and free camera movements out of
 the model’s input. Keep this an optional input alongside structured observations.
-The [earlier representation decision](../../docs/design/2026-08-22-token-observation-representation-design.md#invariants)
+The [earlier representation decision](2026-08-22-token-observation-representation-design.md#invariants)
 retired a fixed spatial grid imposed on unrelated observations.
 
 **Check the whole path.** A camera can hide Job while another input
@@ -340,7 +340,7 @@ condition before an attempt. The author may intend that clue. Compare two copies
 of a compatible brain in one world, one getting the unmodified feed and
 the other a masked version. A change of viewing angle or sensor range
 changes the experiment itself. A permitted change to publication alone
-can use the [information comparison](vfs-review.md#what-did-the-worker-learn).
+can use the [information comparison](variables.md#what-did-the-worker-learn).
 
 **Check efficiency before committing to a representation.** Try the same
 pose and visibility calculation for a lookout and a moving agent. Plan

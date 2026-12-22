@@ -48,14 +48,14 @@ Try changing the cost of an interruption in the reward function and
 then changing how quickly fatigue dissipates in the world. Which edit
 changes what the next decision sees when the responses are fixed?
 
-To retrain both policies, [try the seed 43 pair](../../openspec/recovery/execution-gap-analysis.md#try-the-seed-43-pair).
-The [three-seed comparison](../../openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards)
+To retrain both policies, [try the seed 43 pair](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#try-the-seed-43-pair).
+The [three-seed comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards)
 shows why another training seed can give a different answer. To vary
 the actions while holding incoming amounts fixed, see
-[the same events with different actions](../../openspec/recovery/execution-gap-analysis.md#the-same-events-with-different-actions).
-Compare [large transactions with alerts on large transactions](../../openspec/recovery/execution-gap-analysis.md#which-events-count).
+[the same events with different actions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-events-with-different-actions).
+Compare [large transactions with alerts on large transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-events-count).
 Both counts work in VFS. Using either count to schedule a gradual reward
-change and rescore past experience remains a [design target](../../openspec/recovery/execution-review.md#a-reward-change-without-an-episode-ending).
+change and rescore past experience remains a [design target](../../docs/design/execution-and-training.md#a-reward-change-without-an-episode-ending).
 
 ## Record response 500 and choose when to stop
 
@@ -117,7 +117,7 @@ fact or select only worlds ending at `selected.rested` when it is a stop.
 
 ## Remember an earlier reading
 
-To store the [answer at an earlier phase](../../openspec/recovery/design-review.md#reuse-a-named-predicate-or-save-its-answer),
+To store the [answer at an earlier phase](../../docs/design/authoring-from-primitives.md#reuse-a-named-predicate-or-save-its-answer),
 declare an agent Boolean `saved_ready` with `initial_value: false`,
 `expression: null`, episode lifetime and the same bounds and access as
 `turns`. Add this write to `next_transaction`.
@@ -129,6 +129,6 @@ declare an agent Boolean `saved_ready` with `initial_value: false`,
 
 This uses the current phase's entry readings. The terminal phase reads
 `turns` after its successor expression has committed. See
-[why timing matters](../../openspec/recovery/uac-gap-analysis.md#the-rule-and-its-saved-answer).
+[why timing matters](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#the-rule-and-its-saved-answer).
 
 The amounts and penalties are uncalibrated. All banking rules live in this pack.

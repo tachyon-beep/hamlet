@@ -3,7 +3,7 @@
 ## Why
 
 Schoolyard still requires a verdict for every named ending and a preferred
-direction for every measure on `39d876df33f`. In the [transaction experiment](../../../recovery/uac-gap-analysis.md#who-decides-when-to-stop),
+direction for every measure on `39d876df33f`. In the [transaction experiment](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#who-decides-when-to-stop),
 ending on turn 500 also suppressed that turn’s ordinary payment.
 
 ## What Changes
@@ -35,7 +35,7 @@ ending on turn 500 also suppressed that turn’s ordinary payment.
 
 ## Impact
 
-[Obligation 5](../../../recovery/recovery-exit.md#5-separate-the-event-the-payment-and-the-result)
+[Obligation 5](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#5-separate-the-event-the-payment-and-the-result)
 covers terminal, drive and measure declarations, the reward and replay
 paths, checkpoints and outcome fields consumed by reports and viewers.
 Use [4’s interaction facts](../2026-12-21-preserve-world-interactions/proposal.md)

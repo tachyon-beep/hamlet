@@ -5,7 +5,7 @@
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
 episode running. An observer can count successful shifts without judging
-the worker. These are separate declarations. [UAC defines the world](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough),
+the worker. These are separate declarations. [UAC defines the world](../design/worlds.md#decisions-from-the-walkthrough),
 including the rules, facts and stops. [BAC](BAC.md) owns the brain's
 reward. [Experiments](EXPERIMENTS.md) owns measurement and comparison.
 [VFS](VFS.md) provides the common expression language.
@@ -49,7 +49,7 @@ the existing agreement intact in this example. The runtime enforces
 capacity, keeps the agreement bound to the right worker and settles it
 once. The sections below distinguish this design from the current fields.
 
-The [walkthrough decisions](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough)
+The [walkthrough decisions](../design/worlds.md#decisions-from-the-walkthrough)
 separate world facts and stopping from payment and measurement. The selected
 brain binds a drive. Measures express the author's questions. The fact and
 stop declarations, drive program and learner settings all gate exact resume.
@@ -121,7 +121,7 @@ How the example maps onto today's surfaces:
 Start with the [editable one-worker pack](../../examples/schoolyard/).
 A change to the wage can affect the balance while leaving the brain's
 declared reward and the reporting question alone. Compare a second
-[worker in the same world](../../openspec/recovery/schoolyard.md#one-worker-then-two)
+[worker in the same world](../design/schoolyard.md#one-worker-then-two)
 with an increase to `run.identity.worlds`. Only the latter is currently
 supported. Independent worlds cannot compete for the same job.
 
@@ -352,7 +352,7 @@ reason. VFS rules decide when to advance, pause, finish, refund or release
 a claim. A repair could progress while the mechanic moves with a vehicle.
 A shift could pause for a handover. Neither needs another interaction mode.
 Keep first-eligible resolution expressible alongside
-[choosing an operation and target in one decision](../../openspec/recovery/schoolyard.md#choosing-a-target-in-one-decision).
+[choosing an operation and target in one decision](../design/schoolyard.md#choosing-a-target-in-one-decision).
 The encoding of that choice is still open. Compare the cost of scoring
 eligible targets with generating an action for each slot.
 
@@ -374,7 +374,7 @@ The step receipt includes world, episode sequence, local actor, decision
 tick, successor tick, matches and the selected stop. Reuse `event.id`,
 `rose.id` or `selected.id` in a drive or a final measure. The previous
 event reading starts false. A first-transition match counts as a rise
-even if the condition was true at reset. [Variable history](../../openspec/recovery/vfs-review.md#one-event-with-several-readers)
+even if the condition was true at reset. [Variable history](../design/variables.md#one-event-with-several-readers)
 starts with the reset value. When consumers must agree, give them the
 same committed occurrence. For randomness, sample into a variable at
 the intended phase and share that reading.
@@ -458,7 +458,7 @@ author explicitly resolves them in VFS. For example, compute two bids
 in independent branches and use one authored selection and write after
 the group. No implicit winner may depend on branch traversal. A delay
 reads its ticks at enqueue. Its body runs separately at delivery, even
-for zero ticks. See [the five repairs](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+for zero ticks. See [the five repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
 
 The [branch analysis](../../src/townlet/effects/parallel.py) follows
 immediate lifecycle calls, including possible reapplication hooks. It
@@ -467,7 +467,7 @@ such as competing admissions that use one allocator. The
 [executor](../../src/townlet/effects/branch_reads.py) saves a prior
 value on first write only where another branch can read it. Nested
 hooks inherit these reads. Ordered delivery starts a new read context.
-See [the original failure cases](../../openspec/recovery/uac-review.md#follow-a-temporary-effect).
+See [the original failure cases](../design/worlds.md#follow-a-temporary-effect).
 
 In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
 integer tick count or an expression. An admitted spawn evaluates the expression once in
@@ -490,7 +490,7 @@ The old `as:` binder was removed. `for_each: active_effects` is refused.
 `agent_ref` visits the agent it names, or nobody when it is null. The
 compiler refuses a number as an agent source. An effect can
 address a named affordance collection but cannot read an affordance
-variable directly. A target use for [typed reads](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+variable directly. A target use for [typed reads](../design/variables.md#what-a-consumer-needs)
 is an effect reading the deadline on the machine it affects.
 
 **Budget checks.** A zero limit is valid for a scope with no spawn.
@@ -647,7 +647,7 @@ candidate. Fixed-position search retains its declared order. A spent
 with probability `1 − exp(−rate)` and always spends one draw.
 
 These repairs preserve one set of behaviours. The
-[authored alternatives](../../openspec/recovery/uac-review.md#authoring-retries-and-placement-candidates)
+[authored alternatives](../design/worlds.md#authoring-retries-and-placement-candidates)
 also allow a computed retry deadline and multiple candidates for a
 single request. They are still to be built.
 
@@ -675,7 +675,7 @@ A44 implements the common group declaration. The agent uses the level's
 brain and action space. Item and affordance groups have no brain.
 [AGENTS](AGENTS.md) describes the path to several agents in one world.
 
-**Accepted next milestone.** [Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+**Accepted next milestone.** [Step B](../roadmap.md#two-workers-in-one-world)
 keeps the world count fixed and the brain shared. With capacity for two,
 changing the active count from one to two must give each worker its own
 state, permitted observation, action, history and reward. The declaration
@@ -684,7 +684,7 @@ control must preserve facts about the participant. Record which controller
 acted on each decision so a measure can attribute credit separately.
 
 **Two requests for one unit.** Both workers can receive the same job
-unless the author declares scarcity. The [one-unit example](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+unless the author declares scarcity. The [one-unit example](../design/schoolyard.md#two-requests-for-one-unit)
 requires one declared, seeded, recorded resolution per contest (q38).
 Use its result for stock, pay and effort. Checking positive stock twice
 and then clamping it to zero could pay both workers. A previous holder
@@ -746,7 +746,7 @@ item's projected collection position remains separate from its identity.
 The current format is token 2.2. An effect can identify its
 visible subject, and high ranks can expand the spatial payload. See
 [VFS §5](VFS.md#5-the-observation-abi) for representation and binding
-checks and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+checks and the [format changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
 for the measured hash changes. Use each compiled level's current schema,
 layout and semantic bindings when checking transfer.
 
@@ -787,7 +787,7 @@ Read its capacities and widths from the level's `token_spec`.
 
 ### 11.1 Declared observation gates (target, not built)
 
-The [masking design](../../openspec/recovery/design-review.md#masking-values-with-ordinary-vfs-expressions)
+The [masking design](../design/authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
 lets an author withhold a report or replace parts of it for an authorised
 observer. Carry absence separately from a reported zero. Current pack
 exposure and spatial presence cover only some of these requirements.

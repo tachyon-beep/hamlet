@@ -67,10 +67,10 @@ If the last worker leaves, [unattended play](OPEN_QUESTIONS.md#evaluation-and-pa
 requires explicit VFS rules governing advancement and how the world
 ends or admits another participant. Diagnose a missing policy when
 no world stop applies.
-The [continuing world design](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
+The [continuing world design](../design/execution-and-training.md#learn-without-resetting-the-world)
 also separates reporting and learning intervals from world resets.
 
-Give a [VFS condition](../../openspec/recovery/uac-review.md#3-define-stopping-conditions-through-vfs)
+Give a [VFS condition](../design/worlds.md#3-define-stopping-conditions-through-vfs)
 each intended consequence explicitly. An empty queue could update a
 display, end a worker's shift or end the episode. To finish the queue
 **when asked to stop**, the control rule also needs permission to read
@@ -126,7 +126,7 @@ A terminal rate counts the selected stop. A final expression can read
 `event.goal` for a match on the closing transition, `rose.goal` for a
 new match then, or `selected.goal` for the chosen ending. The previous
 event reading starts false, so a match on the first transition always
-counts as a rise. [Variable history](../../openspec/recovery/vfs-review.md#one-event-with-several-readers)
+counts as a rise. [Variable history](../design/variables.md#one-event-with-several-readers)
 can give a different answer.
 
 To count earlier occurrences today, store a counter in the world using
@@ -158,7 +158,7 @@ history. A display edit alone leaves both decisions intact.
 
 ### Choosing when and whom to measure (target)
 
-For a [live or event-based reading](../../openspec/recovery/uac-review.md#a-question-with-no-preferred-answer),
+For a [live or event-based reading](../design/worlds.md#a-question-with-no-preferred-answer),
 declare the sample instant, population, selection, value, order of
 reductions, empty result and perspective. Keep the counts and exclusions
 at each reduction. If the question concerns everyone who started,
@@ -280,14 +280,14 @@ in-sample evidence. This selection is independent
 of [changing practice](CAC.md#2-the-drift-plan) and
 q43's seeded draw of a frozen opponent.
 
-The [later validation design](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
+The [later validation design](../design/execution-and-training.md#choose-which-save-to-test)
 chooses among named candidates on separate validation worlds with declared
 ties and missing-value rules. Keep validation isolated from training state
 and final held-out evaluation. Record the candidates, evidence, rule and
 result. Once a failed test becomes a lesson, disclose that reuse and
 obtain fresh evidence for an unseen-case claim.
 
-A [declared set of trials](../../openspec/recovery/execution-review.md#run-a-set-of-trials)
+A [declared set of trials](../design/execution-and-training.md#run-a-set-of-trials)
 would expand alternatives, seeds, starting models, budgets, evaluation
 conditions and measures before launch. Two alternatives by three training
 seeds require six runs regardless of parallelism. Show estimated costs
@@ -333,7 +333,7 @@ A vector tick may need more live transitions than the remaining budget.
 Q17 allows both an explicitly selected, versioned starter expanded at
 compile time and a command that writes the editable files. Record and
 hash the expansion and show it in `inspect`. The
-[author enables each required primitive](../../openspec/recovery/bac-review.md#who-enables-a-primitive-inside-a-library)
+[author enables each required primitive](../design/brains.md#who-enables-a-primitive-inside-a-library)
 that needs explicit opt-in, even through nested templates or a bundled starter. Identify missing
 permissions and how to enable them. Libraries use the same
 [primitives](PRIMITIVES.md) available directly to the author.
@@ -357,7 +357,7 @@ could copy a parent's online weights, initialise its target from the
 copy and start the other four components fresh. Declare this even when
 the two learners have identical interfaces.
 
-Check the entire [replacement](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
+Check the entire [replacement](../design/execution-and-training.md#change-the-lesson-or-the-population)
 for compatibility, ownership and continuing permission before installing
 it. Copying weights grants no access to private examples. Live sharing
 initially requires [one accountable updater](OPEN_QUESTIONS.md#later-learning-choices)
@@ -387,7 +387,7 @@ Q22 selects Schoolyard, Zyjkl, a competing-empires example and an
 A-against-B pair as the authoring and CI yardstick. Current
 [reference packs](../../configs/reference/README.md) include Zyjkl and
 the Dispatch pair. The [Schoolyard working example](../../examples/schoolyard/README.md)
-starts with one worker. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
+starts with one worker. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
 adds a second worker to the same world by configuration. Independent
 worlds cannot demonstrate competition for the same job.
 

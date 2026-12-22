@@ -2,7 +2,7 @@
 
 ## Context
 
-The [proposal](proposal.md) follows the [five approved repairs](../../../recovery/vfs-remediation.md#five-approved-repairs)
+The [proposal](proposal.md) follows the [five approved repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs)
 and the [architecture decision](../../../../docs/architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
 of 21 December 2026. Commit `1e418bd1d2b` contains the source. The
 remediation plan then marked it **source status, pending execution checks**.
@@ -162,7 +162,7 @@ ruling that sound technical schema changes are pre-approved.
 
 Any engine maximum must be stated with its reason in the diagnostic and the
 reference. A fixed constant alone does not justify refusing a value, as
-the [exit costs](../../../recovery/recovery-exit.md#costs-that-affect-exit) require.
+the [exit costs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#costs-that-affect-exit) require.
 ### What the evidence established
 
 **CPU gate at `ee1a4707273`, 22 December 2026.** Python 3.14.10 with the dev

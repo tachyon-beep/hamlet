@@ -1,14 +1,14 @@
 # Universe as Code recovery review
 
-**20 December 2026** · [Capability map](capability-map.md#world) · [Audience matrix](uac-audience-matrix.md)
-· [What runs in 0.2.1](uac-gap-analysis.md)
+**20 December 2026** · [Capability map](capability-map.md#world) · [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-audience-matrix.md)
+· [What runs in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md)
 
 **Can an experiment run without anyone winning?** Yes. An agent can
 have VFS state and a BAC reward calculated from that state through VFS.
 A complex world can have consequences nobody knows how to reduce to a
 win or loss. Neither the world nor the agent needs a verdict field.
 
-Start with [two people using Hamlet](uac-examples.md). One player adds
+Start with [two people using Hamlet](experiment-questions.md). One player adds
 five burger stores and watches two workers. An ML practitioner prototypes
 a bank widget with one agent, no map and no declared goal. The author
 can change the question, reward or stopping rule independently.
@@ -23,13 +23,13 @@ teaching goal. A loss alone proves little about that goal.
 | --- | --- | --- |
 | What happened to whom? | Universe as Code (UAC) | The participants, legal moves, state changes and any named events under the rules |
 | What should stop now? | The experiment author | A VFS condition and the scope of the stop, independently of reward and ranking |
-| What did each brain value? | [Brain as Code (BAC)](bac-review.md#reward-functions-belong-to-brains) | A reward function expressed through VFS for each brain, including any shared terms |
-| What do I want to know? | Authored [measures](../../docs/architecture/EXPERIMENTS.md#3-measures) | The perspective, eligible population and reading, with a scoring rule only when judging results |
+| What did each brain value? | [Brain as Code (BAC)](brains.md#reward-functions-belong-to-brains) | A reward function expressed through VFS for each brain, including any shared terms |
+| What do I want to know? | Authored [measures](../architecture/EXPERIMENTS.md#3-measures) | The perspective, eligible population and reading, with a scoring rule only when judging results |
 | How does the learner update? | BAC and the trainer | Optimisation, learning objectives, their weights and the transformation of the training target |
 
 Strata supplies geometry and resolves movement. The runtime supplies
 the exact decision tick. Authors use VFS to define [clocks, dates,
-operating windows](vfs-review.md#one-clock-many-schedules) and progress.
+operating windows](variables.md#one-clock-many-schedules) and progress.
 Delayed work needs no calendar. The compiler checks how these rules fit together.
 A viewer must be able to trace a result without leaking spectator
 information to a worker.
@@ -45,7 +45,7 @@ without changing which policy is optimal.
 
 The historical name **Drive as Code** came from an early experiment in
 expressing reward through VFS primitives. An earlier design grouped
-reward with world rules. [UAC now supplies committed facts](../../docs/architecture/UAC.md#48-payment-at-the-brain-boundary).
+reward with world rules. [UAC now supplies committed facts](../architecture/UAC.md#48-payment-at-the-brain-boundary).
 BAC binds each brain’s reward function to those facts through VFS.
 The [runnable example](../../examples/schoolyard/learning.yaml)
 uses the `drive` declaration accepted by 0.2.1. Grouping declarations in
@@ -62,7 +62,7 @@ work and 1 for novelty. Use a one-step learning target with no future term.
 | Deliver the sum and limit only the learner's target to 2 | 3 | 2 |
 
 Limiting the work term alone to 2 still gives 3 after novelty. The
-[historical comparison](uac-gap-analysis.md#what-was-removed-from-reward)
+[historical comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#what-was-removed-from-reward)
 explains why a replacement must have access to the combined value.
 Record the inputs, calculation and delivered result separately from
 the training transformation. Show the warning at compilation when
@@ -73,7 +73,7 @@ team credit. Q4 gives each trainable brain its discount. Q59 keeps
 curiosity with the learner. Q16 and q55 govern which terms are fixed
 and how a curriculum may change weights. Moving reward to BAC changes
 who owns the definition. It leaves those controls and the
-[replay requirement](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) intact.
+[replay requirement](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) intact.
 
 ### 2. Name the ending and let the author judge it
 
@@ -106,7 +106,7 @@ distinction.
 **What if there is no result to record?** Keep the state and its
 consequences. When another rule needs a fact, make it available through
 VFS. When only a spectator needs it, a reading can suffice. For example,
-an [optional leaderboard](uac-examples.md#schoolyard-with-two-workers)
+an [optional leaderboard](experiment-questions.md#schoolyard-with-two-workers)
 can rank the same workers in opposite orders under two operator-defined
 VFS expressions. Changing that display alone must preserve the decisions,
 world state and rewards. No custom Python or privileged scoring library
@@ -141,15 +141,15 @@ Report an empty population according to the declared rule.
 
 - **Alive** might mean positive health, continued membership or another
   authored condition. A world need not have health at all. Any
-  [authorised consumer](../../docs/architecture/VFS.md#4-access-control-and-exposure)
+  [authorised consumer](../architecture/VFS.md#4-access-control-and-exposure)
   with the necessary inputs can use the predicate. Calling it `alive`
   triggers no action, payment or publication.
 - **Mobile** could mean able to change position now. A worker who stood
-  still by choice could still move. On a wrapped line a [legal full lap](strata-gap-analysis.md#passing-the-job)
+  still by choice could still move. On a wrapped line a [legal full lap](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#passing-the-job)
   consumed health and left the worker at the same coordinate.
 - **Immobile in an aspatial experiment** can mean that nobody has a
   spatial move. The worker can still take a job. If the author means
-  unable to act, check the available actions separately. A [dispatcher](strata-review.md#who-is-in-the-yard)
+  unable to act, check the available actions separately. A [dispatcher](space.md#who-is-in-the-yard)
   can also be explicitly aspatial while workers move. No invented
   positions, failed episodes or implicit survival scores follow.
 
@@ -157,11 +157,11 @@ A measure can describe that state. A consumer that ranks runs or advances
 a curriculum needs an explicit criterion. A trainer can report how much
 reward a brain received. Calling the amount good or bad requires a
 comparison the author chose. See [what the compiler and viewer currently
-assume](uac-gap-analysis.md#can-i-just-observe-the-world).
+assume](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#can-i-just-observe-the-world).
 
 The example in [Schoolyard](schoolyard.md#one-worker-then-two) uses
 `saved_up` and `collapsed`. An author studying exhaustion might count
-collapses without changing the endings or pay. In the [release comparison](uac-gap-analysis.md#can-i-just-observe-the-world),
+collapses without changing the endings or pay. In the [release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#can-i-just-observe-the-world),
 I went further and reversed the reward for collapse. The evaluator
 reported 100% failure with either reward.
 
@@ -175,7 +175,7 @@ carry no automatic instruction to set `done`.
 **Define a condition once and choose what uses it.** Because BAC reward
 functions use VFS, the operator can deliberately tie a payment to the
 same condition that ends an episode. In this example both read the
-same committed value. Authors can also [save an earlier answer](design-review.md#reuse-a-named-predicate-or-save-its-answer)
+same committed value. Authors can also [save an earlier answer](authoring-from-primitives.md#reuse-a-named-predicate-or-save-its-answer)
 for use later in the turn. Preserve a shared draw when the predicate
 depends on a seeded value.
 A different brain can ignore it. The [bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
@@ -185,12 +185,12 @@ holds, or each time it becomes true. These can give different rewards.
 **Separate the trigger from the scope.** A worker reaching 100 could
 update a display, finish that worker's participation or end the episode.
 The author can choose any of those consequences independently. Keep
-[per-instance departure](../../docs/architecture/AGENTS.md#51-dependencies-for-several-agents)
+[per-instance departure](../architecture/AGENTS.md#51-dependencies-for-several-agents)
 distinct from stopping a world or a training run.
 
 **After the last departure · owner decision, 21 December 2026.**
 An authored world stop can close the world on that transition.
-Otherwise, [continuing without participants](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+Otherwise, [continuing without participants](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
 requires explicit VFS rules for advancing the world and its pending
 work, with a declared route to closure or admission of another
 participant. Diagnose an absent rule where the omission is known.
@@ -206,20 +206,20 @@ no decision due is a separate case. See [the two closing policies](schoolyard.md
 **A permission can differ from a trigger.** “Stop when the queue empties”
 can fire every time it empties. “When asked to stop, finish the queue”
 also needs a pending request. Both are ordinary predicates. The
-[examples](uac-examples.md#what-makes-an-experiment-stop) illustrate how
+[examples](experiment-questions.md#what-makes-an-experiment-stop) illustrate how
 to count turns, handle a sampling cutoff and preserve the reason for
-stopping. The [bank trial](uac-gap-analysis.md#who-decides-when-to-stop)
+stopping. The [bank trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#who-decides-when-to-stop)
 reached 500 or 503 turns depending on the predicate.
 
 ## Working through the original design
 
 ### Start with one worker
 
-[UAC's authoring test](../../docs/architecture/UAC.md#2-the-authoring-test-uac-must-pass)
+[UAC's authoring test](../architecture/UAC.md#2-the-authoring-test-uac-must-pass)
 asks for one worker, three bounded values, a job and a bed. Start with the
-[editable pack](../../examples/schoolyard/) and change one number. The author
+[editable pack](../../examples/schoolyard) and change one number. The author
 should be able to see the consequences without writing a learner from scratch.
-The first [two-worker milestone](README.md#first-milestone-after-recovery)
+The first [two-worker milestone](../roadmap.md#two-workers-in-one-world)
 adds a participant to the same world.
 
 Q17 requires both a named versioned starter expanded visibly by the
@@ -243,7 +243,7 @@ interrupted. Preserve the facts needed to distinguish these events.
 | Continue | Whether commitment persists, what each elapsed tick costs and what can interrupt progress |
 | Settle | When to pay, release a reservation or refund a deposit exactly once |
 
-Today [`INTERACT`](../../docs/architecture/UAC.md#46-affordances)
+Today [`INTERACT`](../architecture/UAC.md#46-affordances)
 takes the first available offer in authored order that passes `requires`.
 Keep that option. The [target design](schoolyard.md#choosing-a-target-in-one-decision)
 also lets an author give the actor a choice of operation and target
@@ -260,7 +260,7 @@ one choice per slot, including a mapless world.
 
 Q13 treats a named interaction such as a bed as a composition of a
 passive group, available actions and conditions. The reusable need is
-tracking a commitment across ticks. [The interrupted shift](uac-gap-analysis.md#an-interrupted-shift)
+tracking a commitment across ticks. [The interrupted shift](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#an-interrupted-shift)
 shows that a deposit and refund can already be authored. The recipe
 also works for a machine reserving an input while processing a batch.
 
@@ -272,7 +272,7 @@ author intended. Requiring a second decision merely to select a target
 can change a game when the window closes on the next tick.
 
 **Design amendment · 21 December 2026.** Apply the [experiment value
-rule](design-review.md#experiment-values) to each step above. Change a
+rule](authoring-from-primitives.md#experiment-values) to each step above. Change a
 job from three uninterrupted ticks to a quantity of work. One author
 uses live energy to set the rate, another saves the starting rate, and
 a third pauses work at the end of the shift. Preserve the participant,
@@ -287,7 +287,7 @@ VFS policy over eligible contenders. Preserve any tie-break draw. The
 author decides whether to share, wait or refuse. Settlement, measures
 and the permitted readers must agree on what happened.
 
-The [current timeline](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+The [current timeline](../architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
 commits the interaction hooks before phase 2 occupancy writes. For
 shared work, a consequence conditional on winning must wait for that
 result. Make the winning destination full. Specify whether the author
@@ -307,7 +307,7 @@ Ask what happens when a container expires. Does the author want its
 contents released, retained elsewhere or destroyed? A second reference
 can keep an item accessible. A surviving object without any remaining
 path to it can still consume capacity. Check each outcome independently.
-[Collection and placement evidence](uac-gap-analysis.md#creating-and-carrying-objects)
+[Collection and placement evidence](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#creating-and-carrying-objects)
 also tests whether a printer can create a ticket for an inbox when
 there is no space on the floor.
 
@@ -330,8 +330,8 @@ write access and a competing reservation. Preserve the declared draw
 order and leave unrelated worlds unchanged.
 
 **Exercise reuse.** Remove the object while it has an attached effect
-and a pending write. [Live memberships and pending work](../changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
-must not follow the next occupant. An ordinary [`item_ref`](../../docs/architecture/VFS.md#33-scopes-and-the-s1-world-axis)
+and a pending write. [Live memberships and pending work](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+must not follow the next occupant. An ordinary [`item_ref`](../architecture/VFS.md#33-scopes-and-the-s1-world-axis)
 is only a row coordinate. Check unplaced objects too. Today's
 [despawn](../../src/townlet/items/manager.py#L561-L602) detaches children
 and discards attached effects. A general replacement needs a point
@@ -345,7 +345,7 @@ and order within the world. The engine may index pending work by deadline.
 
 ### Authoring retries and placement candidates
 
-**Owner decision · 21 December 2026 · WO6.** The [repair built on 22 December](vfs-remediation.md#retry-timing-and-candidate-count)
+**Owner decision · 21 December 2026 · WO6.** The [repair built on 22 December](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
 keeps periodic retries on their declared interval and requests one random
 placement candidate for a single scheduled replacement. The target VFS
 design must let authors write both rules themselves, vary either one
@@ -413,7 +413,7 @@ Bind a named subject by its typed identity. Distinguish deliberate row
 selection. A delayed action can capture the amount at scheduling or read
 it again at delivery. Preserve cancellation, order and the intended
 instance across supported saves. Slot reuse must never redirect it.
-See the [current command limits](../../docs/architecture/UAC.md#55-values-at-request-and-delivery).
+See the [current command limits](../architecture/UAC.md#55-values-at-request-and-delivery).
 
 **Approved semantics.** With x initially zero, the parallel pair
 x ← 1 and y ← x leaves y at zero in either order. The same ordered list
@@ -423,7 +423,7 @@ values then explicitly combine them in a single later VFS write.
 A zero-delay assignment to x follows the immediate assignment, whatever
 their declaration order. Two live assignments due together execute in
 enqueue order. Changing a delay expression's input in a sibling cannot
-change its due tick. See [the approved repairs](vfs-remediation.md#five-approved-repairs).
+change its due tick. See [the approved repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
 
 **Regression cases.** At `027b471b57b`, reversing the branches changed
 the copy. Only direct collisions were checked. Repeat the comparison
@@ -435,10 +435,10 @@ where order is intended.
 **How much can run in one tick?** The compiler checks [unconditional
 spawn cycles](../../src/townlet/universe/validation/spawn_cycles.py). The pack
 declares its [cascade depth, longest delay, pending entries and work per
-tick](../../docs/config-schemas/effects.md#execution-limits). A delay
+tick](../config-schemas/effects.md#execution-limits). A delay
 carries its spawn depth. A pending count alone does not bound total
 work as [draining](../../src/townlet/effects/delayed.py#L143-L165)
-frees queue space. Charge the declared [work limit](../../docs/config-schemas/effects.md#delayed-work)
+frees queue space. Charge the declared [work limit](../config-schemas/effects.md#delayed-work)
 across both drains, including reapplication hooks and delivered blocks
 whose subjects were cancelled. Diagnose exhaustion with the world,
 tick and command chain.
@@ -446,10 +446,10 @@ Do not publish a partial step as complete.
 
 ## What belongs in the recovery decision
 
-The [first comparison](uac-gap-analysis.md) identifies working slices,
+The [first comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md) identifies working slices,
 losses and unverified cases. The decisions above establish target
 behaviour. They do not assign every missing feature to recovery.
 Keep the independent-world fix. Preserve one-worker authoring and
 check each historical loss against a working alternative before retiring
-its old spelling. The earlier [architecture review](architecture-review.md)
+its old spelling. The earlier [architecture review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md)
 remains a record of the documents at the original review commit.

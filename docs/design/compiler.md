@@ -1,7 +1,7 @@
 # Compiler recovery review
 
-**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](compiler-audience-matrix.md)
-· [0.2.1 findings](compiler-gap-analysis.md)
+**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-audience-matrix.md)
+· [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md)
 
 **A player sends you Schoolyard.** Can you see how the job works,
 run exactly what they sent and make a copy with five more burger
@@ -23,8 +23,8 @@ was held fixed between trials.
 | [3 · A fixed original and editable forks](#what-a-fork-changes) | Keep a published experiment inspectable and unchanged. Let the recipient edit a separate copy and identify it as changed. Recipients can always read the declarations in this sharing mode. | AU1–2, AU5, OB1, OB5 |
 | [Level overrides · 21 December](#level-overrides) | A level can override a pack constant for level products. Require explicit specialisation for any shared product that would vary. | AU1–3, AU5, WO1–2 |
 
-These are design commitments. The [release comparison](compiler-gap-analysis.md)
-separates working paths, gaps and earlier plans. The [recovery decision](README.md#where-recovery-ends)
+These are design commitments. The [release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md)
+separates working paths, gaps and earlier plans. The [recovery decision](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)
 remains separate. No experiment was distributed in this review.
 
 ## What the recipient gets
@@ -37,10 +37,10 @@ private filesystem paths.
 
 A 2025 plan sought offline compilation and reuse across runs
 (`2f213223d81:docs/tasks/completed/TASK-004A-COMPILER-IMPLEMENTATION.md:76–90,1873–1882`).
-[Q35](../../docs/architecture/OPEN_QUESTIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
+[Q35](../architecture/OPEN_QUESTIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
 artifact covering all levels. The new ruling gives the recipient a
 supported way to use that artifact on its own. [Two detached levels
-and a bank stream](compiler-gap-analysis.md#running-without-the-original-pack)
+and a bank stream](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
 already ran through the engine in the same installation.
 
 | What someone sends | What the recipient should be able to do |
@@ -75,7 +75,7 @@ case permits silently resolving a different version. A recipient who
 edits the expansion creates a new revision and can compare its effective
 declarations with the published copy.
 
-A [standalone interactive replay](visualisation-review.md#share-the-view-you-intended)
+A [standalone interactive replay](visualisation.md#share-the-view-you-intended)
 can carry less information than the full experiment. It preserves
 a selected perspective for inspection, with no entitlement to hidden
 state, teaching material or the trained model.
@@ -100,7 +100,7 @@ Try these edits in a fork of Schoolyard.
 
 A display-only fork can be a changed publication while preserving the
 experiment’s physics and resume compatibility. A recording of the old
-run still describes the original. [Presentation](compiler-gap-analysis.md#a-display-change-without-a-change-of-world)
+run still describes the original. [Presentation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-display-change-without-a-change-of-world)
 must never depend on an engine recognising the word `money`.
 
 ## A new lesson during training
@@ -127,13 +127,13 @@ required before it knows which recording the operator will select.
    content cannot replace it. Distinguish the original experiment
    from the subsequent intervention in a comparison.
 
-[Choosing examples in advance](design-review.md#manual-curricula)
+[Choosing examples in advance](authoring-from-primitives.md#manual-curricula)
 does not mark a run hand-steered. Changing the objective, reader or
 brain interface beyond the compiled choices needs a new compilation.
-[Curriculum as Code](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage)
+[Curriculum as Code](../architecture/CAC.md#5-the-compiler-checks-every-stage)
 keeps its own compilation step and record under q45. Q47–51 preserve
 the brain contract, population bounds, world definitions and record of
-intervention. Q55 still governs [changes to reward weights](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).
+intervention. Q55 still governs [changes to reward weights](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).
 A new teaching example cannot change those rules.
 
 **What travels if you share the experiment now?** The original still
@@ -160,7 +160,7 @@ replacement and several fragments contributing to a catalogue.
 
 **A filename must not decide who gets paid.** PDR-0117 called for
 deterministic discovery and filenames free of behavioural meaning.
-[Renaming Job](compiler-gap-analysis.md#a-rename-changed-the-experiment)
+[Renaming Job](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment)
 changed both placement and the first mapless interaction. For an
 ordered operation, preserve the author’s order explicitly across
 fragments. For an unordered operation, bind results to stable identities.
@@ -170,7 +170,7 @@ Do not sort away an intentional priority or silently introduce one.
 
 Keep YAML for now under q52. Generate the editor’s schema and allowed
 names from the same declarations and read contexts the compiler uses.
-Let a person start from [versioned templates](../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
+Let a person start from [versioned templates](../architecture/PRIMITIVES.md#4-templates-target-not-built)
 or write the primitives directly. Q14, q17 and q60–61 include nested,
 pack-local, shared and bundled content. Pin the versions. Expand every
 use, show the result and offer to write ordinary editable declarations.
@@ -178,10 +178,10 @@ use, show the result and offer to write ordinary editable declarations.
 Inspect a single value from end to end. For a worker’s learner, show
 which starter supplied the batch size, any permitted override, the final
 value, where to edit it and what depends on it. A nested library
-must identify [every missing advanced opt-in](design-review.md#what-the-compiler-must-tell-the-author)
+must identify [every missing advanced opt-in](authoring-from-primitives.md#what-the-compiler-must-tell-the-author)
 and give the reason and repair. The author must enable it explicitly.
 
-[Settings belong to fields](architecture-review.md#starter-output-and-settings--au1-au3-au4).
+[Settings belong to fields](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#starter-output-and-settings--au1-au3-au4).
 Keep each value’s source separate from who may vary it.
 
 | Example | What follows from the earlier rulings |
@@ -193,7 +193,7 @@ Keep each value’s source separate from who may vary it.
 
 ### Level overrides
 
-**21 December 2026 · [owner decision](../../docs/architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**21 December 2026 · [owner decision](../architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
 Consider a pack with a constant of three rooms and four cells in each.
 An arena takes its width from the product. An author changes only East
 to five rooms. These cases specify the expected behaviour. The names and
@@ -204,7 +204,7 @@ values are illustrative.
 | The arena is level-scoped and inherited from a pack default. | Produce width 20 for East and 12 for West, in either discovery order. Explain the override, inherited factor, derived width and resulting geometry. |
 | A shared structure also gets its capacity from a library argument derived from the room count. | Refuse the implicit change of scope. Locate the level edit, definition, argument and affected structure. A pack-wide fallback for that use would conceal two meanings for one constant. |
 | The author explicitly declares that structure level-dependent. | Where supported, specialise and check all affected products, including downstream shared dependencies. Otherwise name the unsupported dependency. No other product gains permission to vary silently. |
-| A library uses the same override to add a private variable to East’s exposure declarations. | Refuse the new grant, even with explicit specialisation. [Exposure is experiment-wide](../../docs/architecture/VFS.md#44-experiment-wide-exposure-and-per-observer-masks) under q29. Show the path through the library. A per-observer mask can still withhold an authorised reading. |
+| A library uses the same override to add a private variable to East’s exposure declarations. | Refuse the new grant, even with explicit specialisation. [Exposure is experiment-wide](../architecture/VFS.md#44-experiment-wide-exposure-and-per-observer-masks) under q29. Show the path through the library. A per-observer mask can still withhold an authorised reading. |
 | An observation width changes as a result. | Show the actual layout and identity differences. Explain resume and each kind of transfer against its own contract before launch. Keep the original published experiment intact. |
 | The author tries to set width from a live worker count. | Explain why allocation precedes the count. Show the path from the use to the late input. The author could bound the arena and vary occupancy instead. |
 
@@ -220,7 +220,7 @@ Today [strict family parsing](../../src/townlet/universe/declarations.py)
 and [substrate construction](../../src/townlet/universe/compiler.py)
 precede ordinary expression resolution. The existing clock link and
 constant-expression proofs cover narrower cases. This amendment describes
-the [target compiler](../../docs/architecture/COMPILER.md#constants-and-level-overrides).
+the [target compiler](../architecture/COMPILER.md#constants-and-level-overrides).
 
 ### Check the world and every participant together
 
@@ -228,17 +228,17 @@ Compile every level and every proposed curriculum stage. Cross-check
 typed VFS reads and writes, movement and observation contracts, brain
 bindings, teaching permissions, costs and capacities. A valid component
 alone cannot establish a valid combination. For example, the
-[continuous burst](strata-review.md#how-hard-to-push) needs a compatible
+[continuous burst](space.md#how-hard-to-push) needs a compatible
 control output, a permitted VFS calculation and a movement rule.
 Choosing a nearby button without an explicit mapping changes the action.
-For a [local wall report](strata-review.md#what-the-worker-can-see),
+For a [local wall report](space.md#what-the-worker-can-see),
 check capacity for all supported combinations of observer position and
 cell visibility. Explain which filter can split a region and exhaust
 the available rows.
 
 For each participant, inspect the effective model and its inputs.
 Two copies of a brain may receive different, explicitly transformed
-views. An [aspatial dispatcher](strata-review.md#who-is-in-the-yard)
+views. An [aspatial dispatcher](space.md#who-is-in-the-yard)
 may control a queue without acquiring a position or global access.
 Cross-check the learning target against what was actually recorded.
 Compile the reward per authorised BAC scope, including the final VFS
@@ -253,15 +253,15 @@ calculation. Do not infer success from an ending or from positive pay.
 | A seeded sample never reached a terminal or distinguished two actions | Report the sample and its limits. A clean sample cannot certify a pack. |
 | An invalid value or an empty set of legal actions occurs during play | Halt with the source, stack, affected state, tick and participants. Only a declared, currently legal default can resolve an ordinary choice. |
 
-[Decision 12k](bac-review.md#when-should-the-author-see-a-warning)
+[Decision 12k](brains.md#when-should-the-author-see-a-warning)
 updates the earlier placement of advisories in `check`. The important
-distinction is the evidence behind a finding. [These three trials](compiler-gap-analysis.md#what-the-compiler-could-have-told-me)
+distinction is the evidence behind a finding. [These three trials](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#what-the-compiler-could-have-told-me)
 separate an intentional mask, equivalent buttons and an invalid calculation.
 A learner that plays badly by design is still a valid experiment.
 
 ## What can be reused
 
-The [original compiler design](../../docs/architecture/COMPILER.md#9-identity-and-hashes)
+The [original compiler design](../architecture/COMPILER.md#9-identity-and-hashes)
 and q35 require one checked product covering the pack. It can contain
 several views of the same facts. The following is the review’s reading
 of content-based reuse.
@@ -272,19 +272,19 @@ of content-based reuse.
 | Did two descriptions mean the same thing? | Effective typed declarations including meaningful order, identities, units, permissions, phases and draw bindings. Keep both source maps. |
 | May this installation reuse the compiled work? | Applicable compiler, format, dependency and execution compatibility. Rebind local diagnostics to the correct sources. |
 | Did I change a published copy? | Preserve the original and report the changed contents, including purely presentational edits. |
-| Can I resume, compare or transfer? | Check the [specific contract](compiler-gap-analysis.md#which-edits-affect-resume) for that operation. A cache hit cannot answer these questions. |
+| Can I resume, compare or transfer? | Check the [specific contract](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#which-edits-affect-resume) for that operation. A cache hit cannot answer these questions. |
 
 A 2025 design envisaged a reusable world and separately compiled brains
 (`a800da6a:internal/docs/architecture-archive/COMPILER_ARCHITECTURE.md:136–151,221–231`).
 Preserve independent reuse of unchanged work within a checked whole.
 Editing a brain may reuse the world calculations, yet still requires
 checking whether that brain can distinguish the available targets.
-The [frozen result](compiler-gap-analysis.md#one-identity-two-views)
+The [frozen result](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#one-identity-two-views)
 must stay unchanged for every reader.
 
 **Spend compile time where it saves repeated work.** Resolve stable
 relationships and plan compatible operations once. Preserve the
-difference between [a named calculation and a saved reading](design-review.md#reuse-a-named-predicate-or-save-its-answer).
+difference between [a named calculation and a saved reading](authoring-from-primitives.md#reuse-a-named-predicate-or-save-its-answer).
 Check the expanded cost of a library, candidate contacts, action counts,
 observation width and replay storage. Show expensive settings at compile
 and pre-run. Reject real budget or representation failures without
@@ -301,7 +301,7 @@ and no knowledge of the chosen tensor kernels.
 
 **Design amendment · 21 December 2026.** The goal is for an author to
 extend a pack using ordinary VFS declarations, understand what will
-run and locate the cause when an edit fails. The [architecture](../../docs/architecture/COMPILER.md#compiler-quality)
+run and locate the cause when an edit fails. The [architecture](../architecture/COMPILER.md#compiler-quality)
 describes the compiler work. These scenarios describe what the author
 should experience. They add no release or recovery gate.
 
@@ -348,18 +348,18 @@ what was compared. Distinguish changing one actor's choice from varying
 a joint action. For a continuous domain record the sampled region and
 points. Never claim an exhaustive comparison from that sample.
 
-**Limits to show today.** [Uncached compilation](../../docs/architecture/COMPILER.md#2-the-pipeline-built)
+**Limits to show today.** [Uncached compilation](../architecture/COMPILER.md#2-the-pipeline-built)
 describes captured sources. Display the selected brain separately from
-the pack baseline and report [identity-only settings](../../docs/architecture/BAC.md#22-brain-slots).
+the pack baseline and report [identity-only settings](../architecture/BAC.md#22-brain-slots).
 For example, changing dropout on a direct Q projection can change
 admission while leaving scores alone. Treat a [description difference
-in a transfer](../../docs/architecture/BAC.md#210-transfer) as wording
+in a transfer](../architecture/BAC.md#210-transfer) as wording
 in the explanation, separately from changes that alter play. Preserve
 the actual admission verdict until its rules change.
 
 ### Which head settings apply?
 
-**[Approved for the next head schema](../../docs/architecture/OPEN_QUESTIONS.md#later-learning-choices).**
+**[Approved for the next head schema](../architecture/OPEN_QUESTIONS.md#later-learning-choices).**
 Today [the Q declaration](../../src/townlet/config/brain_config.py#L103)
 requires three settings that a direct projection never uses. Preserve
 the projection while making the applicable fields depend on the

@@ -2,7 +2,7 @@
 
 ## Context
 
-The [evaluation trial](../../../recovery/execution-gap-analysis.md#one-more-tick-in-another-world)
+The [evaluation trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#one-more-tick-in-another-world)
 isolated the extra draw to the shared decision generator in
 `demo/evaluation_view.py` and `demo/live_inference.py`. Restoring that
 generator alone reversed the change. In `effects/streams.py` a separate

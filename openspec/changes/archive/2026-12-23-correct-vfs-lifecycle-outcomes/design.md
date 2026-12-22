@@ -3,10 +3,10 @@
 ## Context
 
 The [proposal](proposal.md) follows a static review of `2ce7dbc0e27`. The
-[remediation plan](../../../recovery/vfs-remediation.md#1-correct-existing-behaviour)
+[remediation plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#1-correct-existing-behaviour)
 assigns R1–R6 to the six findings. These are predicted consequences of source
 paths. None was reproduced in that review. On 21 December 2026 John
-[approved the R2 and R3 outcomes](../../../recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+[approved the R2 and R3 outcomes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
 and required both policies to be authorable in VFS. The repairs were built
 and run on 22 December. The [results](#what-the-evidence-established) below
 replace the predictions. Source links in the decisions show the earlier code.
@@ -106,7 +106,7 @@ deadline distinct. The scheduler can index deadlines and the placement
 engine can check feasibility. Neither needs a universal retry cadence
 or a fixed candidate limit. Avoid adding switches for individual policies.
 
-In [I3](../../../recovery/vfs-remediation.md#inventory-becomes-an-ordinary-library),
+In [I3](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#inventory-becomes-an-ordinary-library),
 bind the deadline after a refusal and the candidate budget when placement
 begins. The author can use constants or calculations over authorised
 state. A request for one replacement can try several positions without
@@ -115,7 +115,7 @@ order of actual draws and refusals. A library and its ordinary VFS
 expansion must have the same behaviour and recurring cost.
 
 The repair establishes the two current meanings. I3 closes only when
-authors can reproduce and independently vary them in [all four combinations](../../../recovery/uac-review.md#authoring-retries-and-placement-candidates).
+authors can reproduce and independently vary them in [all four combinations](../../../../docs/design/worlds.md#authoring-retries-and-placement-candidates).
 
 ### R4 · Make every eligible Poisson gate reproducible
 
@@ -226,7 +226,7 @@ choices, payments and weights as an uninterrupted one.
   were not checked.
 - The cost of the added per-step counting was not measured.
 - Next-tick retries and several candidates per replacement remain to be authored
-  under [I3](../../../recovery/uac-review.md#authoring-retries-and-placement-candidates).
+  under [I3](../../../../docs/design/worlds.md#authoring-retries-and-placement-candidates).
   The refusal reason and the next deadline are already separate values.
 
 ## Risks / Trade-offs

@@ -8,7 +8,7 @@ The same module already recognises bounds as level metadata. Omitting
 bounds from that classification leaves a named fraction reading the
 last published sample. Separately, substitution can share a subtree
 while the evaluator still visits every occurrence. See the
-[observed branch and counts](../../../recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read).
+[observed branch and counts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read).
 
 ## Goals / Non-Goals
 
@@ -82,7 +82,7 @@ claim the corrected branch. A cache hit must match a fresh compile.
 
 ### Test the masking need before adding syntax
 
-Keep both [existing fog recipes](../../../recovery/vfs-gap-analysis.md#can-the-worker-see-a-coarser-report).
+Keep both [existing fog recipes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#can-the-worker-see-a-coarser-report).
 Use one editable sparse set, for example 2, 5 and 1,000,003, and vary
 the largest code independently of the member count. Compare declaration
 size, compiled storage and repeated work for the existing comparisons

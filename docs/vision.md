@@ -148,7 +148,7 @@ the gate has not been re-run since its templates changed.
 ## Known gaps
 
 - **Several agents in one world.** Each world holds one agent today. Two workers in one world is
-  the [next milestone](../openspec/recovery/README.md#first-milestone-after-recovery).
+  the [next milestone](roadmap.md#two-workers-in-one-world).
 - **Brain as code** beyond network and training choices: declared action filters (ordered
   overrides and vetoes) and a decision trace.
 - **Model export** for the prototyping modeller.

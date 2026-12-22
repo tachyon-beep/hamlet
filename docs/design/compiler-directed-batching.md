@@ -3,10 +3,10 @@
 **Design exploration · 20 December 2026 · Groundwork after 0.2.1**
 
 The Python and PyTorch upgrade follows 0.2.1. This proposal uses the
-[recovery decisions](bac-review.md#decisions-to-preserve) through 12f,
+[recovery decisions](brains.md#decisions-to-preserve) through 12f,
 the per-component training spans in 12i, the teaching sources in 12m
 and the training permissions in 15–17.
-The [integrated release comparison](GAP_ANALYSIS.md) records current behaviour separately.
+The [integrated release comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md) records current behaviour separately.
 Measurements below are isolated experiments on the working branch.
 
 The separate upgrade plan proposes starting fresh experiments
@@ -164,7 +164,7 @@ would describe a different experiment.
 
 Give imagined work its own state, history and random events. Carry the
 predictor version, candidate identity and optional confidence with each
-sequence. An absent estimate differs from zero. [Decision 11a](bac-review.md#confidence-in-an-imagined-future)
+sequence. An absent estimate differs from zero. [Decision 11a](brains.md#confidence-in-an-imagined-future)
 permits different VFS uses for training and play. Share an estimate only
 when both uses really refer to that forecast. Imagining an action spends
 no live resource, sends no live signal and consumes no live draw.
@@ -218,12 +218,12 @@ its owner, reproduce the first observation and choice after restore,
 and carry the lifetime rule into the external training interface. Start
 fresh held-out matches without either training history.
 
-[Decision 12f](bac-review.md#can-an-earlier-episode-supply-learning-context)
+[Decision 12f](brains.md#can-an-earlier-episode-supply-learning-context)
 lets authors choose empty replay context, a selected window or all
 permitted history across episodes, independently of memory during play.
 Group compatible histories by length and keep the context and scoring
 masks separate. Never shorten an authored history to fit a batch.
-[Decision 12i](bac-review.md#can-todays-lesson-train-how-yesterdays-memory-was-formed)
+[Decision 12i](brains.md#can-todays-lesson-train-how-yesterdays-memory-was-formed)
 sets the gradient span separately for each trainable component. Two
 examples with identical histories can require different backward passes.
 Reuse a shared prefix only under the right model version and gradient
@@ -253,7 +253,7 @@ can skip neural evaluation altogether.
    A concurrent permitted signal can survive a lost contest. Freeze the
    selected recipient and delay at send time.
 
-The [example bounds](design-review.md#delivery-time-and-capacity) give
+The [example bounds](authoring-from-primitives.md#delivery-time-and-capacity) give
 16 × (1 + 2 + 15) = **288 pending deliveries per world** immediately
 after draining arrivals and admitting new sends. A uniform 15-slot window
 per sender would reserve 720. Separate windows by maximum delay can save
@@ -265,12 +265,12 @@ include histories, activations, optimizer state, replay and scratch space.
 The same indexed selection and single resolution apply to transfers
 between collections or requests competing for a queue slot. If the
 declarations force enumeration of every pair even for known endpoints,
-revisit the [primitive test](design-review.md#when-a-primitive-is-missing).
+revisit the [primitive test](authoring-from-primitives.md#when-a-primitive-is-missing).
 Batching a quadratic scan leaves the quadratic cost in place.
 
 ## Learning without coupling independent brains
 
-Compile the [teaching relationships](bac-review.md#which-objectives-can-change-each-component)
+Compile the [teaching relationships](brains.md#which-objectives-can-change-each-component)
 before choosing a tensor layout. For each learner, source of examples,
 objective and component, resolve the allowed update, VFS weight function
 and parameter ownership. Check aliases, including tied parameters and
@@ -299,7 +299,7 @@ remove C2’s intended teaching path.
    per learner. Keep the proposal, executed choice and observed consequence
    distinct. An absent proposal contributes no proposal imitation. Its
    executed choice can still teach. Leave example and time axes intact.
-2. Evaluate the [VFS weights](bac-review.md#weighting-an-example-when-it-is-reused)
+2. Evaluate the [VFS weights](brains.md#weighting-an-example-when-it-is-reused)
    using recorded evidence, current error and current lesson progress.
    Pair each weight with its example. Apply it exactly once before reducing.
 3. Request gradients only for allowed parameters. For ordinary mixing
@@ -315,7 +315,7 @@ remove C2’s intended teaching path.
    optimizer states. Even a zero gradient can advance Adam’s step and
    apply existing momentum. Keep absent learners out of that update.
 
-[Decision 15](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
+[Decision 15](brains.md#does-zero-teaching-weight-pause-the-optimiser)
 requires a separate freeze condition per selected component. In the
 [shared match](schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component),
 East and West can both run forecasts in the same batch. Protect East’s
@@ -328,7 +328,7 @@ A scalar CPU check on 2.16 used `F = (W − 1)² / 2` and
 The two gradient pairs were **(0, 3)** and **(2, 3)**. This is a small
 test for a future implementation of the routing rule.
 
-**[Decision 16](bac-review.md#can-a-lesson-train-the-model-that-sets-its-weight).**
+**[Decision 16](brains.md#can-a-lesson-train-the-model-that-sets-its-weight).**
 For one example with loss `L` and weight `w`, both paths report `w × L`.
 For eligible parameters, ordinary mixing gives `w × ∇L`. Training through
 the weight gives `w × ∇L + L × ∇w`. In the [confidence comparison](schoolyard.md#learning-to-change-a-confidence-score),
@@ -336,7 +336,7 @@ only West receives the second term. A constant zero contributes neither
 term. A live weight can evaluate to zero while its derivative is nonzero,
 so the compiler cannot drop that example on the value alone.
 
-**[Decision 17](bac-review.md#can-a-students-loss-train-a-separate-teacher).**
+**[Decision 17](brains.md#can-a-students-loss-train-a-separate-teacher).**
 In the [teacher comparison](schoolyard.md#only-west-can-train-the-teacher),
 let `c` be the teacher’s live confidence. Both students receive a value
 of 0.8. Use a detached value for East. Only West’s loss can contribute
@@ -357,7 +357,7 @@ uses the same observation count with one, two or four learners. Group
 compatible forward passes while keeping each learner's updates, replay
 and checkpoint state distinct. Private curiosity also needs the world ID.
 
-Under [decision 12m](bac-review.md#who-teaches-the-student-after-a-swap),
+Under [decision 12m](brains.md#who-teaches-the-student-after-a-swap),
 use the agent and controlling brain recorded on each example. In the
 [three-student match](schoolyard.md#three-students-follow-different-teachers-in-one-world),
 one East/B decision can serve all three learners. Putting East/C and
@@ -521,7 +521,7 @@ trusted, locally generated code. Keep it out of YAML packs, checkpoints
 and exported brains. A trained model still needs a usable external
 training interface.
 
-Record the numerical execution choices needed for [replay](design-review.md#determinism-within-a-seed).
+Record the numerical execution choices needed for [replay](authoring-from-primitives.md#determinism-within-a-seed).
 If a different plan changes results, treat it as a change of execution
 conditions. Validate those conditions before touching run outputs on exact
 resume. Restore logical owners, clocks, queues, memories, model and optimizer
@@ -552,7 +552,7 @@ guarantee reproducibility across all platforms or releases](https://docs.pytorch
 4. **Exercise the ownership boundaries.** Perturb only world zero’s
    actions, termination time and random activity. Hold peers’ actions
    and local history fixed. Check their simulation state and draws
-   bitwise. In [private mode](bac-review.md#preserve-private-and-shared-curiosity--br2-ex2-ex3)
+   bitwise. In [private mode](brains.md#preserve-private-and-shared-curiosity--br2-ex2-ex3)
    also compare their novelty and total reward bitwise while predictors
    learn. Shared curiosity may deliberately change another bonus.
    Separately test intended learning through a shared learner. Check

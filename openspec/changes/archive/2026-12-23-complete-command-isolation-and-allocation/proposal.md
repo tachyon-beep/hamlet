@@ -2,7 +2,7 @@
 
 ## Why
 
-John [approved five repairs](../../../recovery/vfs-remediation.md#five-approved-repairs)
+John [approved five repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs)
 after the command and claim investigation at `027b471b57b`. The
 [architecture decision](../../../../docs/architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
 changes what `parallel` means, bounds same-tick work and replaces the
@@ -81,5 +81,5 @@ draw domain. Equal random operands in sibling `parallel` branches are
 numbered by what each branch changes, not by position.
 
 R1–R6, training controls, library syntax and shared actors stay in their
-own changes. This proposal leaves the [recovery decision](../../../recovery/recovery-exit.md)
+own changes. This proposal leaves the [recovery decision](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md)
 and repair order in place.

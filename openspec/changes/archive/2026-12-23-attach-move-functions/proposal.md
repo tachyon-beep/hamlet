@@ -6,7 +6,7 @@ An author cannot make anything push an agent today. Each movement action
 looks up a fixed step in [a table](../../../../src/townlet/environment/action_executor.py#L90)
 and only those actions change a position. Wind, gravity, drag, a heavy bag
 or a slippery floor cannot alter the step, so an agent that waits in
-mid-air stays there. The [Strata review](../../../recovery/strata-review.md#how-hard-to-push)
+mid-air stays there. The [Strata review](../../../../docs/design/space.md#how-hard-to-push)
 already calls for VFS to define how a choice becomes movement and for
 Strata to resolve the result.
 
@@ -69,7 +69,7 @@ substrates, shipped packs and their identities, and the configuration and
 architecture references. The policy network, action IDs, action masks,
 observation layout, replay and recording formats keep their contracts.
 
-It delivers part of [W3 and C2](../../../recovery/vfs-remediation.md#2-connect-consumers-to-vfs)
+It delivers part of [W3 and C2](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#2-connect-consumers-to-vfs)
 in the remediation plan: authored direction and magnitude, and typed
 functions. Land it after [command isolation](../2026-12-23-complete-command-isolation-and-allocation/proposal.md),
 which changes the same transition compiler and pack identities.

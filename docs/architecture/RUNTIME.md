@@ -2,9 +2,9 @@
 
 **20 December 2026.** The current path below describes `2ce7dbc0e27`.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
-[six execution commitments](../../openspec/recovery/execution-review.md#decisions-from-this-review).
-[Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
-sets their order. The [repair report](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+[six execution commitments](../design/execution-and-training.md#decisions-from-this-review).
+[Recovery scope](../roadmap.md)
+sets their order. The [repair report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
 lists the formats and measurements used here.
 
 A world reaches a stop while another keeps going. Which action earned
@@ -58,7 +58,7 @@ Check [selection](../../openspec/changes/archive/2026-12-21-isolate-world-random
 separately. Decisions must match when the observation, legal mask,
 model, memory, selection mode, exploration settings, lesson and private
 draw streams are fixed. A shared learner or novelty predictor can deliberately
-carry learning across worlds. In the [target design](../../openspec/recovery/bac-review.md#calculating-teaching-weights-with-vfs),
+carry learning across worlds. In the [target design](../design/brains.md#calculating-teaching-weights-with-vfs),
 shared progress can change exploration even at fixed network weights.
 Worlds in one training batch do not count as independent training runs.
 
@@ -85,7 +85,7 @@ the policy or a shared curiosity bonus between decisions.
 placement rules and derives each episode's layout from the simulation
 seed, world ID and accepted sequence. A later episode can start elsewhere.
 Resume reconstructs the next layout from the saved cursors. [Placement
-measurements](../../openspec/recovery/repairs-4-to-6.md#space-and-placement)
+measurements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#space-and-placement)
 include a 100-axis example and the cost of indexing walls. A change in
 empty area need not require one random priority per cell.
 
@@ -281,7 +281,7 @@ the [next lesson](../config-schemas/practice.md) or the
 [candidate](../config-schemas/candidate.md). On restart all three return to
 the admitted save, and the [feed](VISUALISATION.md#the-training-feed) reports
 the discarded attempts as withdrawn, including accepted work lost since
-publication. [One decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+publication. [One decision through recovery](../design/execution-and-training.md#one-decision-through-recovery)
 follows a retry, promotion and rewind.
 
 **Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py) (`_handle_shutdown`)
@@ -298,7 +298,7 @@ transitions in 32 ticks. The policy computed 1,024 rows to preserve exact
 scores. Gathering only the live rows changed every single-world result on
 both tested devices. Only live decisions enter training. A fixed mask keeps
 inactive recurrent states unchanged without gathering or scattering those
-rows. See [timing, memory and exactness checks](../../openspec/recovery/repairs-4-to-6.md#policy-work-after-worlds-finish).
+rows. See [timing, memory and exactness checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#policy-work-after-worlds-finish).
 
 ---
 
@@ -343,11 +343,11 @@ under S1. [BAC](BAC.md) owns the network, memory and update contract.
 successor's legal mask with the choices permitted by the brain being
 valued. In Double DQN restrict online selection before evaluating
 the chosen action on the target network. [An additional unrestricted
-objective](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value)
+objective](../design/brains.md#which-choices-can-teach-a-value)
 must be declared separately. It cannot expand acting permissions.
 
 **Reusing predictions (target).** [Batching calls, sharing parameters
-and reusing a result](../../openspec/recovery/compiler-directed-batching.md#three-decisions-the-compiler-must-keep-separate)
+and reusing a result](../design/compiler-directed-batching.md#three-decisions-the-compiler-must-keep-separate)
 are separate choices. A prediction can serve several permitted
 objectives when the inputs, memory, masks, draws, model version and
 execution mode agree. Preserve each objective's gradient permissions.
@@ -392,7 +392,7 @@ collection stage and payment. A restart restores the policy, usable context,
 priorities, scale and sampling streams together and does not repeat a
 change that the save already contains.
 
-**Later · continuing worlds.** [Decision 3](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
+**Later · continuing worlds.** [Decision 3](../design/execution-and-training.md#learn-without-resetting-the-world)
 separates reporting and learning windows from a world ending. A report
 publishes eligible values and counts without resetting memory, changing
 lessons or consuming a draw. A recurrent learner can train on completed
@@ -400,12 +400,12 @@ history while the world continues. Bound the history, preserve its
 starting state and distinguish context, scored examples and how far
 gradients may travel. A window boundary alone supplies no terminal.
 
-**Later · changing the reward.** [Decision 6](../../openspec/recovery/execution-review.md#a-reward-change-without-an-episode-ending)
+**Later · changing the reward.** [Decision 6](../design/execution-and-training.md#a-reward-change-without-an-episode-ending)
 keeps completed batch episodes for episodic ramps (q55). In continuing
 worlds use declared ticks or VFS events. Specify the read phase, whose
 events count and which schedule advances. Two simultaneous completions
 can count twice or as one tick with a completion. Choose whether to count
-every match or just the [onset](../../openspec/recovery/vfs-review.md#one-event-with-several-readers).
+every match or just the [onset](../design/variables.md#one-event-with-several-readers).
 Retain the count, weight and named stage. Reports, interrupted turns,
 validation and sampling add no occurrences.
 
@@ -450,7 +450,7 @@ updates. A deliberate budget of 62 retained 62 transitions and 15 updates.
 
 Capturing a recoverable boundary differs from publishing a file. For flat
 uniform replay, each capture owns independent blocks of new rows. A
-[five-episode run](../../openspec/recovery/repairs-4-to-6.md#retaining-a-boundary-and-publishing-a-save)
+[five-episode run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#retaining-a-boundary-and-publishing-a-save)
 made 20 transitions and 13 updates. Six captures copied 20 replay rows
 instead of 60, reducing replay traffic from 9,420 to 3,140 bytes. The final
 publication also assembled 3,140 bytes in ring order. Other replay modes
@@ -507,7 +507,7 @@ replay state, preparing restores and publishing durable files. Measure
 these separately. In particular, the flat replay saving in §8.2 says
 nothing about the cost of copying a live world.
 
-**Later · completed-tick saves.** [Decision 1](../../openspec/recovery/execution-review.md#save-the-turn-you-just-finished)
+**Later · completed-tick saves.** [Decision 1](../design/execution-and-training.md#save-the-turn-you-just-finished)
 adds a choice of tick or episode saves. Show the extra memory, storage
 and time before launch. A request during a turn waits until decisions,
 effects, experience and all learning due for that turn finish. A save
@@ -634,7 +634,7 @@ Inspect those differences before
 attributing an effect to reward alone. Report both eligible
 counts and exclusions. Withhold the difference when the common problem
 cannot be established. Keep individually valid results. In the [transaction
-example](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
+example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
 one worker sees an amount and the other a flag on the same 64 events.
 This pairing grants no permission to serve or resume either policy in
 the other experiment.
@@ -645,7 +645,7 @@ Resume still follows §8 and continues the latest learner. The training
 result is in-sample evidence. It is labelled with the practice that earned
 it, even when the same boundary selects a different task for the next batch.
 
-**Later · validation.** [Decision 5](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
+**Later · validation.** [Decision 5](../design/execution-and-training.md#choose-which-save-to-test)
 adds selection among named saves on separate practice worlds. Retain
 the rule, scores, tie and missing-data handling, identities and frozen
 baseline. Leave learner state, replay and streams untouched. Self-play
@@ -658,7 +658,7 @@ Unknown or overlapping exposure permits an otherwise valid descriptive
 comparison. It precludes an [unseen-case claim](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
 for the affected cases. A VFS inclusion rule may narrow the population.
 
-**Later · sets of trials.** [Decision 2](../../openspec/recovery/execution-review.md#run-a-set-of-trials)
+**Later · sets of trials.** [Decision 2](../design/execution-and-training.md#run-a-set-of-trials)
 expands alternatives, starting models, training seeds, budgets, shared
 inputs, controls and evaluation conditions before launch. Show total
 work, validation, storage, device limits and concurrency. Two rewards
@@ -756,14 +756,14 @@ demonstration recorder exists.
 
 **What to measure next.** Compare recording costs (§9) and
 [playback costs](VISUALISATION.md#3-one-observer-contract-across-transports)
-against decision throughput. Include [collection storage](../../openspec/recovery/repairs-4-to-6.md#collection-storage)
-and [payment evidence in replay](../../openspec/recovery/repairs-4-to-6.md#what-retaining-the-payment-costs)
+against decision throughput. Include [collection storage](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#collection-storage)
+and [payment evidence in replay](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-retaining-the-payment-costs)
 when estimating many worlds or long histories. An optimisation must
 preserve exact values, chronology, errors and private draws. The cost
 of evaluating finished rows (§6) illustrates why fewer rows alone can
 be a misleading success criterion.
 
-**Later · recorded external events.** [Decision 4](../../openspec/recovery/execution-review.md#give-the-world-a-recording)
+**Later · recorded external events.** [Decision 4](../design/execution-and-training.md#give-the-world-a-recording)
 admits typed inputs with declared source, fields, units, order and
 timing. Bind the current event to permitted VFS inputs. Keep source
 identity and an independent cursor per world, including on resume.
@@ -775,7 +775,7 @@ recording have separate permissions and meanings.
 
 ## 13. Several agents per world and several brains (target, not built)
 
-The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
+The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
 keeps world count fixed and changes the active count in a group with
 room for two. Both workers act under one shared brain. Q54 requires
 `per_agent: shared` for that first step and refuses `separate` until
@@ -794,7 +794,7 @@ is a separate question.
 | Endings | Finish a participant's last transition once while others can continue. Keep participant endings and whole-world stops distinct. |
 | Replay and outcomes | Preserve decision-time identities on examples, updates and participant outcomes. Keep world-level readings for declared group measures. |
 
-For [two requests for one unit](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit),
+For [two requests for one unit](../design/schoolyard.md#two-requests-for-one-unit),
 record each attempt, grant, delivery and resulting settlement separately.
 Resolve the competing requests before running grant-dependent hooks.
 Copying the single-worker order in [§5](#5-one-tick-end-to-end) for
@@ -802,13 +802,13 @@ each worker would let both start before the occupancy phase. The author
 determines which event incurs each charge and what follows a failed
 delivery. Neither an old holder nor a missing payment proves who won.
 
-A [skipped turn](../../openspec/recovery/schoolyard.md#a-skipped-turn)
+A [skipped turn](../design/schoolyard.md#a-skipped-turn)
 advances the world without inventing a WAIT decision. A required turn
 with no legal action is an error. Track elapsed ticks, due decisions
 and learner updates separately. Record the reward interval and discount
 unit used to connect decisions. When the last participant leaves,
 honour a world stop. Otherwise require a [VFS policy for unattended
-work](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves)
+work](../design/schoolyard.md#after-the-last-worker-leaves)
 that specifies advancement and closure or admission. Advance only
 the applicable clocks. No absent actor consumes a decision draw.
 
@@ -824,8 +824,8 @@ compatible decisions for forward passes, then returns their choices to
 the original worlds for a single resolution. Validate numerical parity
 before changing batch shape (§6).
 
-[Who acted](../../openspec/recovery/execution-review.md#who-learns-on-this-tick)
-and [who can learn](../../openspec/recovery/bac-review.md#who-learns-from-whom-during-play)
+[Who acted](../design/execution-and-training.md#who-learns-on-this-tick)
+and [who can learn](../design/brains.md#who-learns-from-whom-during-play)
 are separate. Each learner needs identified replay, clocks, optimiser
 and target state wherever applicable. One authorised example may feed
 several students. Copying weights confers no access to private examples.
@@ -835,20 +835,20 @@ It applies permitted contributions under the VFS learning rules.
 Reject a second updater even when it sees the same batch. Preserve
 ownership, optimiser state and the update clock across resume.
 
-* Match a [teacher](../../openspec/recovery/bac-review.md#who-teaches-the-student-after-a-swap)
+* Match a [teacher](../design/brains.md#who-teaches-the-student-after-a-swap)
   by agent, exact brain copy or both at decision time. Record whether
   the student uses a proposal or executed action. Never relabel old
   examples after a swap.
-* Evaluate [collection and sampling permission](../../openspec/recovery/bac-review.md#can-a-student-replay-an-earlier-lesson-during-the-swap)
+* Evaluate [collection and sampling permission](../design/brains.md#can-a-student-replay-an-earlier-lesson-during-the-swap)
   separately. A saved example can remain usable while its teacher is
   absent if the sampling rule permits. Count an update on that example
   without inventing another world decision.
-* Resolve [each memory](../../openspec/recovery/bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers)
+* Resolve [each memory](../design/brains.md#who-keeps-a-memory-when-two-brains-swap-workers)
   independently. It can stay with the agent, follow its brain copy or
   clear on reassignment. Check compatibility and access for the new
   recipient. Record the outcome for resume.
 * Distinguish a missing example, a replay buffer still filling, a zero
-  objective weight and an [explicit freeze](../../openspec/recovery/bac-review.md#does-zero-teaching-weight-pause-the-optimiser).
+  objective weight and an [explicit freeze](../design/brains.md#does-zero-teaching-weight-pause-the-optimiser).
   An optimiser with momentum can move weights even at zero current
   gradient. Preserve the freeze state and record actual updates.
 
@@ -882,7 +882,7 @@ and replay identities even with one network. Independent learners
 multiply model, optimiser, replay, random and schedule state. Include
 all of them in estimates and recovery. Check changes against the
 world-isolation condition (§3), the next update after restore (§8)
-and the [first milestone](../../openspec/recovery/recovery-scope.md#the-first-milestone)
+and the [first milestone](../roadmap.md#two-workers-in-one-world)
 with simultaneous requests. One control world remains independent.
 
 <a id="14-open-questions-for-john-collected"></a>
@@ -907,6 +907,6 @@ exposure, constrained successor values and worlds with no actors.
 * [Training loop, publication and recovery](../../src/townlet/demo/runner.py)
 * [Decisions, replay and lane outcomes](../../src/townlet/population/vectorized.py)
 * [Tick order and episode identity](../../src/townlet/environment/vectorized_env.py)
-* [Execution review and decisions](../../openspec/recovery/execution-review.md)
-* [Recovery exit criteria](../../openspec/recovery/recovery-exit.md)
+* [Execution review and decisions](../design/execution-and-training.md)
+* [Recovery exit criteria](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md)
 * [Launch, failure diagnostics and recording settings](../config-schemas/run.md)

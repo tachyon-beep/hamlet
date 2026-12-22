@@ -2,7 +2,7 @@
 
 ## Why
 
-On 0.2.1 a [filename change](../../../recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment)
+On 0.2.1 a [filename change](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment)
 turned a paid shift into a rest. A tool could also hide both targets by editing
 the compiled settings without changing the identities used for resume.
 
@@ -31,7 +31,7 @@ the compiled settings without changing the identities used for resume.
 
 ## Impact
 
-[Recovery obligation 1](../../../recovery/recovery-exit.md#1-run-the-declarations-the-author-meant)
+[Recovery obligation 1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#1-run-the-declarations-the-author-meant)
 covers the family registry, pack parser, typed configuration, cache, inspection,
 authoring API and training preflight. Update affected packs, references and
 persisted versions together. Preserve the current override rules. Standalone

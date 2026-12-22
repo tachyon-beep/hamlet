@@ -1,6 +1,6 @@
 # Tasks
 
-These tasks implement the [three contracts](proposal.md#capabilities). Follow the [migration plan](design.md#migration-plan) for each persisted change. Keep the [existing viewer requirements](../../../recovery/recovery-exit.md#8-let-a-spectator-see-what-happened) alongside the new scenarios.
+These tasks implement the [three contracts](proposal.md#capabilities). Follow the [migration plan](design.md#migration-plan) for each persisted change. Keep the [existing viewer requirements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened) alongside the new scenarios.
 
 ## 1. Identify work across retries
 
@@ -27,5 +27,5 @@ These tasks implement the [three contracts](proposal.md#capabilities). Follow th
 
 ## 5. Follow one retained history
 
-- [x] 5.1 Run the [boundary example](../../../recovery/execution-review.md#one-decision-through-recovery) with controlled samples and ordinary training. Compare retained model, tasks, candidate, decisions, samples, updates and draws with identical interventions and with no spectators.
+- [x] 5.1 Run the [boundary example](../../../../docs/design/execution-and-training.md#one-decision-through-recovery) with controlled samples and ordinary training. Compare retained model, tasks, candidate, decisions, samples, updates and draws with identical interventions and with no spectators.
 - [x] 5.2 Repeat with shutdown before acceptance and interruption before publication. Match the surviving history across training, candidate records, recordings and reconnected spectators. Account for dropped frames and retained storage.

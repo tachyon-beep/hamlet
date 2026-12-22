@@ -1,6 +1,6 @@
 # Tasks
 
-Follow the [design](design.md) and [shared boundaries](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
+Follow the [design](design.md) and [shared boundaries](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
 Use ordinary compiled packs. Version changed contracts and update their
 readers, packs, schema references and pins in the same change as the writer.
 
@@ -20,7 +20,7 @@ readers, packs, schema references and pins in the same change as the writer.
 
 ## 3. Publish only the declared spatial information
 
-- [x] 3.1 Compile explicit local and whole-region disclosure, including capacity checks for fragmented visible regions. Use `test_publication_visibility.py` to compare the [two wall layouts](../../../recovery/strata-gap-analysis.md#two-visible-ends) across every input, mask, spare row and ordering choice.
+- [x] 3.1 Compile explicit local and whole-region disclosure, including capacity checks for fragmented visible regions. Use `test_publication_visibility.py` to compare the [two wall layouts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#two-visible-ends) across every input, mask, spare row and ordering choice.
 - [x] 3.2 Check derived instruments and ordinary target rows alongside VFS access. Verify an intentional extra reading survives and is identified by compile and pre-run, and that the restricted variant reveals no hidden connection.
 - [x] 3.3 Update affected declarations, the vision matrix and token layout references. Run `test_substrate_observation_seam.py` and `test_token_publishers.py`. Check the previous and new schema hash, both parity pins and refusal of stale layouts.
 
@@ -28,7 +28,7 @@ readers, packs, schema references and pins in the same change as the writer.
 
 - [x] 4.1 Bind effect subjects separately per world. Swap two tools with unequal wear and reorder worlds in the publisher and item-join suites. Check permitted associations, withheld associations and distinct collection projections.
 - [x] 4.2 Preserve reference lifetime during renewal, interruption, removal and deferred work. Extend `test_object_action_lifetime.py` and effect admission tests to verify expiry, row reuse, failed operations, independent delays and restored draws.
-- [x] 4.3 Derive eligible owner capacity once for validation, cost estimates and allocation. Exercise the four-world [bag case](../../../recovery/vfs-gap-analysis.md#how-much-space-does-one-bag-need) and a request queue. Measure actual owner indices and payload, lookup, transfer, release, publication and peak memory against the baseline.
+- [x] 4.3 Derive eligible owner capacity once for validation, cost estimates and allocation. Exercise the four-world [bag case](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#how-much-space-does-one-bag-need) and a request queue. Measure actual owner indices and payload, lookup, transfer, release, publication and peak memory against the baseline.
 - [x] 4.4 Update item, effect, group and VFS references. Verify collection authorship, editable libraries, the shared item pool and existing reductions with `test_object_collections.py`, `test_agent_reductions.py` and the collection integration suite. Check an empty selection cannot expose another world’s state.
 
 ## 5. Admit feasible worlds without hiding cost
@@ -41,5 +41,5 @@ readers, packs, schema references and pins in the same change as the writer.
 
 ## 6. Integrate with outcomes and training
 
-- [x] 6.1 Run the [shared shift and bank checks](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel) after reconciling shared declarations and formats. Compare subject, tick, legal mask, effect and independent world state through reload, evaluation and resume.
+- [x] 6.1 Run the [shared shift and bank checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel) after reconciling shared declarations and formats. Compare subject, tick, legal mask, effect and independent world state through reload, evaluation and resume.
 - [x] 6.2 Verify the integrated revision with the [local and CUDA checks](../../../../CONTRIBUTING.md#the-local-gate), including determinism and transfer. Record any technical limit or untested path alongside the device and revision.

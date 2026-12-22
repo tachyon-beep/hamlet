@@ -5,7 +5,7 @@
 At `9febd1e72c8`, `DeclarationStore._merge` concatenates catalogue
 arrays as it discovers documents. Placement and the first eligible
 interaction consume that order. The current [declaration guide](../../../../docs/config-schemas/declarations.md#identity-fragments-and-order)
-describes this behaviour. [The recovered decision](../../../recovery/compiler-review.md#what-can-be-reused)
+describes this behaviour. [The recovered decision](../../../../docs/design/compiler.md#what-can-be-reused)
 separates transport from meaning. Freezing the outer compilation result
 also leaves mutable data reachable through level accessors.
 

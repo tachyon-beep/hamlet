@@ -3,8 +3,8 @@
 **22 December 2026.** The training feed, server and viewer described below use viewer
 protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
-[six commitments for visualisation](../../openspec/recovery/visualisation-review.md#decisions-from-this-review).
-[Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
+[six commitments for visualisation](../design/visualisation.md#decisions-from-this-review).
+[Recovery scope](../roadmap.md)
 separates what recovery had to restore from the longer design.
 
 Suppose a worker waits beside a job. Was the job visible? Was it open?
@@ -16,7 +16,7 @@ questions about eligibility.
 
 ## 1. Know which run you are watching
 
-[Decision 1](../../openspec/recovery/visualisation-review.md#follow-a-world-while-it-trains)
+[Decision 1](../design/visualisation.md#follow-a-world-while-it-trains)
 requires following a selected participant in real training. Each source
 below answers a different question.
 
@@ -75,7 +75,7 @@ A change of world or a new launch can leave an attempt unsettled in the old
 feed. The server then looks it up in the run database after the next save or launch
 and sends its standing to those who were shown it.
 
-[Continuing worlds](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
+[Continuing worlds](../design/execution-and-training.md#learn-without-resetting-the-world)
 extend the same contract beyond episode boundaries.
 
 ### What survives a retry?
@@ -101,11 +101,11 @@ tell the two apart. Every change of standing names the world episode and, for th
 operator, why an attempt was withdrawn. A connection that joins training is told of the last 20
 withdrawn attempts, and a gap without cursors says if there were more. `totals` places the episode's delivered payment under one
 standing at a time and leaves withdrawn payment out. See
-[one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery).
+[one decision through recovery](../design/execution-and-training.md#one-decision-through-recovery).
 
 ## 2. Follow one decision
 
-Use the same [sequence of facts](../../openspec/recovery/visualisation-review.md#follow-one-choice)
+Use the same [sequence of facts](../design/visualisation.md#follow-one-choice)
 in the viewer, recording and report. Labels may change. The underlying
 decision must remain identifiable.
 
@@ -120,7 +120,7 @@ decision must remain identifiable.
 
 ### A worked transition
 
-In the [seven-turn Schoolyard check](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments),
+In the [seven-turn Schoolyard check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments),
 Job and Bed share a square. On decision tick 6 the worker completes Job.
 The balance becomes 23, the successor matches `shift_end` and a delivery
 cap holds payment to 2 despite a novelty bonus. The run reports seven ticks
@@ -129,7 +129,7 @@ measure each describe a separate fact. These are results of that fixture.
 
 ### What the viewer shows
 
-The [viewer exit checks](../../openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened)
+The [viewer exit checks](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#8-let-a-spectator-see-what-happened)
 set these rules. Component tests with synthetic protocol messages cover them. The
 [viewer guide](../../frontend/README.md#read-a-decision) explains the screen.
 
@@ -275,7 +275,7 @@ match [ledger arithmetic](../../src/townlet/environment/reward_ledger.py)
 on random seeks and cancellation as well as forward playback. Include
 capture and storage in estimates before enabling richer traces.
 
-**Editing comes later.** The [authoring design](../../openspec/recovery/visualisation-review.md#make-an-edit-and-check-it)
+**Editing comes later.** The [authoring design](../design/visualisation.md#make-an-edit-and-check-it)
 opens an editable copy and shows the primitives behind a template.
 Use the [compiler’s diagnostics and inspection](COMPILER.md#compiler-quality)
 to trace a reading to its definition, consumers and effective level
@@ -285,7 +285,7 @@ recorded evidence.
 
 ## 4. Teaching and sharing are separate uses
 
-**[Decision 2 · Human demonstrations](../../openspec/recovery/visualisation-review.md#show-a-student-how-to-do-a-shift)
+**[Decision 2 · Human demonstrations](../design/visualisation.md#show-a-student-how-to-do-a-shift)
 is later work.** A person acts in a separate session under the selected
 role's observations, timing and legal choices. Keep the source of each
 request, any intervention, execution, consequences and enough preceding
@@ -294,7 +294,7 @@ cannot take over a training action. Human play against a model stays
 deferred. [BAC](BAC.md) and [CAC](CAC.md) govern which compatible student
 may learn from which part of the example.
 
-**[Decision 3 · Standalone interactive replay](../../openspec/recovery/visualisation-review.md#share-the-view-you-intended)
+**[Decision 3 · Standalone interactive replay](../design/visualisation.md#share-the-view-you-intended)
 is later work.** Choose participants, interval, fields, permitted
 transforms and perspective. Include the authorised context, timing,
 units, action meanings and source identity so the recipient can inspect
@@ -306,7 +306,7 @@ permission. Event-triggered capture with bounded lead-up is a proposal.
 
 ## 5. Space, synthetic inputs and sensors
 
-**[Decision 4 · Explore space](../../openspec/recovery/visualisation-review.md#find-the-worker-in-space).**
+**[Decision 4 · Explore space](../design/visualisation.md#find-the-worker-in-space).**
 Today only rank-two grids carry a drawable grid and support video export.
 Aspatial worlds use an event and meter dashboard. Other spaces have no
 map renderer. Every decision still carries the agent's full position and each
@@ -317,7 +317,7 @@ Later, show lines and planes, movable 3D views and slices. At higher rank
 select displayed axes and name the fixed coordinates or aggregation on
 the others. A graph layout must preserve authored connections and costs.
 
-**[Decision 5 · Probe a frozen brain](../../openspec/recovery/visualisation-review.md#ask-a-frozen-brain-a-question)
+**[Decision 5 · Probe a frozen brain](../design/visualisation.md#ask-a-frozen-brain-a-question)
 is later work.** Declare the model, variable inputs, fixed context,
 memory source, legal set and draws. Validate each synthetic input and
 its permissions. Label unreachable combinations. Leave the original
@@ -326,7 +326,7 @@ A grid of hypothetical answers cannot establish visitation frequency.
 Count occupancy and arrivals from actual trajectories, stating whose
 activity, over what interval and with what denominator.
 
-**[Decision 6 · Give an agent eyes](../../openspec/recovery/visualisation-review.md#give-an-agent-eyes)
+**[Decision 6 · Give an agent eyes](../design/visualisation.md#give-an-agent-eyes)
 is later work.** A spectator moving a camera must change no policy input.
 An authored sensor runs with the browser closed. VFS binds its frame,
 orientation, attachment, phase, delay, range, filtering and recipients.

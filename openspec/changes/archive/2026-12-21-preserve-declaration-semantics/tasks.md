@@ -2,7 +2,7 @@
 
 ## 1. Order declarations independently of their transport
 
-- [x] 1.1 Reproduce the [seed 42 rename](../../../recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment) in self-contained pack fixtures. Confirm the original changes seeded placement and switches the mapless first payment from 10 to 0.
+- [x] 1.1 Reproduce the [seed 42 rename](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#a-rename-changed-the-experiment) in self-contained pack fixtures. Confirm the original changes seeded placement and switches the mapless first payment from 10 to 0.
 - [x] 1.2 Describe ordered arrays and keyed fields in the family registry. Parse explicit fragment positions and expose them in the authoring schema. Test duplicate, missing, inapplicable and noninteger positions with original field locations.
 - [x] 1.3 Resolve ordered contributions before indexing origins and lowering. In `test_declaration_store.py` and `test_declaration_edges.py`, verify same-scope rename, split and consolidation preserve bindings, layout, seeded placement and first payment. Reverse explicit priority and verify the opposite choice.
 - [x] 1.4 Check item action lists, level rules and keyed traits. Verify deliberate list order, header agreement, singleton rejection, whole-level replacement and both collision origins under reordered discovery.
@@ -10,7 +10,7 @@
 
 ## 2. Protect effective identity
 
-- [x] 2.1 Seal nested compiled settings, exposed containers and aliases at construction and load. In `test_compiled_universe.py`, attempt the [partial-vision mutation](../../../recovery/compiler-gap-analysis.md#one-identity-two-views) through every public route. Verify an independent worker still sees two targets.
+- [x] 2.1 Seal nested compiled settings, exposed containers and aliases at construction and load. In `test_compiled_universe.py`, attempt the [partial-vision mutation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#one-identity-two-views) through every public route. Verify an independent worker still sees two targets.
 - [x] 2.2 Separate runtime-owned data and validated launch views. Verify source edits to vision change both observed targets and identities. Compare an override to 41 with an authored 41 and verify a subsequent original launch still uses 42.
 - [x] 2.3 Enforce consistent cache, serialisation and direct-load checks. Use one source snapshot for launch and compilation. Verify an edit between reads yields a consistent launch or refusal, and detached inspection marks freshness. Version changed contracts in the same commit and name affected hashes. Exercise `test_compiler_cache.py` and `test_compiled_universe_serialization.py` for stale products, changed inputs, relocated diagnostics and no cross-reader mutation.
 - [x] 2.4 Update the compiler and run references with a source edit, a rename and an override. Verify the documented identity differences with fresh and reloaded products.
@@ -26,7 +26,7 @@
 
 ## 4. Verify the integrated compiler path
 
-See the [combined review](../../../recovery/first-three-repairs.md#declarations)
+See the [combined review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#declarations)
 for the rename, upgrade and verification results.
 
 - [x] 4.1 Exercise the full authoring-to-launch path on a split pack and an aspatial control. Include a command draw and a named formula using a saved sample. Compare fresh, cached and reloaded products before and after a rename by world and site. Check draw counts, readings, actions, effective identities and relocated diagnostics. Reconcile any concurrent format changes on the actual landing base and test refusal of incompatible artifacts.

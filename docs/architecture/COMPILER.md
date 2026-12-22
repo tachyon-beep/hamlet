@@ -39,7 +39,7 @@ historical commits named at the top of this document.
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
 are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
 targets that release. For current packs use [declaration 8.0.0](#81-the-artifact)
-and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
+and the [format changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes).
 Compiler and artifact versions have separate numbers.
 
 ## Status at a glance
@@ -74,7 +74,7 @@ Compiler and artifact versions have separate numbers.
 Refuse an invalid declaration at its source. Report predictable consequences
 of a valid declaration early, including clipped observations, ambiguous
 choices and high storage costs. Reserve claims about a particular seed
-and sampled path for `check`. This is the [revised q25](../../openspec/recovery/compiler-review.md#tell-the-author-what-is-known).
+and sampled path for `check`. This is the [revised q25](../design/compiler.md#tell-the-author-what-is-known).
 
 ---
 
@@ -322,7 +322,7 @@ incomplete sampling and execution failure. A caller expecting a specific
 refusal must match its code. A nonzero exit alone can also mean a
 completed sample found a dead end. For joint or continuous choices
 record the sampling rule and unexplored alternatives. See [what the
-author receives](../../openspec/recovery/compiler-review.md#explain-an-edit-before-launch).
+author receives](../design/compiler.md#explain-an-edit-before-launch).
 
 ---
 
@@ -424,7 +424,7 @@ supply its own learner. Unchanged world calculations can in principle
 be reused when a brain changes. Check the resulting combination again,
 including whether the encoder can distinguish its targets.
 
-[Reuse](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+[Reuse](../design/compiler.md#what-can-be-reused)
 involves several independent questions.
 
 | Question | Evidence |
@@ -437,18 +437,18 @@ involves several independent questions.
 ### Sharing an experiment
 
 **Decided target.** A compatible installation must be able to inspect
-and launch the [complete compiled experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+and launch the [complete compiled experiment](../design/compiler.md#what-the-recipient-gets)
 without the source directory or template library. Include expanded
 declarations and their origins. Keep the published original fixed and
-explain changes in a [separate editable fork](../../openspec/recovery/compiler-review.md#what-a-fork-changes).
+explain changes in a [separate editable fork](../design/compiler.md#what-a-fork-changes).
 A relabelled display is a changed publication even when the run can resume.
 
-[Detached engine use](../../openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
+[Detached engine use](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
 demonstrates part of that path. A complete distribution and launch
 workflow remains a target. [Exporting a brain](EXPORT.md) has different
 requirements.
 
-A [new demonstration](../../openspec/recovery/compiler-review.md#a-new-lesson-during-training)
+A [new demonstration](../design/compiler.md#a-new-lesson-during-training)
 can arrive after compilation. Compile the permitted input, recipient,
 objective, capacity and admission conditions first. Check actual evidence
 and its history before changing the run. At a permitted boundary preserve
@@ -708,7 +708,7 @@ cycles and conflicting resolutions with both origins. Editing an
 expansion creates ordinary source for a new revision. Preserve the
 published copy and its dependencies for reproducibility.
 
-After expansion, check the [experiment’s explicit permissions](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement)
+After expansion, check the [experiment’s explicit permissions](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement)
 for every advanced operation. Identify the selecting declaration and the
 missing opt-in. A dependency cannot grant permission to itself.
 
@@ -788,14 +788,14 @@ both kinds of product.
 | The author supplies the current number of workers for the width. | Explain that the count first exists after allocation. An author could choose a fixed maximum and vary occupancy. Never choose a replacement on their behalf. |
 
 The numbers illustrate one pack. See
-[OpenSpec](../../openspec/recovery/compiler-review.md#level-overrides)
+[OpenSpec](../design/compiler.md#level-overrides)
 for the editing and compatibility consequences.
 
 ### Compiler quality
 
 **Design requirements.** The following extend the working pipeline.
 The internal format and choice of algorithms remain open. See the
-[OpenSpec walkthrough](../../openspec/recovery/compiler-review.md#compiler-quality)
+[OpenSpec walkthrough](../design/compiler.md#compiler-quality)
 for what an author should experience.
 
 #### Preserve types and effects through lowering
@@ -840,7 +840,7 @@ function inside an expression.
   avoid copying untouched state for each phase. Today the [phase runner](../../src/townlet/vfs/transition_schedule.py)
   clones supplied values. Consider sparse lookups, indexed memberships
   and deadline queues where recurring scans dominate. Respect [batching
-  boundaries](../../openspec/recovery/compiler-directed-batching.md) and
+  boundaries](../design/compiler-directed-batching.md) and
   isolation between worlds.
 - Explain the expanded cost in terms of stored elements, observation
   width, scans, copies, draw sites and evaluations per decision or

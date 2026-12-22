@@ -1,14 +1,14 @@
 # Variable and Feature System recovery review
 
 **20 December 2026** · [Capability map](capability-map.md#world)
-· [Audience matrix](vfs-audience-matrix.md) · [0.2.1 findings](vfs-gap-analysis.md)
+· [Audience matrix](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-audience-matrix.md) · [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md)
 
 **Can a worker know that a shift is available without knowing how many remain?**
 Start with one worker, one job and one experiment. Change the number of shifts.
 Then change only what the worker sees. Finally change which reading a rule uses
 when a shift is taken. These edits test three different promises about state.
 
-The [Variable & Feature System](../../docs/architecture/VFS.md) gives an author
+The [Variable & Feature System](../architecture/VFS.md) gives an author
 a way to declare facts, compute other facts from them, change them and control
 who can use the results. The author supplies the meaning of a shift. The same
 operations should describe fuel in a fleet or an example’s weight in a lesson.
@@ -24,14 +24,14 @@ operations should describe fuel in a fleet or an example’s weight in a lesson.
 | [Change what the lesson tests](#what-did-the-worker-learn) | 16 · Generalisation, 17 · paired comparisons | OB4–5, TR2–4 |
 
 Numbers index this walkthrough and its matrix. The map IDs remain the
-requirements. The [owner rulings](../../docs/architecture/OPEN_QUESTIONS.md)
-and [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
+requirements. The [owner rulings](../architecture/OPEN_QUESTIONS.md)
+and [standing guidance](authoring-from-primitives.md#standing-guidance-for-new-capabilities)
 settle most of the design. Recommendations below identify the review’s
 judgement. Examples are uncalibrated and confer no delivery date.
 
 ## What a consumer needs
 
-Use [C1–C6](vfs-remediation.md#2-connect-consumers-to-vfs) to follow a definition to
+Use [C1–C6](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#2-connect-consumers-to-vfs) to follow a definition to
 each operation that reads it. Identify the permitted forms, type and
 shape, subject and reader, binding time and failure outcome. Trace an
 edit to the affected compiled products and continuation checks. Compare
@@ -62,7 +62,7 @@ Give each worker a start and a length. With 24 turns per day and eight
 hours per shift, a worker starting at 22 is still on duty at midnight.
 The worker starting at 08 is off. At 06 the night shift has ended.
 Changing one worker’s start leaves the other worker’s schedule and the
-world clock alone. The [arithmetic](../../docs/architecture/VFS.md#one-clock-and-two-workers)
+world clock alone. The [arithmetic](../architecture/VFS.md#one-clock-and-two-workers)
 also handles zero-length and all-day shifts. These are illustrative
 semantics. A different author can change them in the library.
 
@@ -77,7 +77,7 @@ semantics. A different author can change them in the library.
 The current branch supports single-worker arithmetic and stored state.
 Two workers in the same world, general computed object members and
 non-cyclic integer publication are targets. See [what remains before
-and after recovery](recovery-scope.md). Neither a calendar switch nor a
+and after recovery](../roadmap.md). Neither a calendar switch nor a
 dedicated Python library is part of this design.
 
 ## A job with three shifts
@@ -98,8 +98,8 @@ on a 0–10 scale. Change the maximum to 20 to see which the author meant.
 capacity of ten. A restock changes stock from two to eight. A later rule
 checks whether at least half the shifts are available. With bounds 0–10,
 `stock / 10.0` and `fraction(stock)` should both yield 0.8. Giving the
-second formula a name [changed the answer in 0.2.1](vfs-gap-analysis.md#which-stock-did-the-rule-read).
-The [expression repair](first-three-repairs.md#vfs) restores the consumer’s
+second formula a name [changed the answer in 0.2.1](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read).
+The [expression repair](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#vfs) restores the consumer’s
 snapshot for pure formulas. Extending the available inputs at a use site
 is separate work. Diagnose a missing live input there. Reading an earlier
 sample requires an explicit choice.
@@ -107,20 +107,20 @@ sample requires an explicit choice.
 **What should the compiler substitute?** In the
 [bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 `ready` means `turns >= 500.0 and fatigue <= 0.0`. The author defines this
-[compound primitive](design-review.md#reuse-a-named-predicate-or-save-its-answer)
+[compound primitive](authoring-from-primitives.md#reuse-a-named-predicate-or-save-its-answer)
 once. The compiler can bind names and types and resolve fixed inputs.
 The threshold is fixed. The Boolean result depends on the live count and
 fatigue. A named definition is immutable even when its answer changes.
 
 The author can deliberately copy that answer into a variable. The copy
 keeps the value from the chosen phase until a write or reset. On the
-[500th turn](uac-gap-analysis.md#the-rule-and-its-saved-answer) it matters
+[500th turn](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#the-rule-and-its-saved-answer) it matters
 whether the copy and increment share a phase. Changing the sampling
 point changes the question. Merely naming a pure calculation should
 preserve the answer.
 
 **3 · Make the instant of the read apparent.** Ordinary action writes
-and rules share the [phase entry snapshot](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step).
+and rules share the [phase entry snapshot](../architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step).
 Simultaneous readers see two. A later phase sees eight. In the
 [current commit step](../../src/townlet/vfs/vtc.py#L272-L315), purely additive
 changes are summed in ascending value order per cell. Other admitted mixes
@@ -136,13 +136,13 @@ Never take another draw merely to expand a formula. For example, name
 the draw `rate` and let a rule read `stock * rate`. A rule that instead
 reads a stored expression containing the draw can reuse an earlier
 sample of the **whole product**, including the old stock. Inspect
-[which values are stored](vfs-gap-analysis.md#yesterday-and-the-next-draw)
+[which values are stored](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#yesterday-and-the-next-draw)
 before treating these expressions as interchangeable.
 
 ## Exact membership in a sparse set
 
-[Recovery item 2](recovery-exit.md#2-give-a-reusable-rule-one-meaning) calls for an immutable
-typed set prepared once for use by several predicates. [`one_of`](../../docs/config-schemas/expressions.md#logic-and-masks)
+[Recovery item 2](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning) calls for an immutable
+typed set prepared once for use by several predicates. [`one_of`](../config-schemas/expressions.md#logic-and-masks)
 implements this contract for integer codes.
 
 - Use exact signed 64-bit integers for keys and queries. Reject overflow,
@@ -181,7 +181,7 @@ flag. Test each route independently.
 Q8, q29, q39 and q64–66 keep exposure per experiment and access relative
 to the observing instance. Changing the controlling brain grants no new
 observation rights. A critic can have declared training privileges. A mask
-on new input leaves [prior memory](bac-review.md#what-happens-to-information-already-remembered)
+on new input leaves [prior memory](brains.md#what-happens-to-information-already-remembered)
 alone unless the author changes it too.
 
 An S1 grant to `agent` cannot always be translated to `self`.
@@ -210,12 +210,12 @@ slow down without choosing to tell anyone. Another worker could infer fatigue
 from that cue, receive an addressed report later or see neither. A spectator
 can have a warning in all three cases. The archived cue designs describe a
 useful experiment. Ordinary conditions, permitted projections and visibility
-should express the cue. [Addressed signals](bac-review.md#when-a-signal-arrives)
+should express the cue. [Addressed signals](brains.md#when-a-signal-arrives)
 also need a sender, eligible recipients, delivery timing and handling of
 absence. A message slot alone answers none of those questions.
 
-A [camera attached to a worker](visualisation-review.md#give-an-agent-eyes)
-can publish structured readings or images. Use [the two-target check](visualisation-gap-analysis.md#turn-in-place)
+A [camera attached to a worker](visualisation.md#give-an-agent-eyes)
+can publish structured readings or images. Use [the two-target check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#turn-in-place)
 to find the limits of composing this efficiently from named spatial expressions.
 
 ## The tool changes hands
@@ -224,7 +224,7 @@ to find the limits of composing this efficiently from named spatial expressions.
 the other 90%. Exchange their wear, then exchange their holders. Check the
 tool each action selects, the wear attached to that instance and what the
 policy can distinguish. An author may deliberately conceal the difference.
-Inspect the [item identity rulings](../../docs/architecture/OPEN_QUESTIONS.md#item-identity)
+Inspect the [item identity rulings](../architecture/OPEN_QUESTIONS.md#item-identity)
 before inferring what a network can recover from a row number.
 
 **9 · Give the author control of ownership.** Put one tool in a bag and on a
@@ -235,14 +235,14 @@ promise to follow a particular live object have different lifetimes.
 
 An exclusive bag, a shared depot and a list of repair jobs are authored
 uses of the same pieces. The pack defines permission, carrying limits,
-stacking and transfer consequences. A [library](design-review.md#inventory-from-vfs-primitives)
+stacking and transfer consequences. A [library](authoring-from-primitives.md#inventory-from-vfs-primitives)
 may supply those rules. The author can change them without Python.
-[Explicit opt-in](design-review.md#advanced-primitives-and-explicit-enablement)
+[Explicit opt-in](authoring-from-primitives.md#advanced-primitives-and-explicit-enablement)
 applies inside a library too. Show the missing primitive, which definition
 needs it and how to enable it.
 
 When a tool leaves, let the author decide how to replace it. Bind the
-[candidate limit and retry deadline](uac-review.md#authoring-retries-and-placement-candidates)
+[candidate limit and retry deadline](worlds.md#authoring-retries-and-placement-candidates)
 separately. One request can try several positions and still create at
 most one replacement. A refusal can schedule another attempt using the
 worker’s state and the reason for refusal.
@@ -257,7 +257,7 @@ also keep it correct on every transfer, expiry and change of mass.
 
 ## East and West
 
-**11 · Resolve one request once.** [Add a second worker by configuration](README.md#first-milestone-after-recovery).
+**11 · Resolve one request once.** [Add a second worker by configuration](../roadmap.md#two-workers-in-one-world).
 Both workers can use the same job. Scarcity requires another authored rule.
 For [one last shift](schoolyard.md#two-requests-for-one-unit), identify the
 requests for this target this turn, apply the declared seeded tie-break
@@ -274,9 +274,9 @@ record the selected index or refusal and let guarded writes use that
 decision. Releasing one place must leave the other untouched. Authors
 can reverse the search order or change repeat admission without Python.
 
-**Acceptance.** Follow the [typed two-place example](../../docs/config-schemas/enabled_actions.md#selecting-a-place-once)
+**Acceptance.** Follow the [typed two-place example](../config-schemas/enabled_actions.md#selecting-a-place-once)
 from authoring through compilation, reload, use and a permutation of
-persistent world rows. Separately follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
+persistent world rows. Separately follow [`capacity_claim`](../architecture/VFS.md#64-occupancy-claims)
 with a numeric vector. The [write check](../../src/townlet/vfs/vtc.py#L617)
 must prove both the expression's row axes and the target's slot axis.
 A hand-built tensor exercises only the operation.
@@ -291,8 +291,8 @@ things. Transfer control of East to another brain. A debt attached to the
 worker stays with East. A prediction about a controller needs that
 controller’s identity. Restrict who can read each relationship.
 
-[The old pair store](vfs-gap-analysis.md#what-survived-only-in-older-code)
-handled sparse directed values. The [new proposal](../../docs/architecture/VFS.md#93-relations-between-instances)
+[The old pair store](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#what-survived-only-in-older-code)
+handled sparse directed values. The [new proposal](../architecture/VFS.md#93-relations-between-instances)
 uses bounded records with two typed references. Test both debt and a route
 between depots before choosing a representation. Two links among a thousand
 endpoints should be cheap to store **and query**. Materialising every possible
@@ -311,7 +311,7 @@ estimate and a replayed training example can all disagree. Declare the source,
 initial reading, update point and reset boundary for each. Let a rule compare
 today’s stock with yesterday’s while a brain starts with no memory. Advancing
 one world must leave the other world’s history untouched. A rule reading
-a [stored lag](vfs-gap-analysis.md#yesterday-and-the-next-draw) can be looking
+a [stored lag](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#yesterday-and-the-next-draw) can be looking
 one sample further back than the last observation.
 
 **14 · Give random choices an identity.** A constant weight and
@@ -325,15 +325,15 @@ current learner state when re-evaluating its weight.
 
 **15 · Make reuse efficient.** Eight successive doublings give 256 from 1.
 An author who names each intermediate value has already described eight
-additions. The [measured expansion](vfs-gap-analysis.md#what-one-rule-costs)
+additions. The [measured expansion](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#what-one-rule-costs)
 shows why a short definition can still make every turn expensive.
 Plan shared calculations once for the same snapshot, permissions, active
 rows and draw identity. Show the cost of histories, publication and storage
-before launch. Preserve [explicit budgets and technical limits](design-review.md#when-a-valid-experiment-is-expensive).
+before launch. Preserve [explicit budgets and technical limits](authoring-from-primitives.md#when-a-valid-experiment-is-expensive).
 
 ## One event with several readers
 
-Start with the [bank agent](uac-examples.md#one-bank-agent-without-a-map).
+Start with the [bank agent](experiment-questions.md#one-bank-agent-without-a-map).
 State and reward suffice. The world needs no concept of a winner. In
 the [bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways),
 the operator can stop on `rested` or keep going. If the run continues
@@ -343,28 +343,28 @@ on both responses 503 and 504. Using `rose.rested` pays only on 503.
 **Check the first transition.** Suppose a Boolean variable `ready` is
 true at reset and stays true. Let an event named `available` test `ready`.
 On transition one, `rose.available` is true because the [previous event
-reading](../../docs/config-schemas/terminals.md#precedence-and-payment)
-starts false. The [history operator](../../docs/config-schemas/expressions.md#temporal)
+reading](../config-schemas/terminals.md#precedence-and-payment)
+starts false. The [history operator](../config-schemas/expressions.md#temporal)
 `rising_edge(ready)` returns false because the reset value was true.
 Today it runs in a global or agent variable expression. A reward can
 read the stored result.
 
 **Check the last transition.** Let the last ticket expire and schedule
-a replacement on the same step. The [current order](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+a replacement on the same step. The [current order](../architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
 lets a named event see the empty inbox after the last rule phase.
 A rule that tested emptiness earlier can miss it. Payment and a closing
 measure can reuse that match even when the observer sees a new ticket
-on the ground. To count earlier occurrences, [T7](vfs-remediation.md#later-learning-assessment-and-presentation)
+on the ground. To count earlier occurrences, [T7](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#later-learning-assessment-and-presentation)
 needs the committed matches, rises or selected stops over the declared
 interval. Check that two matches on one step can select only one stop.
 
 In the continuing-world design, bind payment, reporting and [schedule
-progress](execution-review.md#a-reward-change-without-an-episode-ending)
+progress](execution-and-training.md#a-reward-change-without-an-episode-ending)
 to the same committed occurrence when they must agree. The operator can
-also create a [spectator leaderboard](uac-examples.md#schoolyard-with-two-workers)
+also create a [spectator leaderboard](experiment-questions.md#schoolyard-with-two-workers)
 from VFS criteria without giving a player access to it.
 
-Now add an [authored result](uac-review.md#2-name-the-ending-and-let-the-author-judge-it).
+Now add an [authored result](worlds.md#2-name-the-ending-and-let-the-author-judge-it).
 Blue loses to Red on a board with 500
 players. One controller advised Blue and another took over before the loss.
 The board continues.
@@ -382,7 +382,7 @@ The board continues.
 
 A result for two participants need not visit all 250,000 ordered pairs.
 The same principle applies to one job commitment or the target of one
-effect. [Follow the references and costs](vfs-gap-analysis.md#one-event-with-several-readers)
+effect. [Follow the references and costs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#one-event-with-several-readers)
 before proposing any new primitive.
 
 ## What did the worker learn?
@@ -426,8 +426,8 @@ checkpoint against its own experiment.
 
 The workers can take different actions and produce different outcomes.
 If Hamlet cannot establish the conditions above, report separate scores.
-The [bank comparison](vfs-gap-analysis.md#same-transactions-two-different-reports)
+The [bank comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#same-transactions-two-different-reports)
 changes publication from the exact amount to a single threshold flag.
 Those inputs can have exactly the same width and different meanings.
 A pair of checkpoints alone says little about variation across training
-seeds. See the [current comparison boundary](vfs-gap-analysis.md#can-these-results-be-paired).
+seeds. See the [current comparison boundary](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#can-these-results-be-paired).

@@ -1,7 +1,7 @@
 # Agents: instanced variable groups, bound brains and action sets
 
 **Current boundary.** Named groups and fixed capacity are built. Each
-world has one agent. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
+world has one agent. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world)
 adds a second worker in the same world with the same brain. Several
 brains, arbitrary bindings and the communication designs below come later.
 Read the [amended rulings](OPEN_QUESTIONS.md#recovery-decisions) alongside
@@ -22,7 +22,7 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | Agent position | Built, but as substrate state, not an agent variable | `environment/vectorized_env.py:578-589`; STRATA.md §8 |
 | One brain (network, learner, replay) shared across all worlds of the level | Built | `population/vectorized.py:399-470` |
 | Named groups and compile-time capacity for agents, items and affordances | Built in A44 | [VFS §9](VFS.md#9-variable-groups-and-instancing) |
-| Several agents per world | First after recovery | [One worker, then two](../../openspec/recovery/schoolyard.md#one-worker-then-two) |
+| Several agents per world | First after recovery | [One worker, then two](../design/schoolyard.md#one-worker-then-two) |
 | Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level, `universe/families.py:340-346, 420` |
 | Brain selectors and explicit pairings | Agreed, pending | [Assignment rules](#4-binding-brains-to-agents-target-not-built) cover both random cadences (q2) |
 | Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
@@ -104,7 +104,7 @@ count, without prescribing its field name here.
 | Location | [Strata](STRATA.md#10-several-agents-per-world-on-one-stratum-target-not-built) owns each located participant’s position and exposes it read-only (q31). A dispatcher can explicitly participate without a position in a spatial world. A mapless world has no positions. |
 | Access | Apply declared exposure and spatial visibility for each observer. A shared model receives each participant’s own authorised inputs (q8, q39). |
 | Effects and delayed work | Bind a target to the intended instance. Resolve departure and pending work explicitly. A different occupant of the same slot cannot silently inherit an effect. |
-| Brain and memory | [On reassignment](../../openspec/recovery/bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers), each persistent memory can stay with the agent, follow the copy or clear. Check permissions again. |
+| Brain and memory | [On reassignment](../design/brains.md#who-keeps-a-memory-when-two-brains-swap-workers), each persistent memory can stay with the agent, follow the copy or clear. Check permissions again. |
 
 Presence records whether a slot holds an instance. An author can define
 `alive` as `health > 0`. The name triggers no engine behaviour. Any
@@ -141,7 +141,7 @@ For example, give one of three workers to B by name, draw one of
 the two remaining workers for C and assign the remainder to D.
 If the rules require one worker each, a vacancy makes this impossible.
 Show the eligible set and the conflicting declarations. Reordering storage
-must preserve the draw. A [swap](../../openspec/recovery/schoolyard.md#two-brains-swap-workers)
+must preserve the draw. A [swap](../design/schoolyard.md#two-brains-swap-workers)
 can change future decisions without relabelling earlier examples.
 
 ### 4.1 Cooperating and competing brains
@@ -170,7 +170,7 @@ what RUNTIME.md §13 first describes).
 learner per agent slot across worlds, before cooperation inside an
 agent. Even when one declaration supplies both networks, each owner
 needs its own weights, target, optimiser, replay, exploration state,
-clocks and checkpoint history. A [learner per instance](../../openspec/recovery/schoolyard.md#who-learns-from-four-workers)
+clocks and checkpoint history. A [learner per instance](../design/schoolyard.md#who-learns-from-four-workers)
 would give different results. Initially, [one updater](OPEN_QUESTIONS.md#later-learning-choices)
 owns each live trainable parameter set. An author can use VFS to
 choose which workers' permitted examples contribute and how much
@@ -210,14 +210,14 @@ when selecting, executing and learning from a combination. Capture
 the proposals, constraints and executed combination for replay.
 
 **When information arrives.** One brain can [choose a goal and act on
-it](../../openspec/recovery/bac-review.md#choosing-a-goal-and-acting-on-it)
+it](../design/brains.md#choosing-a-goal-and-acting-on-it)
 from the same observation. A second cooperating brain first sees a new
 instruction at the earliest on the next tick (q41). No second observation or extra
 world action is implied.
 
-For a signal, declare [the recipient](../../openspec/recovery/bac-review.md#choosing-who-receives-a-signal),
-[the action cost](../../openspec/recovery/bac-review.md#when-sending-consumes-an-action)
-and [delivery](../../openspec/recovery/bac-review.md#when-a-signal-arrives)
+For a signal, declare [the recipient](../design/brains.md#choosing-who-receives-a-signal),
+[the action cost](../design/brains.md#when-sending-consumes-an-action)
+and [delivery](../design/brains.md#when-a-signal-arrives)
 independently. Delivery can take one tick, a fixed delay or a delay calculated
 from VFS. Specify the delay unit, when it is evaluated, the intended
 participant lifetime or controller copy and the first readable tick.
@@ -229,12 +229,12 @@ permission at delivery. Slot reuse alone never passes on a message.
 **Competing inside one agent (third).** Several brains each propose an action for the *same*
 head, and something decides which proposal the agent takes.
 
-q44 starts with fixed priority. A [learned arbiter](../../openspec/recovery/bac-review.md#can-a-learned-arbiter-see-the-current-proposals)
+q44 starts with fixed priority. A [learned arbiter](../design/brains.md#can-a-learned-arbiter-see-the-current-proposals)
 can select a brain using either earlier information alone or the current
 committed proposals if permitted. Rivals cannot revise their proposals.
 Record the proposals, selection, vetoes, executed action and outcome.
 Losing brains learn off-policy from what actually happened. A separate
-[imitation objective](../../openspec/recovery/bac-review.md#learning-from-a-corrected-choice)
+[imitation objective](../design/brains.md#learning-from-a-corrected-choice)
 can teach a proposal. Its unobserved consequences are unknown.
 
 Competing brains across agents (the selectors above) stay on the list too.
@@ -278,10 +278,10 @@ the shared network first. Require an explicit sharing setting and
 explain why `per_agent: separate` is refused until the
 [separate owners](BAC.md#43-binding-and-scoping) follow.
 
-In [Schoolyard](../../openspec/recovery/schoolyard.md#one-worker-then-two),
+In [Schoolyard](../design/schoolyard.md#one-worker-then-two),
 reserve two places in the target group. Start with one active worker,
 then change just the active count to two. Each worker makes an independent
-choice in the same world. For [two requests for one unit](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit),
+choice in the same world. For [two requests for one unit](../design/schoolyard.md#two-requests-for-one-unit),
 settle the requests once before applying effects that depend on success.
 Record delivery, costs and each worker’s reward. The author decides
 what happens when an allocation cannot be delivered.
@@ -342,7 +342,7 @@ and the world would otherwise be left unattended. A departing worker's
 last transition closes once. Later unattended ticks have no actor,
 selection draws or new action samples. Keep q7's first departure
 option intact. The vacated slot stays absent until episode end.
-See [the yard after closing](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves).
+See [the yard after closing](../design/schoolyard.md#after-the-last-worker-leaves).
 
 **Who acts and learns?** Distinguish world ticks, decisions due per
 participant and samples eligible for learning. A worker waiting for a
@@ -350,13 +350,13 @@ turn can still receive reward. Define which payments enter its next
 sample, how to discount the interval, which observation and permitted
 actions form the successor and what to do if no decision follows.
 Keep participant departure, world stop and time limit distinct.
-See [a skipped turn](../../openspec/recovery/schoolyard.md#a-skipped-turn).
+See [a skipped turn](../design/schoolyard.md#a-skipped-turn).
 
 **Whose draw is it?** Preserve the logical world, episode, participant
 lifetime, decision, controller copy, head and draw purpose where
 applicable. An absent worker consumes no selection draw. A shared
 tie-break belongs to the contest. Store the draw positions with the
-[accepted history](../../openspec/recovery/execution-review.md#one-decision-through-recovery).
+[accepted history](../design/execution-and-training.md#one-decision-through-recovery).
 Check [world isolation](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure)
 under fixed actions and selection under fixed observations, memory
 and weights. Changing one worker’s action can change a neighbour’s

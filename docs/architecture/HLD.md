@@ -20,7 +20,7 @@ do, what it learns from and how they judge the result.
 
 ### 1.1 Three users
 
-The [audience decisions](../../openspec/recovery/README.md#who-hamlet-is-for)
+The [audience decisions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#who-hamlet-is-for)
 give us three ways to judge the design.
 
 | Audience | What a good result lets them do |
@@ -119,7 +119,7 @@ The example connects the six pillars to the systems that run and report it.
    author considers it a success are separate facts.
 3. The bound drive receives 2 for work plus realised novelty. The author’s
    `min(combined, 2.0)` delivers 2. The learner can transform its target
-   separately. The [run record](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
+   separately. The [run record](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
    shows seven decisions and zero savers. The wage, the learning signal
    and the author’s measure answer different questions.
 4. Runtime retains the resolved target, masks and reward evidence.
@@ -198,21 +198,21 @@ identity before discarding an otherwise usable save. See the
 | Scope | What to rely on |
 | --- | --- |
 | Available now | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
-| Recovery, closed | All eight [repairs](../../openspec/recovery/recovery-exit.md#repair-order) are built. The [exit check](../../openspec/recovery/recovery-exit.md#what-the-exit-check-found) records what was tested, on which commit and what it corrected. |
-| Next milestone, agreed but not built | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
-| Longer-term design, not built | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
+| Recovery, closed | All eight [repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#repair-order) are built. The [exit check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#what-the-exit-check-found) records what was tested, on which commit and what it corrected. |
+| Next milestone, agreed but not built | [One worker, then two](../roadmap.md#two-workers-in-one-world) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
+| Longer-term design, not built | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../roadmap.md) distinguishes the required subsets. |
 
-**History.** The [0.2.1 comparison](../../openspec/recovery/GAP_ANALYSIS.md) describes
-`9febd1e72c8`. The [first three repairs](../../openspec/recovery/first-three-repairs.md)
-and [next three](../../openspec/recovery/repairs-4-to-6.md) describe the work
-that followed. Their [format table](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+**History.** The [0.2.1 comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md) describes
+`9febd1e72c8`. The [first three repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md)
+and [next three](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md) describe the work
+that followed. Their [format table](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
 covers the versions those repairs changed. [VFS](VFS.md) gives the
 current declaration, artifact, token and checkpoint numbers.
 
-[Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+[Follow one decision through recovery](../design/execution-and-training.md#one-decision-through-recovery)
 to see how a payment, a useful policy and the next task can share one
 accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
-built [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
+built [repairs 7 and 8](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#repair-order).
 The [replay decision](OPEN_QUESTIONS.md#changing-lessons) requires
 an explicit VFS eligibility rule. Keeping both tasks’ examples is one
 author's choice.

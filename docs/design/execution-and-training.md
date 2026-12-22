@@ -1,7 +1,7 @@
 # Execution and training recovery review
 
-**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](execution-audience-matrix.md)
-· [0.2.1 findings](execution-gap-analysis.md)
+**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-audience-matrix.md)
+· [0.2.1 findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md)
 
 **The bank learner has seen 62 transactions.** You want to stop for
 lunch, come back and train on transaction 63. Another operator wants
@@ -12,7 +12,7 @@ look at the same instant. Only one intends to finish training.
 The execution layer runs the compiled rules, records what each
 participant could see and do, and delivers experience to the right
 learner. It must explain what changed between two decisions, including
-what the learner changed in itself. The [release trials](execution-gap-analysis.md#stopping-at-transaction-62)
+what the learner changed in itself. The [release trials](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62)
 show why a pause, a budget cut and a measurement need separate meanings.
 
 ## Decisions from this review
@@ -27,11 +27,11 @@ show why a pause, a budget cut and a measurement need separate meanings.
 | [6 · Define what counts as an event in VFS](#a-reward-change-without-an-episode-ending) | In a continuing world, advance a gradual reward change over a declared number of ticks or events. The author defines the event and whose activity counts. | EX2, EX5, EX7, TR1 |
 
 These are design commitments. The examples illustrate their consequences.
-The [exit review](recovery-exit.md) identifies the parts required for recovery.
-The [second worker in one world](README.md#first-milestone-after-recovery)
+The [exit review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md) identifies the parts required for recovery.
+The [second worker in one world](../roadmap.md#two-workers-in-one-world)
 still comes first after recovery.
 
-**21 December 2026 amendment.** The [approved choices](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+**21 December 2026 amendment.** The [approved choices](../architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
 below refine the design of training, comparison and handoff. Authors
 define experiment behaviour in VFS. Execution enforces ownership,
 permissions, compatibility and evidence requirements.
@@ -40,13 +40,13 @@ permissions, compatibility and evidence requirements.
 
 **Decision 1.** A completed-tick save at transaction 62 must allow
 the next process to begin with transaction 63. The current clean
-shutdown [repeats 30 transactions](execution-gap-analysis.md#stopping-at-transaction-62)
+shutdown [repeats 30 transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#stopping-at-transaction-62)
 to reach the same state. For a long simulation the cost of that
 repetition can exceed the cost of a larger save.
 
 An earlier design illustrated a checkpoint at step 500
 (`a800da6a:internal/docs/architecture-archive/hld/03-run-bundles-provenance.md:239–297`).
-[Q34](../../docs/architecture/RUNTIME.md#85-rng-custody) preserved live
+[Q34](../architecture/RUNTIME.md#85-rng-custody) preserved live
 random state. This decision extends **where a save can be taken**.
 
 - A request during a tick waits for a consistent boundary. Finish
@@ -55,18 +55,18 @@ random state. This decision extends **where a save can be taken**.
 - Include active and already finished worlds, private memories, pending
   messages, effects, open commitments, unclosed sequences, partial
   measures, replay, learners, random streams and input positions.
-  Retain the exact [lesson admitted during training](compiler-review.md#a-new-lesson-during-training).
+  Retain the exact [lesson admitted during training](compiler.md#a-new-lesson-during-training).
 - Resume without reapplying an action, scoring a shift twice, consuming
   another event or advancing a schedule. Never manufacture an ending
   to make a save possible. A crash can only recover the last durable
   save. Keep the lighter episode save available.
-- Check compatibility before mutation. [Retry and rewind](bac-review.md#what-survives-a-retry--tr1-ex3)
+- Check compatibility before mutation. [Retry and rewind](brains.md#what-survives-a-retry--tr1-ex3)
   remain distinct. A rewind can discard later results. Show that cost
   before proceeding. Identify changes to the compiled design as a fork.
 
 **If transaction 63 fails**, halt with the failed expression, stack,
 world, tick and relevant values. Preserve the save at 62. A [failure
-report](execution-gap-analysis.md#a-bad-reward-on-transaction-63)
+report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#a-bad-reward-on-transaction-63)
 can explain what happened without crediting the failed turn to the
 learner or counting it as a valid result.
 
@@ -80,7 +80,7 @@ recording alone cannot supply the optimiser and pending work.
 ## Learn without resetting the world
 
 **Decision 3.** A world can continue for as long as the experiment
-allows. The author can still [stop on a VFS condition](uac-review.md#3-define-stopping-conditions-through-vfs)
+allows. The author can still [stop on a VFS condition](worlds.md#3-define-stopping-conditions-through-vfs)
 or impose a resource budget. A continuing bank customer can accumulate
 fatigue across days. Measuring one day must leave the next transaction,
 the policy’s memory and the customer’s state intact.
@@ -95,17 +95,17 @@ the policy’s memory and the customer’s state intact.
 | A save completes | Record what can resume. | Schedules advance only on their own declared events. |
 
 If the last participant leaves without a world stop, require an
-[explicit VFS rule](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+[explicit VFS rule](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
 for unattended advancement and how the world ends or admits another
 participant. A tick with no decisions supplies no invented actions.
 
 A learner with memory may need observations preceding the first scored
-turn. Preserve [history and its starting state](bac-review.md#which-memory-should-the-learner-start-from)
+turn. Preserve [history and its starting state](brains.md#which-memory-should-the-learner-start-from)
 and the authorised reach of training through that history. Overlapping
 windows may share context. Reusing a scored example for an update
 requires the declared sampling rule. A decision today cannot use
 tomorrow’s events. Bound working history independently of the life
-of the world. [Splitting the bank stream](execution-gap-analysis.md#one-stream-or-four-short-episodes)
+of the world. [Splitting the bank stream](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#one-stream-or-four-short-episodes)
 into shorter episodes changes both the inputs and learning opportunities.
 
 **Later scheduling contract.** Each control names its clock, owner,
@@ -126,7 +126,7 @@ units, source, order and timing of events. Bind the current event to a
 permitted VFS input. Keep the source and position with the run.
 A shared recording may feed several worlds. Each has its own cursor.
 
-In the [four-transaction example](execution-gap-analysis.md#the-same-events-with-different-actions),
+In the [four-transaction example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-events-with-different-actions),
 both policies see 95 on transaction three. One has already alerted twice.
 It earns 0.20 while the other earns 0.70. Replay the amount. Recalculate
 fatigue and reward from each policy’s actions.
@@ -137,24 +137,24 @@ recompute unless the experiment explicitly imposes the recorded arrival.
 Label that intervention. Compare the actual consumed records by source,
 position and decision. Report different stopping points and unmatched
 suffixes. Do not pass a shared seed or a common prefix off as a complete
-matched trial. The [current information comparison](../../docs/config-schemas/comparison.md#compare-what-a-policy-sees)
+matched trial. The [current information comparison](../config-schemas/comparison.md#compare-what-a-policy-sees)
 requires the common inputs to match.
 
 | What an author supplies | How to use it |
 | --- | --- |
 | A match log containing arrivals and recorded sales | Offer the arrivals as inputs. Recompute purchases if they depend on the new policy. |
-| A recorded teacher response | Check the student’s [teaching input](compiler-review.md#a-new-lesson-during-training) and objective. A label for training need never enter the acting brain’s observation. |
+| A recorded teacher response | Check the student’s [teaching input](compiler.md#a-new-lesson-during-training) and objective. A label for training need never enter the acting brain’s observation. |
 | An exact recording for a spectator | Show the recorded result within the captured detail. New actions would produce a different trial. |
 
 Check a known mismatch before launch. Halt with the source, record,
 world, tick and stack if a mismatch emerges later. Make exhaustion of
 the source explicit. Never silently repeat the last row. A standalone
-experiment that depends on a recording must [account for that input](compiler-review.md#what-the-recipient-gets).
+experiment that depends on a recording must [account for that input](compiler.md#what-the-recipient-gets).
 This ruling covers recorded events. It gives Hamlet no responsibility
 for a live game adapter or production data service.
 
-For human teaching examples, use the [separate demonstration recorder](visualisation-review.md#show-a-student-how-to-do-a-shift).
-A [live training feed](visualisation-review.md#follow-a-world-while-it-trains)
+For human teaching examples, use the [separate demonstration recorder](visualisation.md#show-a-student-how-to-do-a-shift).
+A [live training feed](visualisation.md#follow-a-world-while-it-trains)
 can show a completed tick of a continuing world without ending its episode.
 
 ## Run a set of trials
@@ -168,7 +168,7 @@ play on one world.
 
 The earlier comparison design proposed a declared cohort and spread
 across seeds (`16bc0b2b981:docs/architecture/EXPERIMENTS.md:180–209`).
-[Q20](../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments)
+[Q20](../architecture/EXPERIMENTS.md#4-comparing-experiments)
 settled the minimum comparison between two runs. Now the experiment
 can also say which runs Hamlet should carry out.
 
@@ -189,15 +189,15 @@ can also say which runs Hamlet should carry out.
    conditions. Show per-world readings, differences within each
    training seed and spread across seeds. Replaying one policy 100
    times still gives one trained policy. A [change in published
-   information](vfs-review.md#what-did-the-worker-learn) requires its
+   information](variables.md#what-did-the-worker-learn) requires its
    own label. A change in physical rules may require a common test
    problem before the results can be paired.
 
-In the [six-run example](execution-gap-analysis.md#three-seeds-two-rewards)
+In the [six-run example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#three-seeds-two-rewards)
 the two policies for seed 42 never alerted. The other pairs differed.
 A low fatigue score alone rewards silence. Show missed important
 transactions alongside fatigue if those are the operator’s concerns.
-[Try one pair in the current release](execution-gap-analysis.md#try-the-seed-43-pair).
+[Try one pair in the current release](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#try-the-seed-43-pair).
 A predeclared set of trials needs no automatic search or choice of winner.
 
 ## Choose which save to test
@@ -205,7 +205,7 @@ A predeclared set of trials needs no automatic search or choice of winner.
 **Decision 5.** A studio training a weak chess opponent might prefer
 a model that gives a child winnable positions over one that wins every
 game. Let the studio choose a measure, test candidate saves on declared
-validation worlds and keep the one that fits. The [older trainer](execution-gap-analysis.md#which-checkpoint-was-best)
+validation worlds and keep the one that fits. The [older trainer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-checkpoint-was-best)
 ranked by total reward. That hard-coded preference can answer the
 wrong question.
 
@@ -213,8 +213,8 @@ wrong question.
 | --- | --- |
 | Recovery | The latest safe save, or a deliberate rewind to a verified one |
 | Candidate selection | An authored validation rule applied to named candidates, including how to handle ties and missing readings |
-| Self-play | [Q43](../../docs/architecture/BAC.md#44-cooperating-and-competing-brains) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
-| Final evaluation | [Q56](../../docs/architecture/OPEN_QUESTIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
+| Self-play | [Q43](../architecture/BAC.md#44-cooperating-and-competing-brains) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
+| Final evaluation | [Q56](../architecture/OPEN_QUESTIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
 
 For each candidate, keep the checkpoint identity, validation inputs,
 score, selection rule and outcome. A selection should never delete
@@ -222,7 +222,7 @@ the only resumable save. Validation runs should leave the original
 learner, replay and random streams untouched. Preserve a frozen baseline
 so the author can see whether changes in the test itself explain the result.
 
-Use [VFS definitions](design-review.md#experiment-values) for the
+Use [VFS definitions](authoring-from-primitives.md#experiment-values) for the
 measurement and selection criteria. State which population contributes,
 when each reading is taken, how to combine readings and what an empty
 sample means. Averaging every shift and giving each worker equal weight
@@ -233,10 +233,10 @@ can be different saves.
 If the operator turns a failed test into a new lesson, preserve that
 choice. The example is now practice for that student. Disclose the
 reuse and obtain fresh, disjoint evidence before claiming performance
-on unseen cases. [Matching world IDs](../../docs/config-schemas/evaluation.md#pairing-and-isolation)
+on unseen cases. [Matching world IDs](../config-schemas/evaluation.md#pairing-and-isolation)
 alone cannot establish that the underlying examples were unseen.
 
-**[Inherited exposure](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).**
+**[Inherited exposure](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).**
 Suppose a policy's donor trained on the first evaluation case and an
 earlier donor has incomplete records for the second. Keep an otherwise
 valid descriptive pair. Report overlap on the first case and unknown
@@ -257,10 +257,10 @@ may still deliberately contribute experience to one learner.
    and memory owner. Use only permitted observations. Training-only
    information stays outside the acting path. A participant without a
    turn has no decision due. If a decision is due and no legal action
-   survives, follow the [authorised default and failure rules](bac-review.md#an-author-specified-default-action).
+   survives, follow the [authorised default and failure rules](brains.md#an-author-specified-default-action).
 2. **Resolve the turn.** Preserve proposal, filters, arbitration,
    attempted action, execution, outcome and delivered reward. Apply
-   contention once within the world. Stop the [movement path](strata-review.md#passing-the-job)
+   contention once within the world. Stop the [movement path](space.md#passing-the-job)
    when the rules require it. Deliver signals on their declared ticks.
    Finish a participant’s final transition once and exclude later
    inactive rows.
@@ -268,16 +268,16 @@ may still deliberately contribute experience to one learner.
    permission at sampling time. One student can imitate a proposal,
    another can learn from the executed action. A third can study saved
    examples with the teacher absent. Count that work in examples and
-   updates without inventing world actions. A [constrained objective](bac-review.md#which-choices-can-teach-a-value)
+   updates without inventing world actions. A [constrained objective](brains.md#which-choices-can-teach-a-value)
    values only legal successor choices permitted by the brain.
    Declare any unrestricted estimate over legal choices as a separate
    objective. It grants no right to act against a veto.
 4. **Update the right components.** Evaluate each authorised VFS weight
-   at its declared time. [A freeze](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
+   at its declared time. [A freeze](brains.md#does-zero-teaching-weight-pause-the-optimiser)
    holds learning state even when momentum might still move a component
    with zero teaching weight. Preserve independent opt-ins for training
    through a weight and into another learner. Initially require [one
-   accountable updater](../../docs/architecture/OPEN_QUESTIONS.md#later-learning-choices)
+   accountable updater](../architecture/OPEN_QUESTIONS.md#later-learning-choices)
    per live parameter set. Record actual updates.
 5. **Explain the result.** A learner that received no examples, one
    still waiting for replay, a deliberately frozen model and a trained
@@ -291,91 +291,91 @@ distinguish batched ticks, eligible transitions, optimiser updates,
 completed batches and curiosity work. With four worlds, a single
 batched tick can supply four transitions. An update every four ticks
 therefore has a different meaning from an update every four examples.
-An [unused budget](execution-gap-analysis.md#a-completed-run-with-no-work)
+An [unused budget](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#a-completed-run-with-no-work)
 should be visible. Preserve the declared unit for exploration, target
 updates, scheduling, self-play and progress. A change in batch size
 can change learning.
 
-The [current learner](../../docs/config-schemas/learner.md) supports
+The [current learner](../config-schemas/learner.md) supports
 DQN and Double DQN, flat or sequential replay and uniform or prioritised
 sampling. Preserve legal successor masks and the distinction between
-delivered rewards and [target transforms](../../docs/config-schemas/learner.md#reward-transforms).
-The [earlier targets](../../docs/architecture/BAC.md#24-the-learner) include
+delivered rewards and [target transforms](../config-schemas/learner.md#reward-transforms).
+The [earlier targets](../architecture/BAC.md#24-the-learner) include
 returns over several steps, gradual target updates and other learner
-families. [Direct continuous control](strata-review.md#how-hard-to-push)
+families. [Direct continuous control](space.md#how-hard-to-push)
 needs a learner that can produce that action. No particular replacement
 algorithm follows from the requirement.
 
-Keep [world draws private](execution-gap-analysis.md#one-more-tick-in-another-world)
+Keep [world draws private](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#one-more-tick-in-another-world)
 even with a shared policy. Change one world’s actions and hold the others
 fixed. Every other simulation and its draws must remain bitwise identical.
-[Check selection separately](../../docs/architecture/RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure).
+[Check selection separately](../architecture/RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure).
 Decisions must also match with the same observations, masks, model,
 memory, mode, exploration settings, lesson and private draw streams.
-Name any influence through a [shared learner or novelty calculation](architecture-review.md#conflicting-instructions),
+Name any influence through a [shared learner or novelty calculation](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#conflicting-instructions),
 progress or lesson assignment. A declared training dependency gives
 simulation rules no direct access to another world.
 
 ### Change the lesson or the population
 
-[An earlier trainer](execution-gap-analysis.md#what-the-old-curriculum-did)
+[An earlier trainer](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#what-the-old-curriculum-did)
 advanced and retreated within one episode. **John requires automatic
-progression and retreat for one learner [before recovery exit](recovery-exit.md#7-restore-lost-training-controls).**
+progression and retreat for one learner [before recovery exit](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#7-restore-lost-training-controls).**
 Compile compatible stages, use general conditions and declared measures,
 and verify that the actual lesson changes and survives resume. Record
 who progressed and why. Make shared progression explicit. A student
 changing stage cannot quietly change everyone’s physics. Keep the [compiled curriculum and manual
-changes](design-review.md#manual-curricula) visible to replay and resume.
+changes](authoring-from-primitives.md#manual-curricula) visible to replay and resume.
 
 For example, a VFS predicate can use declared measures of worker
 experience and recent completions to decide when to advance. A separate
 predicate can request retreat. Record the sample window, time in the
 lesson, decision and effective boundary, including sufficient state to resume.
 
-A [level constant override](compiler-review.md#level-overrides) happens
+A [level constant override](compiler.md#level-overrides) happens
 during compilation. A lesson can activate workers within compiled
 capacity. A larger bound or different brain interface requires a new
 compilation. Admission checks cannot authorise a live resize or an
-[incompatible stage](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage).
+[incompatible stage](../architecture/CAC.md#5-the-compiler-checks-every-stage).
 
-[Q21 and q50](../../docs/architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
+[Q21 and q50](../architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 put evolution after per-brain learners. A curriculum can schedule a
 generation. The author supplies fitness separately from teaching reward.
 Retain seeded tournaments or selection by rank, elites and weight noise.
-Authors define the selection and [inheritance rules](../../docs/architecture/OPEN_QUESTIONS.md#later-product-scope)
+Authors define the selection and [inheritance rules](../architecture/OPEN_QUESTIONS.md#later-product-scope)
 in VFS. Require a decision for each applicable component, including
 online and target parameters, optimiser state, replay, memory and
-progress. Check the [replacement](../../docs/architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
+progress. Check the [replacement](../architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
 before installation. For example, copying compatible weights can
 succeed where a request for the parent's private replay must fail.
 Refuse the latter plan without silently resetting its replay or
 installing part of the replacement. Record parents, recipients,
 component choices, selection evidence and draws.
 If the compiler cannot make that composition efficient,
-investigate the [smallest reusable operation](design-review.md#when-a-primitive-is-missing)
+investigate the [smallest reusable operation](authoring-from-primitives.md#when-a-primitive-is-missing)
 that removes the cost.
 
 ### One decision through recovery
 
-**Example for [repairs 7 and 8](../changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
-This example connects the [curriculum](../../docs/architecture/CAC.md#two-tasks-in-one-run),
-the [useful candidate](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-candidates/spec.md)
-and the [training feed](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
+**Example for [repairs 7 and 8](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
+This example connects the [curriculum](../architecture/CAC.md#two-tasks-in-one-run),
+the [useful candidate](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-candidates/spec.md)
+and the [training feed](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
 A small form of it runs as
-[`configs/test/practice_counters`](../../configs/test/practice_counters/), and the
-[evidence](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
+[`configs/test/practice_counters`](../../configs/test/practice_counters), and the
+[evidence](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
 
 Use one learner and ten worlds with one worker in each. Each worker
 practises at a near counter (A) or a far counter (B). Both
 already exist in one level. Only the selected counter takes requests.
-Start on A. Use the illustrative [ten-sample rule](../../docs/architecture/CAC.md#2-the-drift-plan).
+Start on A. Use the illustrative [ten-sample rule](../architecture/CAC.md#2-the-drift-plan).
 Append eligible completions in roster order. Clear the window on a
 change. Score candidates separately on each batch with eligible results.
 For this example the author explicitly ranks both tasks by the same
 completion fraction, retains the earliest tie and skips missing scores.
 Such a ranking does not establish equal difficulty.
 
-**[Approved replay rule](../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons).**
+**[Approved replay rule](../architecture/OPEN_QUESTIONS.md#changing-lessons).**
 The author specifies eligibility in VFS and declares what happens to
 priorities and scaling history. In this fixed-reward example, retain
 compatible authorised examples from A and B with their original task,
@@ -411,19 +411,19 @@ a separate, authorised intervention.
 
 ### A reward change without an episode ending
 
-**Decision 6.** Keep [q55’s completed batch episodes](../../docs/architecture/CAC.md#scheduled-reward-changes)
+**Decision 6.** Keep [q55’s completed batch episodes](../architecture/CAC.md#scheduled-reward-changes)
 for episodic runs. A continuing world can advance a scheduled reward
 change over a declared number of ticks or events. **The author defines
 what counts as an event through VFS.** The event can come from the
 simulation itself, even when the experiment reads no recording.
 
 Suppose the cost of alert fatigue rises gradually as the learner gains
-experience. What experience counts? In the [same four transactions](execution-gap-analysis.md#which-events-count),
+experience. What experience counts? In the [same four transactions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#which-events-count),
 both policies handle two amounts of at least 50. Count only those that
 prompted an alert and one policy advances twice, the other once. The
 second rule lets the policy influence how quickly its own costs rise.
 
-- Name the [VFS condition](vfs-review.md#one-event-with-several-readers),
+- Name the [VFS condition](variables.md#one-event-with-several-readers),
   when to read it and whose events count toward which schedule. For
   example, count each completed shift by this worker. Two workers
   finishing together could advance a shared count twice. A rule that
@@ -442,33 +442,33 @@ independent progress measure. Warn when changing a shaping weight
 removes its guarantee. To rescore, retain eligibility, quoted values,
 realised draws and novelty from the transition. Apply the new weights,
 rebuild the component sums and combined total in order, then reapply
-[delivery](uac-review.md#1-define-reward-in-bac-with-vfs) to those totals.
+[delivery](worlds.md#1-define-reward-in-bac-with-vfs) to those totals.
 Keep the original payment for reports. A [weight on a learning
-objective](bac-review.md#changing-the-balance-during-training) can
+objective](brains.md#changing-the-balance-during-training) can
 already vary per example under the design. It changes the strength of
 a lesson and leaves the payment alone.
 
 ## Hand the model to a developer
 
-A studio can [copy a trained network and update it inside Hamlet](execution-gap-analysis.md#the-same-weights-with-a-different-input).
+A studio can [copy a trained network and update it inside Hamlet](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#the-same-weights-with-a-different-input).
 To move from a miniature to a full game, the studio needs the actual
 observation meanings, normalisation, masks, timing, memory rules and
-action interface. Include [authored sensors and direct controls](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls)
+action interface. Include [authored sensors and direct controls](../architecture/EXPORT.md#authored-sensors-and-direct-controls)
 when present. Report every change that affects interpretation.
 A smaller prototype can still teach reusable features when action
 heads need to change.
 
 The original studio requirement named normalisation and cadence
 (`a800da6a:internal/docs/product/decisions/0119-the-exit-door-is-load-bearing-train-here-deploy-there.md:15–35`).
-The [developer owns the plugin](../../docs/architecture/EXPORT.md#scope).
+The [developer owns the plugin](../architecture/EXPORT.md#scope).
 Hamlet owes the developer a trainable model, its contract and a guide.
-The [approved first profile](../../docs/architecture/EXPORT.md#which-combinations-can-travel)
+The [approved first profile](../architecture/EXPORT.md#which-combinations-can-travel)
 uses a stateless token-set encoder, a finite menu, a Q head and one-step
 vanilla DQN. Trace the authored VFS inputs, legal mask, reward and
 ending through one new transition in the game. Check the successor
 choices and target, then show that the new experience changes an
 inherited parameter while the source publication stays intact.
 Refuse incompatible action meanings or rewards under the
-[transfer checks](../../docs/architecture/BAC.md#210-transfer)
+[transfer checks](../architecture/BAC.md#210-transfer)
 before installation. Exact restoration of a Hamlet run inside the game
 remains a separate question.

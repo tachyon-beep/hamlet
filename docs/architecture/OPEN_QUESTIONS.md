@@ -248,7 +248,7 @@ These decisions followed the initial 13 Dec review.
   coordinates their work, reviews each contribution and checks the complete
   migration before merging.
 
-The [integration record](../../planning/release-0.2.1/WORKPLAN.md) tracks the
+The [integration record](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/WORKPLAN.md) tracks the
 result of these decisions, including the item slot and held-out evaluation.
 
 ## 15 Dec 2026
@@ -301,7 +301,7 @@ lists what is ruled and what waits for A44.
 
 For this round of release question Q4, track the teaching-level investigation in
 [#213](https://github.com/tachyon-beep/hamlet/issues/213). Keep the rest of the
-unfiled work in the [activity catalogue](../../planning/release-0.2.1/ACTIVITIES.md).
+unfiled work in the [activity catalogue](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md).
 
 ## 18 Dec 2026
 
@@ -358,7 +358,7 @@ language, examples and any future libraries. The author needs no Python.
 ## Recovery decisions
 
 **20–21 December 2026.** These entries index the decisions in the
-[OpenSpec recovery reviews](../../openspec/recovery/README.md). The linked
+[OpenSpec recovery reviews](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md). The linked
 decisions supply the wording and qualifications. A numbered ruling and
 a recovery review can both apply. The review examples, suggested syntax,
 benchmarks and alternative implementations are illustrative.
@@ -367,21 +367,21 @@ deadline set at the time.
 
 | Earlier ruling or topic | Decision to carry forward |
 | --- | --- |
-| Scope and timing · q1, q22, q54 | [Restore lost outcomes and fix current defects](../../openspec/recovery/README.md#where-recovery-ends). Recover automatic advance and retreat for one learner before exit. The [first milestone after recovery](../../openspec/recovery/README.md#first-milestone-after-recovery) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
-| Composition · q10–14, q60–61 | Apply the [authorship amendment](#authorship-and-collections) to effort and repeated cost. Prefer VFS definitions, preserve permissions, seeded draws, timing, masking and validity, and require [explicit enablement](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement) by the experiment even for bundled libraries. |
-| Diagnostics · q25 | [Warn as soon as the facts permit](../../openspec/recovery/bac-review.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
-| World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough). [BAC owns reward](../../openspec/recovery/bac-review.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
-| Acting and learning · q4, q9, q41, q44, q64–66 | Keep the fixed pipeline. Distinguish [models, brain copies, teachers and learners](../../openspec/recovery/bac-review.md#decisions-to-preserve). Support rule-only policies, optional beliefs and foresight, addressed signals, explicit memory ownership and component training. Hard vetoes constrain exploration. Only an authored legal default that passes them can act. A student can imitate proposals and executed actions with separate weights. Observed consequences attach to execution. |
-| Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../../openspec/recovery/strata-review.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. [Move functions](#move-functions) amend the movement-cost part of q31. Use actual [representation limits](../../openspec/recovery/design-review.md#spatial-dimensions-without-a-fixed-ceiling). |
-| Sharing · q17, q35, q49 | [A standalone experiment](../../openspec/recovery/compiler-review.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
-| Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../../openspec/recovery/vfs-review.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
-| Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../../openspec/recovery/execution-review.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
-| Visualisation | [Six decisions](../../openspec/recovery/visualisation-review.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff) identifies the subset due before exit. |
+| Scope and timing · q1, q22, q54 | [Restore lost outcomes and fix current defects](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends). Recover automatic advance and retreat for one learner before exit. The [first milestone after recovery](../roadmap.md#two-workers-in-one-world) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
+| Composition · q10–14, q60–61 | Apply the [authorship amendment](#authorship-and-collections) to effort and repeated cost. Prefer VFS definitions, preserve permissions, seeded draws, timing, masking and validity, and require [explicit enablement](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement) by the experiment even for bundled libraries. |
+| Diagnostics · q25 | [Warn as soon as the facts permit](../design/brains.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
+| World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../design/worlds.md#decisions-from-the-walkthrough). [BAC owns reward](../design/brains.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
+| Acting and learning · q4, q9, q41, q44, q64–66 | Keep the fixed pipeline. Distinguish [models, brain copies, teachers and learners](../design/brains.md#decisions-to-preserve). Support rule-only policies, optional beliefs and foresight, addressed signals, explicit memory ownership and component training. Hard vetoes constrain exploration. Only an authored legal default that passes them can act. A student can imitate proposals and executed actions with separate weights. Observed consequences attach to execution. |
+| Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../design/space.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. [Move functions](#move-functions) amend the movement-cost part of q31. Use actual [representation limits](../design/authoring-from-primitives.md#spatial-dimensions-without-a-fixed-ceiling). |
+| Sharing · q17, q35, q49 | [A standalone experiment](../design/compiler.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
+| Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../design/variables.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
+| Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../design/execution-and-training.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
+| Visualisation | [Six decisions](../design/visualisation.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. [Recovery scope](../roadmap.md) identifies the subset due before exit. |
 
 ### Independent branches and bounded allocation
 
 **Accepted after the implementation review, 21 December 2026.** John
-approved [all five repairs](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+approved [all five repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
 An ordinary list expresses sequence. Every branch of `parallel` starts
 from the same entry state, including reads in immediate hooks. Siblings
 cannot implicitly settle conflicts by executing first. Require disjoint
@@ -435,7 +435,7 @@ The earlier acceptance of items as entities concerns the ability to
 represent an object. It grants no special status to an item catalogue,
 item-specific timers or inventory commands. Preserve capabilities
 when replacing the [current specialised paths](UAC.md#64-inventory-as-an-authored-program).
-[The general VFS rule](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+[The general VFS rule](../design/authoring-from-primitives.md#prefer-vfs-for-definitions)
 also covers the values, conditions and transformations in spawning,
 interaction and effect programs. See [which settings belong in VFS](PRIMITIVES.md#which-settings-belong-in-vfs)
 and [how the item system arose](CHANGES.md#items-and-inventory).
@@ -518,7 +518,7 @@ restrictions still apply. In particular, q29 keeps [exposure](VFS.md#44-experime
 at experiment scope even when a level specialises a related capacity.
 
 See [constant resolution](COMPILER.md#constants-and-level-overrides)
-and the [OpenSpec examples](../../openspec/recovery/compiler-review.md#level-overrides).
+and the [OpenSpec examples](../design/compiler.md#level-overrides).
 The [compiler quality pass](COMPILER.md#compiler-quality) describes how
 to support this design. Declaration syntax and the choice of optimisation
 algorithms remain engineering work.
@@ -528,7 +528,7 @@ algorithms remain engineering work.
 ## Decisions from the three audits
 
 **John approved all eight recommendations on 21 December 2026.**
-Of these eight, the first applies to repair 7. The [delivery order](../../openspec/recovery/recovery-scope.md)
+Of these eight, the first applies to repair 7. The [delivery order](../roadmap.md)
 still applies. Approval settles intent. Each chapter records the
 implementation status separately.
 
@@ -538,7 +538,7 @@ learner, what passes to a replacement and how evidence is selected.
 Provide typed inputs and operations at the relevant boundary. An author
 can change a policy without adding Python or choosing from a fixed list
 of scenarios. The engine enforces permissions, compatible state, reliable
-evidence and reproducible execution. The [OpenSpec design](../../openspec/recovery/design-review.md#authoring-the-eight-decisions)
+evidence and reproducible execution. The [OpenSpec design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
 shows how to distinguish a rule the author controls from a guarantee
 the engine must enforce.
 
@@ -565,7 +565,7 @@ actors when the author defines in VFS how unattended work advances and
 how the world ends or receives a new participant. Honour an existing
 world stop. Diagnose missing policy if the world can remain empty
 without one. A departed worker makes no more decisions. See [the
-Schoolyard example](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves).
+Schoolyard example](../design/schoolyard.md#after-the-last-worker-leaves).
 
 **3. Donor exposure · evaluation.** Preserve an otherwise admissible
 descriptive comparison when exposure is unknown or overlaps evaluation.
@@ -577,7 +577,7 @@ still apply independently.
 
 **4. Hard vetoes · learning.** A constrained objective values only
 world-legal successors permitted by the relevant brain. Apply that set
-to [successor selection and valuation](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value).
+to [successor selection and valuation](../design/brains.md#which-choices-can-teach-a-value).
 Require a separate explicit objective for an unrestricted estimate over
 world-legal actions. VFS defines vetoes and their exceptions. An extra
 estimate cannot override the acting veto, including during exploration.

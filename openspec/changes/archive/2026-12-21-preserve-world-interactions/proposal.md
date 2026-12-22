@@ -3,9 +3,9 @@
 ## Why
 
 On `39d876df33f` a worker could reach a job five units away until I moved
-both to a different origin. The [translated trip](../../../recovery/strata-gap-analysis.md#five-units-from-work),
-[a missed opening](../../../recovery/strata-gap-analysis.md#which-tick-opens-the-job)
-and [two tools with different wear](../../../recovery/uac-review.md#follow-a-temporary-effect)
+both to a different origin. The [translated trip](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#five-units-from-work),
+[a missed opening](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#which-tick-opens-the-job)
+and [two tools with different wear](../../../../docs/design/worlds.md#follow-a-temporary-effect)
 all test whether the worker can act on the facts the author specified.
 
 ## What Changes
@@ -38,7 +38,7 @@ all test whether the worker can act on the facts the author specified.
 
 ## Impact
 
-[Obligation 4](../../../recovery/recovery-exit.md#4-preserve-space-time-and-the-chosen-object)
+[Obligation 4](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#4-preserve-space-time-and-the-chosen-object)
 covers Strata, arena validation, action resolution, VFS storage, effect and
 token publication, and the interfaces consumed during training and transfer.
 It supplies transition facts to [5](../2026-12-21-separate-events-rewards-and-measures/proposal.md)

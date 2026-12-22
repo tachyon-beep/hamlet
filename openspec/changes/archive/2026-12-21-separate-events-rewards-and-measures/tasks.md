@@ -1,6 +1,6 @@
 # Tasks
 
-Use the [design](design.md) and [shared boundaries](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
+Use the [design](design.md) and [shared boundaries](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
 Change each required declaration with its examples, readers, identity checks
 and format versions. Keep the examples ordinary packs without engine privileges.
 
@@ -36,5 +36,5 @@ and format versions. Keep the examples ordinary packs without engine privileges.
 
 ## 5. Integrate with world and training changes
 
-- [x] 5.1 Run the [shared decisions](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel) with 4 and 6. Compare the realised target, stop, original contributions, pay, retained work and sample counts through evaluation and resume, including the failed transaction.
+- [x] 5.1 Run the [shared decisions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel) with 4 and 6. Compare the realised target, stop, original contributions, pay, retained work and sample counts through evaluation and resume, including the failed transaction.
 - [x] 5.2 Check the integrated formats and run the [local and CUDA checks](../../../../CONTRIBUTING.md#the-local-gate), Vitest and the viewer build. Identify the tested revision, devices and any untested path.

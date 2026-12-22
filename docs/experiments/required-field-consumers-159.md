@@ -20,8 +20,8 @@ Each claim is marked **measured** (a number from a run of the committed scripts)
 The method, its limits and the commands are in
 [`scripts/README-required-field-consumers.md`](../../scripts/README-required-field-consumers.md).
 The recorded outputs are
-[`required-field-consumers-159-rules.txt`](required-field-consumers-159-rules.txt) and
-[`required-field-consumers-159-runtime.txt`](required-field-consumers-159-runtime.txt).
+[`required-field-consumers-159-rules.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/docs/experiments/required-field-consumers-159-rules.txt) and
+[`required-field-consumers-159-runtime.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/docs/experiments/required-field-consumers-159-runtime.txt).
 They were produced at commit `ba982172`. File and line references are to that commit
 and are relative to `src/townlet`.
 

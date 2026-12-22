@@ -31,8 +31,8 @@ replay and resume still matter within the new execution conditions.
 
 The investigation used `release-0.2.1` at `84cee601d48` and disposable
 copies on Linux x86-64. This report makes recommendations for the
-[recovery work](../../openspec/recovery/README.md). The [comparison with the
-integrated release](../../GAP_ANALYSIS.md) has since been made. The [batching design](../../openspec/recovery/compiler-directed-batching.md)
+[recovery work](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md). The [comparison with the
+integrated release](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/GAP_ANALYSIS.md) has since been made. The [batching design](compiler-directed-batching.md)
 works through the compiler, Schoolyard examples, numerical checks and
 learning rules in detail.
 
@@ -265,7 +265,7 @@ This is separate from the checkpoint decision. PyTorch documents the
 
 ## How the upgrade supports compiler-directed batching
 
-The [recovery design](../../openspec/recovery/design-review.md#standing-guidance-for-new-capabilities)
+The [recovery design](authoring-from-primitives.md#standing-guidance-for-new-capabilities)
 lets an author change an experiment with ordinary VFS definitions.
 It also favours spending more time compiling to save work at every tick.
 That division fits PyTorch 2.16 well. Hamlet can decide **which calls
@@ -276,7 +276,7 @@ It cannot infer an author’s permission, timing or learning rules.
 ### Results on the proposed runtime
 
 These measurements use **C** on an RTX 4060 Ti. The
-[detailed design](../../openspec/recovery/compiler-directed-batching.md#what-ran-on-the-gpu)
+[detailed design](compiler-directed-batching.md#what-ran-on-the-gpu)
 also gives the controlled A and B comparisons and method. The probes
 used FP32 inference, a single host thread, seeded inputs and the real
 compiled L1 dimensions. Each entry is the median time per call across
@@ -346,12 +346,12 @@ middle of a long experiment can introduce cost and numerical changes.
 
 | Requirement being rebuilt | What the compiler can prepare | What must survive |
 | --- | --- | --- |
-| [Four input views and memory controls](../../openspec/recovery/bac-review.md#which-evidence-reaches-each-part-of-the-brain) | Compile the conditions and per-recipient transformations. Batch compatible model inputs. | A hidden observation, a cleared record, a reader’s masked view and an unused storage row have different meanings. Reject invalid outputs before launch where possible. Preserve a source-level stack trace on runtime failure. |
-| [Two copies with different reset rules](../../openspec/recovery/schoolyard.md#two-rivals-return-for-another-episode) | Gather recurrent state by continuing worker and brain copy. Apply a separate reset choice per row. | Retain only the declared history across episodes and restore it on resume. Reused slots confer no identity. Held-out runs start clean. The choice of [earlier context for replay](../../openspec/recovery/bac-review.md#can-an-earlier-episode-supply-learning-context) is separate. |
-| [48 workers in one world](../../openspec/recovery/schoolyard.md#48-brains-one-world) | For the given contacts, bind 96 directed entries instead of inspecting 2,256 non-self pairs. The example needs at most 288 pending deliveries after draining arrivals and admitting sends. | Preserve individual histories, joint choices, the original sender, simultaneous arrivals and one winner for every dependent effect of a contest. |
-| [World models for practice and play](../../openspec/recovery/schoolyard.md#nine-workers-using-world-models-for-training-and-play) | Batch candidate sequences at the same depth. Six planners with four sequences and six steps can require 144 predicted transitions in six rounds. | Keep candidate state and draws separate from live state. Permit learned and authored sources independently. Keep confidence and belief optional where declared. |
-| [Teaching two components differently](../../openspec/recovery/schoolyard.md#two-copies-of-c-with-different-teaching-weights) | Reuse compatible predictions from one pre-update snapshot. Route weighted gradients only into authorised components. | A loss can train the decision model strongly and the predictor weakly or never. Keep per-example VFS weights distinct from replay correction. Maintain learner-specific optimizer state and clipping. |
-| [Determinism within a seed](../../openspec/recovery/design-review.md#determinism-within-a-seed) | Resolve draw sites, identities, phase versions and bounds before execution. | Replaying a decision reproduces its draw. Current error may change its later teaching weight. Moving a row never changes the draw’s owner. |
+| [Four input views and memory controls](brains.md#which-evidence-reaches-each-part-of-the-brain) | Compile the conditions and per-recipient transformations. Batch compatible model inputs. | A hidden observation, a cleared record, a reader’s masked view and an unused storage row have different meanings. Reject invalid outputs before launch where possible. Preserve a source-level stack trace on runtime failure. |
+| [Two copies with different reset rules](schoolyard.md#two-rivals-return-for-another-episode) | Gather recurrent state by continuing worker and brain copy. Apply a separate reset choice per row. | Retain only the declared history across episodes and restore it on resume. Reused slots confer no identity. Held-out runs start clean. The choice of [earlier context for replay](brains.md#can-an-earlier-episode-supply-learning-context) is separate. |
+| [48 workers in one world](schoolyard.md#48-brains-one-world) | For the given contacts, bind 96 directed entries instead of inspecting 2,256 non-self pairs. The example needs at most 288 pending deliveries after draining arrivals and admitting sends. | Preserve individual histories, joint choices, the original sender, simultaneous arrivals and one winner for every dependent effect of a contest. |
+| [World models for practice and play](schoolyard.md#nine-workers-using-world-models-for-training-and-play) | Batch candidate sequences at the same depth. Six planners with four sequences and six steps can require 144 predicted transitions in six rounds. | Keep candidate state and draws separate from live state. Permit learned and authored sources independently. Keep confidence and belief optional where declared. |
+| [Teaching two components differently](schoolyard.md#two-copies-of-c-with-different-teaching-weights) | Reuse compatible predictions from one pre-update snapshot. Route weighted gradients only into authorised components. | A loss can train the decision model strongly and the predictor weakly or never. Keep per-example VFS weights distinct from replay correction. Maintain learner-specific optimizer state and clipping. |
+| [Determinism within a seed](authoring-from-primitives.md#determinism-within-a-seed) | Resolve draw sites, identities, phase versions and bounds before execution. | Replaying a decision reproduces its draw. Current error may change its later teaching weight. Moving a row never changes the draw’s owner. |
 
 Check every VFS output, including replacement values and teaching
 weights, against its recipient’s type, shape, bounds, allowed values
@@ -361,7 +361,7 @@ invalid result. Show the original inputs, expression, recipient,
 expected values, actual result and stack trace.
 
 If a representation forces an all-pairs scan where the author declared
-only two contacts, address the [primitive gap](../../openspec/recovery/design-review.md#when-a-primitive-is-missing).
+only two contacts, address the [primitive gap](authoring-from-primitives.md#when-a-primitive-is-missing).
 Bring the measured cost and the consequences for each audience to the
 owner before changing what people can build.
 Do not silently reduce workers, histories, forecasts or objectives.
@@ -432,7 +432,7 @@ its model tensors against the uninterrupted final tensors. Do this for
   launch leaves the original outputs unchanged apart from lock files.
 - For independent worlds, perturb world zero while holding peers’ actions
   and local history fixed. Compare every other world’s simulation state
-  and draws bitwise. In [private curiosity mode](../../openspec/recovery/bac-review.md#preserve-private-and-shared-curiosity--br2-ex2-ex3)
+  and draws bitwise. In [private curiosity mode](brains.md#preserve-private-and-shared-curiosity--br2-ex2-ex3)
   also compare novelty and total reward bitwise while the predictors
   learn. Shared curiosity can intentionally change a bonus. Test learning
   through shared parameters separately. With fixed policies and identical
@@ -450,5 +450,5 @@ The upgrade can proceed independently of unresolved authoring choices.
 Before implementing learning groups, settle which learners span worlds,
 what happens to a teaching relationship on reassignment, and how
 per-component objective weights are normalised. The [worked gradient
-example](../../openspec/recovery/compiler-directed-batching.md#one-forward-evaluation-can-need-two-different-backward-passes)
+example](compiler-directed-batching.md#one-forward-evaluation-can-need-two-different-backward-passes)
 shows why those choices affect results.

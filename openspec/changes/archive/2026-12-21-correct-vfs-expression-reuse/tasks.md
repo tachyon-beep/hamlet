@@ -2,7 +2,7 @@
 
 ## 1. Bind pure reads to the correct state
 
-- [x] 1.1 Add the [restock case](../../../recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read) in the same-tick expression suite. Reproduce the wrong branch on the original revision. Include inline, named and nested forms and a simultaneous-write control.
+- [x] 1.1 Add the [restock case](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read) in the same-tick expression suite. Reproduce the wrong branch on the original revision. Include inline, named and nested forms and a simultaneous-write control.
 - [x] 1.2 Admit validated bounds alongside level clock metadata in expression classification. Check 0.8 after an earlier commit, 0.2 on the same phase and 0.8 on the next turn in guards and writes. Verify unbounded inputs still fail at their source.
 - [x] 1.3 Exercise a sequential command before and after mutation and a supported spawn predicate. Verify named reads use the consumer’s current state, access and subject. Check two bound item groups with distinct bounds and retain float32 conversion at declared scalar reads.
 - [x] 1.4 Split the stale fraction expectation in `test_spatial_expression_variables.py` from stored context-dependent cases. Use `test_wp14_history.py` and `test_random_expressions.py` to preserve saved Booleans, lag, spatial samples, sampled products, shared rates and unavailable tick-sample refusals.
@@ -26,7 +26,7 @@
 
 ## 4. Check the complete evaluation path
 
-See the [combined review](../../../recovery/first-three-repairs.md#vfs)
+See the [combined review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#vfs)
 for the work, storage and sparse membership measurements.
 
 - [x] 4.1 Run `uv run pytest tests/test_townlet/unit/vfs tests/test_townlet/unit/world/expression tests/test_townlet/integration/test_determinism.py`. Recheck named reads with saved draws under equivalent declared order after integrating concurrent compiler or RNG edits.

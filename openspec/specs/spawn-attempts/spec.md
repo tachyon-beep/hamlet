@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let authors predict when an appearance rule can act, which worlds it can affect and which random choices it consumes. The interval and single-candidate rules below specify the current declaration forms. Under the [VFS authoring requirements](../../recovery/uac-review.md#authoring-retries-and-placement-candidates), authors must be able to define both policies independently through expressions.
+Let authors predict when an appearance rule can act, which worlds it can affect and which random choices it consumes. The interval and single-candidate rules below specify the current declaration forms. Under the [VFS authoring requirements](../../../docs/design/worlds.md#authoring-retries-and-placement-candidates), authors must be able to define both policies independently through expressions.
 
 ## Requirements
 

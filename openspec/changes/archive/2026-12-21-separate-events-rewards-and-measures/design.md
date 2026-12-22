@@ -3,7 +3,7 @@
 ## Context
 
 See [why the last payment matters](proposal.md#why) and the
-[owner’s decisions](../../../recovery/uac-review.md#decisions-from-the-walkthrough).
+[owner’s decisions](../../../../docs/design/worlds.md#decisions-from-the-walkthrough).
 On `39d876df33f`, [resolution](../../../../src/townlet/universe/compilers/terminals.py)
 already keeps a match matrix and an ordered winner. [Completion](../../../../src/townlet/training/episode.py)
 requires a binary verdict. [Measures](../../../../src/townlet/measures.py)
@@ -87,7 +87,7 @@ ones worth zero. Trying to infer the base by dividing the contribution
 by the weight fails at zero. Preserve realised novelty and any other
 delivery inputs needed to recalculate a result under revised weights.
 Leave the amount paid immutable. Two terms
-with the same sum can yield different [later scores](../../../recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).
+with the same sum can yield different [later scores](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#when-the-reward-changes-during-a-run).
 Store batched columns with the corresponding transition through eviction,
 sampling, sequence masks and checkpoint restoration. Avoid rerunning the
 world, updating novelty twice or copying a declaration per row.
@@ -122,4 +122,4 @@ the intended population and payment. Version changed compiled, reward,
 measure, replay, checkpoint, database, recording and report contracts.
 Refuse stale input before installing it. For rollback use the prior
 runtime with its own unmodified packs and saves. Repeat the
-[combined run](../../../recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).
+[combined run](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#working-on-repairs-4-to-6-in-parallel).

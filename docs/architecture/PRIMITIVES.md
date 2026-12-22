@@ -62,7 +62,7 @@ a possible but impractical composition still warrants investigation.
    smallest reusable operation that removes it. A convenient domain
    name alone adds no capability.
 
-[Exact membership in a sparse fixed set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
+[Exact membership in a sparse fixed set](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
 illustrates the cost test. A fog rule and a transaction alert can both
 check the same codes. A dense table grows with the largest code. The
 [`one_of` function](../config-schemas/expressions.md#logic-and-masks) prepares the
@@ -166,7 +166,7 @@ cannot declare a computed member or store an integer deadline.
 ### Which settings belong in VFS?
 
 **The author defines the behaviour in VFS.** This follows from the
-[general decision](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+[general decision](../design/authoring-from-primitives.md#prefer-vfs-for-definitions)
 and the [library clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library).
 An author can supply a constant, a live expression or a stored value
 when the meaning calls for it. A stored deadline needs a scope and a
@@ -213,7 +213,7 @@ wear, ownership and visibility.
 [Existing collections](../../examples/collections/README.md) hold
 item references. They support occupancy, counts and ordered iteration.
 Summing an arbitrary member field currently takes an accumulator and
-commands. The [OpenSpec inventory example](../../openspec/recovery/design-review.md#inventory-from-vfs-primitives)
+commands. The [OpenSpec inventory example](../design/authoring-from-primitives.md#inventory-from-vfs-primitives)
 asks whether transfers can avoid enumerating every pair of slots.
 An impractical answer identifies a general selection or write problem.
 A built-in stack command would hide that problem from the next author.
@@ -269,7 +269,7 @@ These examples show which parts of each concept an author can already compose.
 > **John's ruling (12 Dec 2026, CHANGES.md q13):** An affordance is a template over a brainless group, custom actions and legality; multi-tick progress (commitment over several ticks, refunds on interruption) is the primitive part.
 
 Read “multi-tick progress” here and in the historical rulings below
-with the [later decision](../../openspec/recovery/uac-review.md#follow-one-action-through-the-world).
+with the [later decision](../design/worlds.md#follow-one-action-through-the-world).
 The engine preserves a commitment across decisions and settles it
 once. A single authored rule could advance repair work by the worker's
 current strength or pause it when a relay loses power.
@@ -286,7 +286,7 @@ the expanded files out for editing.
 > **Proposal, decided (molecule ruling and q14, below):** a template is a named, versioned,
 > inspectable config fragment that expands to primitives at compile time.
 
-Only the experiment may [enable an advanced operation](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement).
+Only the experiment may [enable an advanced operation](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement).
 Check after expanding all dependencies, including bundled templates.
 Report each missing opt-in, which declaration needs it and how to enable
 it. A template cannot grant itself permission.
@@ -367,7 +367,7 @@ contains the resolved expansion. Running it needs no library lookup.
 An editable fork needs the pinned definitions, including dependencies
 (q60–61), or the ordinary declarations written out in full. Keep origin
 and version information alongside the expansion. A removed pin cannot
-silently select a newer version. [Expansion checks](../../openspec/recovery/compiler-review.md#reuse-a-library-and-inspect-its-work)
+silently select a newer version. [Expansion checks](../design/compiler.md#reuse-a-library-and-inspect-its-work)
 should identify both import paths for an irreconcilable requirement,
 detect cycles and bound the work before allocation. The distribution
 of shared libraries remains open.

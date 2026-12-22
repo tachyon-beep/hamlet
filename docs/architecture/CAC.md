@@ -79,7 +79,7 @@ condition, boundary and change. The plan makes any sharing of progress
 between learners explicit. One learner advancing must never silently
 alter another learner's world.
 
-[The first required case](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
+[The first required case](../design/execution-and-training.md#change-the-lesson-or-the-population)
 can use one learner and two already declared practice tasks.
 
 1. Compile both stages and the VFS condition over a directed training
@@ -135,7 +135,7 @@ layout. No policy transfer occurs. A future plan spanning levels must
 identify the governing run and compatible effective products for every
 stage before the compiler can admit it.
 
-The [worked recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+The [worked recovery example](../design/execution-and-training.md#one-decision-through-recovery)
 follows this worker through a retry, both lesson changes and a save
 selected on an earlier task.
 
@@ -197,14 +197,14 @@ during training** requires a named CAC step under q55.
   transition. Never consult the current world for a past quote. Keep
   the original payment for reports and apply the learner's target
   transform separately.
-- In [continuing worlds](../../openspec/recovery/execution-review.md#a-reward-change-without-an-episode-ending),
+- In [continuing worlds](../design/execution-and-training.md#a-reward-change-without-an-episode-ending),
   the author can instead count ticks or VFS events. Specify the read
   phase, whose events count and which schedule advances. Two workers
   completing together can mean two completions or one qualifying tick.
   Reading the event again in a report or replay adds no occurrence.
   Restore the count and current weight together.
 
-A [teaching weight](../../openspec/recovery/bac-review.md#weighting-an-example-when-it-is-reused)
+A [teaching weight](../design/brains.md#weighting-an-example-when-it-is-reused)
 changes how much an example contributes to an objective. It leaves the
 original payment intact.
 
@@ -335,10 +335,10 @@ target updates respond to the changed objective.
 
 The [runner today](RUNTIME.md) admits the selected level and its
 checkpoint identity at a safe boundary.
-The [completed-turn save design](../../openspec/recovery/execution-review.md#save-the-turn-you-just-finished)
+The [completed-turn save design](../design/execution-and-training.md#save-the-turn-you-just-finished)
 will also have to preserve active learning and curriculum state within
 an episode. Saving, measuring progress and resetting the world have
-independent timing in the [continuing design](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world).
+independent timing in the [continuing design](../design/execution-and-training.md#learn-without-resetting-the-world).
 
 Compare the declared plans and disclose their actual paths, including
 interventions. Two policies can take the same course at different speeds.
@@ -350,7 +350,7 @@ Q49 permits a **logged manual stage** and requires the run to be marked
 hand-steered. A curriculum whose demonstrations and order were selected
 before launch remains an ordinary declared plan.
 
-For [a new lesson during training](../../openspec/recovery/compiler-review.md#a-new-lesson-during-training),
+For [a new lesson during training](../design/compiler.md#a-new-lesson-during-training),
 the operator can offer a recording to a learner already practising.
 
 1. Match the compiled recipient, objective, observation rights, units,
@@ -387,6 +387,6 @@ must define how to combine them or the compiler must refuse the conflict
 
 ## 10. Related
 
-- [Recovery scope and first milestone](../../openspec/recovery/recovery-scope.md#the-first-milestone)
-- [Manual curricula](../../openspec/recovery/design-review.md#manual-curricula)
+- [Recovery scope and first milestone](../roadmap.md#two-workers-in-one-world)
+- [Manual curricula](../design/authoring-from-primitives.md#manual-curricula)
 - [Reward and learner transforms](../config-schemas/learner.md#reward-transforms)

@@ -2,7 +2,7 @@
 
 ## 1. Isolate policy draws by world
 
-- [x] 1.1 Add the [extra-tick regression](../../../recovery/execution-gap-analysis.md#one-more-tick-in-another-world) using the existing terminal goal fixture. Confirm identical opening inputs in the unaffected world and reproduce differing scores with Monte Carlo dropout before the fix.
+- [x] 1.1 Add the [extra-tick regression](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/execution-gap-analysis.md#one-more-tick-in-another-world) using the existing terminal goal fixture. Confirm identical opening inputs in the unaffected world and reproduce differing scores with Monte Carlo dropout before the fix.
 - [x] 1.2 Carry effective evaluation seed, world ID, accepted sequence and eligible dropout selection count through checkpoint play and evaluation. Verify repeated sampling varies reproducibly, inactive rows consume nothing and read-only inspection leaves counters unchanged.
 - [x] 1.3 Generate batched masks for the encoder, head and each recurrent boundary. Extend `test_serving_modes.py` with a shared dropout module used at two boundaries. Compare masks, score tensors, actions and hidden state by world after a row permutation and after the extra tick.
 - [x] 1.4 Check disabled dropout, greedy decisions, per-tick epsilon draws, native training dropout and target evaluation. Verify ambient random state and frozen checkpoint bytes stay unchanged by isolated evaluation. Document the seed and sampling semantics in the evaluation guide.
@@ -24,7 +24,7 @@
 
 ## 4. Check both sampling paths together
 
-See the [combined review](../../../recovery/first-three-repairs.md#randomness)
+See the [combined review](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#randomness)
 for the isolation boundary, device timings and verified formats.
 
 - [x] 4.1 Run the integrated evaluation and command controls on CPU and CUDA separately, including recurrent and flat networks. Compare ordered per-world results within each device and measure batched selection cost at fixed live work.

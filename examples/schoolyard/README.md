@@ -44,17 +44,17 @@ The same walk still records `collapsed` with the same `saved` and `ticks`
 readings. This change reverses the payment to the brain. Both stop IDs
 are factual labels. For a descriptive reading with no ranking, set
 `ticks.better: null`. Keep a direction on `saved` because it drives progress.
-See the [design decisions](../../openspec/recovery/uac-review.md) and the
-[observed runs](../../openspec/recovery/uac-gap-analysis.md#one-worker-from-declarations-to-training).
+See the [design decisions](../../docs/design/worlds.md) and the
+[observed runs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-worker-from-declarations-to-training).
 This draft has no balance or teaching claim. Increasing `worlds` creates
-independent copies. The [second worker](../../openspec/recovery/GAP_ANALYSIS.md#the-second-worker)
+independent copies. The [second worker](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/GAP_ANALYSIS.md#the-second-worker)
 needs a different capability.
 
 ## Turn in place
 
 Use a fresh copy. This variation lets a worker face left or right and
 reports whether Job and Bed are ahead within two steps. It exercises
-part of the [camera design](../../openspec/recovery/visualisation-review.md#give-an-agent-eyes)
+part of the [camera design](../../docs/design/visualisation.md#give-an-agent-eyes)
 using existing primitives. It produces no image.
 
 1. In `levels/L0/level.yaml` set `level.active_vision` to `partial`,
@@ -115,7 +115,7 @@ actions:
 ```
 
 Validate the copy and run the sampled check above. The sampler may
-move first. In the [directed check](../../openspec/recovery/visualisation-gap-analysis.md#turn-in-place),
+move first. In the [directed check](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/visualisation-gap-analysis.md#turn-in-place),
 two successive turns swapped the readings and then restored them.
 The ordinary target observations still showed both objects. To test
 the wall case, set `arena.blocked` to `[[3, 2]]` and

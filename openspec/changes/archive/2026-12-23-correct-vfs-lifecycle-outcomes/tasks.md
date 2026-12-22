@@ -13,7 +13,7 @@ in each affected change.
 
 ## 2. R2 · Honour the periodic interval
 
-- [x] 2.1 Apply the [approved periodic retry rule](../../../recovery/vfs-remediation.md#retry-timing-and-candidate-count) in the item reference and affected examples. Cover predicate, cooldown, capacity and occupied fixed or grid placement refusals. Confirm the expected attempt ticks are 5 and 10.
+- [x] 2.1 Apply the [approved periodic retry rule](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count) in the item reference and affected examples. Cover predicate, cooldown, capacity and occupied fixed or grid placement refusals. Confirm the expected attempt ticks are 5 and 10.
 - [x] 2.2 Resolve one next deadline per refused attempt. Preserve the latest departure per type, time-window closure, normal rearming, Poisson timing and dropped script entries. Check the first due tick and next draw for each.
 - [x] 2.3 Identify packs relying on intervening attempts. Keep refusal reason and next deadline distinct so VFS can schedule a next-tick retry. Confirm no intervening attempt for the existing periodic form, record the corrected semantics in identity and verify incompatible continuation is refused.
 
@@ -44,11 +44,11 @@ in each affected change.
 ## 7. Check the integrated result
 
 - [x] 7.1 Compare a run combining scheduled objects, effects and interrupted interactions across fresh compilation, reload, world reordering and supported save boundaries. Match subsequent choices and payments for corresponding retained decisions and confirm unrelated worlds remain bitwise identical at fixed actions.
-- [x] 7.2 Reconcile the [six findings](../../../recovery/vfs-remediation.md#1-correct-existing-behaviour) against the resulting revision. Distinguish observed failures, corrected outcomes, intentional identity changes and remaining uncertainties. Preserve separate recovery exit evidence.
+- [x] 7.2 Reconcile the [six findings](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#1-correct-existing-behaviour) against the resulting revision. Distinguish observed failures, corrected outcomes, intentional identity changes and remaining uncertainties. Preserve separate recovery exit evidence.
 
 ## Follow-on VFS work
 
-The [I3 authoring requirement](../../../recovery/uac-review.md#authoring-retries-and-placement-candidates)
+The [I3 authoring requirement](../../../../docs/design/worlds.md#authoring-retries-and-placement-candidates)
 remains open after these repairs. Demonstrate all four timing and sampling
 combinations through VFS. Completing R2 and R3 alone establishes only the
 current forms.

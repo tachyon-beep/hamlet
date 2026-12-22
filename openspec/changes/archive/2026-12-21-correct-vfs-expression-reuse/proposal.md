@@ -2,7 +2,7 @@
 
 ## Why
 
-After a restock the [named fraction](../../../recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read)
+After a restock the [named fraction](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-gap-analysis.md#which-stock-did-the-rule-read)
 still read 0.2 while the same calculation inline read 0.8, reversing a worker’s
 decision. Reusing eight named doublings cost 255 additions inside one rule.
 
@@ -27,7 +27,7 @@ decision. Reusing eight named doublings cost 255 additions inside one rule.
 
 ## Impact
 
-[Recovery obligation 2](../../../recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning)
+[Recovery obligation 2](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning)
 covers expression binding, transition and command lowering, evaluation,
 plan reconstruction, examples and tests. A corrected rule can change a
 training trajectory. Preserve existing valid author declarations. No new

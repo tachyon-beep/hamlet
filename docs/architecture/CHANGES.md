@@ -10,7 +10,7 @@ points they address.
 The changes in this section, newest first, reconcile the architecture with
 those decisions and the implementation at `2ce7dbc0e27` (21 December).
 Entries dated 22 December came later. Recovery closed on 23 December 2026.
-The [recovery scope](../../openspec/recovery/recovery-scope.md) separates
+The [recovery scope](../roadmap.md) separates
 what recovery had to restore from later capabilities.
 
 ### Agent rows in loops · 22 December 2026
@@ -52,7 +52,7 @@ and repairs 7 and 8.
 
 ### Six corrected lifecycle outcomes · 22 December 2026
 
-Built from John's [ruling on retries and candidates](../../openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
+Built from John's [ruling on retries and candidates](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#retry-timing-and-candidate-count)
 of 21 December and the review's four other findings.
 
 - A world consults an appearance rule's `when` only for its own attempt.
@@ -91,7 +91,7 @@ bounded same-tick execution, destination and capacity checks, transitive
 conflict analysis, delivery ordering and a general VFS replacement for
 typed allocation. This changes the meaning of ordered reads between
 `parallel` siblings. Keep an ordinary list for deliberate sequencing.
-See [the implementation plan](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+See [the implementation plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#five-approved-repairs).
 
 Compiled format 1.99 requires a rebuild. Consumer snapshot v2 changes
 expression identity, resume gates and comparison inputs. Source bindings
@@ -106,18 +106,18 @@ This includes lesson replay, unattended worlds, case selection, successor
 values under a veto, shared updates and evolutionary inheritance. The
 next Q head schema will refuse inapplicable fields. The first external
 training profile uses a stateless token-set encoder, Q head and one-step
-DQN. The [OpenSpec design](../../openspec/recovery/design-review.md#authoring-the-eight-decisions)
+DQN. The [OpenSpec design](../design/authoring-from-primitives.md#authoring-the-eight-decisions)
 distinguishes author choices from engine guarantees. These decisions
 preserve the recovery schedule and describe work still to implement.
 
 ### Cross-chapter clarifications · 21 December 2026
 
 - The [step timeline](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
-  names the state available to each reader. [Schoolyard](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+  names the state available to each reader. [Schoolyard](../design/schoolyard.md#two-requests-for-one-unit)
   extends the example to two requests and one delivery under an authored
-  rule. [Two implementation questions](../../openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
+  rule. [Two implementation questions](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
   about typed holders and indirect command writes led to the five repairs above.
-- The [recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+- The [recovery example](../design/execution-and-training.md#one-decision-through-recovery)
   links proposed training controls, candidate selection and observation.
   The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
   settles how authors control reuse across the two lessons.
@@ -136,7 +136,7 @@ level-specific values for level products. A shared product can vary only
 where supported and explicitly declared. [Exposure stays experiment-wide](VFS.md#44-experiment-wide-exposure-and-per-observer-masks).
 A level can change what lies in sight without granting access to private state.
 
-The [compiler quality requirements](../../openspec/recovery/compiler-review.md#compiler-quality)
+The [compiler quality requirements](../design/compiler.md#compiler-quality)
 cover type information, diagnostics, execution cost, libraries and reuse.
 These additions describe target behaviour. The recovery revision above
 still parses concrete settings before resolving general expressions.
@@ -151,9 +151,9 @@ still parses concrete settings before resolving general expressions.
   authoring and repeated cost. The [clock clarification](OPEN_QUESTIONS.md#clocks-and-dates)
   applies it to time of day and dates. [Compiler diagnostics](COMPILER.md#6-diagnostics)
   update q25. Known warnings belong at compile and preflight.
-- The [first three repairs](../../openspec/recovery/first-three-repairs.md)
+- The [first three repairs](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md)
   changed declaration order, expression reuse and draw isolation.
-  [Repairs 4–6](../../openspec/recovery/repairs-4-to-6.md) changed spatial
+  [Repairs 4–6](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md) changed spatial
   capacity, interaction timing, payment evidence and reporting. These
   supersede earlier implementation notes, including the old effect ceiling.
 - [Visualisation](VISUALISATION.md) now owns the viewer’s account of
@@ -203,7 +203,7 @@ the compiled representation required a literal. That edit narrowed the
 example. It establishes no prior working implementation. The early
 [spawn quantity reference](https://github.com/tachyon-beep/hamlet/blob/9f631d64abd5d6df2ddc882c6f3d912f6a46804c/docs/plans/vfs_uplift/command_reference.md#L34-L43)
 already specified a static integer. The requirement to support authored
-calculations there follows from the [general VFS decision](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions).
+calculations there follows from the [general VFS decision](../design/authoring-from-primitives.md#prefer-vfs-for-definitions).
 
 ## Original review of 11 December 2026
 

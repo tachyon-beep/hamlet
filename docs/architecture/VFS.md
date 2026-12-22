@@ -13,7 +13,7 @@ The current formats are declaration contract 8.0.0, compiled artifact 1.105,
 token 2.2 and native checkpoint 42. Contract 7.0.0 added the declared
 [execution limits](../config-schemas/effects.md#execution-limits) and 8.0.0 the
 [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md)
-declarations. The [earlier changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+declarations. The [earlier changes](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
 still hold. In particular, named formulas now read their
 [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
 The semantics change affects `vfs_hash` and resume identity.
@@ -27,7 +27,7 @@ registry, item bindings, transition programs and observation layout.
 Compiler (VTC) owns the phase schedule (§6). [BAC](BAC.md) consumes
 permitted observations and legal choices and binds its reward function.
 
-**Shared language, separate inputs.** The [design principle](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+**Shared language, separate inputs.** The [design principle](../design/authoring-from-primitives.md#prefer-vfs-for-definitions)
 extends VFS definitions to learning, reporting and visualisation. A
 function can use only inputs supplied at its evaluation point. Giving
 a learner access to a training statistic gives no such input to a
@@ -142,7 +142,7 @@ can defeat an otherwise adequate expression language.
 | Creation, reset or spawn | An initial balance derived from a grant, or a tool’s initial condition | Bind the new instance, order dependencies and sample once per declared lifetime. Resume restores the existing value and draw position. |
 | Decision or transition phase | A predicate, amount or computed member such as current fatigue cost | Check owner, reader, inputs and snapshot. Simultaneous writes see phase entry. Ordered commands can see earlier commits. |
 | An event and its later consequence | A quoted wage captured on acceptance or a price read on delivery | Preserve the selected instant, instance identity, due time, cancellation and outcome. A reused slot cannot inherit someone else’s payment. |
-| No participant is present | Whether the world stops, advances queued work or admits a new actor under [declared conditions](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves) | Run world rules without fabricating an actor, a decision or an action draw. |
+| No participant is present | Whether the world stops, advances queued work or admits a new actor under [declared conditions](../design/schoolyard.md#after-the-last-worker-leaves) | Run world rules without fabricating an actor, a decision or an action draw. |
 | Lesson change or learning update | Replay eligibility, permitted successor choices, contributions to a shared update and their weights | Check access to retained facts and the objective's authority. Preserve the source task, payment and draws. Keep one updater per live parameter set initially. |
 | Replacement | Which model and learning state each successor inherits | Resolve each source, component and recipient. Reject incompatible state or an unauthorised transfer. |
 | Measurement, learning or presentation | An overtime count, teaching weight or viewer reading | Bind only the permitted evidence and population at that instant. A cross-world report never becomes an input to a worker. |
@@ -160,7 +160,7 @@ If no general operation can compute or apply the value efficiently,
 investigate a [primitive gap](PRIMITIVES.md#2-what-a-primitive-is).
 Optimise the expanded program before adding a primitive for cost alone.
 The author must be able to replace a library with its ordinary declarations.
-For each [consumer](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+For each [consumer](../design/variables.md#what-a-consumer-needs)
 show which forms it accepts today, how it handles failure, what changes
 its identity and which costs recur on each use.
 
@@ -196,7 +196,7 @@ No calendar, payroll or machine mode belongs in the engine.
 agent state for a single schedule. S1 still limits a world to one worker.
 Separate worlds cannot stand in for a [second worker in the same world](AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
 The example also requires general constant binding and broader object
-members for the machine case. See the [OpenSpec walkthrough](../../openspec/recovery/vfs-review.md#one-clock-many-schedules).
+members for the machine case. See the [OpenSpec walkthrough](../design/variables.md#one-clock-many-schedules).
 
 ---
 
@@ -262,7 +262,7 @@ A raw row can later have a different occupant. Use a live reference in
 a collection when membership must end on removal (§9.1). The retired
 `pair`, `message`, `zone`, `group` and `agent_private` scopes remain invalid.
 
-[Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+[Step B](../roadmap.md#two-workers-in-one-world)
 needs distinct world and actor identities. A policy can share weights
 across instances while each keeps its own history, legal choices and
 reward. Bind presence, subject, controller and observation to the
@@ -305,7 +305,7 @@ initial state and computed members as other owners wherever the inputs
 exist. A machine can hold an exact integer deadline and derive availability
 from it. Check a common member across all possible owners or require a
 typed selection that narrows them. Bind creation, placement and removal
-results to the actual instance. The [object walkthrough](../../openspec/recovery/uac-review.md#follow-an-object-past-its-owner)
+results to the actual instance. The [object walkthrough](../design/worlds.md#follow-an-object-past-its-owner)
 applies this to expiry, transfers and replacement.
 
 ### 3.5 Expression variables (derived state)
@@ -342,7 +342,7 @@ snapshot or evaluation starts afresh. Each branch still selects its own
 invalid rows, and independent draws keep their order.
 
 The [expression reuse contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
-also applies after cache reuse and reload. In the [measured doubling chain](../../openspec/recovery/first-three-repairs.md#vfs),
+also applies after cache reuse and reload. In the [measured doubling chain](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#vfs),
 eight named doublings in one rule took eight additions after repair,
 down from 255. This measures one evaluation. It leaves work in other
 consumers and training updates to be assessed separately.
@@ -474,7 +474,7 @@ evaluation conditions. Each checkpoint must pass admission against
 its own experiment. A changed observation contract still gates exact
 resume.
 
-**Target.** An [observer-relative mask](../../openspec/recovery/design-review.md#masking-values-with-ordinary-vfs-expressions)
+**Target.** An [observer-relative mask](../design/authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
 can transform or withhold an authorised input at a particular instant.
 Darkness could hide a wall from one observer. An absent report differs
 from a reported zero. Withholding a reading does not by itself erase
@@ -486,7 +486,7 @@ count is private. Trace the permission for that public fact through
 the predicate, mask, outcome, row order and joins. Vary the count
 from one to two while keeping all authorised facts fixed. The worker
 should see the same inputs. Changing it to zero may change the mask
-if the author intended the clue. Check [each reader](../../openspec/recovery/vfs-review.md#what-the-worker-can-know)
+if the author intended the clue. Check [each reader](../design/variables.md#what-the-worker-can-know)
 independently, including an operator who can inspect the count.
 
 ---
@@ -637,7 +637,7 @@ Token 2.2 changes the ordinary-width schema hash to `56125837a547f7aa`.
 The effect's subject coordinate identifies a visible entity in the same world.
 Wider coordinate blocks use rank-specific feature lists and hashes.
 
-Read the [format comparison](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+Read the [format comparison](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#format-changes)
 as evidence for the levels it covers. A matching compact width cannot
 establish compatibility.
 
@@ -722,7 +722,7 @@ An expiry can leave an inbox empty at the event check even if a new
 object appears on the ground in the observation. Ground placement
 does not insert it into the inbox. A later reward or measure can use
 the recorded event without re-evaluating it. See [one event with several
-readers](../../openspec/recovery/vfs-review.md#one-event-with-several-readers).
+readers](../design/variables.md#one-event-with-several-readers).
 
 An action write is admitted only at phases 0-6; a later or unknown phase is refused at compile
 with the write's `file:line` (`VTCWriteRefusalError`). A rule may use any phase. A write to a
@@ -797,7 +797,7 @@ does not admit this composition. A numeric vector alone cannot guarantee
 world-local owners. Numeric values also retain their old numbers under
 a world permutation where typed references would be remapped.
 
-**Typed places.** Use [general typed storage and selection](../../openspec/recovery/vfs-review.md#east-and-west).
+**Typed places.** Use [general typed storage and selection](../design/variables.md#east-and-west).
 An action's transition expressions and conditions can read its declared
 source's own row. An ordinary write can update that row in any action
 phase. The [worked example](../config-schemas/enabled_actions.md#selecting-a-place-once)
@@ -856,7 +856,7 @@ are unconditional. A failed claim does not suppress them. An existing
 holder can make another request without changing the stored owner.
 The occupancy field alone cannot prove success on this turn.
 
-The [two-worker design](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+The [two-worker design](../design/schoolyard.md#two-requests-for-one-unit)
 needs the identity of each successful request in this world, on this
 target, at this decision. Apply any authored tie-break once (q38).
 A later phase can read a committed result. Effects that have already
@@ -1106,14 +1106,14 @@ The kit relies on the following expression features.
   saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
   currently share a stream within each world.
 
-**Design still to complete.** Check a [transformed result](../../openspec/recovery/design-review.md#a-valid-result-or-a-clear-failure)
+**Design still to complete.** Check a [transformed result](../design/authoring-from-primitives.md#a-valid-result-or-a-clear-failure)
 against the receiver's type, shape, bounds, vocabulary and absence
 rules. Reject a reachable invalid branch at compile time when known.
 For a failure that depends on live data, halt with the expression,
 origin, inputs, recipient, world, decision and stack. An intentional
 replacement is itself subject to these checks.
 
-An [editable sparse set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
+An [editable sparse set](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
 uses [`one_of`](../config-schemas/expressions.md#logic-and-masks). For codes 2, 5 and 1,000,003
 a dense integer lookup used 8,000,032 bytes per world, and explicit
 comparisons repeated work per code. `one_of` stores each member once,
@@ -1228,7 +1228,7 @@ An object can stay on the ground, follow another
 object or agent, or have no position. [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime)
 describes the lifetime rules.
 
-**Separate storage and observation costs.** In the [four-world example](../../openspec/recovery/repairs-4-to-6.md#collection-storage)
+**Separate storage and observation costs.** In the [four-world example](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#collection-storage)
 one 256-place bag per world, a 512-row pool and three fixed reference
 slots needed 2,080 integer cells including owner indices, down from
 1,052,696. A queue of pending requests used the same layout. This gain
@@ -1339,7 +1339,7 @@ references, collections and operations. Authors define every inventory rule.
 
 ### 9.3 Relations between instances
 
-A [directed relationship](../../openspec/recovery/vfs-review.md#east-and-west)
+A [directed relationship](../design/variables.md#east-and-west)
 can carry state and its own permissions. A debt from East to West
 survives a controller change. Zero debt and an absent relation can
 be distinct. Test sparse storage and lookup on debts and depot routes.
@@ -1442,7 +1442,7 @@ random set of the agents, or to pairings the user nominates; see [AGENTS](AGENTS
 read whose variables" has to be stated per variable, and the answer has to be in the
 declaration, not in engine code.
 
-In the [first shared-world milestone](../../openspec/recovery/README.md#first-milestone-after-recovery)
+In the [first shared-world milestone](../roadmap.md#two-workers-in-one-world)
 the group has room for two workers and one shared brain. Changing
 only the active count must give each actor a distinct view. Apply
 presence, spatial eligibility and the observer's permissions before
@@ -1450,7 +1450,7 @@ joining any exposed state to another agent's token. Swapping the
 controller must leave those rights unchanged. An absent actor is
 excluded from reductions even if its old storage still exists.
 
-An [addressed signal](../../openspec/recovery/architecture-review.md#a-message-needs-a-recipient--ag3-ag4-br5)
+An [addressed signal](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/architecture-review.md#a-message-needs-a-recipient--ag3-ag4-br5)
 additionally needs a sender, eligible recipients, delivery time and
 a rule for absence or expiry. A visible cue, a stored belief and
 an operator report each have different readers. A plain variable

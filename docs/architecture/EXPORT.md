@@ -2,7 +2,7 @@
 
 **21 December 2026.** A studio prototypes a decision in Hamlet and
 continues training in its own game. The [owner rulings](OPEN_QUESTIONS.md#recovery-decisions)
-and [handoff decision](../../openspec/recovery/execution-review.md#hand-the-model-to-a-developer)
+and [handoff decision](../design/execution-and-training.md#hand-the-model-to-a-developer)
 require a trainable model, a documented interface and a guide.
 
 ## Scope
@@ -25,16 +25,16 @@ is agreed. The packaging and guide remain design work.
 | Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
 | Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
 | Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
-| Continue training in another engine | [Later design](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff). The portable package and guide remain to build. |
+| Continue training in another engine | [Later design](../roadmap.md). The portable package and guide remain to build. |
 
 A model trained on a small prototype may learn useful features. How much
 survives a change in fidelity, population or timing is an empirical
 question. The contract tells the developer which meanings changed and
 what can be reused.
 
-A [standalone experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+A [standalone experiment](../design/compiler.md#what-the-recipient-gets)
 would let another installation run the published Hamlet experiment.
-That requires its own compatibility checks. A [local cache hit](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+That requires its own compatibility checks. A [local cache hit](../design/compiler.md#what-can-be-reused)
 establishes neither portability nor compatibility with the game.
 
 ### Which combinations can travel?
@@ -154,7 +154,7 @@ can invalidate the interface even if every tensor keeps its shape.
 | Interface | What the game must reproduce for the selected model |
 | --- | --- |
 | [Authored sensor](VISUALISATION.md#5-space-synthetic-inputs-and-sensors) | Attachment and pose, frame of reference, range, visibility, sampling phase, delay, filtering, masks and absence. Distinguish authorised structured readings from image inputs. For images include projection, resolution, channels, scene appearance and preprocessing. Spectator overlays and camera movements supply no policy inputs. |
-| [Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push) | Output shape, axes, units, ranges, direction, intensity, duration and any declared mapping to discrete steps. Keep the proposed control, the permitted request and the motion Strata resolved distinct, including interruption and rejection. Preserve the evidence the learner needs for each. |
+| [Direct control](../design/space.md#how-hard-to-push) | Output shape, axes, units, ranges, direction, intensity, duration and any declared mapping to discrete steps. Keep the proposed control, the permitted request and the motion Strata resolved distinct, including interruption and rejection. Preserve the evidence the learner needs for each. |
 
 For example, a worker requests a three-tick burst. The request fixes
 the intensity at departure. A VFS rule reads health on each tick to

@@ -1382,7 +1382,7 @@ not hide correlations between slot order and item behaviour.
 The following checklist was written for separate step PRs. The implementation
 combined the steps in an integration branch. This checklist records the plan,
 including its historical counts. Release verification is recorded separately
-in the [release work plan](../../planning/release-0.2.1/WORKPLAN.md).
+in the [release work plan](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/WORKPLAN.md).
 
 - `uv run ruff check .`
 - `uv run black --check src tests scripts`
