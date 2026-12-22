@@ -313,9 +313,10 @@ reservations that end with the episode.
 This example permits repeated reservations. To refuse repeats under
 the single-agent model, guard the selection with
 `is_null(holder_a) and is_null(holder_b)` and choose 2 otherwise.
-Changing `open_places` controls new admissions. The example leaves
-existing holders alone when the limit drops. Put any eviction, fee
-or payment in an explicit write or drive term.
+Changing `open_places` controls new admissions. Declare it `scalar`
+instead of `int` to give each offer's group its own limit. The example
+leaves existing holders alone when the limit drops. Put any eviction,
+fee or payment in an explicit write or drive term.
 
 ### Occupancy writes (affordance contention)
 
@@ -353,7 +354,7 @@ at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.
 
 Today a world has one agent, so a claim never contends: each world's claimant takes its own
-world's row (`src/townlet/vfs/vtc.py:1224-1279`). Ruling q38: when several agents in one world
+world's row (`_apply_affordance_claim_if_free` and `_apply_affordance_capacity_claim` in `src/townlet/vfs/vtc.py`). Ruling q38: when several agents in one world
 act on one thing in the same step, a declared tie-break decides, seeded and recorded, rather
 than an implicit "first valid claimant" or slot order *(not built yet: it comes with several
 agents per world, step B)*.

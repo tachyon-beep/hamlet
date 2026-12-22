@@ -69,7 +69,7 @@ from .compilers.observation import ObservationCompiler, declared_traits
 from .compilers.rewards import lower_rewards
 from .compilers.terminals import lower_terminals
 from .compilers.vfs import VFSCompiler, compile_item_spawn_conditions
-from .errors import CompilationError, CompilationErrorCollector, CompilationMessage
+from .errors import CompilationError, CompilationErrorCollector, CompilationMessage, refused_writes
 from .loaders.preflight import validate_config_dir
 from .pipeline import CompiledLevelBundle, SharedCompilerArtifacts
 from .source_map import SourceMap, locate, variable_location_key
@@ -584,23 +584,7 @@ class UniverseCompiler:
                 checked=checked.levels[level_name],
             )
         except VTCWriteRefusalError as exc:
-            codes = {
-                "type": ErrorCode.VTC_WRITE_TYPE,
-                "depth": ErrorCode.EXPRESSION_DEPTH,
-                "phase": ErrorCode.UAC_STATIC_WRITE,
-                "scope": ErrorCode.UAC_STATIC_WRITE,
-            }
-            raise CompilationError(
-                CompilationStage.LEVELS.label,
-                [
-                    CompilationMessage(
-                        code=codes[refusal.kind],
-                        message=refusal.message,
-                        location=refusal.origin.location if refusal.origin is not None else locate(raw.source_map, refusal.origin_key),
-                    )
-                    for refusal in exc.refusals
-                ],
-            ) from exc
+            raise refused_writes(exc, raw.source_map) from exc
         order_refusals = write_order_refusals(transition_schedule, rule_sources=effective_rule_sources(level.rules))
         if order_refusals:
             raise CompilationError(

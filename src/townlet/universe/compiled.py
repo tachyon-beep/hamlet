@@ -118,6 +118,7 @@ from townlet.vfs.transition_schedule import (
     lower_transition_schedule,
     write_order_refusals,
 )
+from townlet.vfs.vtc import VTCWriteRefusalError
 from townlet.world.expression.checked import Expr, Origin
 
 # 1.17: every compiled `ObservationField` carries a required `feature` (and `feature_ref` for
@@ -754,7 +755,7 @@ class CompiledUniverse:
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
         from townlet.universe.error_codes import ErrorCode
-        from townlet.universe.errors import CompilationError, CompilationErrorCollector
+        from townlet.universe.errors import CompilationError, CompilationErrorCollector, refused_writes
 
         _validate_compiled_schema_version(payload, source="dictionary")
         known_fields = compiled_universe_fields()
@@ -909,14 +910,18 @@ class CompiledUniverse:
                 {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(name))},
                 field_name=f"{level_field}.level_commands",
             )
-            level_schedule = lower_transition_schedule(
-                runtime_action_space=level_runtime_action_space,
-                level=level,
-                level_name=name,
-                vfs_variables=vfs_variables,
-                expression_profiles=expression_profiles,
-                checked=level_expressions,
-            )
+            try:
+                level_schedule = lower_transition_schedule(
+                    runtime_action_space=level_runtime_action_space,
+                    level=level,
+                    level_name=name,
+                    vfs_variables=vfs_variables,
+                    expression_profiles=expression_profiles,
+                    checked=level_expressions,
+                )
+            except VTCWriteRefusalError as exc:
+                refusal = refused_writes(exc, source_map)
+                raise ValueError(f"Compiled universe cache field '{level_field}' declares a refused write: {refusal}") from exc
             # The resolved hash cannot distinguish deliberate ordering from a
             # declaration that only happens to derive those same priorities.
             refusals = write_order_refusals(level_schedule, rule_sources=effective_rule_sources(level.rules))

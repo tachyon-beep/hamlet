@@ -38,9 +38,9 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 - [ ] 4.9 Assert that cancelled deliveries and reapplications are charged against the declared limit.
 ## 5. Validate slot claims
 
-- [ ] 5.1 Add pack-level compiler cases for a scalar target, a reference target, a payload wider than the slots and counts that are missing, fractional, negative or larger than the width. Require each refusal at the authored write's location.
-- [ ] 5.2 Repeat 5.1 for an action that no level enables. Add a zero-count claim and assert the target is unchanged.
-- [ ] 5.3 Edit a compiled artifact so that a claim's count exceeds its width and assert that loading refuses it with the compiler's diagnostic. Permute persistent world rows on resume and assert numeric slot values are unchanged while typed references follow their agents.
+- [x] 5.1 Add pack-level compiler cases for a scalar target, a reference target, a payload wider than the slots and counts that are missing, fractional, negative or larger than the width. Require each refusal at the authored write's location.
+- [x] 5.2 Repeat 5.1 for an action that no level enables. Add a zero-count claim and assert the target is unchanged.
+- [x] 5.3 Edit a compiled artifact so that a claim's count exceeds its width and assert that loading refuses it with the compiler's diagnostic. Permute persistent world rows on resume and assert numeric slot values are unchanged while typed references follow their agents.
 
 ## 6. Isolate parallel branches
 
@@ -59,10 +59,10 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine
 
 ## 8. Allocate typed places
 
-- [ ] 8.1 Build a pack from [the two-place example](../../../docs/config-schemas/enabled_actions.md#selecting-a-place-once). Run reserve, reserve, reserve, release A and reserve. Assert selections 0, 1, 2 and 0, `granted` values and that RELEASE_A leaves `holder_b` alone. Repeat after reload.
-- [ ] 8.2 Edit declarations only to reverse the search order, refuse repeat requests and set `open_places` to 1. Assert each policy's selections and that storage width is unchanged.
-- [ ] 8.3 Run two worlds whose workers each hold a place. Resume with persistent world rows permuted and assert each place follows its own worker and the next request matches the uninterrupted run.
-- [ ] 8.4 Assert that writes through `source_affordance` change only the bound row and that binding confers no movement or interaction. Keep the existing numeric `capacity_claim` cases passing with a declared slot axis.
+- [x] 8.1 Build a pack from [the two-place example](../../../docs/config-schemas/enabled_actions.md#selecting-a-place-once). Run reserve, reserve, reserve, release A and reserve. Assert selections 0, 1, 2 and 0, `granted` values and that RELEASE_A leaves `holder_b` alone. Repeat after reload.
+- [x] 8.2 Edit declarations only to reverse the search order, refuse repeat requests and set `open_places` to 1. Assert each policy's selections and that storage width is unchanged.
+- [x] 8.3 Run two worlds whose workers each hold a place. Resume with persistent world rows permuted and assert each place follows its own worker and the next request matches the uninterrupted run.
+- [x] 8.4 Assert that writes through `source_affordance` change only the bound row and that binding confers no movement or interaction. Keep the existing numeric `capacity_claim` cases passing with a declared slot axis.
 
 ## 9. Close against evidence
 
