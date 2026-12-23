@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Equal-step L2 token-network regression check (feedforward and recurrent cells).
 
+The accept or reject verdict is historical. Its baseline, threshold and step budgets were
+measured on the old raster observations, before the token observations and the rebuilt
+engine, and always waiting also clears the threshold. See "What has been demonstrated" in
+docs/vision.md. To test the current engine use scripts/learning_check/PROTOCOL.md, and to
+compare two checkpoints use scripts/compare_runs.py.
+
 Each candidate cell trains L2 at representative seed 45 under the exact summed
 live-agent transition budget of the reference L2 baseline run, and reports greedy
 duration against that baseline. Seed 45 is the shortest and lowest-scoring member of
-the reference cohort, so it is the strictest cheap deterministic check. A vector
-environment step is indivisible: if its live lanes would exceed the remaining budget,
-training stops before that step and records the shortfall. A run is budget-compliant
-when that conservative shortfall is at most ``num_agents - 1``; exact equality is
+the reference cohort. A vector environment step is indivisible: if its live lanes would
+exceed the remaining budget, training stops before that step and records the shortfall.
+A run is budget-compliant when that conservative shortfall is at most ``num_agents - 1``; exact equality is
 reported separately.
 
 Brain widths are never synthesized here. ``--brain-template`` is a required,
@@ -840,7 +845,7 @@ def build_parser() -> argparse.ArgumentParser:
     curves.add_argument("--run-dir", required=True)
     curves.set_defaults(function=cmd_curves)
 
-    summarize = subparsers.add_parser("summarize", help="summarize the four representative-seed engineering cells")
+    summarize = subparsers.add_parser("summarize", help="summarize the four representative-seed cells against the historical baseline")
     summarize.add_argument("--run-root", default="runs/l2_token_regression")
     summarize.add_argument("--output")
     summarize.set_defaults(function=cmd_summarize)

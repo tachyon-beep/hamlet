@@ -86,5 +86,5 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     assert filters == ["scalar"] * 46
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "080ab9cbd1588cfbd3205f505391780b76ac23ac9e59f6da0aad95ad9580caf6"
+        == "db0867bc6ee09b2a1bb99990ad9fb07293e86d5a3af4d015eef188bc5a987e66"
     )

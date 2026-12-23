@@ -1,53 +1,18 @@
 # Presentation Configuration (`presentation` declaration)
 
----
-## AI-Friendly Frontmatter
+The `presentation` declaration says how an observer (the live viewer or an exported video) *shows* a
+universe: which variables are drawn as bars, their labels, value formats, colours and critical thresholds, and the
+icons and colours of affordances. It is **optional** and changes only what a person sees. It enters no
+semantic hash, because presentation cannot change observations, rewards, transitions or checkpoint compatibility.
 
-**Purpose**: How an observer (the live viewer or an exported video) *shows* a universe — which variables
-are drawn as bars, labels, value formats, colours, critical thresholds, affordance icons and colours —
-declared by the pack, optional, observer-only.
+Without it, every exposed, bounded agent-scope scalar renders from its declared `bounds` in the same way, and no
+meter is ever marked critical. "Critical" is a threshold the pack declares (`critical_below` or
+`critical_above`), never inferred.
 
-**When to Read**: Building a showcase / "locked" pack that should render prettified stats;
-changing how the frontend renders meters or affordances; wondering why the frontend no longer
-shows `$` for a meter called `money`.
-
-**AI-Friendly Summary**:
-The `presentation` declaration is **optional** and **observer-only**. The universe compiler
-discovers it by content like every other pack-scope family (the filename is transport —
-`presentation.yaml` is a convention, `display.yaml` works the same), resolves its meter and
-affordance references in stage 5, and carries the parsed `PresentationConfig` on the artifact as
-`CompiledUniverse.presentation`. The live-inference server reads it from the artifact and forwards
-it on the `connected` message. It enters no semantic hash — presentation cannot change
-observations, rewards, transitions, or checkpoint compatibility. **Absent is the honest
-default**: every exposed, bounded agent-scope scalar renders from its declared `bounds`,
-uniformly (bar = fraction of the declared range, value shown plainly, coloured by value), and no
-meter is ever marked critical: "critical" is a threshold the pack declares
-(`critical_below` / `critical_above`), never inferred. No site — compiler, server or frontend — may infer
-presentation from a variable's or affordance's name. An entry for a meter or affordance the pack
-does not declare is a located compile refusal (`[UAC-RES-PRESENTATION] file:line`), not an
-ignored key.
-
-**Reading Strategy**:
-- **Quick**: "Schema" below is the whole surface — three format kinds, two entry types.
-- **Example**: `configs/default_curriculum/presentation.yaml` declares every bar plainly, colours
-  by value, and marks energy and health critical below 0.2.
-
-**Related Documents**:
-- `docs/config-schemas/variables.md` — a bar's bounds are its variable's `bounds`; the honest
-  default renders from these.
-- `docs/config-schemas/terminals.md` — what actually ends an episode. A critical threshold is a
-  cue for the person watching; it ends nothing.
-- `src/townlet/config/presentation_config.py` — the DTO.
-- `src/townlet/universe/compiler.py` (`_resolve_presentation`) — the stage 5 reference check.
-- `src/townlet/demo/presentation.py` — the bar roster and presentation payloads.
-- `frontend/src/utils/formatting.js` — the honest rendering rules on the consumer side.
-
----
-
-**Status**: In production (live-inference server, frontend and video export), 2026-12-22.
-**Version**: 1.0
-
----
+For a working example, see
+[the default curriculum's declaration](../../configs/default_curriculum/presentation.yaml). It declares every bar
+plainly, colours by value, and marks energy and health critical below 0.2. A bar's range is its
+[variable's `bounds`](variables.md). To end an episode, use [terminals](terminals.md).
 
 ## Overview
 
@@ -73,9 +38,9 @@ configs/<pack>/
 - Discovered by the universe compiler as the pack-scope `presentation` family: a document whose
   `presentation` wrapper contains `version`, `meters` and `affordances`, in any `.yaml`/`.yml` under
   the pack root (see [declaration discovery](declarations.md)). The filename is transport.
-- Validated in two places, both at compile time: `PresentationConfig` at parse (stage 1:
-  fields, format kinds, CSS colours, finite thresholds), and in stage 5
-  (`[UAC-RES-PRESENTATION]`): each meter entry must name a bounded agent-scope scalar of the
+- The fields are defined in `src/townlet/config/presentation_config.py`.
+- Validated twice, both at compile time. Parsing checks the fields, format kinds, CSS colours and
+  finite thresholds. Then the compiler resolves references (`[UAC-RES-PRESENTATION]`): each meter entry must name a bounded agent-scope scalar of the
   pack's [agent group](groups.md), its critical thresholds must lie inside that variable's bounds with
   `critical_below < critical_above`, and each affordance entry must name an affordance of the
   pack's `groups` declaration.
@@ -153,7 +118,7 @@ colour by, so `color: null` gives it the one neutral marker.
 **Exported video.** `export_episode_video` and `batch_export_videos` take the same
 declaration as `presentation`. They use its labels and its meter and affordance colours, and the
 neutral marker for the rest. The argument is required: pass `None` for neutral. On the command line,
-`python -m townlet.recording export` and `batch` take the pack as `--config`. Matplotlib cannot draw every CSS colour. One it cannot read, such as
+`uv run python -m townlet.recording export` and `batch` take the pack as `--config`. Matplotlib cannot draw every CSS colour. One it cannot read, such as
 `oklch()`, is drawn neutral with a warning that names it. Without a presentation every marker is
 neutral, whatever the affordance is called, and the command says so.
 
@@ -218,8 +183,8 @@ variables that each reads to do so. The viewer labels them **Possible causes**. 
 
 | mistake | result |
 |---|---|
-| entry for a meter/affordance the pack does not declare | `[UAC-RES-PRESENTATION] <file>:<line>` in stage 5, naming the offender and the declared set |
-| critical threshold outside the variable's bounds, or `critical_below >= critical_above` | `[UAC-RES-PRESENTATION] <file>:<line>` in stage 5 |
+| entry for a meter/affordance the pack does not declare | `[UAC-RES-PRESENTATION] <file>:<line>`, naming the offender and the declared set |
+| critical threshold outside the variable's bounds, or `critical_below >= critical_above` | `[UAC-RES-PRESENTATION] <file>:<line>` |
 | `color` that is not a CSS colour, or a threshold that is not a finite number | `[LOAD_ERROR]` at parse |
 | `symbol` on a non-currency format, or missing on `currency` | `[LOAD_ERROR]` at parse |
 | unknown `kind`, missing field (including either `color`, `critical_below` or `critical_above`), stray key, wrong `version` | `[LOAD_ERROR]` at parse |

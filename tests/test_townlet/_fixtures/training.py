@@ -8,12 +8,9 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import adaptive_provider
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.curriculum.static import StaticCurriculum
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.training.replay_buffer import ReplayBuffer
 
@@ -21,7 +18,6 @@ __all__ = [
     "replay_buffer",
     "static_curriculum",
     "epsilon_greedy_exploration",
-    "adaptive_intrinsic_exploration",
     "rnd_training_parent",
 ]
 
@@ -47,24 +43,6 @@ def epsilon_greedy_exploration(device: torch.device) -> EpsilonGreedyExploration
         epsilon=1.0,
         epsilon_min=0.1,
         epsilon_decay=0.99,
-    )
-
-
-@pytest.fixture
-def adaptive_intrinsic_exploration(basic_env: VectorizedHamletEnv, device: torch.device) -> AdaptiveIntrinsicExploration:
-    """Adaptive intrinsic exploration strategy with RND."""
-
-    obs_dim = basic_env.observation_dim
-    return adaptive_provider(
-        cardinality=1,
-        rng=None,
-        service_clock_unit="vector_tick",
-        obs_dim=obs_dim,
-        embed_dim=128,
-        initial_intrinsic_weight=1.0,
-        variance_threshold=100.0,
-        measure_window=50,
-        device=device,
     )
 
 

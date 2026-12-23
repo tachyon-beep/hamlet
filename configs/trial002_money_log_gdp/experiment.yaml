@@ -5,4 +5,4 @@ experiment:
 
   metadata:
     name: "Simple Example - Validating Training Setup"
-    description: "Simple validation of training setup using a basic agent and environment configuration."
+    description: "Working starts a repeating business cycle in the agent's money, which the agent observes on a logarithmic scale."

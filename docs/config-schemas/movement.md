@@ -130,6 +130,6 @@ Actions whose functions do the same work share one run for each tick, for all wo
 Hashes cover what the functions do and not their names, files or grouping. Changing the arithmetic changes
 the level's `movement` hash, so an old checkpoint cannot resume.
 
-`python -m townlet.universe inspect PACK --level LEVEL` shows what each action runs, with the functions it calls,
+`uv run python -m townlet.universe inspect PACK --level LEVEL` shows what each action runs, with the functions it calls,
 their lines, reads, writes and expansion. When a function can change a move, `check` also reports the longest move it
 decided and the longest an agent travelled. See the [diagnostics](../compiler-diagnostics.md#movement) for each refusal.

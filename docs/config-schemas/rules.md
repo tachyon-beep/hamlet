@@ -1,40 +1,21 @@
 # `rules` declaration
 
-> ✅ **Re-cut 2026-10-31.** The family was `social_residue`; the rule
-> carried a required `reads` list the compiler never checked and a three-valued `kind` that
-> changed only a telemetry label. All three are gone: a rule's reads are **derived from its
-> expression and condition**, a rule has no kind, and the family is named for what it is — the
-> general declarative per-tick VFS dynamic. The old spellings fail at parse (see "Failure modes").
->
-> One caveat, not a defect: the example variables `public_reputation`, `was_observed` and
-> `chosen_action` are **not declared in any shipped pack**. Read them as illustrative names,
-> and declare your own before copying an example. There is no `pair` scope (S1: the batch is N
-> independent single-agent worlds), so no rule relates two agents.
+A rule changes variables by itself on each tick, with no action from the agent. Use rules for decay,
+accumulation, wear and any other change of the form "every step, when ...".
 
----
-## AI-Friendly Frontmatter
-
-**Purpose**: Declarative per-tick transition rules — condition-gated writes to VFS variables — compiled into the VTC transition schedule
-
-**When to Read**: Authoring any "state changes every tick when ..." mechanic — decay, accumulation, social traces (trust damage, reputation, sanctions), wear — or debugging why a rule does or does not fire
-
-**AI-Friendly Summary**:
 The `rules` declaration schedules writes to `global`, `agent` and `affordance` variables.
 A meter is an `agent` variable. Each rule declares its phase, priority, condition and
 writes. Every write declares every field in the [field reference](#field-reference).
 Use explicit `null` values to request the documented derivations. The compiler
 derives the rule's reads from its expressions and conditions.
 
-**Reading Strategy**:
-- **Quick Reference**: "Field Reference" below
-- **Examples**: `docs/architecture/VFS.md` §6.5 (every `rules` example there, and the one below, is compiled and stepped in a scratch copy of `configs/default_curriculum` by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which checks that each write moves its target)
+The example variables `public_reputation`, `was_observed` and `chosen_action` are **not declared
+in any shipped pack**. Declare your own before copying an example. A world has one agent, so no
+rule relates two agents and there is no `pair` scope.
 
-**Related Documents**:
-- `docs/architecture/VFS.md` §6.3 (write semantics) and §6.5 (transition rules)
-- `docs/config-schemas/variables.md` - VFS variable scopes (`global`, `agent`, `affordance`) and the phase order
-- `docs/config-schemas/expressions.md` - expression language used by `condition` / `expression`
-
----
+For more examples see [VFS §6.5](../architecture/VFS.md#65-transition-rules), and [§6.3](../architecture/VFS.md#63-write-semantics)
+for how writes work. See [variables](variables.md#transition-phases-and-evaluation-order) for the scopes and the phase order, and
+[expressions](expressions.md) for the language of `condition` and `expression`.
 
 **Scope**: Optional level family with a pack default. A pack-scope declaration applies to every
 level that does not declare its own; a level's declaration (under `levels/<level>/`) replaces the
@@ -196,7 +177,7 @@ An affordance target cannot read these functions.
 - The removed write-level `target` role annotation and `scope` masking annotation → load
   error as unknown keys. A write is masked by its target's declared scope: every scope has
   one row (or, for `affordance`, one row per affordance) per world, and a world's rows are
-  written while that world's agent is active (S1).
+  written while that world's agent is active.
 - An expression or condition whose shape does not fit the target scope → compile error
   (`VTC-WRITE-TYPE`; rules in [variables.md](variables.md#transition-phases-and-evaluation-order)).
 - A write to a variable that carries an `expression` → compile error (`UAC-STATIC-WRITE`),

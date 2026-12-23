@@ -16,7 +16,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.errors import CompilationError
 
-DATA = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation"
+DATA = Path(__file__).resolve().parents[4] / "configs/test/brain_variants"
 SELECTED = "L0_0_minimal"
 OTHER = "L0_5_dual_resource"
 

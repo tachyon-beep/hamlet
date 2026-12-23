@@ -1,40 +1,62 @@
-# Migrating Townlet packs for 0.2.1
+# Migrate 0.2.0 and 0.2.1 packs
+
+This tool copies a pack written for 0.2.0 or 0.2.1 and edits the copy for the current loader.
+Its output does not load in the released 0.2.1. To move a 0.2.0 pack to 0.2.1 itself, run
+the tool from the `v0.2.1` tag.
 
 Run these commands from the repository root. The source can be a pack or a
-directory containing packs. Choose a new destination outside that tree.
-The migration edits a private copy and publishes it only after all stages
-succeed. The source stays intact and compiled caches are excluded.
+directory containing packs. Choose a new destination outside that tree. Its parent
+directory must exist.
+
+```sh
+uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
+# Settle the fields that the command lists, then
+uv run python -m townlet.universe validate path/to/new-pack
+uv run python -m townlet.universe compile path/to/new-pack
+```
 
 A converted pack is not finished. The command ends with a list of what you
 still have to settle in each pack, by file, line and field. The pack does
-not compile until you have done so.
+not compile until you have done so. A 0.2.1 pack keeps its files, and one with
+space gains a `movement.yaml`. A 0.2.0 pack also gains files such as `groups.yaml`.
 
-For the complete 0.2.0 to 0.2.1 migration, including the groups change, run
+The migration edits a private copy and publishes it only after all stages
+succeed, so a failed run leaves no destination. The source stays intact and can be
+read-only. Copied directories and YAML files are writable by their owner. The tool
+checks YAML syntax and duplicate keys, and skips `.compiled` and `.git`. Before you run
+it, materialize symlinks, expand null aliases in `enabled_actions` and expand aliases
+shared across declarations that must move to separate files. Keep the original
+files until you have validated each converted pack. A pack that was meant to fail still does.
+
+The tool converts configuration files only. It cannot convert a checkpoint, a recording or
+a compiled artifact, and renaming a checkpoint does not convert its saved state. Recompile
+the packs and start new training runs in empty directories.
+
+A second pass keeps the choices you have made.
+
+### Packs on schema 4
+
+Configuration schema 4 was used in the repository between 0.2.0 and 0.2.1. The command above converts
+those packs too. Add `--from-schema 4` to run only the schema 4 to 5 stage:
 
 ```sh
-.venv/bin/python -m scripts.migration_0_2_1 old-packs new-packs
+uv run python -m scripts.migration_0_2_1 --from-schema 4 old-packs new-packs
 ```
 
-For packs already on configuration schema 4, run only the schema 4 to 5 stage
-
-```sh
-.venv/bin/python -m scripts.migration_0_2_1 --from-schema 4 old-packs new-packs
-```
+Do not use this option for a 0.2.1 pack. It writes none of the values in the table below
+and lists every missing field instead.
 
 The corresponding Python functions are `migrate(source, destination)` and
 `migrate_4_to_5(source, destination)` from `scripts.migration_0_2_1`. Both
-arguments are `pathlib.Path` objects. The command converts only the historical
-declarations described here. When it moves an adaptive curiosity strategy,
-it writes an `episode_length` progress measure with `select: "true"` and
-`perspective: actor` so that every eligible completion counts as before.
+arguments are `pathlib.Path` objects.
 
 ## What the full conversion writes and what it leaves to you
 
-Some fields are new since 0.2.0, but only one value does what 0.2.0 did.
+Some fields are new since 0.2.1, but only one value does what 0.2.0 and 0.2.1 did.
 The full conversion writes that value where you can see it and change it.
-A value you have already written stays.
+A value you have already written stays. In a 0.2.1 pack these are the only edits.
 
-| Field | Written value | What 0.2.0 did |
+| Field | Written value | What 0.2.0 and 0.2.1 did |
 | --- | --- | --- |
 | `terminals.stops` | Every condition, in list order | Every terminal ended the episode. The first in the list won. |
 | `drive.delivery` | `combined` | Paid the plain sum |
@@ -43,7 +65,7 @@ A value you have already written stays.
 | `weight` of a step or terminal term | `"1.0"` | Paid the value as written |
 | `arena.structure_disclosure` of a grid | `whole_region` | Gave each whole wall one row |
 | `movement` and `functions`, in a new `movement.yaml` | `standard_move` for every action | Gave the agent the move it asked for |
-| `type` of a clock named by `day_length.period_of` | `int`, with a whole initial value | Counted ticks in a scalar |
+| `type` of a clock named by `day_length.period_of` | `int`, with `initial_value: 0` in place of `0.0` | Counted ticks in a scalar |
 | `subject_disclosure` of an agent, global or unobservable effect | `null` | Had no subject to show |
 
 The rest needs a decision. The command lists each place it applies.
@@ -54,21 +76,122 @@ The rest needs a decision. The command lists each place it applies.
   or failure, declare a [measure](../../docs/config-schemas/measures.md)
   over the terminals you mean.
 - Add [`execution_limits`](../../docs/config-schemas/effects.md#execution-limits)
-  to `effects` if the pack runs any command.
+  to `effects` if the pack runs any command. Add an `effects` declaration if it has none.
 - Choose [`subject_disclosure`](../../docs/config-schemas/effects.md#subject_disclosure-required)
   for each observable effect on an item or affordance.
+- Add `select` and `perspective` to each [measure](../../docs/config-schemas/measures.md#choose-what-to-count).
+  `select: "true"` counts every world, as before. Replace an `outcome` rate with a terminal rate or an expression.
+- Add `color` to each affordance under [`presentation`](../../docs/config-schemas/presentation.md#schema). It can be `null`.
+- Add [`fragment_order`](../../docs/config-schemas/declarations.md#identity-fragments-and-order) to each file of a list
+  that is split across files.
+- Rename a variable called `stride`. The name is now reserved.
 
-The list also shows any other field that the current schemas refuse. After
-you have settled it, run
-`.venv/bin/python -m townlet.universe validate new-packs/example`, which also
-checks how the declarations fit together. Then review the
+The list also shows any other field that the current schemas refuse, such as a quoted number.
+It does not cover expressions. After you have settled it, run `validate`, which checks the
+expressions and how the declarations fit together. The [changelog](../../CHANGELOG.md) lists
+the expression rules that changed. Then review the
 [declarations](../../docs/config-schemas/declarations.md#closed-declaration-families)
 and report selections for your experiment.
 
-`--from-schema 4` writes none of the values in the table. It lists every
-missing field instead.
+## What changes in a 0.2.0 pack
+
+A 0.2.1 pack already has everything in this section, so the tool leaves it alone. In a 0.2.0 pack
+the tool also makes these changes. Check them before training.
+
+### Levels, brains and walls
+
+The tool materializes inherited level settings in each `level.yaml`,
+replaces null action lists with `{custom: []}`, declares the former Q-head settings
+and sets each grid's structure limit to its existing connected region count.
+Review that limit if you plan to add walls.
+
+### Actions, items and rules
+
+For actions and items, the tool spells out empty lists and nullable fields.
+A stored variable gains `expression: null`. A rule or write gets `priority: null`
+where it used declaration order. For rules and action writes, the tool emits
+the integer the old parser assigned to a quoted number, integral float or
+boolean priority. A priority, including
+one derived from a rule, must fit a nonnegative signed 64-bit integer.
+A null write phase inherits the rule phase.
+A null write label uses the rule and variable IDs. The migration preserves a
+custom `telemetry_label` or, for a legacy `effect`, writes the old diagnostic
+label. It drops item `tags` and converts the former `clamp` and `last_write_wins`
+compositions to `overwrite`, preserving any independent `clamp` bounds.
+Give each custom item command at least one effect. Expand shared YAML aliases
+if a change would alter an unrelated field. Remove any non-null `when_ast`
+and supply the predicate as `when` before migration. An empty `when_ast`
+is discarded.
+
+The migration reconciles the old profile spellings before producing
+[groups](../../docs/config-schemas/groups.md). If both old and new names occur
+on one row, choose one before migration. Read the generated `items.actions`
+and per-type programs. A shared pickup keeps a ground object's physical
+position. [Item actions and collections](#item-actions-and-collections) covers changes to selection and spawn origins.
+The tool drops `semantic_type` where `exposed_to: []`. It preserves the
+labels used by exposed variables and clocks.
+
+### Runs and recordings
+
+The tool removes `recording.enabled: true` and replaces a disabled recording
+block with `recording: null`. Each run envelope needs either that explicit
+null or a [recording block](../../docs/config-schemas/run.md#checkpoints-and-recordings).
+
+Remove `--world-roster` from scripts that launch training. The [run](../../docs/config-schemas/run.md)
+supplies the ordered IDs from its world count. Write `run.identity.worlds` as a
+positive YAML integer. Existing files with custom IDs cannot choose the new
+training streams.
+
+### Curiosity and progress measures
+
+For each effective drive and learner pair the migrator moves `intrinsic` to
+the learner and sets `reward_transform: {type: none}`. It creates a local
+learner when inherited settings differ. With `adaptive_rnd` it adds an
+`episode_length` measure with `select: "true"` and `perspective: actor`, so that
+every eligible completion counts as before. It selects the measure in `level.progress_measure`, moves
+`survival_window` to `measure_window` and writes `target` as the old fraction
+times the level's time limit, rounded down. The target remains fixed if you
+edit the time limit later. Other levels get `progress_measure: null`.
+Use [a goal or variable measure](../../docs/config-schemas/measures.md#measure-progress)
+if a longer episode would be a poor sign of progress. Review the new target
+and variance threshold in the chosen measure's units.
+
+The L2 benchmark's standalone learner template takes its new fields from
+the converted default curriculum's L2 learner. When all levels replace an
+unused pack learner and supply different local policies with no pack drive,
+remove that unused learner first. The converter refuses the ambiguity.
+Expand aliases on moved keys before converting. The tool checks that removal
+of `intrinsic` preserves every extrinsic and shaping term.
+
+### Expressions
+
+The expression pass converts `sum_agents`, `min_agents`, `max_agents`,
+`mean_agents`, `any_agents` and `all_agents` to `*_over` calls. It selects the
+world's one agent with `where: true` and writes a typed fallback in the
+unreachable `empty:` branch (numeric zero, `false` for any, `true` for all).
+Choose the empty value deliberately when you add a filter. For example, a
+count of live agents can use `"sum_over(where(alive, 1, 0), where: true, empty: 0)"`.
+The old `simplex_noise` alias becomes `perlin_noise`.
+
+The tool removes the fourth argument of `time_in_window` only when its literal
+period agrees with the `day_length` of every level using that declaration.
+Resolve a different or computed period before migrating. If a pack declaration
+needs different expressions per level, override the family on those levels.
+The compiler requires an active clock for every window, including
+`stratum.temporal_support: enabled` and `level.active_temporal: true`.
+
+### Evaluation
+
+Migration adds [held-out worlds](../../docs/config-schemas/evaluation.md) `eval0`
+and `eval1` at pack scope. Size this list for your experiment before comparing
+runs. Each evaluation protocol gains `random` for uniform legal decisions and
+`wait` where all levels using that protocol enable WAIT. Existing explicit
+rosters and baseline declarations are preserved. For per-world curiosity
+snapshots, select one training source ID per held-out world when evaluating.
 
 ## What changes in schema 5
+
+This section and the next one describe 0.2.0 and schema 4 packs. A 0.2.1 pack is already on schema 5.
 
 - The new `groups.yaml` declares one observed agent and each affordance.
   Scoped variables move to the owning groups. World variables stay under
@@ -172,9 +295,6 @@ cannot provide `take`. The converter refuses unreachable custom held verbs,
 ambiguous projections, mixed old and new catalog fields, and colliding
 action names. Fully migrated catalogs pass through unchanged.
 
-The command converts authored declarations. It does not rewrite checkpoints,
-recordings or previously compiled artifacts.
-
 ## Recheck the shipped migration
 
 This comparison covers the packs as they were shipped with schema 5. It reports
@@ -182,7 +302,7 @@ a difference for each pack added or changed since then. Run it in a source
 checkout with the test dependencies installed.
 
 ```sh
-.venv/bin/python -m scripts.migration_0_2_1.verify
+uv run python -m scripts.migration_0_2_1.verify
 ```
 
 This cold-compiles the shipped packs, reloads each valid artifact and compares

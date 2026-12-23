@@ -7,7 +7,7 @@ boundary. The live ``variable_element`` path reads registry, affordance and item
 state. Each spatial entity and its state rows share one visibility mask per
 observation.
 
-Implementation constraints carried verbatim (spec §6):
+Implementation constraints carried verbatim:
 
 - publisher write targets use ``.view()`` (raises on copy), never ``.reshape()``;
 - output observations are per-tick allocated (see `TokenObservationEncoder.encode`);
@@ -16,11 +16,11 @@ Implementation constraints carried verbatim (spec §6):
   Python loops;
 - item-arena reads never hold cross-tick views (gathers copy).
 
-Presence ownership (spec §3): compile-time-static filler kinds publish presence 1
+Presence ownership: compile-time-static filler kinds publish presence 1
 (subject to the visibility filter for spatial types); runtime-dynamic filler kinds
 toggle presence through unique-slot writes (`bind_dynamic_slots`). Overflow raises at
 publish time naming type, capacity, and source — silent truncation is a lying
-observation (spec §2).
+observation.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ __all__ = [
 class TokenCapacityError(ValueError):
     """A publisher was asked to place more live instances than compiled capacity.
 
-    Raised AT PUBLISH TIME, naming type, capacity, and source (spec §2 "overflow is
+    Raised AT PUBLISH TIME, naming type, capacity, and source ("overflow is
     loud"): silent truncation is a lying observation.
     """
 
@@ -89,7 +89,7 @@ class TokenCapacityError(ValueError):
             f"Token type '{type_name}' overflow at publish time: {requested} live instance(s) "
             f"but compiled capacity is {capacity} (source: {source}).\n"
             "  Rule: overflow raises, naming type, capacity, and source — silent truncation is a "
-            "lying observation (spec §2)."
+            "lying observation."
         )
         self.type_name = type_name
         self.capacity = capacity
@@ -101,7 +101,7 @@ def bind_dynamic_slots(type_name: str, capacity: int, slot_indices: torch.Tensor
     """Validate a dynamic type's live-instance slot assignment (unique-slot writes).
 
     Overflow raises `TokenCapacityError`; duplicate or out-of-range slots are refusals —
-    dynamic slot assignment is unique-slot writes only (spec §3 presence ownership).
+    dynamic slot assignment is unique-slot writes only.
     """
     if slot_indices.dim() != 1:
         raise ValueError(f"Token type '{type_name}': slot_indices must be 1-D, got shape {tuple(slot_indices.shape)}")
@@ -128,7 +128,7 @@ def bind_dynamic_slots(type_name: str, capacity: int, slot_indices: torch.Tensor
                 )
             raise ValueError(
                 f"Token type '{type_name}': duplicate slot assignment in {slots.tolist()} (source: {source}).\n"
-                "  Rule: dynamic slot assignment is unique-slot writes only (spec §3)."
+                "  Rule: dynamic slot assignment is unique-slot writes only."
             )
     return slots
 
@@ -188,7 +188,7 @@ class CompiledValueNormalizer:
     variable count), then applied to `[..., n_elements]` values in whole-tensor ops.
     The kinds are the four `kind_to_id` admits at exposure (`require_exposure_normalization`):
     minmax / log_scaled clamp (clip is required at exposure), cyclical_sin_cos lands
-    sin in lane 0 and cos in lane 1 of ONE token (spec §1 width rule), binary uses the
+    sin in lane 0 and cos in lane 1 of ONE token, binary uses the
     strict `value > threshold` comparison.
     """
 
@@ -433,7 +433,7 @@ def item_slot_visibility(substrate: SpatialSubstrate, ctx: TokenPublishContext, 
     `item` token and its item-state `variable_element` companions — so a hidden item's
     presence can never leak through a companion row. An item is
     visible to an observer world only when that world HAS it (`active`: items are per
-    world, S1), and then by the spatial rule (spec §3): its position is within that
+    world, S1), and then by the spatial rule: its position is within that
     world's `vision_range` under the substrate's declared metric, or that world's agent
     carries it (a carried item is on self). Full observability (`vision_range is None`)
     and aspatial substrates (no positions to hide) need no observer position and see
@@ -561,7 +561,7 @@ class AffordanceTokenPublisher:
             normalized = self._substrate.normalize_positions(entity_pos.reshape(-1, dim))
             rows[:, :, self._pos0 : self._pos0 + dim] = normalized.reshape_as(entity_pos)
             rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, entity_pos)
-        # Out of range => presence 0 AND payload zeroed (spec §3): an invisible token
+        # Out of range => presence 0 AND payload zeroed: an invisible token
         # must not leak its static identity.
         rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
         rows[:, :, 0] = visible.to(dtype=rows.dtype)
@@ -905,7 +905,7 @@ class EffectTokenPublisher:
             payload[:, :, self._owner_slot] += keys[safe] * applicable
             payload[:, :, self._owner_applicable] += applicable
         # A slot inactive in this world must not leak the static identity of whatever
-        # effect last occupied it (spec §3 presence ownership).
+        # effect last occupied it.
         active = active.to(device=rows.device, dtype=torch.bool)
         payload.masked_fill_(~active.unsqueeze(-1), 0.0)
         payload[:, :, 0] = active.to(dtype=rows.dtype)
@@ -987,7 +987,7 @@ class RegistryVariableElementPublisher:
             else:
                 raise ValueError(
                     f"variable_element slot {slot_index} is bound to {base_id!r} of scope {scope.value!r}; only "
-                    "global/agent registry scopes publish through the registry arena (spec §2 scope table)"
+                    "global/agent registry scopes publish through the registry arena"
                 )
             registry.authorize_read(base_id, reader="agent")
             policy = registry.get_access_policy(base_id)
@@ -1093,7 +1093,7 @@ class ItemArenaVariableElementPublisher:
     owner/slot coordinates.
 
     Reads are GATHERS — advanced indexing copies, so no view of the item arena is ever
-    held across ticks (spec §6). Presence toggles with the owner item slot's liveness
+    held across ticks. Presence toggles with the owner item slot's liveness
     AND the occupying item's registered profile matching the slot's declared profile
     (`filler_ref`'s `<profile>` component): `item_vfs` is profile-agnostic storage —
     "all profiles share the same tensor layout using max_profile_vars across all
@@ -1266,7 +1266,7 @@ class ItemArenaVariableElementPublisher:
         profile_matches = occupant_profile_ids.index_select(1, self._owner_slots) == self._declared_profile_ids.unsqueeze(0)
         present = profile_matches & visible.index_select(1, self._owner_slots)  # [N, n] bool
         source_rows = vfs_rows.index_select(1, self._owner_slots)  # [N, n]
-        # Gather COPIES: no view of item_vfs survives this call (spec §6).
+        # Gather COPIES: no view of item_vfs survives this call.
         values = item_vfs[source_rows, self._columns.unsqueeze(0)].to(dtype=torch.float32)  # [N, n]
         for slot, rows_per_world in self._reference_rows:
             first_row = torch.arange(num_worlds, device=rows.device, dtype=torch.float32) * rows_per_world

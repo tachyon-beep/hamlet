@@ -116,7 +116,7 @@ Hashes cover what a call means and not how it is spelled. Naming a calculation, 
 another file or adding one that nobody calls changes no hash. Changing its arithmetic changes the
 hash of every declaration that calls or attaches it.
 
-`python -m townlet.universe inspect PACK --level LEVEL` lists each function with its
+`uv run python -m townlet.universe inspect PACK --level LEVEL` lists each function with its
 expansion, reads, writes and line, and shows what every calling expression became.
 
 One expression can hold up to 128 levels of nesting after expansion, and one writing

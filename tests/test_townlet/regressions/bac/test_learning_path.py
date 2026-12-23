@@ -28,7 +28,7 @@ from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedLevel
 from townlet.universe.validation.semantics import _learner_cross_checks
 
-PACKS = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation"
+PACKS = Path(__file__).resolve().parents[4] / "configs/test/brain_variants"
 LEVEL = "L0_0_minimal"
 
 

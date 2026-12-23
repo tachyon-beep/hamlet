@@ -88,7 +88,7 @@ and requested budget. The comparison checks their `budget_cut_digest` even
 after later launches. One policy may end worlds earlier, so its live
 transition and optimiser update counts can differ.
 
-For example, make two copies of [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/).
+For example, make two copies of [Transaction alerts](../../examples/transaction-alerts/).
 In **both** copies add this member just after `amount` in `world.yaml`.
 
 ```yaml

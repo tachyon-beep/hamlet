@@ -5,8 +5,8 @@ stratum:
     grid:
       topology: square
       # 7x7 so an "indoor" region (x >= 5) is separable from an outdoor start
-      # cell with several ticks of travel between them — F7 needs the crossing
-      # tick to be unambiguous.
+      # cell with several ticks of travel between them, so the tick
+      # of the crossing is unambiguous.
       distance_metric: manhattan
       diagonals: false
 

@@ -526,7 +526,7 @@ def _replay_pack(tmp_path, family, prioritized):
     from pathlib import Path
 
     pack = tmp_path / family
-    shutil.copytree(Path("configs/test/bac_remediation") / family, pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants") / family, pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels/L0_0_minimal"
     path = level / "run.yaml"
     run = yaml.safe_load(path.read_text())

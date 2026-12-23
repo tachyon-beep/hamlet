@@ -1,12 +1,12 @@
-"""Canonical TokenSpec hash helpers (token-obs spec §5).
+"""Canonical TokenSpec hash helpers.
 
 Home of the three token-observation identity hashes:
 
 - ``token_type_schema_hash`` — the TRANSFER contract (per-type payload schemas);
 - ``layout_hash`` — the FLAT-NET contract (capacities, slot bindings, total_dims);
 - ``observation_schema_hash`` — REDEFINED at the unit-3 cut over the TokenSpec
-  type-schema + slot-binding CONTENT (spec §5): it occupies slot 2 of the unchanged
-  four-term ``compute_vfs_hash`` composition (vfs/schema_hashes.py), so ``vfs_hash``
+  type-schema + slot-binding CONTENT: it occupies slot 2 of the
+  five-term ``compute_vfs_hash`` composition (vfs/schema_hashes.py), so ``vfs_hash``
   moves everywhere at the cut as a consequence.
 
 These lived in ``vfs/schema_hashes.py`` while the token path ran alongside the old
@@ -38,11 +38,11 @@ __all__ = [
 
 
 def canonical_token_type_schema(spec: TokenSpec) -> dict[str, Any]:
-    """The type-schema payload of a TokenSpec — the TRANSFER contract (token-obs spec §5).
+    """The type-schema payload of a TokenSpec — the TRANSFER contract.
 
     Two universes whose type schemas hash equal can exchange per-type encoder weights
     (ModuleDict keys). Deliberately EXCLUDES capacities and slot bindings: entity variation
-    goes into token count, never payload width (spec §1 first invariant), so a pack with 8
+    goes into token count, never payload width, so a pack with 8
     meters and a pack with 3 share this hash. The engine constants that shape payloads
     (spatial coordinate width, VALUE_BLOCK_WIDTH, EFFECT_SUMMARY_K, every vocabulary one-hot) are
     covered through the payload FEATURE NAMES, which spell them out member by member —
@@ -120,8 +120,8 @@ def canonical_observation_schema(spec: TokenSpec) -> dict[str, Any]:
 def compute_observation_schema_hash(spec: TokenSpec) -> str:
     """SHA-256 of the canonical observation-schema payload (type schema + slot content).
 
-    This is the value that enters slot 2 of ``compute_vfs_hash``'s four-term composition
-    — the composition itself is structurally untouched.
+    This is the value that enters slot 2 of ``compute_vfs_hash``'s five-term composition
+    (see vfs/schema_hashes.py).
     """
     return _hash_payload(canonical_observation_schema(spec))
 

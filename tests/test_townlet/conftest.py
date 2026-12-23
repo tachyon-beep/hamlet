@@ -13,11 +13,8 @@ pytest_plugins = [
     "tests.test_townlet._fixtures.devices",
     "tests.test_townlet._fixtures.temp",
     "tests.test_townlet._fixtures.environment",
-    "tests.test_townlet._fixtures.networks",
     "tests.test_townlet._fixtures.training",
     "tests.test_townlet._fixtures.variable_meters",
-    "tests.test_townlet._fixtures.database",
-    "tests.test_townlet._fixtures.utils",
     "tests.test_townlet._fixtures.brain_configs",
 ]
 

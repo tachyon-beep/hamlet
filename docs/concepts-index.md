@@ -9,7 +9,7 @@ written now, and gives the test or config pack that shows it works.
 - **Proof** paths are relative to `tests/test_townlet/` unless they start with `configs/`. A
   `[name]` suffix picks one case of a parametrized test.
 - An old-shape declaration is refused where it is written. Rewrite it as shown here.
-- Things that were lost and not rewritten are listed under [Removed](#removed); fields that never
+- Mechanics that were removed and not rewritten are listed under [Removed](#removed); fields that never
   did anything are under [Deleted inert surface](#deleted-inert-surface).
 
 ## Rewards (drive)
@@ -57,11 +57,11 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| A fixed observation vector with an activity mask and inactive slots | Typed tokens. Each row leads with a presence feature, and absence is presence 0 ([STRATA §7.2](architecture/STRATA.md#72-width-and-visibility), [token design](design/2026-08-22-token-observation-representation-design.md)) | `unit/universe/test_token_spec.py::TestTokenSpecArtifact::test_row_layout_presence_leads_each_row` |
+| A fixed observation vector with an activity mask and inactive slots | Typed tokens. Each row leads with a presence feature, and absence is presence 0 ([STRATA §7.2](architecture/STRATA.md#72-width-and-visibility), [VFS §5.1](architecture/VFS.md#51-tokens)) | `unit/universe/test_token_spec.py::TestTokenSpecArtifact::test_row_layout_presence_leads_each_row` |
 | `observation_encoding` and grid `observation_mode` | One position contract: coordinates normalized to `[0, 1]`, egocentric deltas in `[-1, 1]` ([STRATA §7.1](architecture/STRATA.md#71-canonical-bounded-position-encoding)) | `regressions/test_observation_encoding_removed.py::test_observation_encoding_is_rejected_by_stratum_dtos`, `unit/substrate/test_config.py::test_kind_of_space_refuses_geometry_and_removed_keys` |
 | A partial-observability local-window block | `active_vision: partial` clears presence and payload of spatial tokens out of range. The width does not change ([STRATA §7.3](architecture/STRATA.md#73-partial-observability)) | `unit/environment/test_token_publishers.py::TestAffordanceTokenPublisher::test_visibility_zeroes_presence_and_payload` |
 | Variable scopes `pair`, `message`, `group` and `zone` | The batch is N independent single-agent worlds. `global` is per world, and nothing relates two agents yet ([variables](config-schemas/variables.md#required-variable-meaning)) | `unit/config/test_variables_dto.py::test_deleted_storage_scopes_refuse` |
-| The `agent_private` scope | An `agent` variable with `readable_by: [engine]` and `exposed_to: []` ([variables](config-schemas/variables.md#resolution-access-and-artifacts)) | `unit/vfs/test_wp15_scope_surface.py::test_engine_only_agent_variable_is_private` |
+| The `agent_private` scope | An `agent` variable with `readable_by: [engine]` and `exposed_to: []` ([variables](config-schemas/variables.md#resolution-access-and-artifacts)) | `unit/vfs/test_scope_surface.py::test_engine_only_agent_variable_is_private` |
 | Meters declared in `environment.meters`, with `initial` and `bounds.min`/`max` in `bars` | A meter is a stored `agent` scalar in `variables` with `initial_value`, `bounds: [low, high]`, `exposed_to: [agent]` and a normalization, an ordinary variable. Its rates and cascades are `rules`, its lethal bounds `terminals`, and a `bars:` declaration refuses ([variables](config-schemas/variables.md#required-variable-meaning)) | `unit/universe/test_meters_as_variables.py::test_environment_meters_refuses_naming_the_variables_declaration`, `unit/universe/test_meters_as_variables.py::test_a_former_meter_is_an_ordinary_variable`, `unit/universe/test_declaration_validation.py::test_a_bars_declaration_refuses_naming_where_meters_went` |
 | A meter's depletion rate and its threshold cascades in `bars` | `tick` rules in `rules`; a cascade is a rule whose `condition` reads the source meter and whose write drains the target ([rules](config-schemas/rules.md)) | `unit/environment/test_meters.py::TestCascadeEffects::test_step_applies_threshold_cascades_through_vtc_rules` |
 | The `bar.<m>` spelling | The bare id, `m`, like any variable; `bar.m` refuses naming `m` ([variables](config-schemas/variables.md#one-spelling-per-reference)) | `unit/universe/test_meters_as_variables.py::test_a_bar_spelling_in_a_pack_refuses_at_its_line_naming_the_variable`, `unit/universe/test_meters_as_variables.py::test_the_bare_meter_id_reads_the_meter` |
@@ -72,7 +72,7 @@ A strategy-shaped drive is refused at its origin:
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
 | `enabled_by_default` on a custom action | `level.enabled_actions` lists the selected actions in each level's `level.yaml` ([enabled actions](config-schemas/enabled_actions.md)) | `unit/universe/test_pipeline_modules.py::test_parse_pack_rejects_removed_action_fields[enabled_by_default-False]` |
-| The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
+| The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `uv run python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
 | `opening_hours` on an affordance | Put `time_in_window(day_phase, 9, 17)` in [`available_when`](config-schemas/affordances.md#opening-hours). The active level supplies the period. | `integration/test_expression_day_length.py` |
 | Unfiltered `*_agents` reductions | Select every agent using `where: true` and declare an `empty:` value, for example `sum_over(energy, where: true, empty: 0.0)`. See [agent reductions](config-schemas/variables.md#agent-reductions). | `unit/world/expression/test_filtered_reductions.py` |
 | `simplex_noise` | The gradient noise function is [`perlin_noise`](config-schemas/expressions.md). | `unit/vfs/test_expression_noise.py` |
@@ -85,7 +85,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| A meter's lethal bound ending the episode | An authored failure terminal, e.g. `{id: energy_lethal_min, when: energy <= 0.0, outcome: failure}`; precedence is list order and payment is the drive's terminal terms ([terminals](config-schemas/terminals.md#precedence-and-payment)) | `integration/test_terminal_goal.py::test_terminal_precedence` |
+| A meter's lethal bound ending the episode | An authored terminal, for example `{id: energy_lethal_min, when: "energy <= 0.0"}`, listed in `stops`. The order of `stops` decides ties, and payment is the drive's terminal terms ([terminals](config-schemas/terminals.md#precedence-and-payment)) | `integration/test_terminal_goal.py::test_terminal_precedence` |
 | A terminal reward | A `kind: terminal` drive term (see Rewards) | `integration/test_terminal_goal.py::test_every_authored_terminal_needs_a_terminal_term` |
 
 ## Pack layout

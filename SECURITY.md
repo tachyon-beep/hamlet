@@ -6,9 +6,8 @@ Townlet is pre-release. Only the latest commit on `main` receives fixes.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Use GitHub private vulnerability reporting on this
-repository ("Report a vulnerability" under the Security tab). You can also email
-<john@foundryside.dev> with `[SECURITY]` in the subject.
+Please do not open a public issue. Email <john@foundryside.dev> with `[SECURITY]` in the
+subject.
 
 Include what an attacker could do, the affected files or components, and steps to reproduce.
 Townlet is maintained by one person, so responses are best-effort. Once a fix is on `main` the
@@ -18,11 +17,14 @@ issue will be disclosed in a GitHub security advisory, with credit if you want i
 
 Townlet is research software meant to run on your own machine. Keep these limits in mind:
 
-- **Checkpoints.** Training resume and the live inference server load checkpoints with
-  `weights_only=False`, because checkpoints carry curriculum and replay state as Python objects.
-  Loading a checkpoint can therefore run arbitrary code. Each checkpoint has a `.sha256`
+- **Checkpoints.** Training resume, the live inference server, policy evaluation
+  (`scripts/evaluate_policy.py`) and run comparison (`scripts/compare_runs.py`) load checkpoints
+  with `weights_only=False`, because checkpoints carry curriculum and replay state as Python
+  objects. Loading a checkpoint can therefore run arbitrary code. Each checkpoint has a `.sha256`
   sidecar, which detects corruption but is not a signature. Only load checkpoints you produced
-  or fully trust.
+  or fully trust. Policy transfer (`--transfer-checkpoint`) reads its source checkpoint with
+  `weights_only=True` in a separate process. That limits what the file can do, but still use
+  only trusted checkpoints.
 - **Config packs.** YAML is parsed with PyYAML's safe loader and validated against strict schemas.
   A config pack can still make training consume a lot of memory or compute, so review packs from
   others before running them.

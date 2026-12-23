@@ -33,7 +33,7 @@ RESUMED = [rule for rule in RULES if rule != "nothing_after_the_change"]
 ELIGIBLE = {"active_only_restarting": (False, True), "active_only_keeping": (False, True), "everything_keeping": None}
 
 
-BAC_PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "bac_remediation"
+BAC_PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "brain_variants"
 
 
 def load_yaml(path):

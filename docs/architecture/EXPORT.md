@@ -1,8 +1,8 @@
 # Taking a trained model out of Hamlet: the contract and what a guide needs
 
-**21 December 2026.** A studio prototypes a decision in Hamlet and
-continues training in its own game. The [owner rulings](OPEN_QUESTIONS.md#recovery-decisions)
-and [handoff decision](../../openspec/recovery/execution-review.md#hand-the-model-to-a-developer)
+A studio prototypes a decision in Hamlet and
+continues training in its own game. The [decisions](DECISIONS.md#later-amendments)
+and [handoff decision](../design/execution-and-training.md#hand-the-model-to-a-developer)
 require a trainable model, a documented interface and a guide.
 
 ## Scope
@@ -18,6 +18,24 @@ The game needs a checkable description of its side of the interface.
 It need not load Hamlet YAML. The [first supported profile](#which-combinations-can-travel)
 is agreed. The packaging and guide remain design work.
 
+### One export, three uses
+
+[One package](DECISIONS.md#sharing-a-run-or-a-brain) holds the weights in a
+format that cannot carry code, the config, and a description of what the brain
+reads and can do.
+
+| Use | What happens | What Hamlet promises |
+| --- | --- | --- |
+| Play it | The brain acts and does not learn | It plays as exported |
+| Train it further in Hamlet | A new run starts from its weights | The new run follows its own contract. Nothing about what it learns |
+| Train it further in another game | The developer's plugin updates the weights | The package describes the interface. The rest belongs to the plugin |
+
+Weights alone do not continue the old run. They leave out the replay buffer, the
+optimiser's state, how far exploration had wound down and the random state.
+Inside Hamlet, [transfer](BAC.md#210-transfer) already starts a run from existing
+weights. It accepts only `token_set` brains and reads the original run's files,
+not a package.
+
 ## Status
 
 | Operation | Current boundary |
@@ -25,16 +43,16 @@ is agreed. The packaging and guide remain design work.
 | Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
 | Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
 | Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
-| Continue training in another engine | [Later design](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff). The portable package and guide remain to build. |
+| Continue training in another engine | [Later design](../roadmap.md). The portable package and guide remain to build. |
 
 A model trained on a small prototype may learn useful features. How much
 survives a change in fidelity, population or timing is an empirical
 question. The contract tells the developer which meanings changed and
 what can be reused.
 
-A [standalone experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+A [standalone experiment](../design/compiler.md#what-the-recipient-gets)
 would let another installation run the published Hamlet experiment.
-That requires its own compatibility checks. A [local cache hit](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+That requires its own compatibility checks. A [local cache hit](../design/compiler.md#what-can-be-reused)
 establishes neither portability nor compatibility with the game.
 
 ### Which combinations can travel?
@@ -45,7 +63,7 @@ establishes neither portability nor compatibility with the game.
 | `token_set`, finite menu, DQN | Supported | Subject to the checks below | Agreed first for a stateless model with a Q head and one-step DQN |
 | Authored image input or direct continuous output | Later design | Unavailable | Needs its own model and learner contract |
 
-**[Approved first handoff](OPEN_QUESTIONS.md#later-product-scope).**
+**[Approved first handoff](DECISIONS.md#later-product-scope).**
 Use a stateless token-set encoder, a Q head, a finite action menu and
 one-step vanilla DQN. Demonstrate a real update to inherited parameters
 from new play. Both current Hamlet encoders also support dueling heads
@@ -101,7 +119,7 @@ resolution. Preserve the proposal where available, the executed choice,
 its outcome and the successor mask separately. A game cannot safely
 map two actions by position alone. A future brain with filters also
 needs its vetoes, defaults and arbitration rules. For a constrained
-objective preserve the [permitted successor set](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+objective preserve the [permitted successor set](DECISIONS.md#evaluation-and-participant-decisions)
 used in learning. An unrestricted estimate requires its own explicit
 objective.
 
@@ -109,7 +127,7 @@ objective.
 action takes effect, how many simulation ticks it occupies and when
 its consequences become visible. Document the current helper period
 when an input depends on `day_length` or `time_in_window`. In the
-[target design](OPEN_QUESTIONS.md#clocks-and-dates), authors compose
+[target design](DECISIONS.md#clocks-and-dates), authors compose
 time of day and dates with VFS primitives. Preserve those calculations,
 their exposure and cadence independently of the learner's update clock.
 The current LSTM carries state through one episode and resets at its
@@ -154,7 +172,7 @@ can invalidate the interface even if every tensor keeps its shape.
 | Interface | What the game must reproduce for the selected model |
 | --- | --- |
 | [Authored sensor](VISUALISATION.md#5-space-synthetic-inputs-and-sensors) | Attachment and pose, frame of reference, range, visibility, sampling phase, delay, filtering, masks and absence. Distinguish authorised structured readings from image inputs. For images include projection, resolution, channels, scene appearance and preprocessing. Spectator overlays and camera movements supply no policy inputs. |
-| [Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push) | Output shape, axes, units, ranges, direction, intensity, duration and any declared mapping to discrete steps. Keep the proposed control, the permitted request and the motion Strata resolved distinct, including interruption and rejection. Preserve the evidence the learner needs for each. |
+| [Direct control](../design/space.md#how-hard-to-push) | Output shape, axes, units, ranges, direction, intensity, duration and any declared mapping to discrete steps. Keep the proposed control, the permitted request and the motion Strata resolved distinct, including interruption and rejection. Preserve the evidence the learner needs for each. |
 
 For example, a worker requests a three-tick burst. The request fixes
 the intensity at departure. A VFS rule reads health on each tick to
@@ -202,4 +220,4 @@ A parameter can move even when the plugin uses the wrong target.
 
 - [Reward delivery](../config-schemas/drive.md) and [learner transforms](../config-schemas/learner.md#reward-transforms)
 - [Action resolution](UAC.md) and [space and movement](STRATA.md)
-- [Policy-transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Policy-transfer requirements](../../openspec/specs/policy-transfer/spec.md)

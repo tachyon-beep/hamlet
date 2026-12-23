@@ -184,7 +184,7 @@ class TestEffectCapacityFromDeclaredBudget:
 class TestTransferContractAcrossPacks:
     def test_type_schema_hash_is_engine_wide(self, l1_universe, effects_universe):
         # The transfer contract hashes type SCHEMAS, not capacities: any two universes
-        # compiled by this engine with the full roster share it (spec §1 first invariant —
+        # compiled by this engine with the full roster share it (
         # entity variation goes into token count, never payload width).
         assert l1_universe.get_level(L1).token_type_schema_hash == effects_universe.get_level(EFFECTS).token_type_schema_hash
 
@@ -346,7 +346,7 @@ class TestSerialization:
 
     def test_tampered_payload_schema_refuses(self, effects_universe):
         # The artifact is self-describing: a cache whose payload features disagree with
-        # the running engine's schema refuses on load (spec §1 fixed-width invariant).
+        # the running engine's schema refuses on load.
         payload = effects_universe.to_dict()
         payload["all_levels"][EFFECTS]["token_spec"]["types"][1]["payload_features"] = ["not_the_engine_schema"]
         with pytest.raises(ValueError, match="does not match the engine constant"):

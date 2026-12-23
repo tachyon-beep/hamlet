@@ -2,7 +2,7 @@
 """Train on one level of a config pack and serve the live viewer's WebSocket backend.
 
 Usage:
-    python scripts/run_demo.py --config configs/default_curriculum \
+    uv run python scripts/run_demo.py --config configs/default_curriculum \
         --level L1_full_observability --episodes 10000 --inference-port 8766
 
 ``--run-seed`` and ``--episodes`` override the level's declared ``run.identity.seed`` and this
@@ -41,20 +41,20 @@ def parse_args() -> argparse.Namespace:
         epilog="""
 Examples:
   # Start training + inference (then run frontend separately) for a given level
-  python run_demo.py --config configs/default_curriculum \\
+  uv run python scripts/run_demo.py --config configs/default_curriculum \\
       --level L1_full_observability --episodes 10000 --inference-port 8766
   # In another terminal: cd frontend && npm run dev
 
   # Resume from checkpoint
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+  uv run python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --checkpoint-dir "$CHECKPOINT_ROOT" --metrics-db "$METRICS_DB" --inference-port 8766
 
   # Custom inference port
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+  uv run python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --episodes 5000 --inference-port 8800
 
   # A short run on another seed, without editing the pack (resume with the same --run-seed)
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+  uv run python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --run-seed 7 --episodes 200 --inference-port 8766
 
 Note:

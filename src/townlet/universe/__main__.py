@@ -250,7 +250,7 @@ def _format_transition_hash(transition_graph_hash: str) -> str:
 
 
 def _print_token_census(compiled: CompiledUniverse, level_name: str) -> None:
-    """The per-type token census (token-obs spec §2: published in the artifact and here)."""
+    """The per-type token census (published in the artifact and here)."""
     level = compiled.get_level(level_name)
     spec = level.token_spec
     compact_layout = spec.compact_layout()

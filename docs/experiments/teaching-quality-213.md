@@ -22,8 +22,8 @@ declaration, the code or the study's files) or **inferred** (an interpretation).
 The scripts, exact commands and runtimes are in
 [`scripts/teaching_quality_213`](../../scripts/teaching_quality_213/README.md).
 Every table here comes from the files in
-[`results`](../../scripts/teaching_quality_213/results). The per-episode records for every
-policy are in the `__episodes.csv` files there.
+[`results`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results). The per-episode records for every
+policy are in the `__episodes.csv` files among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
 
 ## What was run
 
@@ -49,7 +49,7 @@ reads nothing else. The harness reads simulator state for the record only.
 For example, WAIT on L0_5 gave 99.0 steps and a return of 64.98926708102226, and the
 uniform baseline gave 39.9 steps and 27.960415659844877. Both equal the study's values.
 The full comparison is in
-[`harness_check.txt`](../../scripts/teaching_quality_213/results/harness_check.txt).
+[`harness_check.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/harness_check.txt).
 
 The primary policy and its variants were declared, and committed, before any scripted
 policy ran on the held-out cohort. They were written and tried only on the training
@@ -217,7 +217,7 @@ is 0 for every policy, including one that reaches the cap. The cap is 1,000 step
 a truncation, not a terminal.
 
 **Observation (read from the compiled level,
-[`declarations__L0_5_dual_resource.txt`](../../scripts/teaching_quality_213/results/declarations__L0_5_dual_resource.txt)).**
+[`declarations__L0_5_dual_resource.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/declarations__L0_5_dual_resource.txt)).**
 Vision is global with no range limit. The observation has 102 values:
 
 - the agent's own position and velocity;

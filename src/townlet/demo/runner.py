@@ -1816,9 +1816,7 @@ class DemoRunner:
                 scalars.by_episode[f"{agent_id}/Interruptions/{offer}"] = counts.interruptions
                 scalars.by_episode[f"{agent_id}/Completions/{offer}"] = counts.completions
         self._last_episode_scalars = scalars
-        # TODO(extension: telemetry-sql-sink): TensorBoard is the only sink; a queryable one (a SQL
-        # table beside the owned batch) is wanted once parsing event files becomes painful. Keep
-        # `episode_scalars` the single read and these tag names stable so a second sink is additive.
+        # `episode_scalars` is the single read and these tag names stay stable, so a second sink is additive.
         self.tb_logger.log_episode_telemetry(
             scalars=scalars,
             episode=self.current_episode,

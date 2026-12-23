@@ -151,7 +151,7 @@ class VariableRegistry:
         registry = VariableRegistry(
             variables=[
                 VariableDef(id="energy", scope="agent", type="scalar", ...),
-                VariableDef(id="position", scope="agent", type="vecNf", dims=2, ...),
+                VariableDef(id="wind", scope="global", type="vecNf", dims=2, ...),
             ],
             num_agents=4,
             device=torch.device("cpu"),
@@ -481,7 +481,7 @@ class VariableRegistry:
     def _arena_storage_view(self, var_id: str, shape: torch.Size) -> torch.Tensor:
         """The arena-backed storage tensor for one variable: a VIEW, never a copy.
 
-        `.view()` raises on copy by contract (spec §6 implementation constraint) — a
+        `.view()` raises on copy by contract — a
         silent `.reshape()` here would detach storage from the arena.
         """
         scope_key = self._arena_backed[var_id]

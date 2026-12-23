@@ -646,9 +646,7 @@ def test_stream_cuts_at_32_or_stops_at_500_or_503_without_repeating_the_final_pa
     from townlet.measures import WorldEnding, measure_episode
     from townlet.universe.compilers.terminals import event_record
 
-    pack = shutil.copytree(
-        Path("openspec/recovery/examples/transaction-alerts"), tmp_path / "alerts", ignore=shutil.ignore_patterns(".compiled")
-    )
+    pack = shutil.copytree(Path("examples/transaction-alerts"), tmp_path / "alerts", ignore=shutil.ignore_patterns(".compiled"))
     stream = UniverseCompiler().compile(pack, write_cache=False)
     env, step = start_named_action_episode(stream, level="L0", worlds=("reader",))
     for _ in range(32):
@@ -712,8 +710,8 @@ def test_stream_cuts_at_32_or_stops_at_500_or_503_without_repeating_the_final_pa
         ("transaction-alerts", "learning.yaml", "eligibility: live", "", "eligibility"),
     ],
 )
-def test_recovery_examples_refuse_superseded_declarations_at_source(tmp_path, example, filename, old, new, diagnostic):
-    pack = shutil.copytree(Path("openspec/recovery/examples") / example, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+def test_examples_refuse_superseded_declarations_at_source(tmp_path, example, filename, old, new, diagnostic):
+    pack = shutil.copytree(Path("examples") / example, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = pack / filename
     path.write_text(path.read_text().replace(old, new, 1))
     with pytest.raises(CompilationError, match=diagnostic) as exc:
@@ -724,7 +722,7 @@ def test_recovery_examples_refuse_superseded_declarations_at_source(tmp_path, ex
 def test_same_schoolyard_collapse_and_measurements_under_opposite_rewards(tmp_path):
     from townlet.measures import WorldEnding, measure_episode
 
-    pack = shutil.copytree(Path("openspec/recovery/examples/schoolyard"), tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    pack = shutil.copytree(Path("examples/schoolyard"), tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     learning = pack / "learning.yaml"
     declarations = yaml.safe_load(learning.read_text())
     stamps, readings, amounts = [], [], []

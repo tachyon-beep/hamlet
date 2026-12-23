@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from tests.test_townlet.unit.vfs.test_spatial_expression_variables import _variable_rows
-from tests.test_townlet.unit.vfs.test_wp12_write_shapes import (
+from tests.test_townlet.unit.vfs.test_write_shapes import (
     LEVEL,
     _action_write,
     _compile,

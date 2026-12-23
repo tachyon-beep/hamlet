@@ -1,18 +1,18 @@
 # Universe as Code (UAC)
 
-**Recovery implementation `2ce7dbc0e27`** · [Decisions](OPEN_QUESTIONS.md#recovery-decisions)
-· [Authoring reference](../config-schemas/declarations.md) · [Release scope](../../README.md)
+[Decisions](DECISIONS.md#later-amendments)
+· [Authoring reference](../config-schemas/declarations.md) · [Project status](../../README.md#project-status)
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
 episode running. An observer can count successful shifts without judging
-the worker. These are separate declarations. [UAC defines the world](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough),
+the worker. These are separate declarations. [UAC defines the world](../design/worlds.md#decisions-from-the-walkthrough),
 including the rules, facts and stops. [BAC](BAC.md) owns the brain's
 reward. [Experiments](EXPERIMENTS.md) owns measurement and comparison.
 [VFS](VFS.md) provides the common expression language.
 
 ## Status at a glance
 
-| Capability | Recovery implementation | Evidence |
+| Capability | Implementation | Evidence |
 | --- | --- | --- |
 | Named groups, typed state, access, bounds and lifetime | One agent per world, deployed affordances and pooled items | [Groups](../config-schemas/groups.md), [VFS §9](VFS.md#9-variable-groups-and-instancing) |
 | Custom actions and transition rules | Ordered commands and simultaneous phase writes | [Actions](../config-schemas/enabled_actions.md), [rules](../config-schemas/rules.md) |
@@ -21,7 +21,7 @@ reward. [Experiments](EXPERIMENTS.md) owns measurement and comparison.
 | Reward and measures | Effective brain binds a drive, level can select a progress measure | [Drive](../config-schemas/drive.md), [measures](../config-schemas/measures.md) |
 | Effects and items | Effect duration expressions, fixed item timers, subject disclosure, selection and collections | [Effects](../config-schemas/effects.md), [items](../config-schemas/items.md) |
 | Author feedback | Static warnings at compile and trainer preflight, sampled behaviour in `check` | [Compiler](COMPILER.md), §10 |
-| Multiple agents in one world | First milestone after recovery, pending | [Agent design](AGENTS.md), §7 |
+| Multiple agents in one world | Not built. This is the [next milestone](../roadmap.md#two-workers-in-one-world). | [Agent design](AGENTS.md), §7 |
 | General templates, starters and dynamic observation gates | Design work | [Primitives](PRIMITIVES.md), §11.1 |
 
 ---
@@ -49,7 +49,7 @@ the existing agreement intact in this example. The runtime enforces
 capacity, keeps the agreement bound to the right worker and settles it
 once. The sections below distinguish this design from the current fields.
 
-The [walkthrough decisions](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough)
+The [walkthrough decisions](../design/worlds.md#decisions-from-the-walkthrough)
 separate world facts and stopping from payment and measurement. The selected
 brain binds a drive. Measures express the author's questions. The fact and
 stop declarations, drive program and learner settings all gate exact resume.
@@ -75,7 +75,7 @@ Its display settings confer no additional inputs on the acting policy.
 
 The engine has no notion of survival, death, health or money. Survival is the content of the
 demonstration pack `configs/default_curriculum`, written through the same door as any other pack
-(README; `docs/vision.md`, "The judge of success"). [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/)
+(README; `docs/vision.md`, "The judge of success"). [Transaction alerts](../../examples/transaction-alerts/)
 uses an aspatial stream with payments, no events, no authored ending and
 no measures. The time limit cuts the stream after 32 decisions.
 
@@ -102,9 +102,9 @@ and explicit brain bindings (§7).
 
 ## 2. The authoring test UAC must pass
 
-John's high-school example is the yardstick: "just declare an agent, health, money, tiredness
-and then give them a job and a bed." A student who can write that, train it and see what the
-agent learned, without Python, is the user UAC is built for. [The original audit](REFERENCE_EXPERIMENTS.md) sketches it beside a
+A high-school student's experiment is the yardstick: declare an agent with health, money and
+tiredness, then give it a job and a bed. A student who can write that, train it and see what the
+agent learned, without Python, is the user UAC is built for. [The original audit](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md) sketches it beside a
 Stellaris-like experiment and the `zyjkl` experiment.
 
 How the example maps onto today's surfaces:
@@ -118,27 +118,29 @@ How the example maps onto today's surfaces:
 | what they are measuring | `measures` | The level can select a progress measure (§1.3) |
 | what "done" means | `terminals` (for example `health <= 0.0` as a named stop) | None |
 
-Start with the [editable one-worker pack](../../openspec/recovery/examples/schoolyard/).
+Start with the [editable one-worker pack](../../examples/schoolyard/).
 A change to the wage can affect the balance while leaving the brain's
 declared reward and the reporting question alone. Compare a second
-[worker in the same world](../../openspec/recovery/schoolyard.md#one-worker-then-two)
+[worker in the same world](../design/schoolyard.md#one-worker-then-two)
 with an increase to `run.identity.worlds`. Only the latter is currently
 supported. Independent worlds cannot compete for the same job.
 
-John's budget for this (11 Dec 2026): "zero setup means take 20 minutes to write out a config and
-then send it". The original sketch in `REFERENCE_EXPERIMENTS.md` §1 took 16 files and about 159 lines,
+The budget for this (set 11 December 2026) is 20 minutes to write out a config and send it, with zero
+setup. The [original sketch](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard) took 16 files and about 159 lines,
 most of them brain, learner, evaluation and run rather than world. Templates (`PRIMITIVES.md` §4)
 and starters (`EXPERIMENTS.md` §5.3) are the proposed way down to that budget.
 The estimate describes a historical sketch. For a timed trial record
 the author's experience, guide, supplied starter and editable files.
 Distinguish writing the pack from training and interpreting a policy.
 
-> **Open question for John:** Should the authoring test be a written acceptance criterion
-> (a pack a student writes from a one-page guide, checked by `validate` and `check`), and should
-> UAC offer a shorter on-ramp for it? Any on-ramp would have to keep "no hidden defaults": the
-> settings a beginner does not write must come from a named, visible tier, not from code.
+**The shorter on-ramp (target, not built)** ([q17](DECISIONS.md#q17), 12 December 2026) will take two
+forms. A pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and
+shows in `inspect`. A command also writes the starter's full files into the pack for a student to
+see and edit. Both keep the rule against hidden defaults: the settings a beginner does not write
+come from a named, visible tier, not from code.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q17):** Both: a pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and shows in `inspect`; and a command writes the starter's full files into the pack for a student to see and edit. This is the shorter on-ramp. The written acceptance test is the Schoolyard reference experiment compiled in CI (q22).
+**The written acceptance test** will be the Schoolyard experiment, once it is a reference pack
+compiled in CI ([q22](DECISIONS.md#q22)).
 
 ---
 
@@ -190,7 +192,7 @@ configs/<pack>/
     └── ...             # any level family this level replaces (arena, drive, rules, terminals, ...)
 ```
 
-**Built in 0.2.1 (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
+**Built (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
 Its vision and clock fields are defines. The compiler refuses the old `curriculum:` wrapper.
 What changes during training is declared separately, in an optional [`practice`](../config-schemas/practice.md)
 plan. A pack plan applies to every level without its own.
@@ -297,14 +299,14 @@ A sequential command list sees its own earlier mutations. A custom
 action's `before_movement` writes commit **before** its command list.
 The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py) (`_run_action_phases`)
 and [action schema](../../src/townlet/config/actions_config.py).
-The [named expression contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+The [named expression contract](../../openspec/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
 ### 4.6 Affordances
 
 A group declares each offer's state. The level selects behaviour and
 deployment. A spatial arena places each deployed offer. The
-[interaction contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+[interaction contract](../../openspec/specs/interaction-resolution/spec.md)
 separates three questions.
 
 1. **Can the actor try?** A reachable deployed offer passing
@@ -328,7 +330,7 @@ separates three questions.
    needs no calendar.
 
 **Reporting.** Since 22 December 2026 the training summary
-[counts completion events](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+[counts completion events](../../openspec/specs/interaction-reporting/spec.md)
 on the resolved subject. Two interrupted two-tick attempts at a
 three-tick job read as four ticks, two interruptions and no completion.
 
@@ -352,7 +354,7 @@ reason. VFS rules decide when to advance, pause, finish, refund or release
 a claim. A repair could progress while the mechanic moves with a vehicle.
 A shift could pause for a handover. Neither needs another interaction mode.
 Keep first-eligible resolution expressible alongside
-[choosing an operation and target in one decision](../../openspec/recovery/schoolyard.md#choosing-a-target-in-one-decision).
+[choosing an operation and target in one decision](../design/schoolyard.md#choosing-a-target-in-one-decision).
 The encoding of that choice is still open. Compare the cost of scoring
 eligible targets with generating an action for each slot.
 
@@ -374,7 +376,7 @@ The step receipt includes world, episode sequence, local actor, decision
 tick, successor tick, matches and the selected stop. Reuse `event.id`,
 `rose.id` or `selected.id` in a drive or a final measure. The previous
 event reading starts false. A first-transition match counts as a rise
-even if the condition was true at reset. [Variable history](../../openspec/recovery/vfs-review.md#one-event-with-several-readers)
+even if the condition was true at reset. [Variable history](../design/variables.md#one-event-with-several-readers)
 starts with the reset value. When consumers must agree, give them the
 same committed occurrence. For randomness, sample into a variable at
 the intended phase and share that reading.
@@ -384,7 +386,7 @@ preserves the real successor observation and legal mask. External cuts
 and failed work cannot supply an outcome sample. Neither the selection
 of a stop nor a long duration implies a judgement.
 
-See the [closure scenarios](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/world-endings/spec.md)
+See the [closure scenarios](../../openspec/specs/world-endings/spec.md)
 for a recorded event that never stops play and simultaneous events with
 two eligible stops. The current local actor is always 0. The extended
 design retains the participant even when its controller changes (§7).
@@ -458,7 +460,7 @@ author explicitly resolves them in VFS. For example, compute two bids
 in independent branches and use one authored selection and write after
 the group. No implicit winner may depend on branch traversal. A delay
 reads its ticks at enqueue. Its body runs separately at delivery, even
-for zero ticks. See [the five repairs](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+for zero ticks. See the [command reference](../config-schemas/effects.md#independent-branches).
 
 The [branch analysis](../../src/townlet/effects/parallel.py) follows
 immediate lifecycle calls, including possible reapplication hooks. It
@@ -467,9 +469,9 @@ such as competing admissions that use one allocator. The
 [executor](../../src/townlet/effects/branch_reads.py) saves a prior
 value on first write only where another branch can read it. Nested
 hooks inherit these reads. Ordered delivery starts a new read context.
-See [the original failure cases](../../openspec/recovery/uac-review.md#follow-a-temporary-effect).
+See [the original failure cases](../design/worlds.md#follow-a-temporary-effect).
 
-In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
+[Effect duration](../config-schemas/effects.md#duration) accepts a positive
 integer tick count or an expression. An admitted spawn evaluates the expression once in
 the target's world, using the incoming intensity, before any hook runs. A renewal samples
 again and resets both total and remaining ticks. A merge keeps the running timer.
@@ -490,19 +492,19 @@ The old `as:` binder was removed. `for_each: active_effects` is refused.
 `agent_ref` visits the agent it names, or nobody when it is null. The
 compiler refuses a number as an agent source. An effect can
 address a named affordance collection but cannot read an affordance
-variable directly. A target use for [typed reads](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+variable directly. A target use for [typed reads](../design/variables.md#what-a-consumer-needs)
 is an effect reading the deadline on the machine it affects.
 
 **Budget checks.** A zero limit is valid for a scope with no spawn.
 The compiler rejects a declared spawn into that scope with
 `EFFECT-SPAWN-CAPACITY`. The observation reserves the sum of each
 scope's per-target budget times its target capacity. Above 64 slots
-per world the compiler warns. The [resource contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/world-capacity/spec.md)
+per world the compiler warns. The [resource contract](../../openspec/specs/world-capacity/spec.md)
 allows larger experiments within the actual batched publication budget.
 
 ### 5.3 Meter writes and bounds (rechecked after #119)
 
-Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-that-write-around-the-check)
+Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-and-the-write-check)
 as other state changes. Sequential commands may read earlier changes
 within a list. The [effects commit](../../src/townlet/environment/vectorized_env.py)
 applies bounds to [registry and item rows](../../src/townlet/vfs/registry.py)
@@ -515,7 +517,7 @@ The default curriculum has an empty catalog. Use
 [effects_smoke](../../configs/test/effects_smoke/) to exercise effects and
 [items_smoke](../../configs/test/items_smoke/) for object interaction.
 Check admission, reapplication, interruption and expiry separately.
-The [live subject scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+The [live subject scenarios](../../openspec/specs/object-references/spec.md)
 include replacing an expired item while work is pending. The replacement
 must inherit neither the old effect nor the delayed write.
 
@@ -527,7 +529,7 @@ affordance for an effect requires an integer row expression in level
 order. A [delay](../config-schemas/effects.md#delayed-work) takes an
 expression and retains entity bindings. A command's local `let` ends
 with its list. Effect hooks read elapsed and remaining ticks as
-[exact integers](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md),
+[exact integers](../../openspec/specs/effect-time-readings/spec.md),
 so 16,777,216 and 16,777,217 stay distinct. Reordering offers can also change which one an integer
 row selects. The first eligible offer and the intended recipient of
 an effect are separate decisions.
@@ -580,7 +582,7 @@ a reference from the named collection. `remove_item: item` ends the instance.
 [Despawn](../../src/townlet/items/manager.py) (`despawn_item`) clears its live
 memberships, detaches children, removes attached effects and cancels
 work bound to that life. A raw `item_ref` identifies a storage row
-that can later hold another instance. Use [live references](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+that can later hold another instance. Use [live references](../../openspec/specs/object-references/spec.md)
 where the distinction matters.
 [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime) covers creation,
 movement, attachment, removal and expiry.
@@ -604,7 +606,7 @@ Item `tags` were removed under q25.
 ### 6.4 Inventory as an authored program
 
 **Inventory is the reference example of a VFS library** (q5, q10–14,
-[owner clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)).
+[21 December 2026](DECISIONS.md#what-belongs-in-a-vfs-library)).
 A pack may define pickup, use, drop, ownership, weight, stacking, splitting,
 sorting and transfer entirely from general operations. A supplied library
 has the same permissions as an author’s own declarations. The [worked
@@ -637,7 +639,7 @@ the initial batch. Scripted events have their own timing and drop
 refused attempts. Each world consults `when` only for its own attempt, so
 an invalid value waiting in another world cannot fail it.
 
-**Built 22 December 2026.** The [attempt contract](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
+**Built 22 December 2026.** The [attempt contract](../../openspec/specs/spawn-attempts/spec.md)
 keeps a refused periodic replacement on its cadence. A refusal at
 tick 5 with period 5 makes the next attempt due at 10. The initial count
 sizes only the opening batch, and a single random replacement requests one
@@ -646,10 +648,10 @@ candidate. Fixed-position search retains its declared order. A spent
 [Poisson schedule](../config-schemas/items.md#spawning) admits an attempt
 with probability `1 − exp(−rate)` and always spends one draw.
 
-These repairs preserve one set of behaviours. The
-[authored alternatives](../../openspec/recovery/uac-review.md#authoring-retries-and-placement-candidates)
+The engine fixes this one set of behaviours. The
+[authored alternatives](../design/worlds.md#authoring-retries-and-placement-candidates)
 also allow a computed retry deadline and multiple candidates for a
-single request. They are still to be built.
+single request. They are not built.
 
 **Target.** Allocate a live identity independently of placement.
 Give VFS the admission result, any new instance, lifecycle events and
@@ -675,7 +677,7 @@ A44 implements the common group declaration. The agent uses the level's
 brain and action space. Item and affordance groups have no brain.
 [AGENTS](AGENTS.md) describes the path to several agents in one world.
 
-**Accepted next milestone.** [Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+**Accepted next milestone.** [A second worker in the same world](../roadmap.md#two-workers-in-one-world)
 keeps the world count fixed and the brain shared. With capacity for two,
 changing the active count from one to two must give each worker its own
 state, permitted observation, action, history and reward. The declaration
@@ -684,7 +686,7 @@ control must preserve facts about the participant. Record which controller
 acted on each decision so a measure can attribute credit separately.
 
 **Two requests for one unit.** Both workers can receive the same job
-unless the author declares scarcity. The [one-unit example](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+unless the author declares scarcity. The [one-unit example](../design/schoolyard.md#two-requests-for-one-unit)
 requires one declared, seeded, recorded resolution per contest (q38).
 Use its result for stock, pay and effort. Checking positive stock twice
 and then clamping it to zero could pay both workers. A previous holder
@@ -711,7 +713,7 @@ from a reduction over present actors.
 **World closure after the last departure (agreed target).** Apply
 the ordered [world stops](#47-facts-and-stopping). An author can
 explicitly stop when no participants remain. If the world stays open
-without participants, [require a VFS policy](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+without participants, [require a VFS policy](DECISIONS.md#evaluation-and-participant-decisions)
 that defines how world rules and pending work proceed and how the
 world ends or receives a new participant. For example, let a queue
 drain and stop when the last order clears. Diagnose missing policy.
@@ -743,18 +745,17 @@ and opening-hour lanes and added `structure`. Later changes added region
 identity (q30), the item join (q53a) and a compact group selector. An
 item's projected collection position remains separate from its identity.
 
-The recovery implementation uses token 2.2. An effect can identify its
+The current format is token 2.2. An effect can identify its
 visible subject, and high ranks can expand the spatial payload. See
-[VFS §5](VFS.md#5-the-observation-abi) for representation and binding
-checks and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes)
-for the measured hash changes. Use each compiled level's current schema,
+[VFS §5](VFS.md#5-the-observation-abi) for representation, binding
+checks and the recorded hash changes. Use each compiled level's current schema,
 layout and semantic bindings when checking transfer.
 
 ---
 
 ## 10. Checking a pack (`check`)
 
-Compilation and trainer preflight report [declaration-derived warnings](../../openspec/changes/archive/2026-12-21-preserve-declaration-semantics/specs/author-diagnostics/spec.md),
+Compilation and trainer preflight report [declaration-derived warnings](../../openspec/specs/author-diagnostics/spec.md),
 including predictable clipping, ambiguous item observations and storage
 estimates. An expensive configuration can remain valid.
 
@@ -787,7 +788,7 @@ Read its capacities and widths from the level's `token_spec`.
 
 ### 11.1 Declared observation gates (target, not built)
 
-The [masking design](../../openspec/recovery/design-review.md#masking-values-with-ordinary-vfs-expressions)
+The [masking design](../design/authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
 lets an author withhold a report or replace parts of it for an authorised
 observer. Carry absence separately from a reported zero. Current pack
 exposure and spatial presence cover only some of these requirements.
@@ -801,9 +802,9 @@ supplies the spatial queries.
 
 ---
 
-## 12. Open questions for John (collected)
+## 12. Decisions that govern this chapter
 
-The [rulings and amendments](OPEN_QUESTIONS.md#recovery-decisions)
+The [decisions and amendments](DECISIONS.md#later-amendments)
 settle ownership of reward and stopping (§1), the starter goal (q17),
 explicit settings (q18), refusal of inert fields (q25), raw thresholds
 (q26) and optional meter exposure (q28). The current resource warning
@@ -823,4 +824,4 @@ policies in VFS, directly or through [libraries](PRIMITIVES.md).
 - Agents, brain binding and scoping: `AGENTS.md`. Measures, done, comparison, settings tiers:
   `EXPERIMENTS.md`. Environment, effects and items runtime, custody: `RUNTIME.md`. Worked
   experiments: `REFERENCE_EXPERIMENTS.md`.
-- [Release scope](../../README.md) and [design decisions](OPEN_QUESTIONS.md#recovery-decisions)
+- [Project status](../../README.md#project-status) and [design decisions](DECISIONS.md#later-amendments)

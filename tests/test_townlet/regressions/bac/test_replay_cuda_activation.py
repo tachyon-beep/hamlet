@@ -607,7 +607,7 @@ def test_recurrent_preflight_checks_plain_material_before_device_resolution(loca
     from townlet.universe.compiler import UniverseCompiler
 
     if location == "native":
-        compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), use_cache=False)
+        compiled = UniverseCompiler().compile(Path("configs/test/brain_variants/recurrent"), use_cache=False)
         _, target, plan, state = native_pair(compiled, populated=True)
         owner = target.population.replay_buffer
         handle = stage(target, plan, state)

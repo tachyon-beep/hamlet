@@ -24,7 +24,7 @@ LEVEL = "L0_0_minimal"
 def _make_pack(root):
     repository = Path(__file__).resolve().parents[4]
     pack = root / "pack"
-    shutil.copytree(repository / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(repository / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels" / LEVEL
     data = read_level_documents(level_dir)
     data["run"]["identity"]["worlds"] = 1

@@ -17,7 +17,7 @@ from townlet.demo.runner import DemoRunner
 def runner_inputs(tmp_path):
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
-    shutil.copytree(root / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(root / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     training_path = pack / "levels/L0_0_minimal/run.yaml"
     doc = yaml.safe_load(training_path.read_text())
     doc["run"]["identity"]["worlds"] = 2

@@ -503,6 +503,29 @@ class TestCommandLine:
         assert list(root.handlers) == handlers and root.level == level
 
     @pytest.mark.parametrize("command", ["export", "batch"])
+    def test_a_missing_recording_extra_is_reported_by_name(self, monkeypatch, tmp_path, caplog, command):
+        from townlet.recording import __main__ as cli
+
+        for name in ("townlet.recording.video_export", "townlet.recording.video_renderer"):
+            monkeypatch.delitem(sys.modules, name, raising=False)
+        monkeypatch.setitem(sys.modules, "matplotlib", None)
+
+        assert cli.main(self._argv(command, tmp_path)) == 1
+        assert "`recording` extra" in caplog.text and "matplotlib" in caplog.text
+
+    def test_help_works_without_the_recording_extra(self):
+        """A fresh interpreter: a module already imported here would hide a top-level import."""
+        script = (
+            "import runpy, sys\n"
+            "sys.modules['matplotlib'] = sys.modules['PIL'] = None\n"
+            "sys.argv = ['townlet.recording', '--help']\n"
+            "runpy.run_module('townlet.recording', run_name='__main__')\n"
+        )
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+        assert "batch" in done.stdout
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
     @pytest.mark.parametrize("verbose", [False, True])
     def test_verbose_sets_the_root_level(self, monkeypatch, tmp_path, command, verbose):
         import logging

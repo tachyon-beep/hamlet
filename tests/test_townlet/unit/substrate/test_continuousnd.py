@@ -44,29 +44,29 @@ def test_continuousnd_asymmetric_bounds():
     assert substrate.bounds == [(0.0, 100.0), (-50.0, 50.0), (10.0, 20.0), (-10.0, 30.0)]
 
 
-def test_continuousnd_warns_at_10_dimensions():
-    """ContinuousND should emit warning at N≥10."""
-    with pytest.warns(UserWarning, match="10 dimensions has 21 substrate actions"):
-        substrate = ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 10,
-            boundary="clamp",
-            movement_delta=0.5,
-            interaction_radius=1.0,
-            distance_metric="euclidean",
-        )
+def test_continuousnd_action_count_at_10_dimensions():
+    """ContinuousND builds 2N + 1 substrate actions at N=10."""
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0)] * 10,
+        boundary="clamp",
+        movement_delta=0.5,
+        interaction_radius=1.0,
+        distance_metric="euclidean",
+    )
 
     assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
 
 def test_action_space_above_one_hundred_axes():
-    with pytest.warns(UserWarning, match="203 substrate actions"):
-        ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 101,  # Above the former ceiling
-            boundary="clamp",
-            movement_delta=0.5,
-            interaction_radius=1.0,
-            distance_metric="euclidean",
-        )
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0)] * 101,  # Above the former ceiling
+        boundary="clamp",
+        movement_delta=0.5,
+        interaction_radius=1.0,
+        distance_metric="euclidean",
+    )
+
+    assert len(substrate.get_default_actions()) == 203  # 2*101 + 1
 
 
 def test_continuousnd_movement_with_clamp_boundary():

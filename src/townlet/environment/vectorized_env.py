@@ -355,8 +355,6 @@ class VectorizedHamletEnv:
     All state is stored as PyTorch tensors on specified device.
     """
 
-    EFFECT_OBS_SLOTS = 8  # Fixed number of observable effect slots per agent
-
     runtime_registry: AgentRuntimeRegistry | None
     positions: torch.Tensor
     _velocity: torch.Tensor
@@ -697,12 +695,12 @@ class VectorizedHamletEnv:
         return AffordanceLayout(self.affordance_positions, self.affordance_slots)
 
     def _build_token_publish_context(self) -> TokenPublishContext:
-        """One tick's publisher inputs (token-obs spec §3).
+        """One tick's publisher inputs.
 
         `vision_range` is the substrate's visibility radius argument: the level declares
         `None` under full observability (pass-all) and the normalized fraction under POMDP. That is
         the ONLY thing partial observability changes about the observation — the TokenSpec
-        is identical (spec §3; POMDP does not shrink or reshape the tensor).
+        is identical (POMDP does not shrink or reshape the tensor).
         """
         return TokenPublishContext(
             positions=self.positions,

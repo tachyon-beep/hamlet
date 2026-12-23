@@ -1,6 +1,6 @@
 [project]
 name = "townlet"
-version = "0.2.1"
+version = "0.3.0"
 description = "Deep reinforcement-learning environments authored as configuration: declare a world in YAML, compile it, and train on it with PyTorch"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -29,7 +29,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
-    "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3 :: Only",
@@ -79,7 +78,6 @@ dev = [
 # Consumed only by src/townlet/recording/. msgpack and lz4 are not repeated here:
 # they are runtime dependencies.
 recording = [
-    "ffmpeg-python>=0.2.0", # Video export
     "pillow>=13.0.0",       # Image manipulation
     "matplotlib>=3.11.2",   # Frame rendering
 ]

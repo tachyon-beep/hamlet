@@ -1,6 +1,6 @@
 """TokenSpec — the compiled token-observation artifact and its pure derivations.
 
-Spec: docs/design/2026-08-22-token-observation-representation-design.md §§1–2
+Design: docs/architecture/VFS.md §5
 (token type system, TokenSpec artifact, capacity table, serialization). This module is the
 ONE definition of the engine constants and payload schemas the token path dispatches on —
 same discipline as `observation_feature.py`: a new token type is a new roster member plus a
@@ -9,7 +9,7 @@ new publisher, never a name to match.
 What lives here: the frozen artifact dataclasses, the engine constants,
 the per-type payload schemas (feature names in order — widths fall out of enum sizes, not
 literals), the descriptor block, and the pure derivations the compiler consumes at emission:
-capacities per §2's table, the exposure refusals (boundedness / width rules /
+declared capacities, the exposure refusals (boundedness / width rules /
 `rank_scaled`), the compile-time indistinguishability check, the rank gate, and the
 `{type: mean}` census advisory. Nothing here reads a config file or a compiled universe;
 every input is a declaration-derived value the caller hands over.
@@ -115,27 +115,27 @@ _EFFECTS_SUBJECT: Final = TokenSubject("effects", None, None)
 #: is greater. Variable element coordinates describe an independent VFS shape.
 
 #: Value sub-block width. Scalar kinds use lane 0; ``cyclical_sin_cos`` lands sin/cos in lanes
-#: 0–1 of ONE token (spec §1 width rule). A width-used feature accompanies the lanes.
+#: 0–1 of ONE token. A width-used feature accompanies the lanes.
 VALUE_BLOCK_WIDTH: Final[int] = 2
 
 #: Compiling ``{type: mean}`` against a census where any one type exceeds this many tokens
-#: records a census advisory for ``check`` (spec §2, "token census").
+#: records a census advisory for ``check`` ("token census").
 MEAN_CENSUS_ADVISORY: Final[int] = 64
 
 TokenType = Literal["self", "affordance", "agent", "item", "effect", "variable_element", "structure"]
 
-#: The seven live token types in engine-canonical order (spec §1 table). Serialization rows
+#: The seven live token types in engine-canonical order. Serialization rows
 #: concatenate in this order; the order is part of the layout hash. A variable of any kind —
 #: what earlier encodings called a meter included — is a ``variable_element``; ``structure``
 #: is one orthogonally connected blocked region.
 TOKEN_TYPE_ROSTER: Final[tuple[TokenType, ...]] = get_args(TokenType)
 
-#: Reserved names (spec §1): intent only, NOT settled shapes. They refuse instantiation.
+#: Reserved names: intent only, NOT settled shapes. They refuse instantiation.
 RESERVED_TOKEN_TYPE_NAMES: Final[frozenset[str]] = frozenset({"relation", "message", "group"})
 
-#: Which filler kind each live type takes (spec §3 "presence ownership"): a `static` slot is
+#: Which filler kind each live type takes: a `static` slot is
 #: bound to its filler at compile time; a `dynamic` slot is assigned at runtime and toggles
-#: presence. `static` does NOT mean "always present": the §3 visibility filter still zeroes
+#: presence. `static` does NOT mean "always present": the visibility filter still zeroes
 #: presence (and payload) of any spatial token out of range under partial observability.
 FillerKind = Literal["static", "dynamic"]
 TOKEN_TYPE_FILLER_KIND: Final[Mapping[str, FillerKind]] = {
@@ -566,7 +566,7 @@ class TokenTypeSchema:
     def __post_init__(self) -> None:
         if self.type_name in RESERVED_TOKEN_TYPE_NAMES:
             raise ValueError(
-                f"Token type {self.type_name!r} is a reserved name (spec §1): intent only, not a settled "
+                f"Token type {self.type_name!r} is a reserved name: intent only, not a settled "
                 "shape. It refuses instantiation until its own unit lands it."
             )
         if self.type_name not in TOKEN_TYPE_ROSTER:
@@ -672,7 +672,7 @@ def build_token_type(
     """Construct a type schema from its bindings and the declared spatial rank."""
     if type_name in RESERVED_TOKEN_TYPE_NAMES:
         raise ValueError(
-            f"Token type {type_name!r} is a reserved name (spec §1): intent only, not a settled shape. "
+            f"Token type {type_name!r} is a reserved name: intent only, not a settled shape. "
             "It refuses instantiation until its own unit lands it."
         )
     if type_name not in PAYLOAD_SCHEMAS:
@@ -826,7 +826,7 @@ class CompactTokenLayout:
 
 @dataclass(frozen=True)
 class TokenSpec:
-    """The compiler's token artifact (spec §2): type schemas in engine-canonical roster order.
+    """The compiler's token artifact: type schemas in engine-canonical roster order.
 
     Serialization is compact dynamic state. The fixed projected rows exist only for the
     network boundary and are described separately by ``fixed_*`` derivations.
@@ -1023,16 +1023,16 @@ class TokenSpec:
 # --------------------------------------------------------------------------- exposure rules
 
 
-#: Kinds that certify boundedness by themselves (spec §1 "boundedness is certified at exposure").
+#: Kinds that certify boundedness by themselves.
 _BOUNDED_KINDS: Final[frozenset[str]] = frozenset({"cyclical_sin_cos", "binary"})
 #: Range kinds: bounded only with ``clip: true``.
 _RANGE_KINDS: Final[frozenset[str]] = frozenset({"minmax", "log_scaled"})
 
 
 def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpec | None) -> NormalizationSpec:
-    """The exposure refusals, in one place (spec §1 width + boundedness rules).
+    """The exposure refusals, in one place.
 
-    - normalization is REQUIRED at exposure (spec §2 "normalization authority");
+    - normalization is REQUIRED at exposure;
     - ``one_hot`` is refused on tokenized variables (width-changing; author a clipped minmax
       index instead — its declared range rides in the descriptor block);
     - ``rank_scaled`` is refused at exposure (it ranks across dim 0 = the
@@ -1044,7 +1044,7 @@ def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpe
             ErrorCode.TOKEN_EXPOSURE,
             subject,
             f"{subject.display} is exposed but declares no normalization.\n"
-            "  Rule: normalization is required at exposure (spec §2, normalization authority) — the "
+            "  Rule: normalization is required at exposure — the "
             "normalization that feeds a token value is declared on the variable being exposed.",
             related=None,
         )
@@ -1055,7 +1055,7 @@ def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpe
             subject,
             f"{subject.display} exposes with normalization kind 'one_hot'.\n"
             f"  Rule: one_hot is refused on tokenized variables — it widens 1→C and cannot fit the "
-            f"fixed {VALUE_BLOCK_WIDTH}-wide value block (spec §1 width rule). Expose the category as a "
+            f"fixed {VALUE_BLOCK_WIDTH}-wide value block. Expose the category as a "
             "clipped minmax index over [0, C-1]; the declared range then rides in the descriptor "
             "block's min/max slots (there is no separate categories-count feature).",
             related=None,
@@ -1268,7 +1268,7 @@ def normalized_slot(slot: int, capacity: int) -> float:
 
 
 def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacity: int | None) -> tuple[float, ...]:
-    """The variable-descriptor block for one element (spec §1): fixed-width, name-free, built
+    """The variable-descriptor block for one element: fixed-width, name-free, built
     from the declaration. Width == DESCRIPTOR_BLOCK_WIDTH."""
     spec = require_exposure_normalization(var.subject, var.normalization)
     if var.owner_slot is not None:
@@ -1310,7 +1310,7 @@ def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacit
 def static_payload_signature(var: ExposedVariable, *, owner_capacity: int | None) -> tuple[object, ...]:
     """Everything static about a variable's tokens: the descriptor block per element plus the
     coordinate space (scope, shape). Two exposed variables with equal signatures are
-    indistinguishable under permutation-invariant pooling (spec §1)."""
+    indistinguishable under permutation-invariant pooling."""
     blocks = tuple(describe_variable(var, element_index=i, owner_capacity=owner_capacity) for i in range(var.element_count))
     return (var.scope, var.shape, blocks)
 
@@ -1489,7 +1489,7 @@ def effect_static_payload(effect: EffectDeclaration) -> tuple[float, ...]:
     )
 
 
-# --------------------------------------------------------------------------- capacity (spec §2 table)
+# --------------------------------------------------------------------------- capacity
 
 
 # Every count below is read from the level's group table. `num_agents` is a batch of independent
@@ -1528,7 +1528,7 @@ def effect_capacity(*, max_active_effects: Mapping[str, int] | None, declared_ef
             f"The effects declaration contains {declared_effect_count} effect(s) but no `max_active_effects` budget.\n"
             "  Rule: effect token capacity derives from a per-scope declared budget "
             f"(max_active_effects: {{{', '.join(f'{s}: N' for s in EFFECT_SCOPE_VOCABULARY)}}}), "
-            "required if any effects are declared (spec §2 capacity table, No-Defaults).",
+            "required if any effects are declared (No-Defaults).",
             related=None,
         )
     denominators = _effect_scope_owners(groups)
@@ -2175,7 +2175,7 @@ def degraded_lines(degradations: Iterable[BindingDegradation]) -> tuple[str, ...
 
 
 def mean_census_advisory(spec: TokenSpec, *, aggregator: str) -> str | None:
-    """Spec §2: compiling ``{type: mean}`` against a census where any single type exceeds
+    """Compiling ``{type: mean}`` against a census where any single type exceeds
     MEAN_CENSUS_ADVISORY tokens returns a loud advisory naming the counts; None otherwise."""
     if aggregator != "mean":
         return None
@@ -2186,7 +2186,7 @@ def mean_census_advisory(spec: TokenSpec, *, aggregator: str) -> str | None:
     return (
         f"Token census advisory: aggregator 'mean' with type count(s) above {MEAN_CENSUS_ADVISORY} — {counts}. "
         "Mean pooling dilutes each token's contribution as the set grows; past this regime prefer "
-        "`{type: attention}` (spec §4 regime guidance). Full census: " + ", ".join(f"{name}={count}" for name, count in spec.census.items())
+        "`{type: attention}`. Full census: " + ", ".join(f"{name}={count}" for name, count in spec.census.items())
     )
 
 

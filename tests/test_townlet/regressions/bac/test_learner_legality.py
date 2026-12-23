@@ -114,7 +114,7 @@ def _make(
     """Author YAML data, then use the actual compiler/environment/population seam."""
     options = _options() if options is None else options
     pack = tmp_path / "pack"
-    shutil.copytree(ROOT / "configs/test/bac_remediation" / family if template is None else template, pack)
+    shutil.copytree(ROOT / "configs/test/brain_variants" / family if template is None else template, pack)
 
     def brain_edit(document):
         data = document["brain"]

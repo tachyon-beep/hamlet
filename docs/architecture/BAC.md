@@ -1,13 +1,13 @@
 # Brain as Code (BAC)
 
-**21 December 2026.** BAC declares how a brain makes decisions and,
+BAC declares how a brain makes decisions and,
 if trainable, how it learns. An author should be able to hold one trained
 model fixed, change a decision rule in one copy and have both workers
 compete for the same job. Seeing one decline work and another lose a
 contest calls for different explanations.
 
-The [owner rulings](OPEN_QUESTIONS.md), [recovery amendments](OPEN_QUESTIONS.md#recovery-decisions)
-and [brain experiments](../../openspec/recovery/bac-review.md) establish
+The [decisions](DECISIONS.md), their [later amendments](DECISIONS.md#later-amendments)
+and [brain experiments](../design/brains.md) establish
 the design. Section 2 describes the current implementation. Sections
 3 and 4 describe capabilities still to build.
 
@@ -15,25 +15,50 @@ the design. Section 2 describes the current implementation. Sections
 
 | Scope | Capabilities |
 | --- | --- |
-| Current | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
-| [First milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) | Add a second worker to the same world by configuration, initially sharing one brain. |
-| Further design | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
+| Built | One agent per independent world. One shared DQN learner, online and target networks, replay, exploration and optional curiosity. Explicit reward delivery, evaluation, recorded training work and trainable parameter transfer within Hamlet. One learner can [move between lessons](../config-schemas/practice.md) in both directions, keep a [candidate](../config-schemas/candidate.md) beside its safe resume point and be [watched while it trains](VISUALISATION.md#the-training-feed). |
+| [Next, not built](../roadmap.md#two-workers-in-one-world) | Add a second worker to the same world by configuration, initially sharing one brain. |
+| Later, not built | Independent learners, rule-based brains, foresight, beliefs, communication, component training, persistent learned memory, cooperation, competition, evolution and [external export](EXPORT.md). |
 
 ## 1. What a brain is, today and in the target
 
 An **agent** participates in the world. A **brain** is the complete
 decision maker bound to it. A **trained model** is a network with learned
 parameters. A **learner** changes parameters from experience. These
-identities answer different questions. [Two brains](../../openspec/recovery/bac-review.md#one-trained-model-two-brains)
-can use identical model weights with different rules. One brain can
-serve several agents with separate histories. An authored policy can
-act and teach without a network or optimiser.
+identities answer different questions. Each kind of brain and each
+combination below carries the status used in the [status table](#status).
 
-Today the compiler stores the effective brain and learner on the
-selected level in the `CompiledUniverse`. The population creates one
-online network, target network, optimiser, DQN learner and replay buffer
-for the run. The worlds share that learner while keeping independent
-simulation state. There is no separate BAC artifact.
+- **One network brain per level (built).** The compiler stores the
+  effective brain and learner on the selected level in the
+  `CompiledUniverse`. There is no separate BAC artifact. Every brain
+  today is a Q network built from the [brain slots](#22-brain-slots)
+  and trained by the level's [DQN learner](#24-the-learner).
+- **One brain serving several agents with separate histories (built
+  across worlds; next, not built, within one world).** The population
+  creates one online network, target network, optimiser, DQN learner
+  and replay buffer for the run. The worlds share that learner while
+  keeping independent simulation state. Each world holds one agent,
+  with its own recurrent state when the brain has memory. Two workers
+  in [one world](../roadmap.md#two-workers-in-one-world) sharing one
+  brain come next.
+- **A trained model without its learner (built for evaluation and
+  transfer).** The [evaluator](#29-evaluation-and-serving) plays a
+  published network without changing its parameters.
+  [Parameter transfer](#210-transfer) starts a new trainable recipient
+  from a trained model.
+- **Two brains sharing one trained model (later, not built).**
+  [Two brains](../design/brains.md#one-trained-model-two-brains) can use
+  identical model weights with different rules. This needs several
+  brains in a level and declared rules such as vetoes. See
+  [§3](#3-target-the-brain-pipeline-target-not-built) and
+  [§4](#4-target-brains-as-declared-bindable-things-target-not-built).
+- **An authored policy (later, not built).** An authored policy can act
+  and teach without a network or optimiser. Today only the evaluation
+  baselines `uniform_legal` and `constant` choose without a network,
+  and they serve comparison alone.
+- **Several brains, cooperating or competing (later, not built).** Named
+  brains bound to chosen agents, with their own learners, follow the
+  shared world. See the [roadmap](../roadmap.md#brains) and
+  [§4](#4-target-brains-as-declared-bindable-things-target-not-built).
 
 ## 2. What exists today
 
@@ -64,7 +89,7 @@ To pay a completion bonus, use `completed("WORK")` in a
 `interacted("WORK")` also counts intermediate progress ticks. If the
 agreed rate matters, store it when work starts and keep it available
 through settlement. A live quote at completion can differ.
-[Delivery](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/delivered-rewards/spec.md)
+[Delivery](../../openspec/specs/delivered-rewards/spec.md)
 then reads only `combined`, `extrinsic`, `intrinsic` and `shaping`.
 If two units of work and one of novelty are capped at two, replay and
 reports keep the contributions and the delivered two. A learner
@@ -95,7 +120,7 @@ labels the three hidden-layer settings `identity_only`. Changing dropout
 can therefore block resume or transfer without changing a single score.
 The current schema requires all three settings.
 
-**[Next head schema](OPEN_QUESTIONS.md#later-learning-choices), approved
+**[Next head schema](DECISIONS.md#later-learning-choices), approved
 21 December 2026.** With `type: q` and `hidden: []`, reject
 `activation`, `layer_norm` and `dropout` at the head, even when
 their values would have no effect. With hidden layers, require them
@@ -110,6 +135,13 @@ The flat encoder reads the compact observation by position. `TokenSetEncoder`
 reads the compiled `TokenSpec`, applies the declared row encoder to each
 type's rows and pools with the declared aggregator. With an LSTM, the
 network encodes a batch of frames and makes one LSTM call over the sequence.
+
+Rows of every type join one set before pooling, so attention can relate rows of
+different types. Attention compares every slot with every other, including empty
+ones, so its cost grows with the square of the slot count. The cost of mean pooling grows in
+proportion to it. Attention uses PyTorch's math backend to keep training
+replay bitwise repeatable. Pooling through a few learned queries would avoid
+the square. Consider it if large rosters make attention too slow.
 
 When any item group is observed, the
 [compact item selector](VFS.md#92-identity-and-state) identifies a catalog
@@ -228,7 +260,7 @@ updates and a calendar composed by an author in VFS have distinct units.
   to the source, stack, actual operands, phase, world, actor, tick and
   last safe save or its absence. A sampled operand must be the value used
   at failure. Keep private state out of observations and public reports.
-- The [failure contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/run-failures/spec.md)
+- The [failure contract](../../openspec/specs/run-failures/spec.md)
   excludes the failed transition and uncommitted batch from accepted
   replay, progress, results, saves and recordings. Resuming unchanged
   from the prior boundary can reproduce the same defect.
@@ -239,7 +271,7 @@ A selected [progress measure](../config-schemas/measures.md#measure-progress)
 feeds the completion clock and can guide adaptive curiosity. With a
 [practice plan](../config-schemas/practice.md) it also advances, holds or
 retreats one learner between declared stages. Without a plan the level has
-one stage. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
+one stage. At a [lesson change](DECISIONS.md#changing-lessons)
 the plan's VFS rules decide which retained examples the learner may use
 and how priorities and the reward scale respond. Each example keeps its
 original stage, payment and draws. [CAC](CAC.md) owns the design. Reward schedules and manual
@@ -260,7 +292,7 @@ requires the training device and a source mapping for private providers.
 Any local updates remain in the evaluation session. A live viewer
 [projects a verified checkpoint](VISUALISATION.md) on training worlds.
 Actual training observation, recorded playback and held-out evaluation
-answer different questions. See the [0.2.1 study](../experiments/learning-0.2.1.md)
+answer different questions. See the [held-out study of 0.2.1](../experiments/learning-0.2.1.md)
 for measured results and [comparisons](EXPERIMENTS.md#4-comparing-experiments)
 for the limits of repeated play and inherited experience.
 
@@ -343,14 +375,14 @@ the selected progress measure and its definition. See the
 [registry](../../src/townlet/universe/families.py) and
 [checkpoint admission](../../src/townlet/training/checkpoint_utils.py)
 for the complete resume checks. Evaluation protocol and roster are
-recorded separately. A learner should never recover a different
+recorded separately. A learner should never resume a different
 experiment merely because the network tensors fit.
 
 ## 3. Target: the brain pipeline (target, not built)
 
 Q9 keeps the sequence **perceive → remember → evaluate → filter → act**.
 The author can vary a component while holding the surrounding decision
-model fixed. An [authored policy](../../openspec/recovery/bac-review.md#a-non-ml-policy-is-a-complete-brain)
+model fixed. An [authored policy](../design/brains.md#a-non-ml-policy-is-a-complete-brain)
 can make the entire decision with ordinary primitives. It needs no
 artificial scores, gradients or optimiser. It can compete, supply
 demonstrations and serve as a baseline in its own right. Compile the
@@ -373,12 +405,12 @@ can each be wrong for a different reason. The design separates them.
 
 | Choice for each brain | What an author can vary independently |
 | --- | --- |
-| [Evidence](../../openspec/recovery/bac-review.md#which-evidence-reaches-each-part-of-the-brain) | Give a component permitted observations, beliefs, both or neither. Use VFS to mask or transform all or part of an input. A learner can study a demonstration without giving its acting policy the teacher's view. |
-| [Beliefs](../../openspec/recovery/bac-review.md#what-does-the-worker-believe-is-happening-now) | Learn or author an estimate of the present, optionally with confidence, or omit the estimate. Keep the actual hidden value private. |
-| [Foresight](../../openspec/recovery/bac-review.md#configurable-foresight) | Vary depth and candidate count without retraining the decision model. Use a learned or authored world model, or turn explicit foresight off. |
-| [Predictions about others](../../openspec/recovery/bac-review.md#choosing-each-prediction-source) | Predict a next action and infer a goal independently. Each can be learned, authored or disabled. |
-| [Imagined experience](../../openspec/recovery/bac-review.md#learning-from-imagined-experience) | Choose a learned, authored or disabled training model separately from the model for play. Preserve the distinction between simulated alternatives and real outcomes. Choose how forecast confidence affects learning and play separately. |
-| [Goals](../../openspec/recovery/bac-review.md#choosing-a-goal-and-acting-on-it) | One brain can choose a new goal and act on it this tick. A cooperating brain first reads the instruction next tick (q41). |
+| [Evidence](../design/brains.md#which-evidence-reaches-each-part-of-the-brain) | Give a component permitted observations, beliefs, both or neither. Use VFS to mask or transform all or part of an input. A learner can study a demonstration without giving its acting policy the teacher's view. |
+| [Beliefs](../design/brains.md#what-does-the-worker-believe-is-happening-now) | Learn or author an estimate of the present, optionally with confidence, or omit the estimate. Keep the actual hidden value private. |
+| [Foresight](../design/brains.md#configurable-foresight) | Vary depth and candidate count without retraining the decision model. Use a learned or authored world model, or turn explicit foresight off. |
+| [Predictions about others](../design/brains.md#choosing-each-prediction-source) | Predict a next action and infer a goal independently. Each can be learned, authored or disabled. |
+| [Imagined experience](../design/brains.md#learning-from-imagined-experience) | Choose a learned, authored or disabled training model separately from the model for play. Preserve the distinction between simulated alternatives and real outcomes. Choose how forecast confidence affects learning and play separately. |
+| [Goals](../design/brains.md#choosing-a-goal-and-acting-on-it) | One brain can choose a new goal and act on it this tick. A cooperating brain first reads the instruction next tick (q41). |
 
 Check the shape, meaning and valid range of each result at its recipient.
 Missing evidence, zero and an unknown signal may need distinct encodings.
@@ -398,7 +430,7 @@ same parameters.
 ### Filters, choices and evidence of a decision
 
 The [world](UAC.md) offers legal actions. The brain can express preferences,
-overrides and [hard vetoes](../../openspec/recovery/bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
+overrides and [hard vetoes](../design/brains.md#when-a-rule-insists-on-a-forbidden-choice)
 over permitted inputs. A preference can influence the choice immediately.
 A reward penalty can influence subsequent learning. A hard veto excludes
 the choice even from exploration and forced actions. An author expresses
@@ -410,14 +442,14 @@ Putting the limit in the world's legality predicate would change the
 choices for both. Keep the world mask, the brain's exclusions and the
 executed choice distinguishable even during random exploration.
 
-An author may name [one default action](../../openspec/recovery/bac-review.md#an-author-specified-default-action).
+An author may name [one default action](../design/brains.md#an-author-specified-default-action).
 Resolve it at compile time. Check its legality and vetoes when needed.
 If a required decision still cannot be made, halt and identify the world
 mask, rules, relevant state and any failed default. Never invent a wait
 or a teaching transition. Distinguish an empty world mask from a brain
 vetoing the last legal action.
 
-**[Successor values](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value).**
+**[Successor values](../design/brains.md#which-choices-can-teach-a-value).**
 A constrained learner values only choices legal in the successor
 and permitted by the policy being valued. Apply its VFS vetoes before
 the target maximum in vanilla DQN or the online selection in Double
@@ -425,7 +457,7 @@ DQN. An author may declare a separate objective over all world-legal
 choices. Its estimate cannot override acting restrictions. Preserve the
 successor evidence and applicable rule version for each objective.
 
-A [decision trace](../../openspec/recovery/bac-review.md#what-a-decision-trace-can-show)
+A [decision trace](../design/brains.md#what-a-decision-trace-can-show)
 keeps permitted inputs, goals, scores where present, proposals, applied
 rules, selected action and world resolution distinguishable. A brain's
 optional account of its reason is separate evidence. Show disagreements
@@ -433,7 +465,7 @@ and leave missing accounts absent. A high score alone proves no proposal.
 
 ### Acting memory and training history
 
-Today an LSTM resets at the episode boundary. The [memory decisions](../../openspec/recovery/bac-review.md#what-happens-to-information-already-remembered)
+Today an LSTM resets at the episode boundary. The [memory decisions](../design/brains.md#what-happens-to-information-already-remembered)
 let the author separate four choices.
 
 1. **What is remembered.** Masking new observations, keeping, clearing
@@ -441,7 +473,7 @@ let the author separate four choices.
    view are independent operations. A remembered VFS value and learned
    recurrent state can have different lifetimes.
 2. **Who keeps it.** Each copy can reset or retain compatible learned
-   memory across episodes. On [reassignment](../../openspec/recovery/bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers),
+   memory across episodes. On [reassignment](../design/brains.md#who-keeps-a-memory-when-two-brains-swap-workers),
    each persistent memory can stay with the agent, follow the individual
    brain copy or clear. Verify permissions for the new reader. Record the
    world, agent, copy, reassignment and outcome. Reusing a storage slot
@@ -452,7 +484,7 @@ let the author separate four choices.
 3. **What the learner sees.** Select no earlier context, a window or
    the full permitted history, including earlier episodes. Identify the
    scored decisions separately. Each compatible component can start
-   from [recorded memory or reconstruction](../../openspec/recovery/bac-review.md#which-memory-should-the-learner-start-from)
+   from [recorded memory or reconstruction](../design/brains.md#which-memory-should-the-learner-start-from)
    with current parameters. Record the original producer and version.
    Check that the required history exists.
 4. **How far learning reaches.** Choose backpropagation through none,
@@ -467,7 +499,7 @@ with actual settings. Identify private information that could change
 hands, older memory versions and storage or recomputation costs.
 Honour valid expensive choices within declared budgets and technical
 limits. For a cross-episode window, establish how long the permitted
-frames, resets and producer versions survive replay eviction and recovery.
+frames, resets and producer versions survive replay eviction and resume.
 Estimate storage and repeated unroll cost for the requested gradient span.
 If required context is unavailable, explain which examples or requested
 reconstruction cannot be used. Silently shortening a history changes the lesson.
@@ -475,7 +507,7 @@ reconstruction cannot be used. Silently shortening a history changes the lesson.
 ### 3.1 Superseded: the three-layer cognitive-topology design
 
 Q9 retires the earlier cognitive topology, module registry and free-form
-execution graph. The [recovered component choices](../../openspec/recovery/recovery-scope.md#agents-and-brains)
+execution graph. The [component choices](../design/brains.md)
 describe experiments an author must be able to run within the fixed
 pipeline. Their declarations and efficient compilation remain design
 work.
@@ -508,18 +540,18 @@ and keep another world independent.
 
 #### Teaching sources and objectives
 
-A [student](../../openspec/recovery/bac-review.md#who-learns-from-whom-during-play)
+A [student](../design/brains.md#who-learns-from-whom-during-play)
 can learn from its own play, teachers and peers in the same match.
 Teaching can be one-way. For each source, identify the agent, brain copy
 or exact pairing **at collection**. Keep world, episode and decision.
-[Reassignment](../../openspec/recovery/bac-review.md#who-teaches-the-student-after-a-swap)
+[Reassignment](../design/brains.md#who-teaches-the-student-after-a-swap)
 never relabels saved examples. Recheck rights and any current eligibility
 condition before sampling. An eligible example weighted at zero can
 still be in the batch. A paused source can leave old examples available
 if the author permits them.
 
 If a teacher proposes work but waits after a veto, a student may imitate
-the [proposal, execution or both](../../openspec/recovery/bac-review.md#learning-from-a-corrected-choice)
+the [proposal, execution or both](../design/brains.md#learning-from-a-corrected-choice)
 with independent weights. Reward and the observed successor belong only
 to waiting. A default without a proposal provides only an executed target.
 Combine imitation and learning from outcomes as declared. Preserve the
@@ -528,7 +560,7 @@ source, ordering and compatible evidence in [saved lessons](CAC.md#7-changing-a-
 #### Values at a learning update
 
 Use [VFS](VFS.md#experiment-values) with the inputs available at each
-use. Bind a [teaching weight](../../openspec/recovery/bac-review.md#weighting-an-example-when-it-is-reused)
+use. Bind a [teaching weight](../design/brains.md#weighting-an-example-when-it-is-reused)
 to each component and objective and evaluate it per example. A constant
 suffices. For example, give extra weight to predicting an exhausted
 teacher's choice while the student still predicts it poorly. Read fatigue
@@ -540,7 +572,7 @@ different declaration.
 Apply the weight **before** reducing the batch. Keep sample selection,
 replay importance correction, gradient permissions and the original
 payment independent. Record the inputs, effective weights and updates.
-The [reduction rule](../../openspec/recovery/bac-review.md#how-much-does-one-example-count)
+The [reduction rule](../design/brains.md#how-much-does-one-example-count)
 remains open. Averaging over eligible examples and dividing by the sum of
 their weights produce different gradients. Specify the denominator and
 what happens with no eligible examples or zero total weight.
@@ -560,20 +592,20 @@ no rule for a new objective.
 
 #### Component reuse and update permissions
 
-An author can [combine compatible components](../../openspec/recovery/bac-review.md#combining-parts-from-separately-trained-brains)
+An author can [combine compatible components](../design/brains.md#combining-parts-from-separately-trained-brains)
 from separate trained brains, compare the combination before training,
 then train a copy jointly or selectively. Preserve the originals. Keep
 parameters shared with a frozen component fixed. Refuse a request for
 isolated training when that leaves no viable update.
 
-[Initialisation under a new reward](../../openspec/recovery/bac-review.md#what-can-a-new-learner-inherit-when-the-reward-changes)
+[Initialisation under a new reward](../design/brains.md#what-can-a-new-learner-inherit-when-the-reward-changes)
 is a separate future operation. With the same observations and actions,
 reuse a compatible encoder and choose fresh or inherited action scores.
 Check the parameter structure and action meanings. Record the source
 and new reward and warn that inherited scores reflect the earlier reward.
 The policy-transfer checks in §2.10 still reject reward mismatch.
 
-Three permissions need [explicit author opt-in](../../openspec/recovery/bac-review.md#who-enables-a-primitive-inside-a-library),
+Three permissions need [explicit author opt-in](../design/brains.md#who-enables-a-primitive-inside-a-library),
 including when a starter or nested library uses them.
 
 - **Conditional freeze** protects parameters, mutable learning state,
@@ -588,7 +620,7 @@ including when a starter or nested library uses them.
   connection from a named objective through a live calculation to a
   receiving component. A path through a weight also needs the previous
   permission. Only the receiving learner updates its parameters.
-  [A freeze takes precedence](../../openspec/recovery/bac-review.md#can-a-students-loss-train-a-separate-teacher)
+  [A freeze takes precedence](../design/brains.md#can-a-students-loss-train-a-separate-teacher)
   over every training path.
 
 ### 4.3 Binding and scoping
@@ -610,12 +642,12 @@ Q42 and q54 require an explicit sharing choice. Start with one shared
 brain and separate observations, actions and memories. Refuse unsupported
 separate networks until available. Then support separate networks,
 cooperating brains and finally rival brains inside an agent.
-[Separate ownership](../../openspec/recovery/bac-review.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
+[Separate ownership](../design/brains.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
 can mean a learner per agent slot across worlds or one per instance
 within each world. Name the owner of each mutable parameter, optimiser
 state and replay buffer.
 
-**[One accountable updater](OPEN_QUESTIONS.md#later-learning-choices).**
+**[One accountable updater](DECISIONS.md#later-learning-choices).**
 Initially, each live trainable parameter set has one updating learner,
 including parameters shared by several components. Reject overlapping
 update ownership. Authors can use VFS to select examples, weight
@@ -640,13 +672,13 @@ inference alone gives a caller no update rights.
 - **Signals.** Each brain can learn or author sending, interpretation
   and recipient selection independently. The world determines eligible
   recipients. Declare whether sending consumes the action or can accompany
-  another choice. [Delivery](../../openspec/recovery/bac-review.md#when-a-signal-arrives)
+  another choice. [Delivery](../design/brains.md#when-a-signal-arrives)
   can be next tick, after a fixed delay or after a VFS-calculated delay.
   Bind the recipient instance, delay unit, first readable tick and the
   rule for departure or reassignment before delivery. A replacement
   occupying the same slot gains no automatic right to the message.
 - **Rival proposals.** Q44 starts with fixed priority and allows an
-  arbiter brain. Each [arbiter](../../openspec/recovery/bac-review.md#can-a-learned-arbiter-see-the-current-proposals)
+  arbiter brain. Each [arbiter](../design/brains.md#can-a-learned-arbiter-see-the-current-proposals)
   may see committed proposals if authorised or use earlier information
   alone. It chooses whom to follow. Proposers cannot revise, reobserve
   the world or take another action. Legality and vetoes still apply.
@@ -664,7 +696,7 @@ remains open.
 [Selection and mutation](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 follow per-brain learners. BAC must identify each brain and parameter
 that may be copied, frozen, scored, perturbed or replaced. The author
-defines selection and [inheritance](OPEN_QUESTIONS.md#later-product-scope)
+defines selection and [inheritance](DECISIONS.md#later-product-scope)
 in VFS, specifying what happens to parameters, target network, optimiser,
 replay, memory and progress. Check compatibility and continuing access
 for every inherited component. Copying a network grants no access to a
@@ -682,6 +714,6 @@ these choices without becoming a policy input.
 ## 6. References
 
 - [Current brain settings](../config-schemas/brain.md) and [learner settings](../config-schemas/learner.md)
-- [Brain decisions and worked experiments](../../openspec/recovery/bac-review.md)
-- [Training and execution decisions](../../openspec/recovery/execution-review.md)
-- [Policy transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Brain decisions and worked experiments](../design/brains.md)
+- [Training and execution decisions](../design/execution-and-training.md)
+- [Policy transfer requirements](../../openspec/specs/policy-transfer/spec.md)

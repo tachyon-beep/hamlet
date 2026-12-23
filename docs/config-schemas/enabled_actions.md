@@ -56,7 +56,7 @@ that should be committed before the phase's rules run. Use `writes` for a change
 a phase and should compose with the other writes there: each reads the phase's entry snapshot, and
 all of them, rules included, combine by their compositions before one clamp. Do not target one
 variable both ways in one action. The two are separate commit units, so the `writes` overwrite or
-add to what the `commands` already committed. `python -m townlet.universe check` reports an
+add to what the `commands` already committed. `uv run python -m townlet.universe check` reports an
 action that does this.
 
 A `when` may not call a random draw (`uniform`, `normal_dist`): the compiler refuses it and names the
@@ -360,10 +360,9 @@ at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.
 
 Today a world has one agent, so a claim never contends: each world's claimant takes its own
-world's row (`_apply_affordance_claim_if_free` and `_apply_affordance_capacity_claim` in `src/townlet/vfs/vtc.py`). Ruling q38: when several agents in one world
-act on one thing in the same step, a declared tie-break decides, seeded and recorded, rather
-than an implicit "first valid claimant" or slot order *(not built yet: it comes with several
-agents per world, step B)*.
+world's row. Several agents competing for one place in the same world is not built yet. When it
+is, a declared tie-break, seeded and recorded, will decide between them, rather than an implicit
+"first valid claimant" or slot order.
 
 ### Default curriculum (excerpts)
 

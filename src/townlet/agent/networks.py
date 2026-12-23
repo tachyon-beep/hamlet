@@ -92,7 +92,7 @@ class TokenSetEncoder(nn.Module):
     1. per-type row encoders — linear projection or an explicitly selected
        ``Linear → ReLU → Linear`` interaction MLP before pooling, in an
        ``nn.ModuleDict`` keyed by token type NAME (a list indexed by roster position
-       would re-bind weights silently on roster differences — spec §4);
+       would re-bind weights silently on roster differences);
     2. a learned per-type embedding added post-projection (type-keyed, transfers); under
        ``slot_identity: learned`` also a learned per-static-slot embedding at the token's
        first nonlinearity before pooling (transfers row by declaration identity);
@@ -103,7 +103,7 @@ class TokenSetEncoder(nn.Module):
        cannot be pinned for byte-exact training replay), then the same masked
        mean-pool;
 
-    Masking is OUTPUT-SIDE (spec §4, load-bearing): an absent token's zero row still
+    Masking is OUTPUT-SIDE (load-bearing): an absent token's zero row still
     embeds to the projection bias + type embedding, so its embedded row is multiplied
     by the bool presence mask AFTER encoding — exact-zero contribution AND exact-zero
     gradient for absent tokens, per aggregator type, pinned by test. Absent tokens are
@@ -294,7 +294,7 @@ class TokenSetEncoder(nn.Module):
 
         Returns:
             tokens: [batch, N_total, token_embed_dim] embedded rows (unmasked)
-            presence: [batch, N_total] bool presence mask (spec §6: masks are bool)
+            presence: [batch, N_total] bool presence mask
         """
         if obs.dim() != 2 or obs.shape[1] != self.obs_dim:
             raise ValueError(f"Expected observations with shape [batch, {self.obs_dim}], got {tuple(obs.shape)}")
@@ -380,7 +380,7 @@ class TokenSetEncoder(nn.Module):
     def pooled_embedding(self, obs: torch.Tensor) -> torch.Tensor:
         """The permutation-invariant pooled set embedding, [batch, token_embed_dim].
 
-        Exposed separately from :meth:`forward` for the §3b training-dynamical
+        Exposed separately from :meth:`forward` for the training-dynamical
         diagnostics (pooled-embedding norm, online-vs-target cosine drift).
         """
         tokens, presence = self._embed_tokens(obs)
@@ -398,14 +398,14 @@ class TokenSetEncoder(nn.Module):
             key = self.k_proj(tokens).view(batch_size, n_tokens, self.num_heads, head_dim).transpose(1, 2)
             value = self.v_proj(tokens).view(batch_size, n_tokens, self.num_heads, head_dim).transpose(1, 2)
             # Bool attn_mask: True = may attend. Broadcasts over heads and queries.
-            # MATH backend pinned: spec §6 demands byte-exact replay from the token
+            # MATH backend pinned for byte-exact replay from the token
             # path (the reason for explicit QKV over nn.MultiheadAttention); fused
             # backends may vary bitwise across runs/devices (task-9 review I2).
             with sdpa_kernel([SDPBackend.MATH]):
                 attended = F.scaled_dot_product_attention(query, key, value, attn_mask=key_mask[:, None, None, :])
             tokens = self.out_proj(attended.transpose(1, 2).reshape(batch_size, n_tokens, self.token_embed_dim))
         # Output-side masking: exact-zero contribution AND exact-zero gradient for
-        # absent tokens (spec §4) — the multiply-by-zero cuts the autograd path.
+        # absent tokens — the multiply-by-zero cuts the autograd path.
         tokens = tokens * presence.unsqueeze(-1).to(dtype=tokens.dtype)
         counts = presence.sum(dim=1).clamp(min=1).to(dtype=tokens.dtype)
         return tokens.sum(dim=1) / counts.unsqueeze(-1)

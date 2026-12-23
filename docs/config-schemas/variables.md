@@ -161,7 +161,9 @@ episodes or contribute to a reward. It has no observation token or clock period.
   per row ([random draws](#random-draws)). An agent reduction (`sum_over`) returns
   one row per world from a per-agent argument. Every other function joins its arguments' axes. A constant belongs in initialization.
 - **Exposure:** an empty list means hidden. Exposed variables require a supported bounded
-  `normalization`; normalization on a hidden variable is refused. Exposure does not confer
+  `normalization`; normalization on a hidden variable is refused. An exposed vector or tensor
+  publishes one token row per element, with the element's coordinates in the row. A 9 × 27 grid of
+  flags adds 243 rows to every observation. An exposed tensor can have at most eight axes. Exposure does not confer
   new privacy guarantees. **Exposure composes through expressions, and that is the author's
   responsibility:** `readable_by` gates who reads a variable by name, not what its
   information reaches. An exposed expression over `readable_by: [engine]` inputs
@@ -301,7 +303,7 @@ depends on the order of the worlds in the batch. Arithmetic on it, a comparison 
 and a write into a numeric member are refused. To make worlds differ, use a
 [random draw](#random-draws), which follows the world and not its place.
 
-Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
+With one agent per world, an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
 id.
 
@@ -311,7 +313,7 @@ variable) has no element axis and is refused at type check, since its only row a
 the batch of independent worlds.
 
 **Non-goal: cross-world quantities.** There is no spelling for a value that reduces over
-worlds (a batch-wide total, mean or maximum of a global or agent variable). Under S1 such a
+worlds (a batch-wide total, mean or maximum of a global or agent variable). Each world is independent, so such a
 value would leak one world's events into another world's observation or reward, so its
 absence is the contract, not a gap. A multi-agent world will be a new declared parameter
 (agents per world), not a reinterpretation of `global`.
@@ -676,7 +678,7 @@ read this step's interactions.
 transition rules (and in effect and interaction pipelines; an item spawn predicate carries
 no randomness and refuses, naming the expression-variable route). **One independent draw per
 element of the expression's context**: a global expression draws once per world, an agent
-expression or an action write once per agent row (one agent per world, S1), a rule once per
+expression or an action write once per agent row (one agent per world), a rule once per
 row of its target (per world, or per `[world, affordance]` row on an affordance target); the
 arguments are numbers, and an argument that carries those axes shapes the draw. A
 literal-only call, `uniform(0.0, 1.0)`, still draws once per element, never once for the
@@ -948,7 +950,7 @@ published token carries is one learned vector, shared by every token of its type
 carries: two things with equal declared parameters and different traits are not twins. Two with
 equal parameters and equal traits still are. A `flat_mlp` brain reads slots by position and
 never reads traits. A trait's vector carries to another pack by its name
-([brain](brain.md#slot-identity)). `python -m townlet.universe check` reports a trait carried by one thing, a
+([brain](brain.md#slot-identity)). `uv run python -m townlet.universe check` reports a trait carried by one thing, a
 trait no published token carries, traits a linear row encoder under aggregator mean cannot use,
 and traits on a level whose brain is `flat_mlp`.
 
@@ -961,7 +963,7 @@ and an item spawn predicate.
 
 | reference | spelling | where |
 | --- | --- | --- |
-| a registry variable, meters included | `x` (its bare id) | everywhere, including an action write's or rule's `variable_id`; read in this world by its declared scope (S1) |
+| a registry variable, meters included | `x` (its bare id) | everywhere, including an action write's or rule's `variable_id`; read in this world by its declared scope |
 | the bound item's state | `item.<name>` | item action predicates and programs, item-scoped effects, collection loops and `spawn_item` bodies |
 | the engine clock | `tick` | everywhere |
 | the acting agent's row | `agent_id` | action writes and transition rules |

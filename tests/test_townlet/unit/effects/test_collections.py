@@ -112,35 +112,9 @@ def test_register_collection_resolver_overwrites_existing():
 # --- resolve_collection edge cases ---
 
 
-def test_resolve_collection_rejects_non_positive_max_count():
-    """resolve_collection raises for max_count <= 0."""
-    ctx = MockContext()
-
-    with pytest.raises(ValueError, match="max_count must be positive"):
-        resolve_collection("all_agents", ctx, max_count=0)
-
-
-def test_resolve_collection_rejects_negative_max_count():
-    """resolve_collection raises for negative max_count."""
-    ctx = MockContext()
-
-    with pytest.raises(ValueError, match="max_count must be positive"):
-        resolve_collection("all_agents", ctx, max_count=-1)
-
-
 def test_resolve_collection_raises_for_unknown_type():
     """resolve_collection raises for unknown collection type."""
     ctx = MockContext()
 
     with pytest.raises(ValueError, match="Unknown collection type"):
         resolve_collection("nonexistent_collection", ctx)
-
-
-def test_resolve_collection_raises_for_exceeding_max_count():
-    """resolve_collection raises when collection exceeds max_count."""
-    ctx = MockContext()
-    from unittest.mock import patch
-
-    with patch.dict(COLLECTION_RESOLVERS, {"large": lambda **_: list(range(20))}):
-        with pytest.raises(RuntimeError, match="exceeds cap"):
-            resolve_collection("large", ctx, max_count=10)

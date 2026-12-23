@@ -222,7 +222,7 @@ async def test_completed_view_serves_successive_world_episodes(tmp_path: Path, m
     pack = _copy_pack(tmp_path, "world-view")
     brain_path = pack / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
-    family = SOURCE_PACK.parent / "bac_remediation" / architecture / "brain.yaml"
+    family = SOURCE_PACK.parent / "brain_variants" / architecture / "brain.yaml"
     brain.update(yaml.safe_load(family.read_text())["brain"])
     brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
     if architecture == "recurrent":
@@ -465,7 +465,7 @@ def _serve_headless_policy(pipe, args, *, connection):
 
 @pytest.mark.usefixtures("preserve_training_process_state")
 def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_path, monkeypatch):
-    from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
+    from tests.test_townlet.regressions.bac.test_local_service import _equal
     from townlet.demo import inference_worker, unified_server
 
     monkeypatch.chdir(tmp_path)

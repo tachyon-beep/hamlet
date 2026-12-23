@@ -30,6 +30,8 @@ Take an **inventory**. The goal is for you to build one entirely from
 Give a character a collection of objects. Decide whether a character can carry
 three objects or as much weight as they can lift. Define how objects change
 hands and what happens to a partly used tool when someone drops it.
+Today's built-in item commands already provide simple slots. Rebuilding them as
+an optional library is part of the same goal.
 
 We plan to share [optional libraries of templates](docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
 for common constructions like this. Use one, edit it, share your own or build
@@ -48,7 +50,7 @@ makes every step cheaper during training.
 
 ## Project status
 
-**Pre-release alpha · 23 December 2026.** The design is changing quickly, and packs and
+**Hamlet is a pre-release alpha.** The design is changing quickly, and packs and
 saved runs can break between versions. Check the [changelog](CHANGELOG.md) before upgrading.
 
 **What works today.** You write an experiment as a folder of YAML files and run it from
@@ -61,21 +63,20 @@ you where. You can
 - train in many copies of the world at once, on a CPU or an NVIDIA GPU
 - [move a learner between lessons](docs/config-schemas/practice.md) and back, and
   [keep the model with the best training result](docs/config-schemas/candidate.md)
-- [compare two trained agents](docs/config-schemas/comparison.md) in the same worlds
+- [compare two trained agents](docs/config-schemas/comparison.md) in the same held-out worlds
 - [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows),
   replay recorded episodes and [export them as video](docs/manual/VIDEO_EXPORT_USAGE.md).
 
-**What is still a goal.** Most of the vision is ahead of us.
+**What is next.** Each world holds one agent today. The next milestone puts
+[two workers in one world](docs/roadmap.md#two-workers-in-one-world). The [roadmap](docs/roadmap.md) lists later work.
 
-- Each world holds one agent. Two workers in one world is the [next milestone](openspec/recovery/README.md#first-milestone-after-recovery).
+**What isn't there yet.** Most of the vision is ahead of us.
+
 - You need a text editor and a command line. There is no visual editor.
 - There are no template libraries yet, so you write each construction yourself.
 - You can't yet export a trained brain and keep training it in your own game.
 - We don't claim that agents learn well in the example worlds. See
   [what we've measured](#held-out-learning-check).
-
-The [gap analysis](GAP_ANALYSIS.md) compares the design with what is built. Hamlet is still
-in the recovery period it describes.
 
 The Python package is [`townlet`](pyproject.toml), so you'll also see the name
 Townlet in commands and documentation.
@@ -85,9 +86,10 @@ Townlet in commands and documentation.
 ### Gaming enthusiasts and ML fans
 
 Think **Garry's Mod, but for machine learning**. Give a worker a job, a bed
-and a reason to save. Does the worker ever sleep? Change the experiment to
-put a second worker in the same town. What happens if you make them compete
-for the last shift?
+and a reason to save. Does the worker ever sleep? Change what a shift pays and
+see whether that changes. Each world holds one worker today. The next milestone
+puts [a second worker in the same town](docs/roadmap.md#two-workers-in-one-world).
+What happens when they compete for the last shift?
 
 You might start with a game mechanic you're curious about, or with an idea about
 how machines learn. Either way, you should be able to change the experiment,
@@ -125,12 +127,13 @@ with [reward B](configs/reference/dispatch_b/drive.yaml). One pays for `dispatch
 the other for `handled`. Both experiments ask the same question at the end.
 **How often did a parcel actually ship?**
 
-**Try it locally.** With [Python 3.14 or newer and uv](CONTRIBUTING.md#setting-up),
-run these commands from the repository root. They install the dependencies and
-check the first [pack](docs/config-schemas/declarations.md), a folder of YAML files
-describing the experiment.
+**Check a pack.** You need Git and [Python 3.14 or newer and uv](CONTRIBUTING.md#setting-up).
+These commands download Hamlet, install its dependencies and check your first
+[pack](docs/config-schemas/README.md), a folder of YAML files describing the experiment.
 
 ```bash
+git clone https://github.com/tachyon-beep/hamlet
+cd hamlet
 uv sync --all-extras --locked
 uv run python -m townlet.universe validate configs/reference/dispatch_a
 uv run python -m townlet.universe check configs/reference/dispatch_a --level L0 --ticks 16 --seed 7
@@ -140,10 +143,43 @@ uv run python -m townlet.universe check configs/reference/dispatch_a --level L0 
 for the last completed episode. You may see `Never legal: INTERACT` because
 this world has no objects to interact with.
 
-To find out what the agents learn,
+### Train an agent and watch it
+
+Start training from the repository root. This works on a CPU.
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --episodes 200 --inference-port 8766 --watch-world w0
+```
+
+Leave it running until it prints `Live viewer WebSocket`. Then open a second terminal
+in the repository root and start the viewer. It needs
+[Node.js](frontend/README.md#prerequisites), version 24.15 or later in the 24.x series.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://127.0.0.1:5173> and select **Connect**. You're watching `w0`, one of the
+eight worlds the agent is learning in.
+
+You don't need to finish the run. When you've seen enough, press Ctrl+C once in the first terminal.
+Hamlet saves the last finished episode and stops, and the viewer's server stops with it. Press
+Ctrl+C in the second terminal to close the viewer.
+
+Left alone, training stops after 200 episodes. The level declares 10,000, so this is the start of a
+longer run. All 200 can take hours, depending on your computer and on how long the episodes last.
+Early ones may end within a few dozen steps. The limit is 1,000.
+
+The results are in a dated folder under `runs/L0_0_minimal/`. Repeating the command starts a new
+run in a new folder. To continue this one, [name its folder](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind). To watch the saved agent play,
+[start the viewer's server on that folder](frontend/README.md#connecting-to-the-backend).
+The [training guide](docs/manual/UNIFIED_SERVER_USAGE.md) covers longer runs, resuming and recording.
+
+To find out what a change of reward teaches,
 [train both dispatchers and compare them](docs/config-schemas/comparison.md#try-the-dispatch-experiment).
-You can also [watch a checkpoint play](docs/manual/UNIFIED_SERVER_USAGE.md)
-in the [live viewer](frontend/README.md#prerequisites).
 
 ### Held-out learning check
 
@@ -156,7 +192,10 @@ showed that a simple hand-written strategy could do better on both.
 ### Transfer a policy
 
 Inside Hamlet, a new training run can start with compatible weights from an
-earlier one. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-and-branch)
+earlier one. Both packs need a `token_set` encoder, the same brain, and actions
+and rewards that mean the same. The default curriculum uses another encoder, so
+its brains can't transfer. The [transfer guide](docs/config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
+shows how to check a pair before training. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
 continues its training history. Exporting a brain to another game is a separate,
 future step.
 
@@ -189,11 +228,11 @@ declaration and configuration snapshot together.
 
 ## Documentation
 
-- [Explore the design by audience](openspec/recovery/capability-map.md) to see what we want people to build.
+- [Explore the design by audience](docs/design/capability-map.md) to see what we want people to build.
 - [Try the reference packs](configs/reference/README.md), from a lunchbox to an orbital foundry.
-- [Write a pack](docs/config-schemas/declarations.md) or
-  [migrate a 0.2.0 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).
-- [Read the architecture](docs/architecture/HLD.md) and [design decisions](docs/architecture/OPEN_QUESTIONS.md).
+- [Write a pack](docs/config-schemas/README.md), [browse the example packs](configs/README.md) or
+  [migrate a 0.2.0 or 0.2.1 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).
+- [Read the architecture](docs/architecture/HLD.md) and [design decisions](docs/architecture/DECISIONS.md).
 - [Find a guide](docs/README.md) or [contribute](CONTRIBUTING.md).
 
 ## License

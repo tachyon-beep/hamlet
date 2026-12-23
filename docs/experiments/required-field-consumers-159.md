@@ -9,7 +9,7 @@ Two of the fifteen required fields have no behavioural consumer.
 `version` on the declaration reaches only the identity hash and the fragment
 merge. The other thirteen change what the simulation does. Both findings held up
 when checked by hand. Nothing was removed or changed: whether either field should
-stay required is an owner decision, and removing one would move the schema.
+stay required is a design decision, and removing one would move the schema.
 
 The report is a prototype and is not a gate. All runs are CPU-only.
 
@@ -20,8 +20,8 @@ Each claim is marked **measured** (a number from a run of the committed scripts)
 The method, its limits and the commands are in
 [`scripts/README-required-field-consumers.md`](../../scripts/README-required-field-consumers.md).
 The recorded outputs are
-[`required-field-consumers-159-rules.txt`](required-field-consumers-159-rules.txt) and
-[`required-field-consumers-159-runtime.txt`](required-field-consumers-159-runtime.txt).
+[`required-field-consumers-159-rules.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/docs/experiments/required-field-consumers-159-rules.txt) and
+[`required-field-consumers-159-runtime.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/docs/experiments/required-field-consumers-159-runtime.txt).
 They were produced at commit `ba982172`. File and line references are to that commit
 and are relative to `src/townlet`.
 
@@ -219,7 +219,7 @@ No test asserts how a real `rules` field is consumed. The two tests that run on 
 real tree check that the report covers exactly the fields Pydantic requires and
 that the analysis converges.
 
-## Decisions for the owner
+## What to do about each finding
 
 1. **`telemetry_label` on rule writes.** Every rule write must spell
    `telemetry_label`, and all 556 under `configs/` spell it `null`, for a value
@@ -238,11 +238,10 @@ that the analysis converges.
    analysed. Some of its readers format it into a `site=` string, and what reads
    that string was not traced.
 
-**For 0.2.1, accepted by the owner on 17 December 2026.** Neither field changes in this
-release.
-Declaration schema 4.0.0 is frozen, and removing or renaming a field moves it. This
+**Deferred on 17 December 2026.** Neither field changed in 0.2.1.
+Declaration schema 4.0.0 was frozen, and removing or renaming a field moves it. This
 is a deferral and not a finding that the fields are wanted: a required field with no
-behavioural consumer is what the compiler check planned under A48 is meant to
+behavioural consumer is what the compiler check planned under [A48](../roadmap.md) is meant to
 refuse. Items 1 to 4 go to that work.
 
 ## Not done

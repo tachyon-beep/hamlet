@@ -22,7 +22,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "configs" / "test" / "items_smoke"
-RECURRENT_LEARNER = REPO / "configs" / "test" / "bac_remediation" / "recurrent" / "levels" / "L0_0_minimal" / "learner.yaml"
+RECURRENT_LEARNER = REPO / "configs" / "test" / "brain_variants" / "recurrent" / "levels" / "L0_0_minimal" / "learner.yaml"
 LEVEL = "L0_smoke"
 X, Y, START = [3, 3], [4, 1], [3, 2]
 

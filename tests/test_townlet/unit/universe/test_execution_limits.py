@@ -263,8 +263,8 @@ def test_one_changed_limit_is_another_experiment(tmp_path: Path, name: str) -> N
 STARTERS = [
     "configs/default_curriculum",
     *sorted(f"configs/reference/{path.name}" for path in (ROOT / "configs/reference").iterdir() if path.is_dir()),
-    "openspec/recovery/examples/schoolyard",
-    "openspec/recovery/examples/transaction-alerts",
+    "examples/schoolyard",
+    "examples/transaction-alerts",
     "examples/collections/base",
     "examples/collections/inventory",
     "examples/collections/watchlist",

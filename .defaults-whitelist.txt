@@ -25,10 +25,8 @@ src/townlet/config/effects_config.py::EffectsConfig::::execution_limits:CALL003
 src/townlet/config/items_config.py::ItemBehaviorConfig::::description:CALL003
 src/townlet/config/items_config.py::ItemAppearanceRuleConfig::::when_ast:CALL003
 
-# Lookup reports an unknown effect with a sentinel. Collection resolution
-# enforces the engine size limit.
+# Lookup reports an unknown effect with a sentinel.
 src/townlet/effects/catalog.py::EffectCatalog::get_effect_index:CALL001
-src/townlet/effects/collections.py::::resolve_collection:DEF001
 
 # Convert literals and tensor rows, choose live worlds, apply write masks,
 # shape a sample and route delayed work by scope. An isolated expression

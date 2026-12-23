@@ -1,6 +1,6 @@
 # Curriculum as Code (CAC): the drift plan
 
-**22 December 2026.** CAC controls how an experiment changes during a run.
+CAC controls how an experiment changes during a run.
 [UAC](UAC.md) defines the world. [BAC](BAC.md) defines how a brain acts
 and learns. [Experiments](EXPERIMENTS.md) supplies the measures by which
 an author can judge progress. CAC gives a learner different practice when
@@ -13,9 +13,9 @@ the declared evidence warrants it.
 | Available today | One selected level, per-world progress samples and optional curiosity annealing. One learner advances, holds and retreats between compatible stages. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
-The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
-The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) specify
-the first increment and extend the design. The full plan structure
+The [decisions](DECISIONS.md) cover q19, q45–51, q55 and q62.
+The [later amendments](DECISIONS.md#later-amendments) cover automatic
+advance and retreat for one learner, which is built, and extend the design. The full plan structure
 below goes further than the [`practice`](../config-schemas/practice.md) declaration.
 
 ## 1. Why a subsystem
@@ -40,7 +40,7 @@ under each `levels/<id>/`. The shipped packs use `level.yaml`. The wrapper
 and directory determine its identity. Today the compiler resolves
 `day_length.period_of` against declared variables and checks the link
 again on load. Q62 prevents a stage from changing vision or rewriting
-the world's time rules. In the target, authors compose [dates and time of day](OPEN_QUESTIONS.md#clocks-and-dates)
+the world's time rules. In the target, authors compose [dates and time of day](DECISIONS.md#clocks-and-dates)
 from VFS primitives, optionally through a library. Advancing an
 authored date, counting elapsed ticks and judging learning progress are
 three different operations.
@@ -79,7 +79,7 @@ condition, boundary and change. The plan makes any sharing of progress
 between learners explicit. One learner advancing must never silently
 alter another learner's world.
 
-[The first required case](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
+[The first required case](../design/execution-and-training.md#change-the-lesson-or-the-population)
 can use one learner and two already declared practice tasks.
 
 1. Compile both stages and the VFS condition over a directed training
@@ -135,7 +135,7 @@ layout. No policy transfer occurs. A future plan spanning levels must
 identify the governing run and compatible effective products for every
 stage before the compiler can admit it.
 
-The [worked recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+The [worked example](../design/execution-and-training.md#one-decision-through-a-restart)
 follows this worker through a retry, both lesson changes and a save
 selected on an earlier task.
 
@@ -197,14 +197,14 @@ during training** requires a named CAC step under q55.
   transition. Never consult the current world for a past quote. Keep
   the original payment for reports and apply the learner's target
   transform separately.
-- In [continuing worlds](../../openspec/recovery/execution-review.md#a-reward-change-without-an-episode-ending),
+- In [continuing worlds](../design/execution-and-training.md#a-reward-change-without-an-episode-ending),
   the author can instead count ticks or VFS events. Specify the read
   phase, whose events count and which schedule advances. Two workers
   completing together can mean two completions or one qualifying tick.
   Reading the event again in a report or replay adds no occurrence.
   Restore the count and current weight together.
 
-A [teaching weight](../../openspec/recovery/bac-review.md#weighting-an-example-when-it-is-reused)
+A [teaching weight](../design/brains.md#weighting-an-example-when-it-is-reused)
 changes how much an example contributes to an objective. It leaves the
 original payment intact.
 
@@ -214,7 +214,7 @@ Q6 and q48 fix the maximum at compile time. Derive the required capacity
 from every stage. Five workers at the start and twelve later require room
 for twelve from the start. Changing presence keeps storage and replay
 shapes stable. Check that the maximum fits each explicit
-[group or pool bound](OPEN_QUESTIONS.md#a44-groups-and-capacity).
+[group or pool bound](DECISIONS.md#a44-groups-and-capacity).
 A full pool cannot silently discard the next instance.
 
 Estimate storage and repeated work at the maximum. Include the cost of
@@ -304,14 +304,14 @@ counters, draws, binding changes and lesson position. Restore the
 accepted choice exactly once. A retry must neither apply a change twice
 nor lose the evidence that would cause a later retreat.
 
-The [progression contract](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
+The [progression contract](../../openspec/specs/practice-progression/spec.md)
 distinguishes the stage that produced the sample from the next stage.
 Bind every control input and its dependencies to continuation identity.
 Keep a separate record for candidate selection. A measure used only for
 display can change without affecting practice. Reclassify it when the
 author makes a decision depend on it.
 
-**[Approved replay policy](OPEN_QUESTIONS.md#changing-lessons) · repair 7.**
+**[Approved replay policy](DECISIONS.md#changing-lessons), built as [`replay` rules](../config-schemas/practice.md#replay-after-a-change).**
 A plan that changes tasks defines in VFS which examples can be sampled
 and how applicable replay priorities and scaling history respond. Keep the
 collection task, original payment and realised draws with each retained
@@ -335,10 +335,10 @@ target updates respond to the changed objective.
 
 The [runner today](RUNTIME.md) admits the selected level and its
 checkpoint identity at a safe boundary.
-The [completed-turn save design](../../openspec/recovery/execution-review.md#save-the-turn-you-just-finished)
+The [completed-turn save design](../design/execution-and-training.md#save-the-turn-you-just-finished)
 will also have to preserve active learning and curriculum state within
 an episode. Saving, measuring progress and resetting the world have
-independent timing in the [continuing design](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world).
+independent timing in the [continuing design](../design/execution-and-training.md#learn-without-resetting-the-world).
 
 Compare the declared plans and disclose their actual paths, including
 interventions. Two policies can take the same course at different speeds.
@@ -350,7 +350,7 @@ Q49 permits a **logged manual stage** and requires the run to be marked
 hand-steered. A curriculum whose demonstrations and order were selected
 before launch remains an ordinary declared plan.
 
-For [a new lesson during training](../../openspec/recovery/compiler-review.md#a-new-lesson-during-training),
+For [a new lesson during training](../design/compiler.md#a-new-lesson-during-training),
 the operator can offer a recording to a learner already practising.
 
 1. Match the compiled recipient, objective, observation rights, units,
@@ -375,11 +375,9 @@ the operator can offer a recording to a learner already practising.
 | [Compiler](COMPILER.md) | Compile stages and validate all permitted changes and lesson inputs. |
 | [Runtime](RUNTIME.md) | Apply changes at declared boundaries and restore the accepted state with its record. |
 
-<a id="9-open-questions-for-john-collected"></a>
-
 ## 9. Decisions on lesson changes
 
-Apply the [replay decision](OPEN_QUESTIONS.md#changing-lessons) to
+Apply the [replay decision](DECISIONS.md#changing-lessons) to
 both directions in the first automatic plan. Later, if an automatic
 retreat and a manual intervention target the same setting, the author
 must define how to combine them or the compiler must refuse the conflict
@@ -387,6 +385,6 @@ must define how to combine them or the compiler must refuse the conflict
 
 ## 10. Related
 
-- [Recovery scope and first milestone](../../openspec/recovery/recovery-scope.md#the-first-milestone)
-- [Manual curricula](../../openspec/recovery/design-review.md#manual-curricula)
+- [Next milestone](../roadmap.md#two-workers-in-one-world)
+- [Manual curricula](../design/authoring-from-primitives.md#manual-curricula)
 - [Reward and learner transforms](../config-schemas/learner.md#reward-transforms)

@@ -17,8 +17,8 @@ schedule increased recorded low-energy SLEEP episodes in every seed. One
 seed still fell below the declared count of 20. All six greedy policies
 waited throughout the fresh cohort.
 
-**Status on 19 December 2026 UTC, before the declared runs.** The owner
-allocated the study machine to the release. Six CPU workers will run there under
+**Status on 19 December 2026 UTC, before the declared runs.** The
+study machine has been allocated to the release. Six CPU workers will run there under
 the [amendment of 19 December](#amendments). Only timing launches, tests and
 smoke runs have been inspected. No declared checkpoint has been evaluated.
 
@@ -361,7 +361,7 @@ stopped to change how the processes were launched.
 **Wiring test.** `train_experiment.py --design smoke` runs every stage on two seeds with
 6,000 transitions per run and four evaluation episodes. It ran here on CPU to the end,
 with a training run killed and continued. That it ran is recorded in
-[`training_smoke.txt`](../../scripts/teaching_quality_213/results/training_smoke.txt).
+[`training_smoke.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training_smoke.txt).
 Its numbers are not results and are not reported.
 
 ### How the runs are managed
@@ -387,7 +387,7 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   did not reproduce the study.
 - Checkpoints, databases, recordings and pack copies stay outside the repository. The
   results recorded under
-  [`scripts/teaching_quality_213/results/`](../../scripts/teaching_quality_213/results/)
+  [`scripts/teaching_quality_213/results/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results)
   carry no absolute paths.
 
 ### The study's own training records
@@ -438,8 +438,8 @@ was started again. The arms, the one change, the seeds, the budget, the cohorts,
 held-out measures and the decision rule are unchanged.
 
 - **Where the runs are made.** In the 4-core development container, not on the machine
-  that ran the learning study. That machine was in use by other work and the owner chose
-  not to wait for it. The device is still CPU with one thread per process.
+  that ran the learning study. That machine was in use by other work, so the runs did
+  not wait for it. The device is still CPU with one thread per process.
 - **Jobs.** `--jobs 3` in place of `--jobs 6`. The expected wall time is about 4 hours
   (inferred, from the timing launches above).
 - **What this changes about the control.** The control arm's check against the study
@@ -454,8 +454,8 @@ held-out measures and the decision rule are unchanged.
 - **What had been seen.** Nothing new since the amendment of 17 December. No declared
   run has published a checkpoint or been evaluated.
 
-**19 December 2026 UTC, before any declared run on the study machine.** The
-owner made that machine available and authorized the six runs on it. The design,
+**19 December 2026 UTC, before any declared run on the study machine.** That
+machine became available and the six runs were approved for it. The design,
 comparison with the original study, budget, seeds, cohorts and decision thresholds
 are unchanged. The earlier container limits no longer apply. The launch uses
 `--jobs 6 --gpus ""`, one thread each for OpenMP, MKL and OpenBLAS, and the
@@ -575,15 +575,15 @@ conclusion to this comparison on L0_5.
 
 ### Evidence
 
-The [full report](../../scripts/teaching_quality_213/results/training__report.md)
+The [full report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training__report.md)
 contains both cohorts, per-seed outcomes, controls and training behaviour by
 tenth. The [summary](../../scripts/teaching_quality_213/results/training__summary.json)
 records the rule, software, source and checkpoint digests. The
 [held-out table](../../scripts/teaching_quality_213/results/training__heldout_episodes.csv)
 contains 1,400 rows, including the shared baselines. The
 [pack diffs](../../scripts/teaching_quality_213/results/training__pack_diffs.txt)
-and [six training CSVs](../../scripts/teaching_quality_213/results/)
-accompany them.
+and [six training CSVs](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results)
+accompany them. The CSVs are kept at an earlier revision, not in the current tree.
 
 **Measured.** A second report built from the same training and evaluation
 evidence reproduced all ten files byte for byte. Independent checks covered
@@ -607,12 +607,12 @@ excludes eight world episodes cut short by the budget.
 
 | Earlier run | Completed | With a SLEEP | SLEEPs | Longer than 99 | Ended on health |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [L0_5, 42](../../scripts/teaching_quality_213/results/study__L0_5__seed42__behaviour.md) | 6,616 | 417 | 5,712 | 160 | 32 |
-| [L0_5, 43](../../scripts/teaching_quality_213/results/study__L0_5__seed43__behaviour.md) | 6,632 | 345 | 2,806 | 104 | 15 |
-| [L0_5, 44](../../scripts/teaching_quality_213/results/study__L0_5__seed44__behaviour.md) | 6,648 | 481 | 6,102 | 149 | 31 |
-| [L1, 42](../../scripts/teaching_quality_213/results/study__L1__seed42__behaviour.md) | 6,800 | 110 | 149 | 33 | 1 |
-| [L1, 43](../../scripts/teaching_quality_213/results/study__L1__seed43__behaviour.md) | 6,784 | 133 | 167 | 26 | 0 |
-| [L1, 44](../../scripts/teaching_quality_213/results/study__L1__seed44__behaviour.md) | 6,776 | 151 | 278 | 32 | 0 |
+| [L0_5, 42](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed42__behaviour.md) | 6,616 | 417 | 5,712 | 160 | 32 |
+| [L0_5, 43](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed43__behaviour.md) | 6,632 | 345 | 2,806 | 104 | 15 |
+| [L0_5, 44](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed44__behaviour.md) | 6,648 | 481 | 6,102 | 149 | 31 |
+| [L1, 42](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed42__behaviour.md) | 6,800 | 110 | 149 | 33 | 1 |
+| [L1, 43](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed43__behaviour.md) | 6,784 | 133 | 167 | 26 | 0 |
+| [L1, 44](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed44__behaviour.md) | 6,776 | 151 | 278 | 32 | 0 |
 
 On L0_5 the agents slept in 1,243 of 19,896 completed world episodes and
 sometimes slept repeatedly. In the last tenth of training across the three

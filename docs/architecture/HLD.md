@@ -1,11 +1,30 @@
 # Townlet (Hamlet): High-Level Design
 
-**21 December 2026 · Recovery implementation `2ce7dbc0e27`.** This chapter
-describes the recovery branch. See the [README](../../README.md) for release
-status. The [decision log](OPEN_QUESTIONS.md#recovery-decisions) links the
-numbered rulings to later owner decisions. Use those decisions for intent,
-and the implementation and tests for what a revision actually does.
+This page covers what Hamlet is for, how its parts fit together and
+which of them are built. The [status table](#4-honest-status) separates
+current from planned work. Each chapter in the [document map](#5-document-map)
+owns the detail of its subject. The [changelog](../../CHANGELOG.md) records
+what changed. See the [README](../../README.md) for release status. The
+[decisions page](DECISIONS.md) gives each numbered decision and its
+[later amendments](DECISIONS.md#later-amendments). Use those decisions
+for intent, and the implementation and tests for what the code does.
 A proposal or an example alone settles neither question.
+
+In names such as Universe as Code and Brain as Code, the code is the pack. You
+write declarations, not Python.
+
+## How to read these pages
+
+Each statement in these pages is one of five kinds. This key says how
+to tell them apart and where each kind is kept.
+
+| Kind | How to recognise it | Where it is kept |
+| --- | --- | --- |
+| Required by a decision | A decision ID such as q27, or a link to a named entry. The design requires the outcome. It need not be built. | [Decisions](DECISIONS.md). Its [later amendments](DECISIONS.md#later-amendments) index the decisions recorded in design pages |
+| Shipped | "Built" in a status table or status section | The [status table](#4-honest-status) below, each chapter's status section and the [configuration references](../config-schemas/) |
+| Planned | "Target, not built", "Next" or "pending" in a heading or status row, usually with the decision that requires it | The chapter's target sections. The [roadmap](../roadmap.md) gives the order |
+| A proposal | A block headed "Proposal". It is not required | The chapter, and the list of [proposals not decided](DECISIONS.md#proposals-not-decided) |
+| An example | An example pack, design walkthrough or sketch. Its names, numbers and syntax settle nothing | [Design pages](../design/), [examples](../../examples/) and [reference packs](../../configs/reference/) |
 
 ## 1. What Hamlet is for
 
@@ -17,14 +36,14 @@ do, what it learns from and how they judge the result.
 
 ### 1.1 Three users
 
-The [audience decisions](../../openspec/recovery/README.md#who-hamlet-is-for)
-give us three ways to judge the design.
+Each audience gives us a way to judge the design. The
+[vision](../vision.md#who-it-serves) describes the people behind them.
 
 | Audience | What a good result lets them do |
 | --- | --- |
 | Gaming enthusiasts and ML fans, including students | Invent a mechanic, train an agent, watch it do something unexpected and change one rule without programming. The planned web editor uses the same declarations and diagnostics. |
 | Game developers | Model the decision that matters, pre-train a brain and continue training it from experience in the real game. The developer owns the plugin. Hamlet owes a trainable model and a documented [interface](EXPORT.md#scope). |
-| ML researchers | Describe different experiments, reproduce trials and compare results. Keep this longer-term use possible. Research adoption is outside the recovery criteria. |
+| ML researchers | Describe different experiments, reproduce trials and compare results. Keep this longer-term use possible. Research adoption is a longer-term ambition. |
 
 The **20-minute authoring target** is an ambition. The early
 [reference sketches](REFERENCE_EXPERIMENTS.md) counted files and lines.
@@ -37,31 +56,28 @@ A blank pack and an editable starter answer different questions.
 
 ### 1.2 Design rules
 
+The first four rules are the authoring rule, which
+[Primitives](PRIMITIVES.md#1-the-language-and-its-library) states in full.
+
 - **Authors use primitives without code.** The demonstration curriculum
-  and an author’s own pack use the same language. Libraries expand visibly.
-  Only the experiment can enable advanced operations. No special variable
-  name, inventory convention, sharing rule or survival objective may
-  determine engine behaviour. [Inventory](PRIMITIVES.md#inventory-as-a-vfs-library)
-  and [calendars](PRIMITIVES.md#clocks-and-dates) illustrate how a VFS
-  library gives authors reusable rules. The [current item subsystem](UAC.md#64-inventory-as-an-authored-program)
+  and an author’s own pack use the same language, and no engine behaviour
+  depends on a special name or convention. [Inventory](PRIMITIVES.md#inventory-as-a-vfs-library)
+  and [calendars](PRIMITIVES.md#clocks-and-dates) show the VFS libraries
+  this calls for. The [current item subsystem](UAC.md#64-inventory-as-an-authored-program)
   and [clock bindings](STRATA.md#9-time) still fall short of that goal.
-- **Every experiment state value must be expressible in VFS.** A worker’s
-  health, energy, XP and shift start are ordinary state. The same language
-  supplies values to world rules, rewards and other consumers. A rule
-  that can calculate a value but cannot use it still exposes a gap.
+- **Every experiment state value must be expressible in VFS.** World
+  rules, rewards and other consumers read values through the same language.
   Follow [one clock into two different shifts](VFS.md#experiment-values)
   to see where context, authority and timing matter.
-- **Authors define experiment behaviour in VFS.** The [eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
-  extend this requirement through learning and evaluation. A pack can
-  decide which experience remains useful, when to update a shared
-  model and what a replacement inherits. Hamlet checks that the reader
-  has access, the update has an owner and the state fits. A missing
-  input or operation calls for a general capability usable without Python.
-- **Check practical cost.** Follow the [primitive test](PRIMITIVES.md#2-what-a-primitive-is).
-  Try the smallest faithful composition and a second use. Plan work once
-  where possible. Inspect storage and the work repeated per world, actor,
-  decision and update. Poor usability or unavoidable cost can expose a gap
-  even when a workaround exists.
+- **Authors define experiment behaviour in VFS.** The [eight decisions](DECISIONS.md#decisions-from-the-three-audits)
+  extend this requirement through learning and evaluation. The design
+  requires that a pack can decide which experience remains useful, when
+  to update a shared model and what a replacement inherits. Only part of
+  this is built; see the [status table](#4-honest-status).
+- **Check practical cost.** Before adding an operation, apply the
+  [primitive test](PRIMITIVES.md#2-what-a-primitive-is) to the
+  smallest faithful composition and a second use, including the work
+  repeated per world, actor, decision and update.
 - **Make choices visible.** Require behavioural settings or show the
   declaration that determines them. The planned tiers apply per field
   (q15). They distinguish world definitions, operator configuration and
@@ -80,7 +96,7 @@ A blank pack and an editable starter answer different questions.
 
 [Curriculum as Code](CAC.md) joined the original five pillars under q45.
 It has its own compilation step and run record in the design. The current
-compiler has nine stages. The ruling does not specify a tenth stage.
+compiler has nine stages. The decision does not specify a tenth stage.
 
 | Pillar | What it owns | Where the author sees it |
 | --- | --- | --- |
@@ -103,7 +119,7 @@ Their model can be shared while their readings, actions and histories differ.
 
 ### 2.2 Follow one decision
 
-In the [interrupted shift test](../../tests/test_townlet/integration/test_recovery_shift.py),
+In the [interrupted shift test](../../tests/test_townlet/integration/test_schoolyard_shift.py),
 Job and Bed share a square. One worker makes one INTERACT choice.
 The example connects the six pillars to the systems that run and report it.
 
@@ -116,7 +132,7 @@ The example connects the six pillars to the systems that run and report it.
    author considers it a success are separate facts.
 3. The bound drive receives 2 for work plus realised novelty. The author’s
    `min(combined, 2.0)` delivers 2. The learner can transform its target
-   separately. The [run record](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
+   separately. The [run record](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
    shows seven decisions and zero savers. The wage, the learning signal
    and the author’s measure answer different questions.
 4. Runtime retains the resolved target, masks and reward evidence.
@@ -164,7 +180,7 @@ The compiler refuses invalid inputs and reports predictable consequences.
 Trainer preflight repeats relevant warnings for the effective launch.
 `check` adds a sample for one level, seed and tick budget. A terminal
 missed in that sample may still be reachable. See [compiler diagnostics](COMPILER.md)
-and the [q25 amendment](OPEN_QUESTIONS.md#recovery-decisions).
+and the [q25 amendment](DECISIONS.md#later-amendments).
 
 ### 3.2 Identity
 
@@ -178,8 +194,8 @@ and the [q25 amendment](OPEN_QUESTIONS.md#recovery-decisions).
 
 ### 3.3 Why the contract matters
 
-The demonstration levels L1 and L2 have matching network interfaces on
-this revision. One exposes the whole grid and the other limits vision.
+The demonstration levels L1 and L2 have matching network interfaces.
+One exposes the whole grid and the other limits vision.
 Vision is a world definition (q62). A [curriculum](CAC.md) may change
 neither a definition (q51) nor the brain contract (q47). Matching layouts
 therefore cannot justify a stage transition. The current transfer path
@@ -190,27 +206,25 @@ metadata so a viewer names the right quantity. Check the actual resume
 identity before discarding an otherwise usable save. See the
 [family registry](../../src/townlet/universe/families.py) for the roles.
 
-## 4. Honest status
+<a id="4-honest-status"></a>
 
-The [0.2.1 comparison](../../openspec/recovery/GAP_ANALYSIS.md) describes
-`9febd1e72c8`. The [first three repairs](../../openspec/recovery/first-three-repairs.md)
-and [next three](../../openspec/recovery/repairs-4-to-6.md) describe
-later work on this branch. Consult the [format table](../../openspec/recovery/repairs-4-to-6.md#format-changes)
-when comparing older examples with the current schemas.
+## 4. What ships, what is next and what is later
 
 | Scope | What to rely on |
 | --- | --- |
-| Available on this branch | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
-| Recovery still open | Resolve remaining defects and material losses. Recheck every restored outcome on the [exit candidate](../../openspec/recovery/recovery-exit.md#the-exit-decision). |
-| First after exit | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
-| Longer-term design | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
+| Built | One agent per world, authored collections, interactions, [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md), typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
+| Next, agreed but not built | [One worker, then two](../roadmap.md#two-workers-in-one-world) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](DECISIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
+| Later, not built | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. The [roadmap](../roadmap.md) covers this work. |
 
-[Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+[VFS](VFS.md) gives the current declaration, artifact, token and
+checkpoint format numbers.
+
+[Follow one decision through a restart](../design/execution-and-training.md#one-decision-through-a-restart)
 to see how a payment, a useful policy and the next task can share one
-accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
-built [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
-The [replay decision](OPEN_QUESTIONS.md#changing-lessons) requires
-an explicit VFS eligibility rule. Keeping both tasks’ examples is one
+accepted result even if a spectator sees a retry. This path is built and
+its [OpenSpec change](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
+gives the requirements. The [replay decision](DECISIONS.md#changing-lessons)
+requires an explicit VFS eligibility rule. Keeping both tasks’ examples is one
 author's choice.
 
 A multi-tick commitment uses elapsed work. Authors can compose
@@ -219,7 +233,7 @@ The existing `time_in_window(tick, start, end)` helper reads a level
 period. An authored calendar needs no such switch.
 Authored [effect limits](../config-schemas/effects.md) bind per target.
 A large declared capacity can produce a warning or exceed a real tensor
-budget. The old 64-slot ceiling no longer determines admission.
+budget. There is no fixed 64-slot ceiling.
 
 ## 5. Document map
 
@@ -230,12 +244,12 @@ experiment. Use these chapters for the systems around them.
 | --- | --- |
 | [Agents](AGENTS.md) | Instances, action ownership, shared parameters and cooperation |
 | [Experiments](EXPERIMENTS.md) | Measures, trials, treatments, settings and evolution |
-| [Primitives](PRIMITIVES.md) | The authoring test, expansion and optional libraries |
+| [Primitives](PRIMITIVES.md) | The authoring rule and primitive test, what ships, optional libraries and gaps |
 | [Runtime](RUNTIME.md) | Execution order, replay, training, saving and evaluation |
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
 | [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
-| [Decisions](OPEN_QUESTIONS.md#recovery-decisions) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
+| [Decisions](DECISIONS.md) | What was decided, when and why, with later amendments |
 
 Use [configuration references](../config-schemas/) for fields,
 [the project vision](../vision.md) for product context and
@@ -245,15 +259,18 @@ Use [configuration references](../config-schemas/) for fields,
 
 ## 6. Decisions and amendments
 
-1. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** (CHANGES.md q37) Was: The status chain: should the `internal/` audits these documents used to cite come into the
-   repo, or should the documents stand without them (this revision assumes the latter)?
-2. ~~Step A or step B first?~~ Decided 11 Dec 2026: several agents per world first. The
-   questions that now come first are listed in AGENTS.md §5.1.
-3. ~~Is bitwise-exact resume a fixed requirement?~~ Decided 11 Dec 2026: re-seed at episode
-   boundaries ([Runtime §8.5](RUNTIME.md#85-rng-custody)). Revised 13 Dec 2026 (q34): live mid-episode RNG custody stays,
-   alongside episode-boundary re-seeding of effect streams.
-4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
+These four decisions shape the whole design:
 
-See the [eight subsequent rulings](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+- **Independent documents** ([q37](DECISIONS.md#q37), 12 December 2026). The documents stand on their
+  own. Private audits are neither cited nor brought into the repository.
+- **Several agents first** ([q1](DECISIONS.md#q1), 11 December 2026). Several agents per world come
+  before several brains. [Agents §5.1](AGENTS.md#51-dependencies-for-several-agents) lists what that depends on.
+- **Exact resume** ([q34](DECISIONS.md#q34)). The decision of 11 December 2026 was to re-seed at episode
+  boundaries ([Runtime §8.5](RUNTIME.md#85-rng-custody)). Revised 13 December 2026: live mid-episode RNG custody stays,
+  alongside episode-boundary re-seeding of effect streams.
+- **The yardstick** ([q22](DECISIONS.md#q22), 12 December 2026). The three reference experiments become packs
+  compiled in CI, and an A-against-B pair is added ([Reference experiments](REFERENCE_EXPERIMENTS.md)).
+
+See the [eight decisions of 21 December 2026](DECISIONS.md#decisions-from-the-three-audits)
 for author control of experiment behaviour and the scope of the first
 external training profile.

@@ -6,52 +6,105 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 You can now decide what every move does, move one learner between lessons, keep its best model
-and watch a world while it trains. We also did a lot of repair work. Renaming a file or
-naming a calculation no longer changes an experiment, and one world no longer affects another.
+and watch a world while it trains.
 
 ### Breaking changes
 
-**Every 0.2.1 pack needs edits.** Make the ones below, then run
-`python -m townlet.universe validate <pack>` until it passes. Each refusal names the file and line.
+**Every 0.2.1 pack needs edits.** The [migration tool](scripts/migration_0_2_1/README.md) makes most of them in a copy.
+Run it without `--from-schema`.
 
-| Declaration | What to change |
-| --- | --- |
-| `movement`, `functions` | Add both to a pack with space. [Copy the standard pair](docs/config-schemas/movement.md) to move as before. |
-| `arena` | Add [`structure_disclosure`](docs/config-schemas/declarations.md#level-arenas) on a grid. `whole_region` works as before. |
-| `effects` | Add [`execution_limits`](docs/config-schemas/effects.md#execution-limits) if the pack runs any command, and [`subject_disclosure`](docs/config-schemas/effects.md#subject_disclosure-required) to each effect. |
-| `drive` | Add [`id`, `novelty` and `delivery`](docs/config-schemas/drive.md#1-shape), `weight` on each `step` and `terminal` term, and `eligibility` on each `step` term. `continuing`, `"combined"` and `"1.0"` pay as before. |
-| `brain` | Add [`reward`](docs/config-schemas/brain.md#bind-a-reward), the `id` of its drive. |
-| `terminals` | List the events that end an episode in [`stops`](docs/config-schemas/terminals.md). Remove each `outcome`. |
-| `measures` | Add [`select` and `perspective`](docs/config-schemas/measures.md#choose-what-to-count). An `outcome` rate becomes a terminal rate or an expression. |
-| `presentation` | Add [`color`](docs/config-schemas/presentation.md#schema), which can be `null`, to each affordance. |
-| `variables` | Give the [clock](docs/config-schemas/declarations.md#clock-period-reference) that `day_length` names `type: int`. Rename anything called `stride`, now a reserved name. |
-| Lists split across files | Add [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order) in each file. |
+```bash
+uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
+# Settle the fields that it lists, then
+uv run python -m townlet.universe validate path/to/new-pack
+```
+
+The old path can also be a directory of packs. The new path must not exist yet and must be outside the old one.
+The values that the tool writes keep a pack working as it did in 0.2.1. It lists the fields that need your
+decision by file and line.
+
+| Declaration | The tool writes | You settle |
+| --- | --- | --- |
+| `movement`, `functions` | [The standard pair](docs/config-schemas/movement.md), in a pack with space that declares neither | |
+| `arena` | [`structure_disclosure: whole_region`](docs/config-schemas/declarations.md#level-arenas) on a grid | |
+| `effects` | `subject_disclosure: null` on each agent, global or unobservable effect | [`execution_limits`](docs/config-schemas/effects.md#execution-limits) if the pack runs any command. Add an `effects` declaration if it has none. [`subject_disclosure`](docs/config-schemas/effects.md#subject_disclosure-required) on each observable effect on an item or affordance. |
+| `drive` | `novelty: continuing` and `delivery: combined`, `weight: "1.0"` on each `step` and `terminal` term, and `eligibility: continuing` on each `step` term | [`id`](docs/config-schemas/drive.md#1-shape) |
+| `brain` | | [`reward`](docs/config-schemas/brain.md#bind-a-reward), the `id` of its drive |
+| `terminals` | [`stops`](docs/config-schemas/terminals.md), listing every condition in order | Remove each `outcome`. |
+| `measures` | | [`select` and `perspective`](docs/config-schemas/measures.md#choose-what-to-count). `select: "true"` counts every world, as before. An `outcome` rate becomes a terminal rate or an expression. |
+| `presentation` | | [`color`](docs/config-schemas/presentation.md#schema), which can be `null`, on each affordance |
+| `variables` | `type: int` and a whole `initial_value` (`0`, not `0.0`) for the [clock](docs/config-schemas/declarations.md#clock-period-reference) that `day_length` names | Rename anything called `stride`, now a reserved name. |
+| Lists split across files | | [`fragment_order`](docs/config-schemas/declarations.md#identity-fragments-and-order) in each file |
+
+The tool does not check expressions. `validate` does, and each refusal names the file and line.
 
 - [Number fields](docs/config-schemas/declarations.md#numbers) refuse `true`, `false` and quoted numbers, and integer
   fields refuse `64.0`. Write `1e-4` as `1.0e-4`.
 - `agent_id` is a [reference](docs/config-schemas/variables.md#references), not a number. You cannot calculate with it or
   compare it with a number, and [`for_each`](docs/config-schemas/effects.md#for_each-command) no longer takes a number as an agent.
 - `tick`, `elapsed_ticks` and `duration_remaining` are [integers](docs/config-schemas/effects.md#effect-counters).
-  Write `1.0 * tick` to store one in a `scalar`.
+  Write `1.0 * tick` when a command stores one in a `scalar`.
 - The same seed can play differently. Branches of [`parallel`](docs/config-schemas/effects.md#independent-branches) no
   longer see each other's changes, and random draws in commands and [item replacements](docs/config-schemas/items.md) fall differently.
+- [Replacement items](docs/config-schemas/items.md#spawning) arrive differently. A `poisson` schedule spends one
+  double precision draw on each due tick and can refuse at any rate. A refused `periodic` replacement waits a whole
+  period, and a `random` one tries one position whatever `spawn_count` says
+  ([evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established)).
+- Three of the [execution limits](docs/config-schemas/effects.md#execution-limits) were engine constants in 0.2.1: a delay
+  of 1,000 ticks, 10,000 pending blocks per world and a cascade depth of 10. There was no limit on work per tick. Most
+  shipped packs declare those values and 100,000 for the work limit.
 - Start new training runs. Compiled packs, checkpoints, metrics databases and recordings from 0.2.1 are refused.
+- The current formats are configuration schema `8.0.0`, compiled schema `1.105`, checkpoint format `42`, recording
+  format `11`, metrics database `12` and viewer protocol `7.0.0`. In 0.2.1 they were `5.0.0`, `1.96`, `37`, `7`, `10` and `4.0.0`.
+- Files from development builds of 0.3.0 are refused too.
+- Hashes move. `effects_hash` covers the execution limits, `items_appearance_hash` the spawn attempt
+  rules, and action and transition identities the source of each read.
+- Update `frontend/` together with the engine. The viewer refuses a server that speaks another
+  [protocol version](docs/manual/REPLAY_USAGE.md#websocket-protocol-700).
 - [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
   and failure rates with the measures you declare.
 
 ### Added
 
 - [Movement functions](docs/config-schemas/movement.md), for [falling and gliding](examples/side_view/README.md) or moves of several cells.
+  Every pack in `configs/` that has space attaches one that returns its input.
 - [`practice`](docs/config-schemas/practice.md) moves a learner between lessons, forward and back.
 - [`candidate`](docs/config-schemas/candidate.md) keeps the model with the best training result.
-- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains.
+  [`evaluate_policy.py --candidate`](docs/config-schemas/candidate.md#play-the-candidate) plays it.
+  A run that declares neither `practice` nor `candidate` learns as it would without them
+  ([evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)).
+- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains,
+  what the agent saw at each decision and which work was discarded.
+- [`--inference-view participant`](docs/manual/REPLAY_USAGE.md#choose-who-is-watching) sends viewers only what the agent itself may know.
+- [`--max-world-steps`](docs/config-schemas/run.md#launch-overrides) stops a launch after a number of live transitions.
+- [`compare_runs.py --treatment information`](docs/config-schemas/comparison.md#compare-what-a-policy-sees) compares
+  two runs that differ only in what the agent observes.
+- [Measures](docs/config-schemas/measures.md#choose-what-to-count) can score an expression, choose which worlds count and be left unranked.
+- The [`interrupt_effect`](docs/config-schemas/effects.md#interrupt_effect-command) command stops running effects.
+  [`interrupted("NAME")`](docs/config-schemas/affordances.md#restarting-a-three-tick-interaction) tells a rule that unfinished work was abandoned.
+- [Video export `--config`](docs/manual/VIDEO_EXPORT_USAGE.md) takes labels and colours from a pack.
 - Expressions gain your own [`functions`](docs/config-schemas/functions.md), [vector arithmetic](docs/config-schemas/expressions.md#vector-arithmetic)
   and [`one_of`](docs/config-schemas/expressions.md#logic-and-masks).
 
 ### Changed
 
+- The [training preflight](docs/config-schemas/run.md#training-preflight) prints what a launch will do before it opens any output.
 - Most fixed size limits are now [one memory check](docs/config-schemas/declarations.md#resource-estimates) at launch.
+- Spaces of ten or more axes no longer raise a Python `UserWarning`. The compiler's
+  [`RESOURCE_WARNING`](docs/config-schemas/declarations.md#resource-estimates) starts above eight axes.
+- The `recording` extra no longer installs the unused `ffmpeg-python` package.
+  [Video export](docs/manual/VIDEO_EXPORT_USAGE.md) still needs the `ffmpeg` program.
+
+### Fixed
+
+- Renaming a file or naming a calculation no longer changes an experiment.
+- What happens in one world no longer changes another world's state or random draws. Worlds still
+  train one shared learner. A world checks an item rule's `when` only for its own attempt.
+- Training reports count completed and interrupted interactions from the recorded decisions. They used to divide ticks
+  by a duration.
 
 ## [0.2.1] - 2026-12-20
 

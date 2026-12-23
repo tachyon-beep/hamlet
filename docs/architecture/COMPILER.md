@@ -6,8 +6,9 @@ artifact. Each consumer checks the contract relevant to its operation.
 A reusable [local cache](#82-cache) and a [published experiment](#sharing-an-experiment)
 answer different questions.
 
-This chapter includes the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
-and the source at `2ce7dbc0e27`. Historical line references below identify
+This chapter describes the current compiler and marks what is not built.
+The [later amendments](DECISIONS.md#later-amendments) hold the decisions
+behind it. File and line references below identify
 `07b865072` or, where indicated, `00f971ec`. Follow the linked source and
 current configuration references for implementation details.
 
@@ -22,7 +23,7 @@ current configuration references for implementation details.
 
 ---
 
-## Parsing a pack in 0.2.1
+## Parsing a pack
 
 [`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
 parses each declaration against its schema (stage 1 only) and returns one
@@ -34,12 +35,11 @@ retains its stored hash tag so changing the Python name preserves resume
 and transfer identity. The older source locations below refer to the
 historical commits named at the top of this document.
 
-**A44 release baseline, 19 December 2026.** Declaration schema 5 introduced a pack-level
-[groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
+A pack declares its [groups](../config-schemas/groups.md) once. `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
-are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
-targets that release. For this branch use [declaration 8.0.0](#81-the-artifact)
-and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
+are projections of the authored families (§3). Current packs use
+[declaration 8.0.0](#81-the-artifact). The [migration tool](../../scripts/migration_0_2_1/README.md)
+converts 0.2.0 and 0.2.1 packs, and the [changelog](../../CHANGELOG.md) lists the format changes.
 Compiler and artifact versions have separate numbers.
 
 ## Status at a glance
@@ -74,7 +74,7 @@ Compiler and artifact versions have separate numbers.
 Refuse an invalid declaration at its source. Report predictable consequences
 of a valid declaration early, including clipped observations, ambiguous
 choices and high storage costs. Reserve claims about a particular seed
-and sampled path for `check`. This is the [revised q25](../../openspec/recovery/compiler-review.md#tell-the-author-what-is-known).
+and sampled path for `check`. This is the [revised q25](../design/compiler.md#tell-the-author-what-is-known).
 
 ---
 
@@ -217,7 +217,7 @@ Pack expressions must work in every applicable level. The
 [expression compiler](../../src/townlet/universe/compilers/expressions.py)
 checks each level’s deployed affordances and its available period for
 `time_in_window`. An expression can use ordinary `tick` arithmetic with
-the [legacy clock switch](OPEN_QUESTIONS.md#clocks-and-dates) off.
+the [legacy clock switch](DECISIONS.md#clocks-and-dates) off.
 
 ---
 
@@ -271,7 +271,7 @@ declaration names the affected levels together. The CLI prints `[CODE] file:line
 and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
 the structured messages, including hints, without parsing terminal text.
 
-The recovery decision on early warnings revises the timing in q25. The compiler
+The [diagnostics amendment](DECISIONS.md#later-amendments) revises the timing in q25. The compiler
 can determine clipping, item ambiguity, token census, binding degradation and
 storage estimates without sampling. `universe/advisories.py` derives these
 from the selected level and its marked declarations. Validation, compilation,
@@ -322,7 +322,7 @@ incomplete sampling and execution failure. A caller expecting a specific
 refusal must match its code. A nonzero exit alone can also mean a
 completed sample found a dead end. For joint or continuous choices
 record the sampling rule and unexplored alternatives. See [what the
-author receives](../../openspec/recovery/compiler-review.md#explain-an-edit-before-launch).
+author receives](../design/compiler.md#explain-an-edit-before-launch).
 
 ---
 
@@ -424,7 +424,7 @@ supply its own learner. Unchanged world calculations can in principle
 be reused when a brain changes. Check the resulting combination again,
 including whether the encoder can distinguish its targets.
 
-[Reuse](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+[Reuse](../design/compiler.md#what-can-be-reused)
 involves several independent questions.
 
 | Question | Evidence |
@@ -437,18 +437,18 @@ involves several independent questions.
 ### Sharing an experiment
 
 **Decided target.** A compatible installation must be able to inspect
-and launch the [complete compiled experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+and launch the [complete compiled experiment](../design/compiler.md#what-the-recipient-gets)
 without the source directory or template library. Include expanded
 declarations and their origins. Keep the published original fixed and
-explain changes in a [separate editable fork](../../openspec/recovery/compiler-review.md#what-a-fork-changes).
+explain changes in a [separate editable fork](../design/compiler.md#what-a-fork-changes).
 A relabelled display is a changed publication even when the run can resume.
 
-[Detached engine use](../../openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
-demonstrates part of that path. A complete distribution and launch
-workflow remains a target. [Exporting a brain](EXPORT.md) has different
+Part of that path works. The engine [ran both levels of a compiled file](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
+with its source directory moved away. The normal launch still needs a pack
+directory. A complete distribution and launch workflow remains a target. [Exporting a brain](EXPORT.md) has different
 requirements.
 
-A [new demonstration](../../openspec/recovery/compiler-review.md#a-new-lesson-during-training)
+A [new demonstration](../design/compiler.md#a-new-lesson-during-training)
 can arrive after compilation. Compile the permitted input, recipient,
 objective, capacity and admission conditions first. Check actual evidence
 and its history before changing the run. At a permitted boundary preserve
@@ -478,7 +478,7 @@ Do not count hash fields in a document; they are generated. The sources are:
   an expression that parses identically or moving a file does not move them.
 - **VFS and token hashes:** `variable_schema_hash`, `observation_schema_hash`,
   `action_schema_hash`, `transition_graph_hash` and `expression_schema_hash`, combined into
-  `vfs_hash`; `token_type_schema_hash` (the transfer contract) and `layout_hash` (the flat-network
+  `vfs_hash`; `token_type_schema_hash` (required for transfer) and `layout_hash` (the flat-network
   contract) (`compiler.py:530-574`).
 - **Which gate resume:** `checkpoint_fields` and `resume_gate_hash` project the registry's roles
   onto checkpoint stamps (`families.py:607-627`). `experiment`, `evaluation_worlds`,
@@ -546,7 +546,7 @@ level.group_table.catalog("item") # selector entries in order
 ```
 
 Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's environment
-(`uv sync`), which this pass did not do.
+(`uv sync`).
 
 ---
 
@@ -554,7 +554,7 @@ Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's env
 
 ### 11.1 How "no hidden defaults" is enforced today
 
-The compiler rejects unknown keys and validates each declaration. In 0.2.1 actions require a binding
+The compiler rejects unknown keys and validates each declaration. Actions require a binding
 and writes, items require lifetimes, interaction lists and appearance choices,
 and stored variables declare `expression: null`. [Rules](../config-schemas/rules.md)
 require priority, phase and label choices. A null value explicitly selects the
@@ -586,7 +586,7 @@ same physical problem. Trace the dependencies of a [lesson input](CAC.md#two-tas
 through expansion and expressions. It may change the availability of a
 declared counter. It cannot redefine the action that uses it.
 
-**Built in 0.2.1 (q46, q62).** The compiler requires one `level:` declaration per level.
+**Built (q46, q62).** The compiler requires one `level:` declaration per level.
 Its `active_vision`, `vision_range`, `active_temporal` and `day_length` are defines. The
 registry hashes the authored payload as `level_hash` for resume. An authored clock link
 stays in the artifact and `universe/clocks.py` resolves it against the variable declaration
@@ -594,7 +594,7 @@ both at parse and on load. The resolved `LevelConfig` is available through
 `CompiledUniverse.get_level(name).settings`. See [level settings](../config-schemas/declarations.md#level-settings).
 
 Those clock fields describe the current format. See the [VFS clock
-decision](OPEN_QUESTIONS.md#clocks-and-dates) for the intended replacement.
+decision](DECISIONS.md#clocks-and-dates) for the intended replacement.
 
 ---
 
@@ -626,15 +626,13 @@ Not built, and needed by `AGENTS.md`'s agent model:
 > different identities and can be compared. A random scope names its seed and whether it is drawn
 > once per run or per episode, and the draw is recorded in the artifact or the run.
 
-> **Open question for John:** Is a random brain set drawn once per run or once per episode? Either
-> way it must be seeded and recorded; the compiler needs to know which to hash.
+**Random draws** ([q2](DECISIONS.md#q2), 12 December 2026). The author must choose `per_run` or
+`per_episode`, and the draw is seeded and recorded either way. Both modes are targets. The
+compiler needs the choice to know which one to hash.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q2):** Require the author to choose `per_run` or `per_episode` and record the seeded draw. Both modes are targets.
-
-> **Open question for John:** Does each brain optimize only its own agents' reward? The compiler
-> would then lower one reward program per brain scope rather than one per level.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q3):** Each agent's reward is computed from its own row; team terms only where declared.
+**Rewards** ([q3](DECISIONS.md#q3), 12 December 2026). Each agent's reward is computed from its own
+row, with team terms only where declared. With several brains the compiler would lower one reward
+program per brain scope rather than one per level.
 
 ### 12.2 Refusing what parses but cannot run (target, partly built)
 
@@ -650,7 +648,7 @@ is a different case. It compiles with three required settings which
 `identity_only`. Keep their effect on compatibility visible for this
 revision.
 
-**[Approved for the next head schema](OPEN_QUESTIONS.md#later-learning-choices).**
+**[Approved for the next head schema](DECISIONS.md#later-learning-choices).**
 Resolve the effective `q` head before checking its fields. With
 `hidden: []`, reject `activation`, `layer_norm` and `dropout` at their
 source even for a zero or false value. With hidden layers, require
@@ -673,15 +671,15 @@ slots per world raises an advisory. Exceeding a technical storage
 limit still fails. At runtime a full target refuses an additional
 instance. Reapplication can have different semantics.
 
-> **John's ruling (12 Dec 2026, from his local Hamlet session, made exact in v3):** the compiler
-> decides the twin rule per brain in one place (`binding_findings`). On the linear, mean-pooled
-> set brain, twins whose presence varies refuse, always-present twins compile, and a
-> `slot_identity: learned` that would be inert is refused (`BRAIN-SLOT-IDENTITY-INERT`); report
-> R1 and the `sums_only` stamp go together. Feedforward set brains refuse twins; recurrent ones
-> compile with R6 and a `history_only` stamp (VFS.md §5.1). Stamps enter no hash. This matches
-> q25's "refuse or cut what never runs".
+**Entities a brain cannot tell apart** ([12 December 2026](DECISIONS.md#token-identity)). The compiler
+decides the twin rule per brain in one place (`binding_findings`). On the linear, mean-pooled
+set brain, twins whose presence varies refuse, always-present twins compile, and a
+`slot_identity: learned` that would be inert is refused (`BRAIN-SLOT-IDENTITY-INERT`); report
+R1 and the `sums_only` stamp go together. Feedforward set brains refuse twins; recurrent ones
+compile with R6 and a `history_only` stamp ([VFS §5.1](VFS.md#51-tokens)). Stamps enter no hash. This matches
+the q25 rule to refuse or cut what never runs.
 
-*Landed since (#121, 12 Dec; 00f971ec):* built as ruled. `binding_findings`
+Built in #121 on 12 December 2026 (00f971ec). `binding_findings`
 (`universe/compilers/observation.py:240`) decides the rule per level; `BRAIN-SLOT-IDENTITY-INERT`
 is refused there (`observation.py:181`); the stamps are recorded in every run record a comparison
 reads (run database, TensorBoard, checkpoints, evaluation reports, the regression benchmark) and
@@ -708,13 +706,13 @@ cycles and conflicting resolutions with both origins. Editing an
 expansion creates ordinary source for a new revision. Preserve the
 published copy and its dependencies for reproducibility.
 
-After expansion, check the [experiment’s explicit permissions](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement)
+After expansion, check the [experiment’s explicit permissions](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement)
 for every advanced operation. Identify the selecting declaration and the
 missing opt-in. A dependency cannot grant permission to itself.
 
 ### 12.5 The authoring format (q52)
 
-John (11 Dec 2026): "we might find that yaml isn't a good fit anyway as we add more complexity".
+YAML may turn out to be a poor fit as complexity grows, a concern raised on 11 December 2026.
 Nothing in the design depends on YAML as such. The contract is the **compiled, hashed artifact**:
 declaration hashes are taken over resolved values, not text or source locations (§9), so the same
 world written in another format would compile to the same identity. The parser and its strict
@@ -728,20 +726,19 @@ most authors would never see it, and the format can favour being a clean, diffab
 being pleasant to type. Templates (§12.4) and Curriculum as Code (CAC.md) are where the growth in
 complexity is expected.
 
-> **Open question for John:** keep YAML, move to another format (for example a typed
-> configuration language), or accept several formats that lower to the same DTOs? And should that
-> wait until templates and CAC show where YAML starts to strain?
+**The format stays YAML for now** ([q52](DECISIONS.md#q52), 12 December 2026). The DTOs are the
+contract and the web front end will write most configs, so a format change waits until people
+hand-author large packs. The alternatives were another format, such as a typed configuration
+language, or several formats that lower to the same DTOs.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q52):** Keep YAML for now. The DTOs are the contract and the web front end will write most configs, so a format change waits until people hand-author large packs.
-
-> **John's ruling (12 Dec 2026, molecules; fits q52):** molecule libraries are written in YAML
-> or similar markup that defines relationships between primitives, and are compiled into
-> something fast (PRIMITIVES.md §4). This sits inside q52: the format may change later behind
-> the parser, because the DTOs and the expanded artifact are the contract.
+Template libraries follow the same decision. They are written in YAML
+or similar markup that defines relationships between primitives, and are compiled into
+something fast (PRIMITIVES.md §4). The format may change later behind
+the parser, because the DTOs and the expanded artifact are the contract.
 
 ### Constants and level overrides
 
-**Target · [owner decision, 21 December 2026](OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**Target · [decision of 21 December 2026](DECISIONS.md#experiment-values-and-level-overrides).**
 Allow a typed VFS definition wherever the receiving field needs a fixed
 value. For example, `ROOMS * CELLS_PER_ROOM` can supply an arena width,
 a placement bound and the scale of a report. The compiler can also use
@@ -788,14 +785,14 @@ both kinds of product.
 | The author supplies the current number of workers for the width. | Explain that the count first exists after allocation. An author could choose a fixed maximum and vary occupancy. Never choose a replacement on their behalf. |
 
 The numbers illustrate one pack. See
-[OpenSpec](../../openspec/recovery/compiler-review.md#level-overrides)
+[compiler design](../design/compiler.md#level-overrides)
 for the editing and compatibility consequences.
 
 ### Compiler quality
 
 **Design requirements.** The following extend the working pipeline.
 The internal format and choice of algorithms remain open. See the
-[OpenSpec walkthrough](../../openspec/recovery/compiler-review.md#compiler-quality)
+[design walkthrough](../design/compiler.md#compiler-quality)
 for what an author should experience.
 
 #### Preserve types and effects through lowering
@@ -824,7 +821,7 @@ keep writes, draws and delayed effects explicit. Apply permissions and
 advanced opt-ins after expansion (§12.4).
 
 [Functions that write](VFS.md#7-expressions), which [move
-functions](OPEN_QUESTIONS.md#move-functions) need, compile to one ordered program over the batch. Work out the full set of
+functions](DECISIONS.md#move-functions) need, compile to one ordered program over the batch. Work out the full set of
 variables each one writes through every helper it calls. Refuse a declared
 list that differs and show the call path to the write. Refuse a writing
 function inside an expression.
@@ -840,7 +837,7 @@ function inside an expression.
   avoid copying untouched state for each phase. Today the [phase runner](../../src/townlet/vfs/transition_schedule.py)
   clones supplied values. Consider sparse lookups, indexed memberships
   and deadline queues where recurring scans dominate. Respect [batching
-  boundaries](../../openspec/recovery/compiler-directed-batching.md) and
+  boundaries](../design/compiler-directed-batching.md) and
   isolation between worlds.
 - Explain the expanded cost in terms of stored elements, observation
   width, scans, copies, draw sites and evaluations per decision or
@@ -881,7 +878,7 @@ See [constant scope](#constants-and-level-overrides) and [compiler quality](#com
 for the 21 December amendment, §6 for early findings (q25), §8.3 for whole-pack compilation (q35),
 §11 for defaults and tiers (q18, q15), §12.1 for seeded bindings and
 per-agent rewards (q2, q3) and §12.5 for YAML (q52). The
-[eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+[eight decisions](DECISIONS.md#decisions-from-the-three-audits)
 also govern the next head schema, VFS inputs to learning and admission
 of state at a lesson or generation boundary.
 

@@ -187,7 +187,7 @@ def test_environment_metadata_matches_the_selected_level(tmp_path, cpu_device):
 
     # The env's metadata is the SELECTED level's summary. Observation width is deliberately
     # NOT the discriminator: level specs share one layout, and POMDP changes the visibility
-    # radius rather than the layout (token-obs spec §3). Static declaration identity can
+    # radius rather than the layout. Static declaration identity can
     # still differ, so the encoder must use the selected level's TokenSpec, not a sibling's.
     assert env.metadata.level_name == "L2_partial_observability"
     assert env.metadata == compiled.level_summary("L2_partial_observability")

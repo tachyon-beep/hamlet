@@ -4,7 +4,8 @@ The unified server starts a training thread and a separate live inference proces
 
 ## Start a run
 
-From the repository root, choose a configuration pack, level and WebSocket port.
+From the repository root, choose a configuration pack and level. Keep port 8766 if you want to
+use the supplied viewer, which connects to no other.
 The compiler gives each training lane an ID using the level's
 [declared world count](../config-schemas/run.md). This level has eight lanes,
 `w0` through `w7`.
@@ -12,17 +13,26 @@ The compiler gives each training lane an ID using the level's
 ```bash
 uv run python scripts/run_demo.py \
   --config configs/default_curriculum --level L1_full_observability \
-  --inference-port 8766 \
+  --inference-port 8766 --watch-world w0 \
   --metrics-db runs/l1-demo/metrics.db --checkpoint-dir runs/l1-demo/checkpoints
 ```
 
+`--watch-world w0` lets the viewer follow that world from the start. This level runs for 100,000
+episodes and saves its first checkpoint after 5,000, or when you stop it. Until then the viewer
+can follow training or play a fresh, untrained policy. For a short first run, use the
+[README quick start](../../README.md#train-an-agent-and-watch-it).
+
 The level's `run` declaration supplies the seed and the episode budget. Use
-`--episodes N` to stop the launch after `N` episodes and `--run-seed S` to
+`--episodes N` to stop once the run has completed `N` episodes and `--run-seed S` to
 train on another seed. The run records the declared, overridden and effective
 values without editing the pack. See [launch overrides](../config-schemas/run.md#launch-overrides).
 Use `--debug` for detailed logging. When you omit both output arguments, the
 supervisor creates a timestamped directory using the pack’s configured output
 subdirectory.
+
+On a CPU, the number of threads can change the last digits of the trained weights. When you
+compare two runs, give both the same number, for example by setting `OMP_NUM_THREADS=4`
+for each launch.
 
 ## Record episodes for replay and video
 
@@ -58,9 +68,21 @@ Training is the same whether or not anyone watches. See [watch training](REPLAY_
 
 ## Open the viewer
 
-In a second terminal, run `npm run dev` from `frontend/` and open the URL printed by the development server. Use `tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
+In a second terminal, from the repository root:
 
-## Resume and branch
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL that the development server prints and select **Connect**. The viewer needs a
+[recent Node.js](../../frontend/README.md#prerequisites). Run `npm ci` again only when the
+frontend's dependencies change.
+
+Use `uv run tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
+
+## Resume or rewind
 
 Before training, the server copies the pack's YAML declarations into `config_snapshot/`
 and verifies their content against the compiled pack. It excludes the compiler cache.
@@ -72,13 +94,29 @@ the active snapshot. A failed copy or verification stops launch before a rewind 
 remove earlier output.
 
 Repeat the launch command with the same metrics database, checkpoint root and configuration
-to continue from the latest publication. Repeat `--run-seed` too: a run keeps the seed it
+to continue from the latest publication. If you did not name those paths, as in the README quick
+start, the run is in a dated folder and repeating the command starts a new run. Name the folder
+to continue:
+
+```bash
+RUN=runs/L0_0_minimal/<date_time>
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --episodes 400 --inference-port 8766 \
+    --metrics-db $RUN/metrics.db --checkpoint-dir $RUN/checkpoints
+```
+
+The log then says `Resumed from episode N`. Repeat `--run-seed` too: a run keeps the seed it
 started on, and resume refuses a launch that selects another or leaves the override out.
 The standalone viewer (`python -m townlet.demo.live_inference`) takes the same `--run-seed`.
 Evaluation and policy transfer read the run seed from the checkpoint.
 The `--seed` option on `evaluate_policy.py` sets the separate evaluation seed.
 See [which tools are told the seed](../config-schemas/run.md#which-tools-are-told-the-seed).
-`--episodes` is the total for the run. Raise it to extend the run. The run declaration beside the database records the
+
+`--episodes N` stops the launch once the run has completed `N` episodes in total, counting
+earlier launches. It does not change the horizon the level declares. Raise it to continue.
+Without it, a resume runs to the declared horizon.
+
+The run declaration beside the database records the
 persistent run ID and ordered world roster. Resume checks those worlds against the compiled
 run. When moving a run, keep the declaration, database, checkpoints and SHA-256 sidecars
 together. If recording is enabled, keep the recording index beside the database for replay.
@@ -89,8 +127,9 @@ after 5,000 completed episodes. The runner selects the greatest numeric save
 sequence in the run and verifies the digest, source and both numbers against
 the payload. A periodic save and a final save can share an episode boundary.
 
-Use `--rewind-to-sequence N` to resume from save N. Rewinding discards every
-later checkpoint, metrics row, recording and TensorBoard event. `training.log`
+**Rewinding deletes data.** `--rewind-to-sequence N` resumes from save N and permanently removes
+every later checkpoint, metrics row, recording and TensorBoard event. It does not create a
+branch. To keep the later work, stop the run and copy its whole directory first. `training.log`
 keeps every launch.
 
 ## Find the artifacts
@@ -113,11 +152,25 @@ runs/l1-demo/
         └── events.out.tfevents...
 ```
 
-With a [recording block](#record-episodes-for-replay-and-video), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, stop the program that holds it. The frontend always connects to port 8766, which is fixed in `frontend/src/stores/simulation.js`. Another `--inference-port` serves only clients that let you choose the port. Press Ctrl+C in the supervisor terminal to request shutdown.
+With a [recording block](#record-episodes-for-replay-and-video), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database.
+
+Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID.
+
+## If the viewer cannot connect or finds nothing
+
+- **It cannot connect.** The frontend always connects to port 8766, which is fixed in
+  `frontend/src/stores/simulation.js`. Another `--inference-port` serves only clients that let
+  you choose the port. If port 8766 is occupied, stop the program that holds it.
+- **It reports no checkpoints.** Check the selected metrics database and checkpoint root, and
+  confirm that training has published a file with its sidecar.
+
+## Stop training
+
+Press Ctrl+C once in the supervisor terminal and wait for it to save.
 
 The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
 what is already known, within two seconds. To watch checkpoints or recordings afterwards, start
-`python -m townlet.demo.live_inference` with the same database and checkpoint directory.
+`uv run python -m townlet.demo.live_inference` with the same database and checkpoint directory.
 
 ## Security
 

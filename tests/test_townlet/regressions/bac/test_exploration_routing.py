@@ -40,7 +40,7 @@ PHASES = {
 
 def _pack(tmp_path: Path, architecture: str, family: str, weight: float, base: float, *, adaptive_pressure: bool, episodes: int) -> Path:
     pack = tmp_path / "pack"
-    shutil.copytree(Path("configs/test/bac_remediation") / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(Path("configs/test/brain_variants") / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels/L0_0_minimal"
     level_dir = level
     document = read_level_documents(level_dir)

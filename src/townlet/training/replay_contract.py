@@ -263,11 +263,6 @@ class ReplayCustody:
                 self._replay_revision += 1
             yield
 
-    @contextmanager
-    def _domain_operation(self, kind: str, lineage: RNGOperation | None) -> Iterator[RNGOperation]:
-        with process_rng_domain().operation(participant=self._replay_participant, operation_kind=kind, lineage=lineage) as lease:
-            yield lease
-
     @property
     def _effective_replay_device(self) -> torch.device:
         if self._replay_scope is None or self._replay_scope[0] is not current_thread() or self._replay_scope[1] is None:
@@ -792,30 +787,6 @@ def replay_mutation[Owner: ReplayCustody, Result, **Arguments](
     def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
         with self._owner_operation(mutation=True):
             return method(self, *args, **kwargs)
-
-    return guarded
-
-
-def replay_sample[Owner: ReplayCustody, Result, **Arguments](
-    method: Callable[Concatenate[Owner, Arguments], Result],
-) -> Callable[Concatenate[Owner, Arguments], Result]:
-    @wraps(method)
-    def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
-        with self._domain_operation("sample", _required_lineage(kwargs)):
-            with self._owner_operation(mutation=True):
-                return method(self, *args, **kwargs)
-
-    return guarded
-
-
-def replay_prepare[Owner: ReplayCustody, **Arguments](
-    method: Callable[Concatenate[Owner, Arguments], object],
-) -> Callable[Concatenate[Owner, Arguments], PreparedReplay]:
-    @wraps(method)
-    def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> PreparedReplay:
-        with self._domain_operation("prepare", _required_lineage(kwargs)) as lease:
-            with self._owner_operation(mutation=False):
-                return self._issue_replay(method(self, *args, **kwargs), lease)
 
     return guarded
 

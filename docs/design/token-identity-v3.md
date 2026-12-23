@@ -1,19 +1,20 @@
 # Token identity: build spec (v3)
 
-**A44 update, 19 December 2026.** The original v3 specification and its
+**This is the build spec for token identity, and it is built.** The original v3 specification and its
 measurements describe the pin below. [Section 2.4](#24-items-and-agents) records
 the current group keys, selector and member join. It supersedes P4, the old
 `item_profile` and `affordance` key vocabulary in §2.1 and the original
 dynamic-table and trait assumptions elsewhere. See [VFS §9](../architecture/VFS.md#9-variable-groups-and-instancing)
 for the storage and observation contracts.
 
-**Status, 13 Dec 2026.** Built in PR #121 (12 Dec): learned identity keyed by declaration, the
-per-level twin rule and its stamps, effect tables, traits and keyed transfer. Kept here as the
-build spec. Rulings made after it was written supersede it where they differ (decisions log:
-[OPEN_QUESTIONS](../architecture/OPEN_QUESTIONS.md), group G and 13 Dec):
+**What PR #121 built (12 Dec 2026).** It added learned identity keyed by declaration, the
+per-level twin rule and its stamps, effect tables, traits and keyed transfer.
+Decisions made after it was written supersede it where they differ
+([token identity](../architecture/DECISIONS.md#token-identity) and
+[13 December 2026](../architecture/DECISIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec)):
 
 - **A:** a recurrent set brain with `slot_identity: none` compiles twins, with warning R6 and a
-  `history_only` stamp, as §4.2 says; the fallback in §4.1 and §4.2 does not apply.
+  `history_only` stamp, as §4.2 says.
 - **B:** on a linear row encoder under mean pooling, the `sums_only` stamp fires whenever report
   R1 fires, per token type with two or more value-carrying slots.
 - **D:** traits are one root mapping per family, `traits: {role: [entity, ...]}` (`traits: {}`
@@ -28,13 +29,13 @@ build spec. Rulings made after it was written supersede it where they differ (de
   whole-region identity is keyed by the complete set of cells. With
   `structure_disclosure: local`, learned keys identify the order of visible fragments.
 
-Pin: `/home/john/hamlet/.claude/worktrees/id-design` at `edae10bd2d3`. v1 and v2 are unchanged
+Pin: `edae10bd2d3`. v1 and v2 are unchanged
 and are cited here only for evidence tables. The dated updates take precedence.
 
 Labels: **[measured]** run here, CPU, real `TokenSetEncoder`; **[read]** read in the source at
 the pin; **[inferred]** reasoned, not run; **[unmeasured]**; **[judgement]**.
 
-## 0. What the lane builds
+## 0. What this specification builds
 
 1. **Learned identity keyed by declaration.** `slot_identity: learned` gives one embedding per
    declared thing (variable, affordance, effect, blocked cell), not per slot index, and transfer
@@ -47,7 +48,7 @@ the pin; **[inferred]** reasoned, not run; **[unmeasured]**; **[judgement]**.
    reads (§5).
 4. **`check()` reports** for what a brain cannot bind, near-twins and anonymous affordances (§6).
 
-Rulings this spec implements: S11 (traits now; linear + mean warns and refuses only inert
+Decisions this spec implements: S11 (traits now; linear + mean warns and refuses only inert
 separations; 373 moved for always-present twins on that brain), S12 / entry 705 (the stamp), S13
 (N20 moved for the static, categorical half: affordance traits), 666 extended to the recurrent
 templates. P4 stands: no item-type facts and no item traits.
@@ -56,13 +57,13 @@ templates. P4 stands: no item-type facts and no item traits.
 
 | Item | Where closed | Test, mutant |
 |---|---|---|
-| Ruling 1, traits first-class | §3 | T12–T15 |
-| Ruling 2, linear + mean | §4 | T1, T6 |
-| Ruling 3, affordance traits | §3.1, §3.3 | T13 |
-| Ruling 4, recurrent templates | §9 | T10 |
-| Ruling 5, degraded stamp | §5 | T11 |
+| Decision 1, traits first-class | §3 | T12–T15 |
+| Decision 2, linear + mean | §4 | T1, T6 |
+| Decision 3, affordance traits | §3.1, §3.3 | T13 |
+| Decision 4, recurrent templates | §9 | T10 |
+| Decision 5, degraded stamp | §5 | T11 |
 | X1 steps, tests, movers, migration for traits | §9, §10, §11, §12 | |
-| X2 affordance traits against N20 | ruled S13; §3.1 | |
+| X2 affordance traits against N20 | decided as S13; §3.1 | |
 | S-T1 traits inert on linear + mean | §4.3: report R5, not a refusal; `learned` still refused when inert | T6 |
 | S-T2 R1–R3, T1 and refusal texts know traits | §6, §7, T1 | T1, T8 |
 | S-T3 membership in `canonical_observation_schema` | §3.5: only when a published token carries a trait | T9 |
@@ -79,35 +80,32 @@ templates. P4 stands: no item-type facts and no item traits.
 | New gap 1: `[TOKEN-IDENTITY]` under `none` per brain; recurrent measured | §4, §13 | T1, T6 |
 | New gap 2: item and agent instances | §2.4 | T3 |
 
-### 0.2 Needs another ruling
+### 0.2 Points settled after the specification
 
-Four points. The lane can start without them: A is one row of step 2, B one predicate of step
-3, D one DTO shape in step 5.
+Three points were open when this specification was written and were decided on
+[12 December 2026](../architecture/DECISIONS.md#token-identity). Point C was a limitation.
 
-- **A. Recurrent `token_set` + `none` with twins (§4.2).** Effect E: such a level compiles with
-  a warning and a stamp. P: entry 373, which S11 moved only for linear + mean. Measured (§13):
-  the brain does recover the binding from history. Against `learned` on the same shape it
+- **A. Recurrent `token_set` + `none` with twins (§4.2).** *Decided: compile with a warning and a
+  stamp.* This extends the change to entry 373, which S11 moved only for linear + mean. Measured
+  (§13): the brain does recover the binding from history. Against `learned` on the same shape it
   is 1.25× slower on linear + attention (5 of 5 seeds) and 10.5× slower on interaction_mlp + mean
-  (3 of 5 seeds in the budget). Spec'd as warn + stamp (the coordinator's reading of
-  "refuse only inert"); the fallback is "keep refusing", one branch and one test row.
-- **B. Stamp scope on linear + mean (§5.1).** As ruled, the stamp fires for always-present
-  twins. Measured (v1 M5): linear + mean cannot tell which token holds which value for **any**
-  two tokens, twins or not. An unstamped linear + mean run with distinct variables is degraded
-  in the same way. Spec'd as ruled; my pick is to stamp every linear + mean level on which R1
-  fires. One predicate.
-- **D. The entity `traits` field is conditionally required (§3.1).** Effect E: an entity omits
-  `traits` when its family's vocabulary is empty and must write it otherwise. P: the No-Defaults
-  rule and its lint, which see `tuple[str, ...] | None = None` as a default (CLAUDE.md lists
-  "field made Optional that should be required" as an antipattern), so `.defaults-ratchet` rises
-  by 3. Options: (i) as spec'd, three whitelist entries; absence has exactly one legal meaning
-  and is refused whenever it could mean anything else; (ii) required on every entity in every
-  pack, `traits: []` on each of several hundred declarations; (iii) no entity field: the root
-  becomes a mapping, `traits: {burned_by_moving: [fuel, reserve_fuel]}`, `traits: {}` when none,
-  which needs no Optional and no E4/E5 but moves a thing's roles away from its declaration.
-  Spec'd as (i), the shape v2 §9 was ruled on.
-- **C. Notice, no action asked.** A profile that exposes no variable is invisible to every
-  brain: the `item` token carries no profile fact (§2.4). That is P4's gap, restated because the
-  question was asked.
+  (3 of 5 seeds in the budget). The alternative was to keep refusing.
+- **B. Stamp scope on linear + mean (§5.1).** *Decided: stamp every linear + mean level on which
+  R1 fires.* The specification first fired the stamp for always-present twins only. Measured
+  (v1 M5): linear + mean cannot tell which token holds which value for **any** two tokens, twins
+  or not. An unstamped linear + mean run with distinct variables is degraded in the same way.
+- **D. The entity `traits` field (§3.1).** *Decided: option (iii).* As first specified, an entity
+  omits `traits` when its family's vocabulary is empty and must write it otherwise. That conflicts
+  with the No-Defaults rule and its lint, which see `tuple[str, ...] | None = None` as a default,
+  so `.defaults-ratchet` would rise by 3. The options were: (i) as specified, three whitelist
+  entries; absence has exactly one legal meaning and is refused whenever it could mean anything
+  else; (ii) required on every entity in every pack, `traits: []` on each of several hundred
+  declarations; (iii) no entity field: the root becomes a mapping,
+  `traits: {burned_by_moving: [fuel, reserve_fuel]}`, `traits: {}` when none, which needs no
+  Optional and no E4/E5 but moves a thing's roles away from its declaration.
+- **C. A limitation at the time, since lifted for observed groups.** As specified here, a
+  profile that exposed no variable was invisible to every brain, because the `item` token carried
+  no profile fact. That was P4's gap. A group can now declare `identity: observed` (§2.4).
 
 ## 1. Terms
 
@@ -224,8 +222,8 @@ and leaves `owner_kind` open for a later `agent` owner (§2.4).
 
 **Current contract, 19 December 2026.** The original rule at the pin treated
 all item instances as interchangeable on the item token and deferred group
-traits (P4). The [#135 decision](../architecture/OPEN_QUESTIONS.md#item-identity)
-and the [A44 rulings](a44-groups-and-capacity.md#rulings-18-december-2026)
+traits (P4). The [#135 decision](../architecture/DECISIONS.md#item-identity)
+and the [A44 decisions](a44-groups-and-capacity.md#rulings-18-december-2026)
 replace that rule. Schema 5 declares identity on the group. Item behaviour
 still lives under `items.item_types`.
 
@@ -327,7 +325,7 @@ pending. The four v3 constraints remain in force.
 DTO shape: the root field is required with no default. The entity field is
 `traits: tuple[str, ...] | None = None`, validated at the family root against the vocabulary.
 That is one whitelisted default per family; `.defaults-ratchet` moves 329 → 332 [inferred from
-the lint's rule; the count at the pin is measured]. **This needs ruling D (§0.2).**
+the lint's rule; the count at the pin is measured]. **Decision D replaced this form (§0.2).**
 
 ### 3.2 Refusals
 
@@ -418,7 +416,7 @@ claims they do.
 |---|---|---|---|---|
 | `flat_mlp`, any memory | compiles; no check, no warning, no stamp. Reads slots by position | no such field | declared traits are not read: R7 | [read] |
 | Feedforward binding `token_set` | **refuses** `[TOKEN-IDENTITY]`. Every frame is symmetric in the twins and there is no history | checks nothing | a trait one twin lacks separates them | value swap of twins ≤ 1.6e-13 for random weights (v1 M5); trained control stays at the frame floor (§13) [measured] |
-| Recurrent binding `token_set` | compiles with warning R6 and a `history_only` stamp. **Needs ruling A**; fallback: refuses as the row above | checks nothing | as above | recovers the binding from history, 1.25× to 10.5× slower than `learned` on the same shape (§13) [measured] |
+| Recurrent binding `token_set` | compiles with warning R6 and a `history_only` stamp (decision A) | checks nothing | as above | recovers the binding from history, 1.25× to 10.5× slower than `learned` on the same shape (§13) [measured] |
 | Linear + mean, feedforward or recurrent | twins **whose presence varies** refuse. Twins always present compile with R1 and a `sums_only` stamp (S11, 373 moved) | refused at compile where no embedded slot has varying presence (`BRAIN-SLOT-IDENTITY-INERT`); otherwise compiles. Always-present twins are stamped under `learned` too | separate presence-varying twins; inert on always-present tokens: R5 | value swap ≤ 7e-15 with embeddings; which twin is present 3.1–7.6 with, 0.00 without (v2 §4.1); an LSTM over it stays at the sum-and-time floor (§13) [measured] |
 
 "Refuse only where a separation would be inert" runs in both directions: no separation is
@@ -426,11 +424,11 @@ demanded that the brain cannot use, and a declared one that does nothing is refu
 **brain** declaration (`learned`) and reported when it is a **world** declaration (a trait),
 because the same pack may be read by another level's brain (S-T1).
 
-### 4.2 The recurrent row (ruling A)
+### 4.2 The recurrent row (decision A)
 
-- **E:** a recurrent binding `token_set` level with `slot_identity: none` and a twin group
+- **Effect:** a recurrent binding `token_set` level with `slot_identity: none` and a twin group
   compiles, with R6 and a stamp.
-- **P:** entry 373. S11 moved it for always-present twins on linear + mean only.
+- **What it changes:** entry 373. S11 moved it for always-present twins on linear + mean only.
 - **For compiling:** the configuration runs and learns (§13: on linear + attention 5 of 5
   seeds, 1.25× slower than `learned`; on interaction_mlp + mean 3 of 5, with all 5 below the
   binding-free floor). Refusing a configuration that works removes a real experiment ("can
@@ -439,8 +437,7 @@ because the same pack may be read by another level's brain (S-T1).
   reliable; on a recurrent brain it is not inert, so "refuse only inert" does not by itself
   compel the move. The compiler also
   cannot tell twins whose rules differ (recoverable) from twins whose rules are equal (never).
-- **Spec'd:** compile + R6 + stamp. If ruled otherwise, the recurrent row equals the feedforward
-  row: delete the `history_only` kind, R6 and one T6 row.
+- **Decided:** compile + R6 + stamp.
 
 ### 4.3 Where the predicates live
 
@@ -461,7 +458,7 @@ because the same pack may be read by another level's brain (S-T1).
 
 - `sums_only`: a linear + mean level, any `slot_identity`, with a twin-by-payload group among
   slots whose presence never varies. (Traits do not separate these, so the group is by payload.)
-- `history_only`: a recurrent binding level under `none` with a twin group (ruling A).
+- `history_only`: a recurrent binding level under `none` with a twin group (decision A).
 
 Carried as `LevelMetadata.binding_degradations: tuple[BindingDegradation, ...]`, serialised
 beside `token_advisories` and recomputed on load through the same `require_product` path
@@ -473,8 +470,8 @@ One renderer, `degraded_lines(level) -> tuple[str, ...]`:
 - `degraded: a linear row encoder under aggregator mean cannot tell variable_element energy, health apart`
 - `degraded: a recurrent set encoder under slot_identity none can tell variable_element energy, health apart only from history`
 
-Ruling B (stamp scope): as ruled the `sums_only` stamp needs a twin group. If B is taken, the
-condition becomes "R1 fires" and the line reads `degraded: a linear row encoder under aggregator
+As first specified, the `sums_only` stamp needs a twin group. Decision B changed the
+condition to "R1 fires", and the line reads `degraded: a linear row encoder under aggregator
 mean reads sums: it cannot tell which variable_element token holds which value`.
 
 ### 5.2 The records
@@ -533,7 +530,7 @@ printed with the existing reports. None changes the exit code.
 - **R5** (linear + mean) `Traits this brain cannot use: vital (on energy, health). A linear row
   encoder under aggregator mean reads a trait only through which tokens are present, and these
   tokens are always present.`
-- **R6** (recurrent binding, `none`; ruling A) `Twins under slot_identity none: energy, health
+- **R6** (recurrent binding, `none`; decision A) `Twins under slot_identity none: energy, health
   are identical in every frame. A recurrent brain can tell them apart only from how they change
   over time, if your rules treat them differently. Declare slot_identity: learned.`
 - **R7** (`flat_mlp`) `Traits never read: this level's brain is flat_mlp, which reads slots by
@@ -541,8 +538,8 @@ printed with the existing reports. None changes the exit code.
 - **R8** (any) `Trait carried by one thing: vital (energy). A trait on one thing is a name, not a
   role; slot_identity: learned does that without a declaration.` and `Trait nothing published
   carries: spendable.`
-- **R9** (any; added in 0.2.1 by the [item identity review](item-identity-review.md) §5, not
-  part of the v3 lane) `Aliased item types: apple, coin differ in what they do (on_pickup,
+- **R9** (any; added in 0.2.1 by the [item identity review](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/item-identity-review.md#5-recommendation-judgement), not
+  part of the original v3 work) `Aliased item types: apple, coin differ in what they do (on_pickup,
   on_use), and this brain's observation cannot tell them apart: an item token carries no type,
   and neither item profile (food, currency) exposes a variable. Custom-verb action names are
   per type, so the action mask may still separate them where either declares one. On flat_mlp,
@@ -564,7 +561,8 @@ printed with the existing reports. None changes the exit code.
     parameter and trait". On a set brain the last sentence is `On a set brain, an exposed
     variable separates them by row presence only: set brains did not learn to bind such a row
     to its item with today's slot coordinate (measured in
-    docs/design/item-identity-review.md, sections 2.3 and 2.4).`
+    docs/design/item-identity-review.md, sections 2.3 and 2.4).` This was the original wording. See
+    [tokens](../architecture/VFS.md#51-tokens) for the finding as it is now.
 
 ## 7. Refusal texts
 
@@ -630,7 +628,7 @@ shrinks to two sentences and a link.
 > | `token_set` with traits | Each trait is a learned vector shared by everything that carries it. | Use them when a role recurs under different names between packs, or several things play one role. |
 > | A linear row encoder with a mean aggregator | Totals, and which tokens are present. Never which token holds which value. | A baseline. Things declared alike compile with a warning, and every record of the run says `degraded`. |
 >
-> (The recurrent sentence in row 2 follows ruling A.)
+> (The recurrent sentence in row 2 follows decision A.)
 >
 > A ship with two gauges, `fuel` and `hull`, both 0 to 1 and both starting full. Moving burns
 > fuel; hazard cells damage the hull. Under `none` the compiler refuses the pair, because the
@@ -664,7 +662,7 @@ shrinks to two sentences and a link.
 | `token_transfer_a/b/c` | linear + mean, `none`, `health: 0.9` | interaction_mlp (hidden 16) + mean, `learned`; `health: 1.0`. They exercise carry by key |
 | Benchmark templates, feedforward ×2 and recurrent ×2 | `none`, linear | `learned` + interaction_mlp, each keeping its aggregator and memory (666, extended) |
 | `separate_meter_twins` | 2 call sites [measured]: `test_bac_telemetry.py:59`, `test_static_epistemic_checkpoint_identity.py:86` | deleted. `test_bac_telemetry._TOKEN` declares `learned`; the other uses the `token_feedforward_mean` template and follows it |
-| `bac_remediation` ×10, `token_set_smoke` ×2, `affordance_yield` ×2 | `learned` | unchanged but for the root field |
+| `brain_variants` ×10, `token_set_smoke` ×2, `affordance_yield` ×2 | `learned` | unchanged but for the root field |
 | default_curriculum | flat | unchanged but for the root field |
 | New `test/effect_twins` | | two observable effects equal in scope, duration and reapply policy, different commands; `token_set` + `learned` |
 | New `test/token_none_distinct` | | three exposed variables that differ in kind (a [0, 1] gauge, a log-scaled counter, a cyclical clock), binding `token_set` + `none`. After this migration it is the only shipped `none` level that is not degraded |
@@ -683,10 +681,10 @@ Each test names the mutant it must fail. Where v2's test could not bite, the def
 | T3 | **Carry by key.** Packs `token_transfer_a`, `b` (slots reordered) as migrated by step 7 (`learned`), a test-local copy with one more variable, and `test/item_profile_rows` at capacities 2 and 4. Source tables random. After `prepare_transfer`: every target row equals the source row of the same key bitwise; a new key's row is zero; a partly carried table is one tensor with both; the capacity-4 target's item-profile row equals the capacity-2 source's; the report lists carried, cold and dropped | rows copied by index; a cold row given the source row at its index; item-profile rows keyed per owner slot |
 | T4 | **Raw headerless path.** Carries no row of any `encoder.slot_embeddings.*` tensor, the effect table included, and reports each dropped. Carries `encoder.trait_embeddings.<type>.<trait>` bitwise where the name exists in the target, leaves a new trait zero, reports a missing one dropped | the effect table registered outside the prefix; trait vectors excluded with the slot tables; a trait matched by position in the `ParameterDict` |
 | T5 | `strict_complete` refuses unequal key sets and unequal trait sets, and accepts equal sets in another order. The loader raises `TypeError` without the four keyword arguments | comparison by list; trait comparison removed; a default for any of the four |
-| T6 | **Per-brain outcomes on real packs.** `learned` on linear + mean refuses (`BRAIN-SLOT-IDENTITY-INERT`) at full vision and compiles at partial vision. `test/token_sums_only` compiles; `check` prints R1 naming both types. From step 6: its trait level prints R5 and still compiles. The same pack with a recurrent binding brain and `none` compiles with R6 (ruling A); with a feedforward binding brain it refuses | `presence_varies` ignores `active_vision`; R5 reported as a refusal; the parse refusal left in `brain_config.py` |
+| T6 | **Per-brain outcomes on real packs.** `learned` on linear + mean refuses (`BRAIN-SLOT-IDENTITY-INERT`) at full vision and compiles at partial vision. `test/token_sums_only` compiles; `check` prints R1 naming both types. From step 6: its trait level prints R5 and still compiles. The same pack with a recurrent binding brain and `none` compiles with R6 (decision A); with a feedforward binding brain it refuses | `presence_varies` ignores `active_vision`; R5 reported as a refusal; the parse refusal left in `brain_config.py` |
 | T7 | **`filler_ref` untouched; keys follow the declaration.** On `test/affordance_yield`: `layout_hash` and every `filler_ref` equal the pin's; reorder the affordances and each `yield_amount` row's key still names its affordance; T3 holds across the reorder. `parse_filler_ref` round-trips every `variable_element` ref of every shipped level | the key built from the slot index; `filler_ref` rewritten to the affordance name |
 | T8 | **R1–R3, R8.** R2 flags: a pair 0.1 apart in one lane; a pair 0.3 and 0.4 apart in two lanes; three tokens on one lane 0.5 apart. R2 does not flag: a pair 0.5 apart; a pair differing in a one-hot lane; two elements of one vector variable; the walls of `two_rooms`; a pair with different trait sets. R1's text contains the count of present-token types it merges and the words "of all types". R8 names a trait carried once and a trait nothing published carries | the threshold removed; the group rule removed; L∞ replaced by "exactly one lane"; the vector-element exclusion removed; traits ignored in R2 |
-| T9 | **Nothing else moved** (a detector, read at adoption, not a target). (a) Unit: build the encoder for `test/trait_roles_a` and for the same pack with traits stripped under one seed; every shared parameter is bitwise equal and `torch.get_rng_state()` is equal after each. Same for `test/effect_twins` under `learned` and `none`. (b) Unit: `canonical_observation_schema` of a pack with `traits: []`, and of one whose only trait is on an unexposed variable, has no `trait_names` key; with a published trait it has. (c) Adoption capture: per step, the hashes and captures of §11, compared by the integrator against the previous step. *v2's defect: no shipped level had an effect table, so "the table draws RNG" changed no capture; and a test that hard-codes hashes is a pin, not a check.* | a trait or effect table initialised with a draw; a payload lane added; membership hashed when empty; a parameter created for an unpublished trait |
+| T9 | **Nothing else moved** (a detector, read at adoption, not a target). (a) Unit: build the encoder for `test/trait_roles_a` and for the same pack with traits stripped under one seed; every shared parameter is bitwise equal and `torch.get_rng_state()` is equal after each. Same for `test/effect_twins` under `learned` and `none`. (b) Unit: `canonical_observation_schema` of a pack with `traits: []`, and of one whose only trait is on an unexposed variable, has no `trait_names` key; with a published trait it has. (c) Adoption capture: per step, the hashes and captures of §11, compared against the previous step. *v2's defect: no shipped level had an effect table, so "the table draws RNG" changed no capture; and a test that hard-codes hashes is a pin, not a check.* | a trait or effect table initialised with a draw; a payload lane added; membership hashed when empty; a parameter created for an unpublished trait |
 | T10 | `grep -r separate_meter_twins` is empty. In each of `token_transfer_a/b/c`, `energy` and `health` have bitwise-equal static payloads on the compiled slots. `test/token_none_distinct` compiles under `none` with no R2 and no stamp. All four benchmark templates compile on L2 | `health: 0.9` restored; one distinct variable made a copy of another; a recurrent template left on `none` |
 | T11 | **The stamp reaches every record.** Run `test/token_sums_only` for one checkpoint, then evaluate it. The line `degraded: a linear row encoder under aggregator mean cannot tell variable_element <a>, <b> apart` is present in: the compiled level; the reloaded artifact; `system_state['binding_degradations']`; the TensorBoard text `Training/Degraded`; the checkpoint; the evaluation report's `degraded`; `evaluate_policy.py`'s stderr. The same run with `test/token_none_distinct`: `[]` in the level, DB, checkpoint and report, and no TensorBoard text. Not gating: `assert_checkpoint_identity` passes on an in-memory copy of that checkpoint whose `binding_degradations` is replaced by `[]` and by another line (the published file is not edited: its sha256 is checked); the degraded run resumes, and its next checkpoint carries the line recomputed from the level. A transfer-made checkpoint into `test/token_sums_only` carries the line | the stamp dropped from the evaluation report (705's mutant); from the checkpoint; from the DB; the artifact loader trusting the stored tuple instead of recomputing; resume comparing the key |
 | T12 | **Trait declaration.** E1–E5 for each of the three families, text asserted. `traits: []` at the root with no entity lists compiles. A trait on an unexposed variable compiles and is absent from `trait_membership` | the root field given a default; E4 raised per entity; E5 not raised |
@@ -696,12 +694,12 @@ Each test names the mutant it must fail. Where v2's test could not bite, the def
 
 ## 11. Predicted movers, per step
 
-Written before each step runs; the integrator's capture comparison reads them.
+Written before each step runs; the capture comparison reads them.
 
 | Step | Hashes | Traces and captures |
 |---|---|---|
 | 1 | none | EQUAL everywhere (reports only) |
-| 2 | none | EQUAL everywhere. No shipped level changes outcome: the only linear + mean levels are the three transfer packs, whose `health: 0.9` keeps them out of a twin group, so they get R1 and no stamp (under ruling B they would be stamped until step 7). The compiled artifact gains a field |
+| 2 | none | EQUAL everywhere. No shipped level changes outcome: the only linear + mean levels are the three transfer packs, whose `health: 0.9` keeps them out of a twin group, so they get R1 and, under decision B, a stamp until step 7. The compiled artifact gains a field |
 | 3 | none. Checkpoint format gains a key; evaluation schema v6 → v7 | EQUAL. A TensorBoard text and a DB key appear on degraded runs |
 | 4 | none on any shipped level | EQUAL on every shipped level [inferred, §2.2]. `test/effect_twins` is new |
 | 5 | `variables_hash`, `effects_hash`, `affordances_hash` on **every** pack [inferred]. `observation_schema_hash`, `vfs_hash`, `layout_hash`, `token_type_schema_hash`, `brain_hash`: none | EQUAL everywhere: no parameter, no observation value, no draw |
@@ -721,15 +719,15 @@ reading the offset.
 
 ## 12. Steps
 
-One lane, one commit each, prediction first. Sizes are [judgement].
+One commit each, prediction first. Sizes are [judgement].
 
 | # | Step | Size | Tests | Depends on |
 |---|---|---|---|---|
 | 1 | `presence_varies`; `check()` reports R1, R2, R3 | 1.5 d | T8 (without the trait rows) | |
-| 2 | `binding_findings`: `[TOKEN-IDENTITY]` scoped on linear + mean (373 moved); the `learned` refusal moved from parse to compile; `binding_degradations` on the compiled level, recomputed on load, printed by `compile`/`inspect`/`check`; R6 and the recurrent row; packs `test/token_sums_only`, `test/token_none_distinct`, `test/item_profile_rows` | 2 d | T6, T1 (variable, affordance and item rows) | ruling A for the recurrent row; without it the row is "refuse" |
-| 3 | The stamp in the DB, TensorBoard, checkpoint, evaluation report and script output | 1 d | T11 | 2; ruling B changes one predicate and one line |
+| 2 | `binding_findings`: `[TOKEN-IDENTITY]` scoped on linear + mean (373 moved); the `learned` refusal moved from parse to compile; `binding_degradations` on the compiled level, recomputed on load, printed by `compile`/`inspect`/`check`; R6 and the recurrent row; packs `test/token_sums_only`, `test/token_none_distinct`, `test/item_profile_rows` | 2 d | T6, T1 (variable, affordance and item rows) | decision A for the recurrent row |
+| 3 | The stamp in the DB, TensorBoard, checkpoint, evaluation report and script output | 1 d | T11 | 2; decision B changes one predicate and one line |
 | 4 | `identity_keys`; key-indexed tables; the effect table and its selector; `test/effect_twins` | 2 d | T2, T7, T9a, T1 (effect rows) | 2 |
-| 5 | Trait declaration in three families: DTOs, E1–E5, `traits: []` in every root (configs, docs, tests), ratchet | 2 d | T12 | ruling D for the entity field's shape |
+| 5 | Trait declaration in three families: DTOs, E1–E5, `traits: []` in every root (configs, docs, tests), ratchet | 2 d | T12 | decision D for the entity field's shape |
 | 6 | Traits in the level and the encoder: `trait_membership`, `trait_embeddings`, twin groups compare traits (E6), the conditional schema entry, R5, R7, R8, R2/R3 trait clauses; `test/trait_roles_a/b`; the trait level of `test/token_sums_only` | 2 d | T13, T14, T9, T1 (trait rows), T8 (trait rows) | 4, 5 |
 | 7 | Migration of the transfer packs and four templates; `separate_meter_twins` deleted. Before step 8 so that T3 has `learned` packs with tables to carry; today's loader still drops their slot tables, which the existing transfer tests accept [inferred] | 1 d | T10 | 2, 4 |
 | 8 | Transfer by key and by trait name: `TransferIdentity`, the loader, the roster, strict, the raw path, R4 | 2 d | T3, T4, T5, T15 | 6, 7 |
@@ -745,7 +743,7 @@ no behaviour, so its capture must be EQUAL.
 What the steps meet in the tests [measured by grep and read at the pin]:
 
 - The parse refusal step 2 deletes is asserted at `test_slot_identity.py:532` and
-  `test_f12_s3_wp5_token_identity.py:470`; two parametrized tests in `test_slot_identity.py` use
+  `test_token_identity.py:470`; two parametrized tests in `test_slot_identity.py` use
   the same predicate.
 - The transfer packs are used by 8 test files. `test_artifact_transfer.py` (16 tests) already
   expects `a` ↔ `c` to refuse under `strict_complete`, on the `structure` roster.
@@ -756,8 +754,8 @@ What the steps meet in the tests [measured by grep and read at the pin]:
 
 ## 13. Measurements
 
-All CPU, real `TokenSetEncoder`, no tree edit; scripts and outputs in
-`/home/john/hamlet-bac-salvage/scratch-identity/v2/`. The tree is clean at `edae10bd2d3`.
+All CPU, real `TokenSetEncoder`, no tree edit. The tree is clean at `edae10bd2d3`.
+The scripts and raw outputs named below were kept locally and are not published.
 
 ### 13.1 New for v3: can a recurrent brain find which twin is which?
 
@@ -811,7 +809,7 @@ All [measured]. Reading:
 | Family hashes move on every pack at step 5; ratchet 329 → 332 | | inferred |
 | Greedy action under the many-to-one offset; RL transfer | | unmeasured |
 
-## 14. Not this lane
+## 14. Outside this specification
 
 - Item-type facts and item traits (P4). A profile with no exposed variable is invisible to every
   brain.

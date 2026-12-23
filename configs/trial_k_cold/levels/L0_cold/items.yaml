@@ -1,6 +1,6 @@
 items_appearance:
-  # Trial K appearance: one coat at a known fixed cell so the probe can walk the
-  # agent onto it deterministically and equip it as a runtime verb (F6).
+  # One coat at a known fixed cell, so a scripted run can walk the agent onto it
+  # and equip it with the item actions.
   # Placed at (1, 0) — one step EAST of the WINTER_ONSET cell (0, 0), so a single
   # episode can start the world, walk to the coat, GET it and USE it while the
   # cold is already biting.

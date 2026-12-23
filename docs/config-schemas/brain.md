@@ -65,7 +65,7 @@ validate the token type schema for this encoder and the positional layout for
 `flat_mlp`. Only `token_set` is eligible for cross-universe parameter transfer.
 
 Larger token counts dilute each token's contribution to the mean. For a
-`token_set` brain with `mean`, `python -m townlet.universe check` reports
+`token_set` brain with `mean`, `uv run python -m townlet.universe check` reports
 any type whose count exceeds `MEAN_CENSUS_ADVISORY` (64). This advice
 leaves compilation and the exit status unchanged. Relative learning
 performance has yet to be measured.
@@ -207,7 +207,7 @@ reapply policy and traits. Its commands are outside that signature.
 A ship with two gauges, `fuel` and `hull`, both 0 to 1 and both starting full. Moving burns
 fuel; hazard cells damage the hull. Under `none` the compiler refuses the pair, because the
 brain would see "one gauge at 0.2, one at 0.9" and not which. Do not start one of them at 0.9
-to get past this: that changes your world, and `python -m townlet.universe check` reports the
+to get past this: that changes your world, and `uv run python -m townlet.universe check` reports the
 pair as near-twins. Declare `slot_identity: learned`.
 
 Moving a trained brain to a second ship pack: its `fuel` embedding is carried to the new pack's

@@ -26,7 +26,7 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-extras --locked
 
       - name: Ruff (lint) - Enforce zero warnings
         run: |
@@ -41,9 +41,9 @@ jobs:
       - name: Black (format check) - Enforce zero violations
         run: |
           echo "Running black formatter check - all code must be formatted"
-          uv run black --check src tests
+          uv run black --check src tests scripts
           if [ $? -ne 0 ]; then
-            echo "❌ Format violations found. Run 'uv run black src tests' locally to auto-format."
+            echo "❌ Format violations found. Run 'uv run black src tests scripts' locally to auto-format."
             exit 1
           fi
           echo "✅ All format checks passed"

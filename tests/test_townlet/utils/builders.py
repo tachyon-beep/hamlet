@@ -1,8 +1,6 @@
 """Builder factories for common test objects.
 
-This module provides factory functions and data-only helpers (formerly split
-between ``tests.test_townlet.builders`` and ``tests.test_townlet.utils.builders``)
-so contributors have a single canonical import path.
+This module provides factory functions and data-only helpers, under one import path.
 
 Design principles:
 - All parameters have sensible defaults

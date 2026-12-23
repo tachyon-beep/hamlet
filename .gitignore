@@ -94,6 +94,8 @@ models/
 # Data
 data/
 *.csv
+# Recorded results behind the published studies
+!scripts/teaching_quality_213/results/training__heldout_episodes.csv
 # Generated run records and reports from the root-level evaluation examples.
 # Training, learning checks and regression runs use the output directories above.
 *.db.run.json

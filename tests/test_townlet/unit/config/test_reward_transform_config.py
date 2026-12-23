@@ -11,7 +11,7 @@ from townlet.config.learner_config import LearnerConfig
 
 @pytest.fixture
 def learner():
-    path = Path("configs/test/bac_remediation/feedforward/levels/L1_full_observability/learner.yaml")
+    path = Path("configs/test/brain_variants/feedforward/levels/L1_full_observability/learner.yaml")
     return yaml.safe_load(path.read_text())["learner"]
 
 

@@ -94,7 +94,6 @@ groups:
           initial_value: 0.6
           bounds: null
     # The coat is equipped through the ITEM action verbs (GET / USE_SLOT_0),
-    # not through an affordance — F6 wants a runtime verb, and the item surface
-    # already provides one.
+    # not through an affordance.
     - {name: WINTER_ONSET, kind: affordance, capacity: 1, identity: observed, members: []}
     - {name: HEARTH, kind: affordance, capacity: 1, identity: observed, members: []}

@@ -235,7 +235,7 @@ def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
 
     pack = tmp_path / "pack"
     shutil.copytree(
-        Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled")
+        Path(__file__).resolve().parents[4] / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled")
     )
     level_dir = pack / "levels/L0_0_minimal"
     document = read_level_documents(level_dir)

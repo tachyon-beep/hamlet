@@ -113,7 +113,7 @@ Rules over training records use double precision. Functions listed as float32 in
 Every checkpoint holds the active stage, the window and the counts as they stood after its last
 accepted batch. The replay buffer holds the stage that collected each example. A run continues
 from its latest save, or from an older one with
-[`--rewind-to-sequence`](../manual/UNIFIED_SERVER_USAGE.md#resume-and-branch). It then practises the saved
+[`--rewind-to-sequence`](../manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind). It then practises the saved
 stage, and any batch after that save is played and decided again. The replay rules do not run
 again for a change that the save already contains.
 

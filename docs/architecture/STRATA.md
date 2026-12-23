@@ -1,6 +1,6 @@
 # Strata: the space subsystem
 
-**Implementation at `2ce7dbc0e27`** · [Recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+[Decisions](DECISIONS.md#later-amendments)
 · [Declaration contract](../config-schemas/declarations.md#level-arenas)
 
 Strata defines space, resolves movement and supplies the geometry used by
@@ -9,10 +9,10 @@ does, [VFS](VFS.md) controls publication and [BAC](BAC.md) chooses through
 the compiled interface. [Visualisation](VISUALISATION.md) uses the reported
 geometry. Moving a label in the viewer cannot change a distance or a legal move.
 
-The [four Strata decisions](../../openspec/recovery/strata-review.md#what-belongs-in-the-design)
+The [four Strata decisions](../design/space.md#what-belongs-in-the-design)
 distinguish the core design from extensions. The table separates both from
-the current implementation. Older file and line citations refer to the
-December design reviews at `07b865072` or `00f971ec`.
+the current implementation. File and line citations refer to the source
+at `07b865072` or `00f971ec`.
 
 ---
 
@@ -65,7 +65,7 @@ sight. Read the compiled level before transferring a policy.
 geometry. A [move function](#61-move-functions) can change a requested
 movement within that geometry from live VFS readings.
 
-**Built in 0.2.1 (q46, q62).** The four space-and-time facts in
+**Built (q46, q62).** The four space-and-time facts in
 [`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
 `active_vision` and `vision_range` determine visibility. `active_temporal` and `day_length`
 control the level period used by `time_in_window` (§9). The authored settings
@@ -142,7 +142,7 @@ Shipped examples: `configs/default_curriculum/arena.yaml` (pack scope),
 
 `stratum_hash` gates pack identity and `arena_hash` gates the selected level's resume identity.
 Resizing an empty grid with the same rank and entities can leave its
-observation width unchanged. In [two layouts](../../openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
+observation width unchanged. In [two layouts](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/strata-gap-analysis.md#four-steps-or-49)
 the targets occupied matching normalised positions despite journeys of
 four and 49 steps. Expose a permitted distance if the distinction matters.
 
@@ -176,8 +176,9 @@ A plain unrestricted spawn can still draw once per axis.
 The sparse draw domain is part of `arena_hash`. World identity, seed and
 layout lifetime determine the stream. A permanent layout keeps its draw
 across resets. A fresh spawn uses the new episode's stream. An avoiding
-spawn shares the ordering of a resampled layout. See the
-[allocation measurements](../../openspec/recovery/repairs-4-to-6.md#space-and-placement).
+spawn shares the ordering of a resampled layout. In the
+[allocation measurements](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/repairs-4-to-6.md#space-and-placement)
+the CPU peak stayed near 12 KB from a 32 × 32 grid to 1,048,576 × 1,048,576.
 
 **Target.** Strata supplies typed membership, crossing,
 occupancy and obstruction queries. VFS defines eligible starts and their
@@ -188,7 +189,7 @@ Check statically impossible starts before launch. Preserve the declared
 distribution, avoidance, resampling lifetime and draw identity when
 selecting feasible positions. If a live predicate removes every
 candidate or all remaining weights are zero, [make the outcome
-explicit](../../openspec/recovery/strata-review.md#what-the-compiler-can-settle-before-movement).
+explicit](../design/space.md#what-the-compiler-can-settle-before-movement).
 Later, a rule can distinguish starting
 inside the yard from crossing into it during a move.
 
@@ -260,7 +261,7 @@ stratum:
   temporal_support: disabled
 ```
 
-The [transaction stream](../../openspec/recovery/examples/transaction-alerts/)
+The [transaction stream](../../examples/transaction-alerts/)
 needs no map, named event or stop. A worker in
 [aspatial_test](../../configs/aspatial_test/) can use a deployed offer.
 The same [interaction order](../config-schemas/affordances.md#interaction-selection)
@@ -290,7 +291,7 @@ design includes a discrete line, which the current grid declarations
 cannot express directly. A two-axis grid with a singleton axis still
 has a second coordinate and a different movement vocabulary.
 
-**Extended design.** In an [authored network](../../openspec/recovery/strata-review.md#which-places-connect),
+**Extended design.** In an [authored network](../design/space.md#which-places-connect),
 VFS defines places, connections and conditions. Strata interprets links
 as possible travel. In A → B ↔ C → D, a drawing can put A beside D while
 travel still takes three jumps and the return is impossible. Keep the
@@ -409,14 +410,14 @@ value when Strata tests contact. Strata resolves boundaries, obstruction
 and movement, including any declared mapping to lattice steps. Preserve
 the request, actual motion, path events and reasons for rejection.
 
-[Direct control](../../openspec/recovery/strata-review.md#how-hard-to-push)
+[Direct control](../design/space.md#how-hard-to-push)
 also lets a compatible brain request a vector or select duration and
 intensity. UAC defines commitment, interruption and costs. A learner
 with only discrete outputs needs a diagnostic for incompatible control.
 No algorithm is chosen. Direct controls and the discrete line belong
 to the intended design. Neither has a scheduled delivery here.
 
-[Path responses](../../openspec/recovery/strata-review.md#passing-the-job)
+[Path responses](../design/space.md#passing-the-job)
 can stop a move or apply an authored consequence between decisions. A
 move from 0 to 4 can cross a job at 2 without either endpoint in reach.
 A new choice waits for a decision tick. A wrap can return to its origin
@@ -426,11 +427,11 @@ when no reader asks about the path.
 
 ### 6.1 Move functions
 
-> **John's rulings (22 Dec 2026):** the author attaches exactly one move
-> function to every command. The command sets the vector, the function
-> returns the real movement, and the standard move is times 1.0. The mask
-> judges the move the agent asks for. A longer move carries no automatic
-> charge. See [the decision](OPEN_QUESTIONS.md#move-functions).
+**One move function per command** ([22 December 2026](DECISIONS.md#move-functions)). The author
+attaches exactly one move function to every command. The command sets the
+vector, the function returns the real movement, and the standard move is
+times 1.0. The mask judges the move the agent asks for. A longer move
+carries no automatic charge.
 
 A function returns a request. Strata resolves it against edges, walls and
 the lattice and owns the resulting position. Gravity, wind or a heavy load
@@ -516,7 +517,7 @@ condition can reveal a distant target. On a continuous line the reach
 radius can exceed sight, so even the `INTERACT` mask can reveal a nearby
 offer absent from its token row. [Compiler advisories](../../src/townlet/universe/advisories.py)
 identify spatial readings, whole-region clues and reach beyond sight
-during compilation and trainer preflight. Follow the [locality check](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/spatial-observations/spec.md)
+during compilation and trainer preflight. Follow the [locality check](../../openspec/specs/spatial-observations/spec.md)
 across every row, order, identifier and mask. When permitted facts and
 legal choices stay fixed, a hidden change outside a local view must leave
 the policy inputs unchanged.
@@ -534,7 +535,7 @@ payload and preserves the compiled width.
 Follow [indirect clues](UAC.md#111-declared-observation-gates-target-not-built)
 through joined subjects, derived readings and action masks. A pack may
 deliberately let an actor try a hidden door and discover the lock only
-at resolution. The [sensor design](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+at resolution. The [sensor design](../design/space.md#what-the-worker-can-see)
 also covers moving viewpoints and structured or image readings.
 The spectator's camera grants no policy access.
 
@@ -589,7 +590,7 @@ two. Withholding a finished row cannot increase the row count. For cell
 filters, bound the number of fragments across supported masks as well as
 observer positions. Diagnose insufficient capacity. Never drop a fragment
 to fit or reveal a hidden connection through grouping or row order.
-The [proposed bound](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+The [proposed bound](../design/space.md#what-the-worker-can-see)
 uses the number of potentially visible cells when a tighter proof is
 unavailable. A wall's effect on sight remains an authored choice.
 
@@ -623,7 +624,7 @@ The read-only variable and instance axis remain pending.
 **Design.** The runtime supplies the integer decision tick. Authors
 compose a time of day or date from [VFS primitives](PRIMITIVES.md#clocks-and-dates).
 A reusable clock can be an ordinary VFS library. Its expanded expressions
-should meet the [performance goal for compiled VFS](OPEN_QUESTIONS.md#clocks-and-dates).
+should meet the [performance goal for compiled VFS](DECISIONS.md#clocks-and-dates).
 Strata has no calendar to implement. The author chooses how to count,
 reset, publish and use the values. Elapsed work such as a
 [three-tick interaction](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
@@ -648,7 +649,7 @@ preserve delayed work and its validation.
 In the current q32 interface, `time_in_window(tick, 5, 1)` on a seven-tick day includes
 ticks 5, 6 and 0 modulo seven. The start is inclusive and the end
 exclusive. The old explicit argument and `opening_hours` field are
-retired. [Exact decision time](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+retired. [Exact decision time](../../openspec/specs/interaction-resolution/spec.md)
 keeps tick 16,777,217 distinct from 16,777,216 even though a float32
 counter could merge them. Availability and the entry mask concern the
 decision tick. The next mask uses the committed successor tick.
@@ -658,14 +659,14 @@ decision tick. The next mask uses the committed successor tick.
 ## 10. Several agents per world on one stratum (target, not built)
 
 S1 has one agent per world and zero other-agent token rows.
-[Step B](../../openspec/recovery/README.md#first-milestone-after-recovery)
+The [next milestone](../roadmap.md#two-workers-in-one-world)
 keeps worlds independent and adds multiple actors inside each one.
 Use the same world and instance identity for positions, movement,
 visibility and [state joins](VFS.md#92-identity-and-state).
 
 Under q33 the stratum declares occupancy and blocking physics. Each
 group declares whether it blocks, how it spawns and any separation.
-A stationary lookout still has a position. A [dispatcher](../../openspec/recovery/strata-review.md#who-is-in-the-yard)
+A stationary lookout still has a position. A [dispatcher](../design/space.md#who-is-in-the-yard)
 can explicitly participate without one. Give it no invented origin,
 distance, occupied cell or extra access. Diagnose missing placement
 when the author has supplied neither placement nor an explicit opt-out.
@@ -693,11 +694,10 @@ encoding for selecting another actor remain open.
 Today all axes of a substrate have the same kind. An elevator can be
 modelled as a movement request under q31 in the proposed design.
 
-> **Open question for John:** for mixed axes, how do metrics compose (L2 across a continuous
-> plane plus a discrete floor count?), what is the movement vocabulary, and how does partial
-> visibility treat a discrete axis next to continuous ones?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q63; he accepted the lean):** Mixed axes are refused until a reference experiment needs one.
+**Mixed axes are refused until a reference experiment needs one** ([q63](DECISIONS.md#q63),
+12 December 2026). Three points stay open until then: how metrics compose (for example L2 across a
+continuous plane plus a discrete floor count), what the movement vocabulary is, and how partial
+visibility treats a discrete axis next to continuous ones.
 
 ---
 
@@ -706,7 +706,8 @@ modelled as a movement request under q31 in the proposed design.
 - `docs/config-schemas/declarations.md`: declaration scopes and arena authoring.
 - `docs/config-schemas/enabled_actions.md`: the compiled action surface.
 - `AGENTS.md`: the agent model, instancing and the path from S1 to several agents per world.
-- `REFERENCE_EXPERIMENTS.md`: the zyjkl, high-school and Stellaris-like worlds.
+- `REFERENCE_EXPERIMENTS.md`: the examples that run today. The [audit of 11 December 2026](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md)
+  sketches the zyjkl, high-school and Stellaris-like worlds.
 - `HLD.md`, `UAC.md`, `VFS.md`, `COMPILER.md`.
 - `SpatialSubstrate.describe()` (`substrate/description.py`): the geometry contract shared by
   the viewer and recordings. Grid descriptions carry `boundaries` in coordinate order and

@@ -355,9 +355,7 @@ def test_rising_edge_pays_once_while_the_underlying_event_persists(tmp_path):
 
     from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 
-    pack = shutil.copytree(
-        Path("openspec/recovery/examples/transaction-alerts"), tmp_path / "stream", ignore=shutil.ignore_patterns(".compiled")
-    )
+    pack = shutil.copytree(Path("examples/transaction-alerts"), tmp_path / "stream", ignore=shutil.ignore_patterns(".compiled"))
     world = pack / "world.yaml"
     content = yaml.safe_load(world.read_text())
     content["terminals"] = {"conditions": [{"id": "tired", "when": "fatigue > 0.0"}], "stops": []}

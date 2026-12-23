@@ -2,7 +2,6 @@
 
 Provides standardized brain.yaml fixtures for all test scenarios:
 - minimal_brain_config: QNetwork for unit tests
-- recurrent_brain_config: QNetwork for POMDP tests
 
 Usage:
     def test_something(minimal_brain_config):
@@ -44,47 +43,6 @@ brain:
     layer_norm: true
     dropout: 0.0
     hidden: []
-
-
-
-""")
-    return BrainConfig.model_validate(yaml_document(tmp_path / "brain.yaml")["brain"])
-
-
-@pytest.fixture
-def recurrent_brain_config(tmp_path):
-    """Recurrent brain.yaml for LSTM testing.
-
-    Use for: POMDP tests requiring QNetwork.
-    Architecture: token-set encoder + LSTM
-    """
-    brain_yaml = tmp_path / "brain.yaml"
-    brain_yaml.write_text("""
-brain:
-  reward: reward
-  description: "Recurrent brain config for POMDP tests"
-
-  encoder:
-    type: token_set
-    row_encoder:
-      mode: linear
-    token_embed_dim: 64
-    aggregator:
-      type: mean
-    slot_identity: none
-    item_join: coordinates
-  memory:
-    type: lstm
-    hidden_size: 256
-    num_layers: 1
-    dropout: 0.0
-  head:
-    type: q
-    activation: relu
-    layer_norm: true
-    dropout: 0.0
-    hidden:
-    - 128
 
 
 

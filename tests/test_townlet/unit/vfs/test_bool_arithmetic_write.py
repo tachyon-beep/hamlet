@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
-from tests.test_townlet.unit.vfs.test_wp12_write_shapes import LEVEL, _action_write, _compile, _declaration, _pack, _refusal, _rule
+from tests.test_townlet.unit.vfs.test_write_shapes import LEVEL, _action_write, _compile, _declaration, _pack, _refusal, _rule
 
 
 def _flag() -> list[dict[str, Any]]:

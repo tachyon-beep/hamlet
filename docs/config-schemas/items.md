@@ -139,6 +139,10 @@ fails with `ITEM_ARENA_CATALOG_EMPTY`.
 | `programs` | A mapping from program identifiers to [command lists](effects.md#command-pipeline-language). Use `{}` for none. |
 | `description` | Optional human-readable metadata. |
 
+Changing `name` or `icon` changes `items_hash`, so a saved run made before the change cannot resume.
+Changing `description` does not. The compiled pack is a
+[contract for its run](../architecture/DECISIONS.md#the-compiled-config-governs-its-run), even where a field looks cosmetic.
+
 ## Actions
 
 An item action runs one program on **one matching instance**. List it
@@ -616,13 +620,14 @@ publish no token or identity key of their own.
   Set `item_join: coordinates` to keep the slot coordinates alone, or
   `item_join: members` to also combine exposed member values with their
   item's representation before pooling. Both settings retain the coordinates.
+  A set brain can therefore learn spawn order too, even for interchangeable groups.
 
 The [encoder study](../experiments/a44-encoder-join.md) measured a supervised
 readout. The join improved binding on slots seen during training. Errors
 remained substantial on slots withheld from training. The study did not
 test policy learning.
 
-`python -m townlet.universe validate <pack>` reports
+`uv run python -m townlet.universe validate <pack>` reports
 [aliased item types](declarations.md#checking-pack-behavior) whose behaviour
 differs while their published identities and member rows look alike to the
 encoder. Type-specific actions may still distinguish them in the action mask.
@@ -720,7 +725,7 @@ schedule can then arm a respawn timer. See
 
 ## Validation
 
-Run `python -m townlet.universe validate <pack>` to check the declarations.
+Run `uv run python -m townlet.universe validate <pack>` to check the declarations.
 For runtime checks, watch the successor action mask and the step's
 `item_group_capacity_refusals` records.
 
@@ -736,17 +741,18 @@ For runtime checks, watch the successor action mask and the step's
 
 ## Migration from Legacy
 
-For an existing schema 4 pack, the migration tool writes a new directory
+For a 0.2.0 or 0.2.1 pack, the migration tool writes a new directory
 outside the source. Replace the two example paths before running the command.
 
 ```bash
-python -m scripts.migration_0_2_1 --from-schema 4 packs/old packs/new
+uv run python -m scripts.migration_0_2_1 packs/old packs/new
 ```
 
 The tool ends by listing the fields that the [current declarations](declarations.md)
-require and the pack lacks, by file, line and field. Settle them. Then run `python -m townlet.universe validate packs/new`.
+require and the pack lacks, by file, line and field. Settle them. Then run `uv run python -m townlet.universe validate packs/new`.
 
-The [migration guide](../../scripts/migration_0_2_1/README.md#item-actions-and-collections)
+A 0.2.1 pack already declares its items as this page describes, so the rest of this
+section is for 0.2.0 packs. The [migration guide](../../scripts/migration_0_2_1/README.md#item-actions-and-collections)
 describes how the tool converts the former hooks into programs and writes
 the previous action order into `items.actions`. Review the resulting
 predicates, group identities and level filters. Types that shared a

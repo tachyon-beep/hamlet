@@ -17,7 +17,7 @@ def _build_parent(tmp_path, architecture, destinations):
     config = copy_authored_config(tmp_path / "pack", lifespan=50, num_agents=len(worlds))
     path = config / "brain.yaml"
     brain = yaml.safe_load(path.read_text())
-    family = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation" / architecture / "brain.yaml"
+    family = Path(__file__).resolve().parents[4] / "configs/test/brain_variants" / architecture / "brain.yaml"
     brain["brain"].update(yaml.safe_load(family.read_text())["brain"])
     path.write_text(yaml.safe_dump(brain, sort_keys=False))
     if architecture == "recurrent":

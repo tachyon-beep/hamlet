@@ -22,7 +22,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 @pytest.fixture(params=(False, True), ids=("uniform", "prioritized"))
 def recurrent_compiled(request: Any, tmp_path: Path) -> Any:
-    source = Path("configs/test/bac_remediation/recurrent")
+    source = Path("configs/test/brain_variants/recurrent")
     selected = source
     if request.param:
         selected = tmp_path / "recurrent"

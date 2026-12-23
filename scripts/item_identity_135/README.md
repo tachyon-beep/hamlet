@@ -4,7 +4,8 @@ Two sets of scripts ask what an agent can learn about an item's **type** from it
 observation. Both use copies of `configs/test/items_smoke` with two item types, `alpha`
 and `beta`, whose `use` programs affect different meters.
 
-The checked-in `results/` are historical measurements from before A44. Revision
+The [recorded results](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/item_identity_135/results) are historical measurements from before A44,
+kept in the Git history. Revision
 `b22e40ffb1` contains the builder and original slot regimes. Current scripts
 author one group per item type in `groups.yaml`. Each catalog declares its arena,
 projection and actions. With slots, the packs expose `GET` followed by `USE_SLOT_n`
@@ -42,7 +43,6 @@ OUT=$(mktemp -d)
 | `state_common.py`, `state_train.py`, `state_verify.py` | Follow-up: a per-instance item value read through the join. |
 | `types_train.py`, `types_verify.py` | Follow-up: four item types through a type lane, a learned row per type, or traits. |
 | `ext_report.py` | Follow-up: tabulates jobs of `binding_train.py`, `state_train.py` and `types_train.py`. |
-| `results/` | The recorded outputs. |
 
 `packlib.make_pack` requires `packs_dir` for the generated pack and `rule_grouping`
 for its appearance rules. For any type beyond alpha and beta, pass the commands
@@ -190,12 +190,12 @@ A quick pipeline check takes about 2 minutes: 300 worlds per mode with `--nverif
 
 ## Recorded results
 
-`results/` holds the six outputs as recorded, on CPU. The only edits are that the absolute
+The [recorded results](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/item_identity_135/results) hold the six outputs, on CPU. The only edits are that the absolute
 output directory in `compiler.out` is written as `<out>` and trailing whitespace is removed.
 
-`results/join_scale.txt` is a seventh file. It records runs of a scratch variant of `binding_train.py`
+`join_scale.txt` is a seventh file. It records runs of a scratch variant of `binding_train.py`
 that multiplies the two join lanes by a scale. That variant is not in this directory. Its key rows are
-now reproduced from the tree by `binding_train.py --join xC`; see `results/join_repro.txt` below.
+now reproduced from the tree by `binding_train.py --join xC`; see `join_repro.txt` below.
 
 | File | Produced by |
 | --- | --- |

@@ -615,7 +615,7 @@ def test_training_opportunity_at_the_last_usable_tick(tmp_path, family, episodes
     """The same initially true predicate may be forced by bounds, or become false after a write."""
     from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 
-    pack = _pack(tmp_path, f"test/bac_remediation/{family}")
+    pack = _pack(tmp_path, f"test/brain_variants/{family}")
     level = pack / "levels/L0_0_minimal"
     docs = read_level_documents(level)
     docs["run"]["identity"].update(worlds=1, episodes=episodes)

@@ -52,18 +52,6 @@ _SELECT = "SELECT ordinal,attempt_id,batch_episode,world_episodes,status,ticks,s
 
 
 @dataclass(frozen=True, slots=True)
-class LogicalDecision:
-    """One choice, named by where it happened. A retry of the same choice has the same name."""
-
-    run_id: str
-    level: str
-    world_id: str
-    world_episode: int
-    actor: int
-    tick: int
-
-
-@dataclass(frozen=True, slots=True)
 class AttemptRecord:
     """One playing of a batch episode. ``ticks`` is unknown (``None``) when a crash cut the attempt."""
 

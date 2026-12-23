@@ -21,7 +21,7 @@ EPISODES = 4
 def _run(tmp_path: Path, monkeypatch) -> tuple[DemoRunner, EventAccumulator, list]:
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     pack = tmp_path / "pack"
-    shutil.copytree(REPO / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
+    shutil.copytree(REPO / "configs/test/brain_variants/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels" / LEVEL
     config = read_level_documents(level)
     config["run"]["identity"]["worlds"] = 2

@@ -215,7 +215,7 @@
       ]
     }
   },
-  "test/bac_remediation/dueling": {
+  "test/brain_variants/dueling": {
     "levels": {
       "L0_0_minimal": [
         "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
@@ -239,7 +239,7 @@
       ]
     }
   },
-  "test/bac_remediation/feedforward": {
+  "test/brain_variants/feedforward": {
     "levels": {
       "L0_0_minimal": [
         "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
@@ -263,7 +263,7 @@
       ]
     }
   },
-  "test/bac_remediation/recurrent": {
+  "test/brain_variants/recurrent": {
     "levels": {
       "L0_0_minimal": [
         "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
@@ -287,7 +287,7 @@
       ]
     }
   },
-  "test/bac_remediation/token_set": {
+  "test/brain_variants/token_set": {
     "levels": {
       "L0_0_minimal": [
         "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",

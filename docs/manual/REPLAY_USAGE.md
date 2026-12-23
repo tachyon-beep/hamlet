@@ -15,7 +15,7 @@ run's checkpoint namespace (`checkpoints/run-<digest>/`). A run trained with
 `run.envelope.recording` enabled is therefore replayable from any launch that serves it:
 
 ```bash
-python -m townlet.demo.live_inference \
+uv run python -m townlet.demo.live_inference \
     --checkpoint-dir runs/l1-demo/checkpoints \
     --source-db runs/l1-demo/metrics.db \
     --config configs/default_curriculum --level L1_full_observability
@@ -31,8 +31,9 @@ has written to (a resumed run may have moved `output_dir`).
 
 ```bash
 cd frontend
+npm ci
 npm run dev
-# Open http://127.0.0.1:5173 (the dev server listens on loopback only)
+# Open http://127.0.0.1:5173 and select Connect (the dev server listens on loopback only)
 ```
 
 The viewer's **Recordings** panel lists the served run's recordings and follows the one you choose.
@@ -376,24 +377,4 @@ An unsupported format is refused with its version.
 
 ## Video Export
 
-Want to export episodes to MP4 for YouTube or offline viewing? See **VIDEO_EXPORT_USAGE.md** for:
-
-- Command-line video export tool
-- Batch export multiple episodes
-- YouTube-optimized rendering (1080p/1440p)
-- Filtering by stage, reward, reason
-
-**Quick example**:
-
-```bash
-# Export single episode
-python -m townlet.recording export 500 \
-  --run-id "$RUN_ID" --lane 0 \
-  --database runs/l1-demo/metrics.db \
-  --recordings "$RECORDINGS_ROOT" \
-  --output episode_500.mp4 \
-  --fps 60 \
-  --dpi 150
-```
-
----
+To save recorded episodes as MP4 files, see the [video export guide](VIDEO_EXPORT_USAGE.md).

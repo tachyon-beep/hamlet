@@ -36,19 +36,12 @@ def register_collection_resolver(name: str, resolver: CollectionResolver) -> Non
 def resolve_collection(
     collection_type: str,
     context: Any,
-    max_count: int | None = None,
     **kwargs: Any,
 ) -> list[int]:
     """Resolve collection to list of indices."""
-
-    if max_count is not None and max_count <= 0:
-        raise ValueError("max_count must be positive")
 
     resolver = COLLECTION_RESOLVERS.get(collection_type)
     if resolver is None:
         raise ValueError(f"Unknown collection type: {collection_type}")
 
-    indices = resolver(context=context, **kwargs)
-    if max_count is not None and len(indices) > max_count:
-        raise RuntimeError(f"for_each collection size {len(indices)} exceeds cap {max_count}")
-    return indices
+    return resolver(context=context, **kwargs)

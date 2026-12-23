@@ -1,6 +1,5 @@
 """Test ContinuousND scaling to higher dimensions (7D, 10D)."""
 
-import pytest
 import torch
 
 from townlet.substrate.continuousnd import ContinuousNDSubstrate
@@ -47,16 +46,15 @@ def test_continuousnd_7d_distance_euclidean():
     assert torch.allclose(distance, expected)
 
 
-def test_continuousnd_10d_initialization_with_warning():
-    """Test 10D continuous space emits warning."""
-    with pytest.warns(UserWarning, match="10 dimensions"):
-        substrate = ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 10,
-            boundary="clamp",
-            movement_delta=0.5,
-            interaction_radius=1.0,
-            distance_metric="euclidean",
-        )
+def test_continuousnd_10d_initialization():
+    """Test 10D continuous space initialization."""
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0)] * 10,
+        boundary="clamp",
+        movement_delta=0.5,
+        interaction_radius=1.0,
+        distance_metric="euclidean",
+    )
 
     assert substrate.position_dim == 10
     assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
@@ -64,14 +62,13 @@ def test_continuousnd_10d_initialization_with_warning():
 
 def test_continuousnd_10d_movement():
     """Test movement in 10D space."""
-    with pytest.warns(UserWarning):
-        substrate = ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 10,
-            boundary="wrap",
-            movement_delta=1.0,
-            interaction_radius=1.0,
-            distance_metric="euclidean",
-        )
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0)] * 10,
+        boundary="wrap",
+        movement_delta=1.0,
+        interaction_radius=1.0,
+        distance_metric="euclidean",
+    )
 
     # Agent at boundary
     positions = torch.tensor([[10.0] * 10], dtype=torch.float32)
@@ -87,14 +84,13 @@ def test_continuousnd_10d_movement():
 
 def test_continuousnd_10d_distance_manhattan():
     """Test Manhattan distance in 10D."""
-    with pytest.warns(UserWarning):
-        substrate = ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 10,
-            boundary="clamp",
-            movement_delta=0.5,
-            interaction_radius=1.0,
-            distance_metric="manhattan",
-        )
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 10.0)] * 10,
+        boundary="clamp",
+        movement_delta=0.5,
+        interaction_radius=1.0,
+        distance_metric="manhattan",
+    )
 
     pos1 = torch.tensor([[0.0] * 10], dtype=torch.float32)
     pos2 = torch.tensor([[1.0] * 10], dtype=torch.float32)
@@ -150,14 +146,13 @@ def test_continuousnd_batch_movement_7d():
 
 
 def test_continuousnd_moves_above_the_old_hundred_axis_ceiling():
-    with pytest.warns(UserWarning, match="101 dimensions"):
-        substrate = ContinuousNDSubstrate(
-            bounds=[(0.0, 1.0)] * 101,
-            boundary="clamp",
-            movement_delta=0.01,
-            interaction_radius=0.1,
-            distance_metric="euclidean",
-        )
+    substrate = ContinuousNDSubstrate(
+        bounds=[(0.0, 1.0)] * 101,
+        boundary="clamp",
+        movement_delta=0.01,
+        interaction_radius=0.1,
+        distance_metric="euclidean",
+    )
     origin = torch.zeros((1, 101))
     action = torch.zeros_like(origin)
     action[:, -1] = 1.0

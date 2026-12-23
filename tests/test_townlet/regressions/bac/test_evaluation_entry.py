@@ -23,7 +23,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
-PACKS = REPO / "configs/test/bac_remediation"
+PACKS = REPO / "configs/test/brain_variants"
 LEVEL = "L0_0_minimal"
 FAMILIES = ("feedforward", "dueling", "token_set", "recurrent")
 ROSTER = WorldRosterDeclaration(("w0", "w1"))

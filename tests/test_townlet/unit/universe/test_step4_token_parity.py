@@ -20,7 +20,7 @@ from townlet.universe.compiler import UniverseCompiler
 # Schema 5 binds item variables to their named item group. Only the items_smoke layout moves.
 # Token 2.2 identifies per-world subject joins and wider coordinate blocks. All 54 levels
 # change type-schema hash. Their ordinary-rank layout and payload lanes remain unchanged.
-EXPECTED_TOKEN_DIGEST = "6f7dc192a464605aee33e067637313f142cee2241e89c63166c5724a617f85eb"
+EXPECTED_TOKEN_DIGEST = "1679a7014627a3835c6f8b4987cd23579a89723ed3aa1d016dc42fb391c18c6d"
 
 # The one recorded transfer-contract value: update with the commit note when the schema moves.
 RECORDED_TOKEN_TYPE_SCHEMA_HASH = "56125837a547f7aad3f4511ac2e677b11c4dd21de564e8e0f0855311f8ef636b"
