@@ -6,7 +6,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else.
+Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
+write to a protected object member that used to stop the run when it was reached.
 
 ### Breaking changes
 
@@ -27,6 +28,7 @@ the file and line of each.
 | A `sample` parameter with an impossible value, such as a `rate` of 0, a negative `std`, a `p` of 3 or a `min` above `max` | A value that the distribution allows |
 | A `clamp` on [`claim_if_free`](docs/config-schemas/enabled_actions.md#occupancy-writes-affordance-contention), which was ignored | `clamp: null`. Limit the value in the write's `expression` if you need to. |
 | [`active_temporal: true`](docs/config-schemas/declarations.md#level-settings) on a stratum with `temporal_support: disabled` | `temporal_support: enabled` for a clock, or `active_temporal: false` and `day_length: null` for none |
+| A write to `item.<member>` in a `for_each` loop or an item effect, when a group it can reach has [`writable_by: []`](docs/config-schemas/effects.md#modify-command) | A collection without that group, or `writable_by: [engine]` in the group |
 
 - A `sample` parameter that is calculated during play stops the run when it leaves its range, and so does a draw that
   is not finite. A `rate` of 0 used to become 0.00000001.

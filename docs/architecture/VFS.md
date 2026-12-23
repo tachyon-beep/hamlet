@@ -450,8 +450,11 @@ applies its authorised writes.
 | Operation | Check |
 | --- | --- |
 | Authored action, rule, interaction, item or effect write | [Static validation](../../src/townlet/universe/validation/static_access.py) checks the target even behind a condition. |
+| Write to `item.<member>` in a collection loop | The same validation checks every group the collection holds. |
+| Write to `item.<member>` in an item effect | The same validation checks every group on which a command can spawn the effect. |
+| Loading a compiled pack | Repeat the static validation. |
 | Runtime reads and writes | [Registry](../../src/townlet/vfs/registry.py) checks the actor, including on `set_engine_value` and attempted writes of an unchanged value. |
-| Item state | Check the live row, owning group and member permission. |
+| Item state | Check the live row, owning group and member permission again when the command runs. |
 | Token publication | Require exposure and agent read permission before publishing a present row. |
 | Refused admission | [Rollback](../../src/townlet/effects/admission.py) restores protected state and draw positions. This restores a previous value without granting a new writer role. |
 

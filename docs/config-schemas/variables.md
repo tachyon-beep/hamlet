@@ -1008,7 +1008,8 @@ Agent-readable unexposed state and engine-only hidden state are valid.
 `writable_by: []` makes a literal runtime-immutable. Private allocation and the declared
 reset lifecycle still initialize it. Expressions and known action/social/effect/item-hook
 write targets require engine write permission during compilation, including conditional
-writes. Runtime APIs also check attempted writes, even if the value is unchanged.
+writes. A write to `item.<name>` needs it in [every group the item can be
+from](effects.md#modify-command). Runtime APIs also check attempted writes, even if the value is unchanged.
 Item `initial_state` is not an authored command/appearance field; constructed runtime
 spawn overrides are checked as writes before allocation.
 

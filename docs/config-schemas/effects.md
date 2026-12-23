@@ -1041,6 +1041,31 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
   interaction has no active effect, so they refuse there)
 - Variables (meters included) by bare id, the bound item's state as `item.<name>`
 
+**Protected item members**:
+
+A member with `writable_by: []` accepts no write. The compiler checks a write
+to `item.<name>` against every group the item can be from. One group that
+denies the write is enough to refuse the pack, even behind a condition.
+The same check covers the `store_in` of a [`sample`](#sample-command).
+
+| Where the write is | Groups checked |
+| --- | --- |
+| An item program | Its own group |
+| A loop over a collection | Every group in the collection's `holds` |
+| The `do` body of `spawn_item` | The new item's group |
+| An item-scoped effect | Every group on which some command can spawn the effect |
+
+For an effect, `target: self` and `target: target` stand for the items that
+name can be in that place. A target written as an expression can be an
+item from any group. An effect that another effect spawns on its own item
+can be on the same groups as that effect. Every authored command counts,
+even in an action no level enables. An effect that no command spawns is on
+no item, so its own writes to `item.<name>` pass.
+
+To fix a refusal, take the group out of the collection's `holds` or loop over
+a second collection without it. Spawn an effect only on groups that allow its
+writes.
+
 **Type Safety**:
 - Expressions type-checked at compile-time
 - Path must exist in VFS schema (validated by CommandCompiler)
@@ -2102,6 +2127,7 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 **Path Validation** (CommandCompiler):
 - `modify` paths exist in VFS schema
 - Paths accessible from effect scope
+- Every group an item can be from [allows the write](#modify-command)
 - Path types match expression return types
 
 **Expression Validation** (ExpressionParser + TypeChecker):
