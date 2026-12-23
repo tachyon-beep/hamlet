@@ -6,7 +6,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-## [0.3.0] - not released yet
+## [0.3.0] - 2026-12-23
 
 You can now decide what every move does, move one learner between lessons, keep its best model
 and watch a world while it trains.
