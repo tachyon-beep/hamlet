@@ -1641,6 +1641,8 @@ them is required.
   import and export of full checkpoints, which can run code when they are opened. The
   operator would have to edit a setting that is deliberately hard to reach and
   says that they know the risk.
+  The setting would live on the operator's machine and never in a pack, so that
+  a downloaded pack cannot turn it on.
 
 **Described in a chapter**
 
