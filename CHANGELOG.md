@@ -51,6 +51,10 @@ the file and line of each.
 - [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
   targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
   change only where the order of two effects matters. No shipped pack gives a different result.
+- `compare_runs.py` needs `--a-policy` and `--b-policy`. Pass `latest` to both for the comparison that 0.3.0 made.
+- `compare_runs.py` refuses two sides that play the same policy, even from two runs. It used to look for a copied save,
+  or one learner saved twice, and reported a difference of 0 for two runs that ended with the same model. Reports are
+  now `run-comparison-v6` and `policy-evaluation-v16`.
 - `experiment_hash` moves in every pack, and `effects_hash` in packs that define effects.
 
 ### Added
@@ -69,6 +73,9 @@ the file and line of each.
 - They also warn about a practice transition whose condition can never hold, such as ten samples from a window of five.
 - `inspect --level` says that [item placement and timing share one random sequence](docs/config-schemas/items.md#placement-and-substrates)
   in each world, and lists the rules, item programs and effects that draw from it.
+- [`compare_runs.py`](docs/config-schemas/comparison.md#choose-what-each-side-plays) compares any two of a save's latest
+  learner, its [candidate](docs/config-schemas/candidate.md) and the declared baselines. One save can supply both sides.
+  The report says what each side played, the training behind it and how it chose its actions.
 
 ### Fixed
 

@@ -12,6 +12,7 @@ from townlet.config.world_roster import canonical_hash
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compilers.legality import Predicate
 from townlet.universe.inspection import possible_writers
+from townlet.universe.token_hashes import compute_observation_schema_hash
 from townlet.vfs.schema_hashes import EXPRESSION_SEMANTICS_VERSION
 from townlet.vfs.vtc import expression_uses_draws
 from townlet.world.expression.ast_nodes import ASTNode, FunctionCall, Variable, read_paths, walk_nodes
@@ -274,6 +275,18 @@ def capture_inputs(env: ViewerWorld, sites: list[InputSite], traces: list[list[d
             traces[lane].append({"tick": tick, "site": source.site, "digest": canonical_hash([key, values[lane]])})
 
 
+def policy_contract(level: CompiledUniverse.LevelMetadata, publication: dict[str, Any]) -> dict[str, str]:
+    """What gives saved parameters their meaning: the values they read, the actions they choose from and the network they fill."""
+    seen = {name: fields for name, fields in publication.items() if fields["exposed_to"]}
+    vision = [level.settings.active_vision, level.settings.vision_range]
+    actions = [[action.id, action.name, action.enabled] for action in level.action_metadata.actions]
+    return {
+        "observation": canonical_hash({"schema": compute_observation_schema_hash(level.token_spec), "published": seen, "vision": vision}),
+        "actions": canonical_hash(actions),
+        "network": canonical_hash(level.brain.model_dump(mode="json", include={"encoder", "memory", "head"})),
+    }
+
+
 def comparison_contract(
     compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: list[InputSite], unverified: list[str]
 ) -> dict[str, Any]:
@@ -312,6 +325,7 @@ def comparison_contract(
         "projection": projection,
         "state_fields": fields,
         "publication": publication,
+        "policy_contract": policy_contract(level, publication),
         "sources": [asdict(source) for source in sources],
         "play_draws": unverified,
         "pay_draws": pay_draws(level),

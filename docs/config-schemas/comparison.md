@@ -1,7 +1,9 @@
-# Compare two runs
+# Compare two policies
 
-Choose one [declared measure](measures.md) and two published checkpoints.
-[compare_runs.py](../../scripts/compare_runs.py) scores each checkpoint from
+Choose one [declared measure](measures.md) and two policies. A policy is the
+latest learner of a published checkpoint, its [candidate](candidate.md) or a
+declared [baseline](evaluation.md#running-a-policy).
+[compare_runs.py](../../scripts/compare_runs.py) scores each one from
 the start of the same [held-out worlds](evaluation.md#pairing-and-isolation).
 It prints one JSON report to standard output. Input errors go to standard
 error and exit with status 2.
@@ -35,8 +37,8 @@ read_dispatch_checkpoint() {
 }
 
 CUDA_VISIBLE_DEVICES='' uv run python scripts/compare_runs.py \
-  --a configs/reference/dispatch_a L0 "$(read_dispatch_checkpoint a)" \
-  --b configs/reference/dispatch_b L0 "$(read_dispatch_checkpoint b)" \
+  --a configs/reference/dispatch_a L0 "$(read_dispatch_checkpoint a)" --a-policy latest \
+  --b configs/reference/dispatch_b L0 "$(read_dispatch_checkpoint b)" --b-policy latest \
   --measure dispatch_rate --episodes 2
 ```
 
@@ -47,6 +49,42 @@ worlds are `eval0` and `eval1` with seed 1042. The decision is deterministic
 in this example. Repeating it checks the protocol. It provides no estimate
 of how much the result varies across training seeds.
 
+To ask whether training helped at all, play the same checkpoint against
+a baseline. This one always sorts, so the difference is again +1.
+
+```bash
+CUDA_VISIBLE_DEVICES='' uv run python scripts/compare_runs.py \
+  --a configs/reference/dispatch_a L0 "$(read_dispatch_checkpoint a)" --a-policy latest \
+  --b configs/reference/dispatch_a L0 "$(read_dispatch_checkpoint a)" --b-policy baseline:sort \
+  --measure dispatch_rate --episodes 2
+```
+
+## Choose what each side plays
+
+`--a-policy` and `--b-policy` are required. Neither has a default, because
+the choice decides what the result means.
+
+| Policy | What plays |
+| --- | --- |
+| `latest` | The learner in the checkpoint, which a run would resume |
+| `candidate` | The model in the checkpoint that [training results selected](candidate.md) |
+| `baseline:NAME` | An entry of `evaluation.baselines` on that side's level. The checkpoint is only its [reference](evaluation.md#running-a-policy) |
+
+Both sides can use one checkpoint. Its latest learner against its candidate
+asks whether later training helped. A learner against a baseline asks whether
+it beats a fixed rule.
+
+- A candidate that the checkpoint does not hold is an input error that names
+  the checkpoint. The learner never plays in its place.
+- A candidate's own score comes from training. The report labels it `in_sample`
+  under `policy.candidate`. The scores in the comparison are held out.
+- Two sides that play the same policy are refused. Saved models are the same when
+  their parameters, their network and what they observe and choose from are
+  equal. The file, the run and the reward do not matter. Baselines are the same
+  when their rules are equal, whatever their names.
+- The policy on one side changes nothing for the other. Each side starts its
+  own fresh worlds from the same seed.
+
 ## Use your own runs
 
 Each of `--a` and `--b` takes a pack directory, a level name and a
@@ -54,13 +92,14 @@ Each of `--a` and `--b` takes a pack directory, a level name and a
 beside its checkpoint. The command [reads both files as data](../../SECURITY.md#trust-boundaries).
 A digest does not show who made a file. Each side must
 pass admission against its own experiment and information rights.
-Comparing runs grants no serving, resume or transfer permission. Two
-copies of the same checkpoint are refused.
+Comparing runs grants no serving, resume or transfer permission.
 
 `--episodes` sets the number of repeats per evaluation world. Both runs
 must agree on level name, physical rules, [execution limits](effects.md#execution-limits),
 stops, vision, ordered evaluation IDs, cap and evaluation protocol. This includes seed, epsilon, policy mode,
-curiosity settings, reward metric and declared baselines. For per-world
+curiosity settings, reward metric and declared baselines. When a side is a
+baseline, the epsilon, policy mode and selection draws that played may differ.
+The two levels must still declare the same evaluation protocol. For per-world
 `source_snapshot` curiosity, supply `--curiosity-source-world-ids` with one
 training ID per held-out world in order. The mapping applies to both runs.
 
@@ -87,7 +126,9 @@ and requested limits fixed. Select saves with the same number of completed
 batch episodes. Previous budget cuts must match in order, batch episode
 and requested budget. The comparison checks their `budget_cut_digest` even
 after later launches. One policy may end worlds earlier, so its live
-transition and optimiser update counts can differ.
+transition and optimiser update counts can differ. Play the latest learner on
+both sides, or a candidate on both that the same rule chose at the same batch.
+A baseline observes nothing, so it never pairs here.
 
 For example, make two copies of [Transaction alerts](../../examples/transaction-alerts/).
 In **both** copies add this member just after `amount` in `world.yaml`.
@@ -136,8 +177,8 @@ do
     --pack "$pack" --level L0 --episodes 18 --out "$study/$side"
 done
 CUDA_VISIBLE_DEVICES='' uv run python scripts/compare_runs.py \
-  --a "$AMOUNT" L0 "$(read_dispatch_checkpoint amount)" \
-  --b "$FLAG" L0 "$(read_dispatch_checkpoint flag)" \
+  --a "$AMOUNT" L0 "$(read_dispatch_checkpoint amount)" --a-policy latest \
+  --b "$FLAG" L0 "$(read_dispatch_checkpoint flag)" --b-policy latest \
   --treatment information --measure fatigue_end --episodes 1
 ```
 
@@ -194,7 +235,7 @@ refused.
 
 ## Read the JSON
 
-In `run-comparison-v5` check `paired` first. On a mismatch,
+In `run-comparison-v6` check `paired` first. On a mismatch,
 `mismatches` identifies the differences, `runs.a` and `runs.b` keep their
 own scores and world records, and `mean_a_minus_b` is null. The command
 still succeeds when both evaluations are valid. An invalid publication,
@@ -203,14 +244,25 @@ A changed limit appears by name, such as `execution_limits.max_delay_ticks`.
 Read each side's value in `runs.a.protocol` and `runs.b.protocol`.
 For different [practice stages](practice.md) it says what each side played.
 
+- `played` in each run is the policy, spelled as the option takes it.
+  `policy.parameter_digest` identifies its parameters, and `policy_contract`
+  the observation, actions and network that give them a meaning.
+  `work` counts the accepted batches and optimiser updates behind that
+  policy. For a candidate they stop at the batch that earned its score.
+- `selection` records how a side chose its actions, with its policy mode,
+  epsilon and draws. `selection_note` says when the two sides differ. This is
+  normal against a baseline. Two saved models that choose in different ways do
+  not pair.
 - Each run identifies the training seed, evaluation seed, checkpoint,
-  parameter digest, reward, published inputs and binding warnings.
+  reward, published inputs and binding warnings.
   `training` records that save's work, cuts and interruptions.
   `trained_policies` is zero for an untrained network, one after updates.
-  `evaluation_repeats` counts plays of that checkpoint. Check
+  For a baseline it is zero, and `work`, `training` and `zero_updates` are
+  null. The run, seed and checkpoint then name only its reference.
+  `evaluation_repeats` counts plays of that policy. Check
   `distinct_trained_runs` and `same_source_run` across the pair. Two
-  stages of one run share a training history. Publishing the same learner
-  twice at one boundary cannot supply two sides of a comparison.
+  saved models of one run share a training history, and `history_note`
+  says so.
 - `protocol` names the common inputs. `family_differences` records the
   changed resume identities. `publication_changes` shows what each agent
   could see. A rate has unit `fraction`, elapsed decisions use

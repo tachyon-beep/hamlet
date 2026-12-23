@@ -62,7 +62,8 @@ def snapshot(directory, seed):
 
 
 def arguments(a, b, level, ref_a, ref_b, measure):
-    return ["--a", str(a), level, str(ref_a.path), "--b", str(b), level, str(ref_b.path), "--measure", measure, "--episodes", "2"]
+    sides = ["--a", str(a), level, str(ref_a.path), "--b", str(b), level, str(ref_b.path), "--a-policy", "latest", "--b-policy", "latest"]
+    return [*sides, "--measure", measure, "--episodes", "2"]
 
 
 def publications(*refs):
@@ -135,7 +136,7 @@ def test_one_checkpoint_for_both_sides_is_refused_whatever_seed_each_pack_declar
     assert [record.getMessage() for record in caplog.records if record.getMessage().startswith("Run seed")] == [
         f"Run seed 42, from the checkpoint; the pack declares 53. Level '{GOAL}' is read on the checkpoint's seed."
     ]
-    assert not captured.out and "Runs a and b are the same checkpoint" in captured.err
+    assert not captured.out and "Runs a and b play the same policy" in captured.err
     assert f"run {ref_a.run_id}, training seed 42" in captured.err
     assert publications(ref_a) == before
 
@@ -216,6 +217,8 @@ def test_mismatched_inputs_preserve_separate_scores(tmp_path, capsys, path, keys
 def test_a_changed_execution_limit_is_named_with_both_values(tmp_path, capsys, treatment):
     a, b = (transaction_pack(tmp_path / side / "pack", episodes=1) for side in ("a", "b"))
     edit(b / "world.yaml", "effects", "execution_limits", "max_delay_ticks", value=500)
+    # Another seed gives each side its own parameters. Equal ones would be one policy.
+    edit(b / "levels/L0/level.yaml", "run", "identity", "seed", value=53)
     ref_a, ref_b = publish(a, "L0", a.parent), publish(b, "L0", b.parent)
     capsys.readouterr()
     assert main([*arguments(a, b, "L0", ref_a, ref_b, "fatigue_end"), "--treatment", treatment]) == 0
@@ -267,7 +270,7 @@ def test_periodic_and_final_publications_of_one_learner_cannot_count_as_two(tmp_
         evaluate_policy(config=pack, level="L0", checkpoint=path, episodes=1, overrides={}) for path in (saves[0], saves[-2], saves[-1])
     )
     assert periodic["policy"]["checkpoint"]["sha256"] != final["policy"]["checkpoint"]["sha256"]
-    with pytest.raises(ValueError, match="same learner at the same training boundary"):
+    with pytest.raises(ValueError, match="Runs a and b play the same policy"):
         _compare(periodic, final, "fatigue_end", "reward")
     history = _compare(early, final, "fatigue_end", "reward")
     assert history["distinct_trained_runs"] == 1
@@ -341,7 +344,7 @@ def test_information_comparison_checks_distinct_contracts_and_all_64_ordered_inp
     args[-1] = "1"
     assert main([*args, "--treatment", "information"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["schema"] == "run-comparison-v5" and result["treatment"] == "information"
+    assert result["schema"] == "run-comparison-v6" and result["treatment"] == "information"
     assert result["paired"] and result["mismatches"] == [] and result["paired_input_events"] == 64
     assert all(side["training"]["lifetime"]["optimizer_updates"] == 20 for side in result["runs"].values())
     assert result["runs"]["a"]["world_identity"] != result["runs"]["b"]["world_identity"]
@@ -619,6 +622,8 @@ def test_a_draw_external_on_one_side_and_changed_by_play_on_the_other_never_pair
     a = transaction_pack(tmp_path / "pack-a", information="amount")
     b = transaction_pack(tmp_path / "pack-b", information="flag" if treatment == "information" else "amount")
     edit(b / "world.yaml", "actions", "custom_actions", 0, "commands", value=[{"modify": "amount", "value": "50.0"}])
+    # Another seed gives each side its own parameters. Equal ones would be one policy.
+    edit(b / "levels/L0/level.yaml", "run", "identity", "seed", value=53)
     result = _compare(_initial_policy(a, tmp_path / "a"), _initial_policy(b, tmp_path / "b"), "fatigue_end", treatment)
     assert not result["paired"] and "different external input sources" in result["mismatches"]
     assert result["runs"]["a"]["play_draws"] == [] and "ALERT writes amount" in result["runs"]["b"]["play_draws"][0]
@@ -627,6 +632,8 @@ def test_a_draw_external_on_one_side_and_changed_by_play_on_the_other_never_pair
 def test_a_drawn_payment_is_named_and_leaves_the_pair_standing(tmp_path):
     a, b = transaction_pack(tmp_path / "pack-a"), transaction_pack(tmp_path / "pack-b")
     edit(b / "learning.yaml", "drive", "extrinsic", 0, "value", value="uniform(0.0, 1.0) - fatigue")
+    # Another seed gives each side its own parameters. Equal ones would be one policy.
+    edit(b / "levels/L0/level.yaml", "run", "identity", "seed", value=53)
     result = _compare(_initial_policy(a, tmp_path / "a"), _initial_policy(b, tmp_path / "b"), "fatigue_end", "reward")
     assert result["paired"] and result["paired_input_events"] == 64
     assert result["runs"]["a"]["pay_draws"] == [] and result["runs"]["b"]["pay_draws"] == ["drive:alert_value:value"]

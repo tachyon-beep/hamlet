@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Compare two published checkpoints on one declared measure in the same held-out worlds.
+"""Compare two policies on one declared measure in the same held-out worlds.
 
-    compare_runs.py --a PACK LEVEL CHECKPOINT --b PACK LEVEL CHECKPOINT --measure NAME --episodes N
+    compare_runs.py --a PACK LEVEL CHECKPOINT --a-policy POLICY --b PACK LEVEL CHECKPOINT --b-policy POLICY
+                    --measure NAME --episodes N
 
+POLICY is ``latest`` for the learner that the run resumes, ``candidate`` for the model that its training
+results selected, or ``baseline:NAME`` for an entry of the level's ``evaluation.baselines``. Both sides can
+use one checkpoint. Neither option has a default, because the choice decides what the result means.
 Each pack supplies its own recorded training inputs and the common evaluation protocol.
 Use --treatment information to isolate a change in what an agent observes.
 The JSON report retains both scores when a paired claim cannot be made.
@@ -26,7 +30,49 @@ from townlet.measures import aggregate_samples  # noqa: E402
 from townlet.universe.errors import CompilationError  # noqa: E402
 
 
-def _protocol(report: dict[str, Any]) -> dict[str, Any]:
+def _choice(report: dict[str, Any]) -> str:
+    """The policy that played, spelled as the command takes it."""
+    policy = report["policy"]
+    if policy["baseline"] is not None:
+        return f"baseline:{policy['baseline']['name']}"
+    return "latest" if policy["candidate"] is None else "candidate"
+
+
+def _policy_identity(report: dict[str, Any]) -> dict[str, Any]:
+    """What plays, whichever file it came from. Equal parameters are one policy only under one contract."""
+    policy = report["policy"]
+    if policy["baseline"] is not None:
+        return {"rule": {key: value for key, value in policy["baseline"].items() if key != "name"}}
+    return {"parameters": policy["parameter_digest"], **report["comparison_contract"]["policy_contract"]}
+
+
+def _selection(report: dict[str, Any]) -> dict[str, Any]:
+    """How this side turns a decision into an action, and which draws that takes."""
+    return {
+        "policy_mode": report["policy"]["mode"],
+        "epsilon": report["epsilon"],
+        **{name: report["randomness"][name] for name in ("selection_domain", "dropout_domain", "dropout_seed")},
+    }
+
+
+def _work(report: dict[str, Any]) -> dict[str, int] | None:
+    """The training behind the policy that played. A candidate stops at the batch that earned its score."""
+    policy = report["policy"]
+    if policy["baseline"] is not None:
+        return None
+    if policy["candidate"] is not None:
+        # Batches are numbered from zero.
+        return {"batch_episodes": policy["candidate"]["batch_episode"] + 1, "optimizer_updates": policy["candidate"]["optimizer_updates"]}
+    lifetime = report["training"]["lifetime"]
+    return {"batch_episodes": lifetime["completed_batch_episodes"], "optimizer_updates": lifetime["optimizer_updates"]}
+
+
+def _protocol(report: dict[str, Any], *, networks: bool) -> dict[str, Any]:
+    """The inputs both sides share. Two networks must also choose alike. A baseline has its own way to choose."""
+    if networks:
+        selection = {"policy_mode": report["policy"]["mode"], "epsilon": report["epsilon"], "randomness": report["randomness"]}
+    else:
+        selection = {"randomness": {name: report["randomness"][name] for name in ("simulation_seed", "command_domain")}}
     # evaluation_identity includes the reward design, a deliberate difference between runs.
     # world_identity includes the physical declarations and terminals, excluding the time cap.
     return {
@@ -34,13 +80,11 @@ def _protocol(report: dict[str, Any]) -> dict[str, Any]:
         "evaluation_seed": report["seeds"]["evaluation"],
         "episodes": report["episodes"],
         "episode_cap": report["episode_cap"],
-        "policy_mode": report["policy"]["mode"],
-        "epsilon": report["epsilon"],
+        **selection,
         "reward_metric": report["reward_metric"],
         "evaluation_hash": report["evaluation_hash"],
         "evaluation_worlds_hash": report["evaluation_worlds_hash"],
         "view_identity": report["view_identity"],
-        "randomness": report["randomness"],
         "vfs_domain": report["comparison_contract"]["vfs_domain"],
         "expression_semantics": report["comparison_contract"]["expression_semantics"],
         "level": report["comparison_contract"]["level"],
@@ -50,7 +94,7 @@ def _protocol(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _played(practice: dict[str, Any] | None) -> str:
+def _task(practice: dict[str, Any] | None) -> str:
     if practice is None:
         return "a level without a practice plan"
     return f"stage {practice['stage']!r} with {json.dumps(practice['settings'], sort_keys=True)}"
@@ -60,9 +104,7 @@ def _protocol_mismatches(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
     """Each differing field by name. Different stages are different tasks, so that refusal says what each side played."""
     reasons = [name for name in _differences(a, b) if name != "practice"]
     if a["practice"] != b["practice"]:
-        reasons.append(
-            f"practice differs, so the tasks differ. Run a played {_played(a['practice'])}. Run b played {_played(b['practice'])}"
-        )
+        reasons.append(f"practice differs, so the tasks differ. Run a played {_task(a['practice'])}. Run b played {_task(b['practice'])}")
     return reasons
 
 
@@ -81,7 +123,7 @@ def _measure_unit(declaration: dict[str, Any] | None) -> str | None:
     raise ValueError(f"Unknown measure source {source!r}")
 
 
-def _run(report: dict[str, Any], name: str) -> dict[str, Any]:
+def _run(report: dict[str, Any], name: str, *, networks: bool) -> dict[str, Any]:
     declaration = report.get("measure_declarations", {}).get(name)
     summary = None
     if declaration is not None:
@@ -95,19 +137,26 @@ def _run(report: dict[str, Any], name: str) -> dict[str, Any]:
             "min": min(values, default=None),
             "max": max(values, default=None),
         }
-    trained = report["training"]["lifetime"]["optimizer_updates"] > 0
+    work = _work(report)
+    trained = work is not None and work["optimizer_updates"] > 0
     return {
+        "played": _choice(report),
+        "work": work,
+        "selection": _selection(report),
         **{key: report["run"][key] for key in ("source_run_id", "config_root", "level", "training_world_ids", "world_identity")},
         "training_seed": report["seeds"]["training"],
         "evaluation_seed": report["seeds"]["evaluation"],
         "evaluation_repeats": report["episodes"],
         "trained_policies": int(trained),
-        "zero_updates": not trained,
-        **{key: report[key] for key in ("policy", "degraded", "curiosity", "evaluation_identity", "reward_identity", "training")},
+        "zero_updates": None if work is None else not trained,
+        **{key: report[key] for key in ("policy", "degraded", "curiosity", "evaluation_identity", "reward_identity")},
+        # A baseline only borrows the save. Its training belongs to a policy that did not play.
+        "training": None if work is None else report["training"],
         "measures_hash": report.get("measures_hash"),
         "measure_declaration": declaration,
         "measure_unit": _measure_unit(declaration),
-        "protocol": _protocol(report),
+        "protocol": _protocol(report, networks=networks),
+        "policy_contract": report["comparison_contract"]["policy_contract"],
         "publication": report["comparison_contract"]["publication"],
         "sources": report["comparison_contract"]["sources"],
         "play_draws": report["comparison_contract"]["play_draws"],
@@ -137,6 +186,16 @@ def _information_mismatches(a: dict[str, Any], b: dict[str, Any], publications: 
         elif before["exposed_to"] == after["exposed_to"]:
             # A changed scale on a still-visible variable is a second treatment.
             reasons.extend(f"{key}.{field}" for field in _differences(before, after))
+    baselines = [side for side, report in (("a", a), ("b", b)) if report["policy"]["baseline"] is not None]
+    if baselines:
+        reasons.extend(f"run {side} plays a baseline, which reads nothing that the packs publish" for side in baselines)
+        return reasons
+    first, second = a["policy"]["candidate"], b["policy"]["candidate"]
+    if (first is None) != (second is None):
+        reasons.append(f"run a plays {_choice(a)} and run b plays {_choice(b)}")
+    elif first is not None:
+        # A save's later work does not show in its candidate, so the two choices must agree as well.
+        reasons.extend(f"policy.candidate.{field}" for field in ("batch_episode", "rule_hash") if first[field] != second[field])
     if a["policy"]["checkpoint"]["transfer_report_digest"] != b["policy"]["checkpoint"]["transfer_report_digest"]:
         reasons.append("different transfer histories")
     for field in ("seed", "requested_episodes", "requested_budget", "budget_cuts"):
@@ -158,6 +217,24 @@ CHANCE_NOTE = (
     "Play can change some random values, named in play_draws. After the two policies part, each meets its own chance, "
     "and mean_a_minus_b includes it."
 )
+SELECTION_NOTE = "The two sides choose actions in different ways. Read selection in runs.a and runs.b."
+HISTORY_NOTE = "Both policies come from one training run, so they share its history. This is not evidence from two trained runs."
+
+
+def _refuse_one_policy(a: dict[str, Any], b: dict[str, Any]) -> None:
+    identity = _policy_identity(a)
+    if identity != _policy_identity(b):
+        return
+    if "rule" in identity:
+        same = f"Both follow the rule {json.dumps(identity['rule'], sort_keys=True)}."
+    else:
+        same = f"Both hold parameters {identity['parameters']} under one observation and action contract."
+    sides = " ".join(
+        f"Run {side} plays {_choice(report)} with checkpoint {report['policy']['checkpoint']['path']} "
+        f"(run {report['run']['source_run_id']}, training seed {report['seeds']['training']})."
+        for side, report in (("a", a), ("b", b))
+    )
+    raise ValueError(f"Runs a and b play the same policy. {same} {sides} Give each side a different policy.")
 
 
 def _inputs_match(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
@@ -247,24 +324,11 @@ def _paired_scores(
 def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) -> dict[str, Any]:
     if a["schema"] != EVALUATION_SCHEMA or b["schema"] != EVALUATION_SCHEMA:
         raise ValueError("Comparison requires two current policy evaluations")
-    digest = a["policy"]["checkpoint"]["sha256"]
-    if digest == b["policy"]["checkpoint"]["sha256"]:
-        raise ValueError(
-            f"Runs a and b are the same checkpoint (sha256 {digest}, run {a['run']['source_run_id']}, "
-            f"training seed {a['seeds']['training']}). Give each side its own run's checkpoint."
-        )
-    same_run = a["run"]["source_run_id"] == b["run"]["source_run_id"]
-    if (
-        same_run
-        and a["training"]["lifetime"] == b["training"]["lifetime"]
-        and a["policy"]["parameter_digest"] == b["policy"]["parameter_digest"]
-    ):
-        raise ValueError(
-            f"Runs a and b publish the same learner at the same training boundary "
-            f"(run {a['run']['source_run_id']}, completed episodes {a['training']['lifetime']['completed_batch_episodes']}, "
-            f"parameters {a['policy']['parameter_digest']}). Give each side a distinct checkpoint."
-        )
-    runs = {"a": _run(a, name), "b": _run(b, name)}
+    _refuse_one_policy(a, b)
+    networks = a["policy"]["baseline"] is None and b["policy"]["baseline"] is None
+    # A baseline learned nothing from the run whose save it plays with.
+    same_run = networks and a["run"]["source_run_id"] == b["run"]["source_run_id"]
+    runs = {"a": _run(a, name, networks=networks), "b": _run(b, name, networks=networks)}
     declaration = runs["a"]["measure_declaration"]
     if declaration is None and runs["b"]["measure_declaration"] is None:
         raise ValueError(f"Neither run declares measure {name!r}")
@@ -291,10 +355,12 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     else:
         worlds, episodes, difference = _paired_scores(a, b, name, MeasureConfig.model_validate(declaration))
     return {
-        "schema": "run-comparison-v5",
+        "schema": "run-comparison-v6",
         "treatment": treatment,
-        "qualification": "Descriptive comparison of two checkpoints. Repeated plays share the same weights.",
+        "qualification": "Descriptive comparison of two policies. Repeated plays of one side are the same policy.",
         "same_source_run": same_run,
+        "history_note": HISTORY_NOTE if same_run else None,
+        "selection_note": SELECTION_NOTE if runs["a"]["selection"] != runs["b"]["selection"] else None,
         "distinct_trained_runs": len({run["source_run_id"] for run in runs.values() if run["trained_policies"]}),
         "direction": "a - b",
         "measure": {
@@ -318,10 +384,25 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     }
 
 
+def _policy(text: str) -> dict[str, Any]:
+    """The matching ``evaluate_policy`` arguments."""
+    kind, _, name = text.partition(":")
+    if text == "latest":
+        return {"candidate": False, "baseline": None}
+    if text == "candidate":
+        return {"candidate": True, "baseline": None}
+    if kind == "baseline" and name:
+        return {"candidate": False, "baseline": name}
+    raise argparse.ArgumentTypeError(f"{text!r} is not latest, candidate or baseline:NAME")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     for side in ("--a", "--b"):
         parser.add_argument(side, nargs=3, metavar=("PACK", "LEVEL", "CHECKPOINT"), required=True)
+        parser.add_argument(
+            f"{side}-policy", type=_policy, metavar="POLICY", required=True, help="what this side plays: latest, candidate or baseline:NAME"
+        )
     parser.add_argument("--measure", required=True)
     parser.add_argument("--treatment", choices=("reward", "information"), default="reward")
     parser.add_argument("--episodes", type=int, required=True)
@@ -332,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.curiosity_source_world_ids is not None:
         overrides["curiosity_source_world_ids"] = args.curiosity_source_world_ids
     reports = {}
-    for side, (pack, level, checkpoint) in (("a", args.a), ("b", args.b)):
+    for side, (pack, level, checkpoint), played in (("a", args.a, args.a_policy), ("b", args.b, args.b_policy)):
         try:
             report = evaluate_policy(
                 config=Path(pack),
@@ -341,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
                 episodes=args.episodes,
                 overrides=overrides,
                 practice_stage=args.practice_stage,
+                **played,
             )
         except (CompilationError, ValueError, OSError) as exc:
             parser.error(f"Run {side} ({pack}, {level}, {checkpoint}) failed. {exc}")

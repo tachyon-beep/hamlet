@@ -69,6 +69,16 @@ pack now declares another rule or measure than the one that chose it. Both model
 file, which Hamlet [reads as data](../../SECURITY.md#trust-boundaries). Its digest does not
 show who made it.
 
+To see whether the training after that batch helped, [compare](comparison.md#choose-what-each-side-plays)
+the latest learner with the candidate of the same checkpoint. Here a higher `goal_rate` is better, so
+a positive difference favours the learner. The command refuses when both are the same model.
+
+```bash
+uv run scripts/compare_runs.py --measure goal_rate --episodes 2 --practice-stage near \
+    --a configs/test/practice_counters L0_counters "$CHECKPOINT" --a-policy latest \
+    --b configs/test/practice_counters L0_counters "$CHECKPOINT" --b-policy candidate
+```
+
 ## After a restart
 
 A checkpoint has two roles, and both are recovered from the same file.

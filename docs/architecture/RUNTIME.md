@@ -627,7 +627,8 @@ stable world order. A second request on the same tick gets a new mask. A
 diagnostic read leaves the count unchanged. Training retains native dropout.
 
 **Pairing today.** [Compare runs](../../scripts/compare_runs.py)
-verifies each save against its own pack, refuses a duplicate and
+verifies each save against its own pack, plays its latest learner, its
+candidate or a declared baseline, refuses the same policy on both sides and
 identifies the effective seeds, retained work, cuts and updates.
 The [pairing contract](../../openspec/specs/paired-evaluation/spec.md)
 allows a reward comparison or a labelled difference in permitted

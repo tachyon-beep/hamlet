@@ -204,7 +204,7 @@ Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is r
 The [evaluation report](evaluation.md#report-identity) records the training
 seed in `seeds.training` and includes it in `run_hash`. Use
 `evaluate_policy.py --seed` to choose the evaluation seed. In
-`policy-evaluation-v15`, `randomness` records which seed each simulation
+`policy-evaluation-v16`, `randomness` records which seed each simulation
 and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the
@@ -217,7 +217,7 @@ Everything else still gates against the pack: the run's `worlds` and
 `scripts/compare_runs.py` evaluates each side this way. A checkpoint given for a
 pack that differs from its own only in the declared seed is read on the
 checkpoint's seed. The declared seed therefore no longer tells two runs apart,
-so the comparison refuses one checkpoint given for both sides and names its run
+so the comparison refuses one policy given for both sides and names its run
 and training seed. Each side's `training_seed` and `source_run_id` in the
 comparison report name the run that was measured.
 

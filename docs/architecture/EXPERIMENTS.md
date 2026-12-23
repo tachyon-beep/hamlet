@@ -11,7 +11,7 @@ it even when a learner has been paid to do something else.
 | --- | --- |
 | [Events and ordered stops](../config-schemas/terminals.md), [delivery](../config-schemas/drive.md) and [episode measures](../config-schemas/measures.md) | Live and event-based measures, separate participant endings and orderly stop requests. |
 | [Training receipts](../config-schemas/run.md), directed progress, curiosity annealing, a [candidate](../config-schemas/candidate.md) kept by an authored training criterion and [practice](../config-schemas/practice.md) that advances and retreats | Several learners, scheduled reward changes and manual interventions. |
-| [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two checkpoints](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
+| [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two policies](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
 See the [decisions](DECISIONS.md) and their
@@ -176,18 +176,22 @@ adding policy inputs.
 
 The [comparison command](../config-schemas/comparison.md) implements q20
 and the [paired evaluation contract](../../openspec/specs/paired-evaluation/spec.md).
-Give each side a pack, level and published checkpoint. Select one common
+Give each side a pack, level and published checkpoint, and say
+[what it plays](../config-schemas/comparison.md#choose-what-each-side-plays):
+the latest learner, the candidate or a declared baseline. Select one common
 measure and a repeat count. Each publication must pass admission against
-its own experiment, identity and information rights. Duplicate copies
-of one checkpoint are refused. Comparison grants no permission to serve,
-resume or transfer between experiments.
+its own experiment, identity and information rights. Two sides that play
+the same policy are refused, whichever files they came from. Comparison
+grants no permission to serve, resume or transfer between experiments.
 
 **Common conditions.** Match level name, physical rules, access rights,
 vision, stops, ordered held-out worlds, protocol including evaluation seed,
 cap and the whole selected measure declaration. Q56 gives the experiment
 one evaluation roster disjoint from its training rosters. Match worlds
 by ID and episode sequence, starting at one. Each policy can make
-different choices and receive different results.
+different choices and receive different results. Two saved models must also
+share epsilon, policy mode and selection draws. A baseline has its own way
+to choose, so the report records these for each side instead.
 
 | Treatment | What may differ |
 | --- | --- |
@@ -234,8 +238,9 @@ of an incentive when the brain or learner changed too.
 **What counts as independent evidence.** Read the effective training
 seeds, source runs, checkpoint identities, retained work, interruptions,
 updates and evaluation repeats. Two checkpoints from one run share
-history. Replaying one trained policy a hundred times supplies one
-trained policy. The [held-out study](../experiments/learning-0.2.1.md)
+history, and so do a learner and its candidate. Replaying one trained
+policy a hundred times supplies one trained policy.
+The [held-out study](../experiments/learning-0.2.1.md)
 used three training seeds per arm and named baselines. Neither Delirium
 arm encountered a decision below the energy threshold, so that study
 could not establish the hypothesised behaviour in a crisis.
@@ -276,7 +281,8 @@ reason. It names the lesson that produced the score, even when the same
 batch selects another lesson. Every save carries the held model, and a
 rewind brings back that save's candidate. The run still resumes from the
 latest safe save, even when its score is poor. Training scores are
-in-sample evidence. This selection is independent
+in-sample evidence. A comparison can play the candidate in the held-out
+worlds, and keeps that label beside the result. This selection is independent
 of [changing practice](CAC.md#2-the-drift-plan) and
 q43's seeded draw of a frozen opponent.
 

@@ -164,6 +164,8 @@ describes its reference checkpoint.
 
 For [comparisons](comparison.md), `comparison_contract` identifies the
 published inputs, physical declarations, execution limits and external sources.
+Its `policy_contract` identifies the observation, the actions and the network that
+give saved parameters their meaning.
 Each entry of `sources` gives the draw's `site`, its `reading` (`variable`,
 `availability`, `spawn`, `placement` or `items`), the `name` that is read and its
 `timing`: before every `decision`, before the first of each `episode`, or before
@@ -190,7 +192,7 @@ learner never share one.
 
 ## Episode results
 
-In `policy-evaluation-v15`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v16`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without
