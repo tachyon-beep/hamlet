@@ -2,6 +2,12 @@
 
 This page lists work that is planned and not built. Items link to the page
 that holds their design. Later work has no dates and no fixed order.
+
+**Everything here is in scope.** This page and the [capability map](design/capability-map.md)
+together describe the whole project. [Feature complete](#feature-complete) is a milestone on
+the way and removes nothing. An item leaves this page when it is built, or when a
+[decision](architecture/DECISIONS.md) says that it will not be.
+
 The [status table](architecture/HLD.md#4-honest-status) says what works now
 and the [changelog](../CHANGELOG.md) records what changed.
 
@@ -9,7 +15,40 @@ Numbers such as A45 are stable names for planned activities. Numbers such as
 q38 refer to [design decisions](architecture/DECISIONS.md). Defects and
 smaller requests are in the [issue tracker](https://github.com/tachyon-beep/hamlet/issues).
 
+## Feature complete
+
+Hamlet is feature complete when an author can do four things without writing Python:
+
+1. Build a world where several different agents share, compete and act on each other.
+2. Give those agents different minds, either separate learned brains or rules.
+3. Reuse and share the parts: templates, a compiled experiment and a finished brain.
+4. Trust the compiler, because nothing that it accepts is ignored.
+
+Work goes in this order. Small independent pieces can fill the gaps.
+
+| Step | What it covers |
+| --- | --- |
+| 1 | [Repairs to 0.3.0](#repairs-to-030) |
+| 2 | [Two workers in one world](#two-workers-in-one-world) |
+| 3 | [World rules](#world-rules) that are specified: computed effect strength and item quantity, exact integers on items. The [one-dimensional grid](#space) |
+| 4 | The rest of [items and affordances](#world-rules): item loops in phase rules, an effect that targets a chosen affordance, several instances in an affordance group, folds over a collection, creating an object inside a collection, computed members and integer bounds |
+| 5 | [Pack constants, templates](#authoring-and-compiler), the clock library and settings tiers |
+| 6 | [Several kinds of agent](#world-rules), and rules that write to another agent |
+| 7 | [Several brains, rules as brains](#brains) with vetoes, a default action and a decision trace, and [choosing a target](#world-rules) |
+| 8 | [Launching and forking a compiled experiment](#authoring-and-compiler), and [export](#export). The first export profile needs one agent, so it can come sooner |
+| 9 | Play against [saved policies](#brains). [Schoolyard and competing empires](#training-and-evidence) as reference packs checked in CI |
+
+The rest of [later work](#later-work) follows this milestone. The teaching quality of the
+demonstration levels is a [separate investigation](#teaching-quality-of-the-demonstration-levels)
+and can run beside any step.
+
 ## Next
+
+### Repairs to 0.3.0
+
+A [comparison of the architecture pages with the code](../openspec/gap-analysis-0.3.0.md) found
+places where Hamlet accepts something and does not do what it says. The first 11 of its
+[20 proposed changes](../openspec/gap-analysis-0.3.0.md#specs-to-implement) repair them.
 
 ### Two workers in one world
 
@@ -67,18 +106,33 @@ that reach low energy.
   for meters, an affordance template and [recipes](https://github.com/tachyon-beep/hamlet/issues/153).
   The compiler refuses hidden defaults and required fields that
   [nothing reads](experiments/required-field-consumers-159.md), in place of today's source lint.
+  Only the experiment can [enable an advanced operation](design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement)
+  that a library uses. A pack declares the [length of a tick](architecture/PRIMITIVES.md#4-templates-target-not-built) once.
 - **Pack constants.** [Typed values](architecture/VFS.md#experiment-values) shared by several
   declarations, with [declared variation by level](design/compiler.md#level-overrides).
 - **Sharing.** [Launch a compiled experiment](design/compiler.md#what-the-recipient-gets)
   without its source pack. Publish a fixed original and [fork it](design/compiler.md#what-a-fork-changes).
 - **Web editor.** [Edit, preview and launch](design/visualisation.md#make-an-edit-and-check-it)
-  through the same compiler.
+  through the same compiler, or [through a form or a chat](architecture/DECISIONS.md#the-compiled-config-governs-its-run).
+- **Editing help.** Completion, go to definition, find references and safe rename, with
+  [structured diagnostics](architecture/COMPILER.md#help-the-author-edit-and-inspect) for editors.
+  Advice on unused definitions, writes with no effect and reads before a value is set.
+- **Check results.** A [versioned verdict](architecture/COMPILER.md#7-check-versus-compile) from `check` that tells an
+  invalid pack, a finding, an incomplete sample and a failed run apart.
+- **Units and types.** Carry [units, shapes and access](architecture/COMPILER.md#preserve-types-and-effects-through-lowering)
+  through every compiler step, so that a wrong assignment is refused at its expression.
+- **Normalisation.** Build or remove the [kinds that parse and are refused](architecture/VFS.md#52-normalisation) at exposure.
 - **Direct Q heads.** At the next head format, [refuse the three settings](architecture/DECISIONS.md#later-learning-choices)
   that a `q` head with no hidden layers never uses.
 - **Failure policy.** Let an author [declare what follows](https://github.com/tachyon-beep/hamlet/issues/110)
   a failure in their own rules. Engine faults always stop the run.
 - **Runtime plans.** [Group repeated work](design/compiler-directed-batching.md) at compile time.
+  Avoid [copying state that no phase changes](architecture/COMPILER.md#plan-recurring-work-once) and explain what a
+  design costs for each decision. After an edit, [rebuild only what it affects](architecture/COMPILER.md#reuse-checked-work-within-the-pack).
   A [Python and PyTorch upgrade](design/python-pytorch-upgrade.md) is proposed, not adopted.
+
+- **Windows.** Training needs Linux today. A port has to replace the file locks, folder handles
+  and extended attributes that runs and saves rely on.
 
 ### World rules
 
@@ -86,20 +140,26 @@ that reach low energy.
   on items and affordances. [Bounds on integers](architecture/VFS.md#52-normalisation), an exact integer quotient and direct publication
   of a count.
 - **Clocks and shifts.** An [optional library](design/variables.md#one-clock-many-schedules)
-  with several periods at once and a schedule per worker.
+  with several periods at once and a schedule per worker. It [replaces](architecture/STRATA.md#9-time) `active_temporal`,
+  `day_length` and the display's assumed day.
 - **Captured values.** One way to choose a [live or captured reading](design/variables.md#one-event-with-several-readers)
-  in every place that reads it.
+  in every place that reads it. Calculate an [initial value](architecture/VFS.md#experiment-values) with a formula.
 - **Choosing a target.** Let the agent [choose among offers](design/schoolyard.md#choosing-a-target-in-one-decision)
   that share a place. Let the author define progress on a job.
+- **Several choices in one turn.** Let the author declare [which actions can happen together](design/capability-map.md#world),
+  such as moving while sending a signal.
 - **Inventory library.** [Ordinary declarations](design/authoring-from-primitives.md#inventory-from-vfs-primitives)
   for stacks, splits and partial transfers. Create an object directly in a collection.
   Give the author a point before an object is removed to dispose of its contents.
 - **Arrivals.** Let authors write [retry timing and the number of placement tries](design/worlds.md#authoring-retries-and-placement-candidates)
-  as separate rules, and read why a request was refused.
-- **Effects.** [Compute an effect's strength](design/worlds.md#follow-a-temporary-effect). Read its total
+  as separate rules, and read why a request was refused. Schedule [one replacement for each departure](architecture/UAC.md#65-creating-and-replacing-an-object)
+  or one for the type.
+- **Effects.** [Compute an effect's strength](design/worlds.md#follow-a-temporary-effect) and the
+  [number of items](architecture/UAC.md#55-values-at-request-and-delivery) that a command creates. Read an effect's total
   duration and change its remaining time. Add one end hook that knows the cause. Target a chosen
   affordance from an effect ([#108](https://github.com/tachyon-beep/hamlet/issues/108)). Cancel one
-  [pending delayed job](architecture/UAC.md#55-values-at-request-and-delivery) by its own handle.
+  [pending delayed job](architecture/UAC.md#55-values-at-request-and-delivery) by its own handle. Let an effect on an
+  affordance [read that affordance's members](architecture/VFS.md#34-affordance-and-item-state).
 - **What each observer sees.** [Withhold or change a reading](architecture/UAC.md#111-declared-observation-gates-target-not-built)
   for one observer, such as a blindfold or a sealed box, while others keep it.
 - **Groups and records.** Several instances in an affordance group, direct item loops in phase
@@ -112,7 +172,7 @@ that reach low energy.
 - **Relationships.** Sparse, directed [relations between instances](architecture/VFS.md#93-relations-between-instances)
   and a bounded set of [changing needs](architecture/VFS.md#36-abstract-variables-and-generalisation).
 - **Repeated work.** [Indexed plans](design/authoring-from-primitives.md#what-the-runtime-would-pay)
-  for rules over collections that change.
+  for rules over collections that change, and [fewer observation rows](architecture/VFS.md#91-capacity-and-storage) for rare groups.
 
 ### Space
 
@@ -146,6 +206,9 @@ These follow the shared world unless one agent is enough to use them.
   Set [objectives and freezes](design/brains.md#which-objectives-can-change-each-component) per component
   and [weights](design/brains.md#calculating-teaching-weights-with-vfs) per example.
   One updater owns each set of live parameters.
+- **Combined parts.** Build one brain from [parts trained separately](design/brains.md#combining-parts-from-separately-trained-brains)
+  and record where each came from.
+- **Goals.** Let a brain [choose a goal](design/brains.md#choosing-a-goal-and-acting-on-it) and act on it in the same turn.
 - **Training-only information** (q64). Let a learner read what the [acting brain cannot](architecture/VFS.md#11-access-control-with-several-agents-and-brains-target-not-built).
   It is declared per brain, never applies when acting, and comes with a learner beyond DQN.
 - **Foresight and beliefs.** [Planning](design/brains.md#configurable-foresight),
@@ -164,7 +227,9 @@ These follow the shared world unless one agent is enough to use them.
 - **A49 Curriculum plans** (q45, q47 to q49, q51, q55). One learner already
   [advances and retreats](config-schemas/practice.md) between declared stages. Still to build are
   [plans](architecture/CAC.md#2-the-drift-plan) for several learners and controls, population changes
-  within capacity, [changes by hand](architecture/CAC.md#7-changing-a-run-by-hand), plans as user settings
+  within capacity, [stages that span levels](architecture/CAC.md#5-the-compiler-checks-every-stage),
+  [changes by hand](architecture/CAC.md#7-changing-a-run-by-hand), [lessons built by hand](design/authoring-from-primitives.md#manual-curricula)
+  from saved examples, plans as user settings
   and [scheduled reward weights](architecture/CAC.md#scheduled-reward-changes) with replay rescored per term.
 - **A20 Reference packs** (q22). [Schoolyard](../examples/schoolyard/README.md) becomes a reference pack
   checked in CI once two workers can share its world. The [competing empires](architecture/REFERENCE_EXPERIMENTS.md#competing-empires)
@@ -179,6 +244,8 @@ These follow the shared world unless one agent is enough to use them.
   with a history of which worlds a model has met.
 - **Measures.** [Samples taken at events](architecture/EXPERIMENTS.md#choosing-when-and-whom-to-measure-target)
   and over a chosen population, including the agents each brain controls.
+- **Unseen names.** Train with shuffled names and [test with new ones](architecture/VFS.md#36-abstract-variables-and-generalisation),
+  to see whether a brain learned the rules or the labels.
 - **Line-ups.** [Compare who played whom](architecture/EXPERIMENTS.md#8-reference-experiments-as-the-yardstick),
   such as hawk against dove with dove against dove.
 - **New lessons.** [Demonstrations added](design/compiler.md#a-new-lesson-during-training) while a run trains.
@@ -200,6 +267,12 @@ These follow the shared world unless one agent is enough to use them.
 - [Authored sensors and images](design/visualisation.md#give-an-agent-eyes) as inputs to a brain.
 - [Leaderboards](design/experiment-questions.md#schoolyard-with-two-workers) with authored criteria.
 - [Heat maps](design/visualisation.md#what-does-a-heat-map-count) of visits, with novelty kept separate.
+- [Network routes and more than three dimensions](design/capability-map.md#observation-and-comparison) in the map.
+- Recordings that hold [what the agent saw](architecture/VISUALISATION.md#2-follow-one-decision), why a request was
+  refused and which model acted, as the live view does.
+- [Named readings](architecture/VISUALISATION.md#3-one-observer-contract-across-transports) that the author binds once for live view, recording and video.
+- [Validation trials](architecture/VISUALISATION.md#1-know-which-run-you-are-watching) and continuing worlds as things to watch.
+- [Cheaper capture](architecture/VISUALISATION.md#the-training-feed) that chooses its rows before it copies them.
 
 ### Export
 
@@ -210,6 +283,17 @@ the inherited parameters from new play. Neither the package nor the guide exists
 
 The [same package](architecture/EXPORT.md#one-export-three-uses) lets anyone play a finished brain, or start a
 new Hamlet run from it. It holds the weights in a format that cannot carry code.
+
+After the first profile come flat encoders, dueling heads and recurrent memory, then
+[authored sensors and direct controls](architecture/EXPORT.md#authored-sensors-and-direct-controls). For each profile, the
+import says which differences it [accepts with a notice, leaves out or refuses](architecture/EXPORT.md#the-contract-an-outside-game-must-meet).
+The [recipe](architecture/DECISIONS.md#sharing-a-run-or-a-brain) for repeating a run needs a package of its own.
+
+## Proposed, not decided
+
+The [decision register](architecture/DECISIONS.md#proposals-not-decided) keeps ideas that nobody has agreed yet, such as fields
+that may change without a refusal, a second path for A/B tests and a dangerous mode for
+full checkpoints. They stay there until someone decides them.
 
 ## Known limits
 
