@@ -158,7 +158,7 @@ class ActionMaskBuilder:
             action_masks[:, interact_action_idx] = base_interact_mask & on_valid_affordance
 
         # Terminal agents lose all actions; this must run last so it overrides
-        # everything above. Terminal conditions live in bars.yaml; the env's
+        # everything above. The pack's `terminals` declare the conditions; the env's
         # `dones` flag is the single source of truth.
         if dones is not None:
             action_masks[dones] = False

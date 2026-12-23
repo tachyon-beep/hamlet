@@ -100,7 +100,7 @@ compiler has nine stages. The decision does not specify a tenth stage.
 
 | Pillar | What it owns | Where the author sees it |
 | --- | --- | --- |
-| [Strata](STRATA.md) | Geometry, movement, reach and spatial visibility | Pack `stratum` and the selected level’s `arena` where applicable |
+| [Strata](STRATA.md) | Geometry, movement, reach and spatial visibility | Pack `stratum`, the selected level’s `arena` and `movement` where applicable |
 | [Universe as Code](UAC.md) | World objects, actions, interactions, effects, events and ordered stopping rules | Groups and other world declarations, including `terminals` |
 | [Variable & Feature System](VFS.md) | Typed state, access, expressions, timed writes and published observations | Group members, variables and expressions used across the experiment |
 | [Brain as Code](BAC.md) | Decision policy, reward binding and learning | `brain.reward` selects `drive.id`. Brain, drive and learner each allow a pack default and a whole level replacement. |

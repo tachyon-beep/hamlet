@@ -1,7 +1,8 @@
 """Registry of universe-compiler diagnostic codes.
 
-Every ``CompilationMessage.code`` the compiler emits is declared here, grouped
-by the pipeline stage that raises it (see ``stages.CompilationStage``). Raise
+Every ``CompilationMessage.code`` the compiler emits is declared here. The headings
+group related codes. A message carries the stage that raised it, which can differ
+from its heading (see ``stages.CompilationStage``). Raise
 sites cite registry members, never string literals — the registry is what makes
 diagnostics triage-able and greppable in one place.
 """

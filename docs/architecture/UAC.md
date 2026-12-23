@@ -442,9 +442,10 @@ An empty catalog omits the map.
 
 Custom actions, affordance interactions, item programs and effect hooks
 share the [command language](../../src/townlet/effects/sites.py).
-It includes `modify`/`value`, `spawn_effect`,
+It includes `modify`/`value`, [`let`](../config-schemas/effects.md#let-command), `spawn_effect`,
 [`interrupt_effect`](../config-schemas/effects.md#interrupt_effect-command),
-`spawn_item`, `remove_item`,
+`spawn_item`, `remove_item`, the [collection and placement
+commands](../config-schemas/effects.md#collection-and-placement-commands) (`insert`, `discard`, `attach`, `place` and `unplace`),
 `if`/`then`/`else`, `switch`/`cases`/`default`, `for_each`/`do`, `parallel`, `delay`/`do` and
 [`sample`](../config-schemas/effects.md#sample-command). The [compiler](../../src/townlet/effects/compiler.py) checks
 the expression operands (§4.3) and lowers the command lists. The [runtime](RUNTIME.md)
