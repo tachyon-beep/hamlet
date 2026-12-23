@@ -60,7 +60,7 @@ also identifies a learning input.
 
 | Pillar | Question it answers | Authored in | Document |
 | --- | --- | --- | --- |
-| Strata | Where can things be? Substrate family, rank, metric, movement; each level's arena | `stratum`, `arena` | `STRATA.md` |
+| Strata | Where can things be? Substrate family, rank, metric, movement; each level's arena | `stratum`, `arena`, [`movement`](../config-schemas/movement.md) | `STRATA.md` |
 | UAC | What exists, what changes and which events stop an episode? | Groups, variables, actions, affordances, rules, effects, items, terminals and level settings | this document |
 | BAC | How does a brain act, receive payment and learn? | `brain`, `drive`, `learner` | [BAC](BAC.md) |
 | VFS | How are values defined, changed and shown to each reader? | Typed declarations and expressions across families | [VFS](VFS.md) |
@@ -250,10 +250,14 @@ Some shape checks still run when a command executes.
 At run time, evaluation is eager and per world. An invalid operation (log of a non-positive
 number, an out-of-range index, an overflow, a non-finite float) marks only its own world's lane;
 the site raises `ExpressionDomainError`, naming the site and the worlds, only if a marked value
-is selected and used in a live world (`world/expression/domain.py:9`). In a drive term the same
-fault is `NonFiniteRewardError` naming the term (`environment/reward_ledger.py:9`). `where`,
+is selected and used in a live world ([source](../../src/townlet/world/expression/domain.py)). In a drive term the same
+fault is [`NonFiniteRewardError`](../../src/townlet/environment/reward_ledger.py) naming the term. `where`,
 `if`, `and` and `or` can guard a lane away. Reference: `docs/config-schemas/expressions.md`
 ("World axis").
+
+A pack can name a calculation in [`functions`](../config-schemas/functions.md) and call it
+from any of these expressions. A function that writes never appears in one. It runs where a
+declaration attaches it.
 
 Authors build time of day and dates from [VFS primitives](PRIMITIVES.md#clocks-and-dates).
 A library can package the same definitions. Current `time_in_window`
@@ -279,18 +283,23 @@ from the mask after the transition. The compiler refuses a statically
 dead level. At runtime a live state with no legal action raises
 `NoLegalActionError`. Hamlet supplies no automatic `WAIT`.
 
+In a pack with space, [`movement`](../config-schemas/movement.md) attaches one
+[move function](STRATA.md#61-move-functions) to every action, including `INTERACT` and `WAIT`.
+The function takes the action's own move and decides the one to request. A second, optional
+function reacts to the result. Strata resolves the request against edges and walls.
+
 ### 4.5 Rules and named phases
 
 `rules` is the general declarative dynamic: a rule has an `id`, a `phase`, an optional
 `condition`, and one or more writes to `global`, `agent` or `affordance` variables, meters
 included. What a rule reads is derived from its expressions; there is nothing to annotate. The
 family is optional, level scope with a pack default, and a resume gate (`rules_hash`, computed
-over the lowered rule program, `universe/families.py:243-246`).
+over the lowered rule program by [`_resolved_rule_identity`](../../src/townlet/universe/families.py)).
 
 The phase graph is closed: `before_movement`, `after_movement`,
 `resolve_affordance_access_and_occupancy`, `after_access`, `advance_interaction_progress`,
 `after_interactions`, `after_completions`, `tick`, `after_tick`, `after_effects`,
-`clamp_and_validate` (`vfs/transition_graph.py:25-37`). Action writes are admitted only up to
+`clamp_and_validate` ([`DEFAULT_TRANSITION_PHASES`](../../src/townlet/vfs/transition_graph.py)). Action writes are admitted only up to
 `after_completions`; a write to a bounded variable must run at `clamp_and_validate` or earlier;
 an unknown phase is refused. All action writes and rules in a phase
 use the [same snapshot](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
@@ -735,7 +744,7 @@ success. Current boundaries still matter.
 | Boundary | What an author can do | Remaining design |
 | --- | --- | --- |
 | One agent per world | Train one shared brain over independent worlds | Several actors with independent inputs in one world (§7) |
-| Agent position | Request the substrate's movement actions | Read-only position by instance and direct control under [Strata](STRATA.md#8-position-is-substrate-state-not-an-agent-variable) |
+| Agent position | Request the substrate's movement actions. Attach a [move function](../config-schemas/movement.md) that changes how far and which way any action goes. No rule or function can set a coordinate. | Read-only position by instance and direct control under [Strata](STRATA.md#8-position-is-substrate-state-not-an-agent-variable) |
 | Access | Grant reads and exposure to the one agent | [Observer-relative access](VFS.md#11-access-control-with-several-agents-and-brains-target-not-built) |
 | Clock | Compose time of day and dates in VFS | Replace specialised window and display dependencies while preserving delayed commands (§4.3) |
 | Offer selection | Use one declared priority order | Efficient policy selection of a target in the same decision (§4.6) |
