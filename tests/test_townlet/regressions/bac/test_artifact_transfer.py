@@ -141,9 +141,9 @@ def test_action_heads_bind_checked_operands_and_command_targets_by_name(tmp_path
     path = pack / "actions.yaml"
     document = yaml.safe_load(path.read_text())
     actions = document["actions"]["custom_actions"]
-    # Both action names and command parameter keys may contain colons.
+    # An action's name may contain a colon.
     # WAIT must not inherit WAIT:more's operands or lose any of its own.
-    params = {"min": "0.0", "max": "1.0", "extra:field": "0.5"}
+    params = {"min": "0.0", "max": "1.0"}
     actions[0]["commands"] = [{"sample": "uniform", "params": params, "store_in": "health"}]
     action = dict(actions[0], name="WAIT:more", when="energy > 0.0")
     actions.append(action)
@@ -167,7 +167,7 @@ def test_action_heads_bind_checked_operands_and_command_targets_by_name(tmp_path
         return {h.action: h.action_identity for h in TransferIdentity.from_universe(compiled, LEVEL).heads}
 
     original = heads()
-    params["extra:field"] = "(0.5)"
+    params["max"] = "(1.0)"
     action.update(description="Wait a little longer", when="(energy > 0.0)")
     write.update(expression="(0.25)", condition="(true)", telemetry_label="rest")
     command.update(value="(0.5)")

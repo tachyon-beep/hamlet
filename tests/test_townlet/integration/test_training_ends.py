@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import signal
@@ -51,6 +50,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
 
+def _wait_until_held(trainer: subprocess.Popen[bytes], root: Path) -> None:
+    """Return once the feed holds the last decision before the gate, in the second episode."""
+    path, deadline = feed_path(root / "metrics.db"), time.monotonic() + 90
+    while not path.exists() or FeedReader(path).state.latest < HELD - 1:
+        assert trainer.poll() is None and time.monotonic() < deadline, "training did not get there"
+        time.sleep(0.05)
+
+
 @contextmanager
 def _launch(root: Path) -> Iterator[tuple[subprocess.Popen[bytes], int, Path]]:
     """A real launch, held in its second episode: the process, the viewer's port and the file that lets it go on."""
@@ -67,6 +74,7 @@ def _launch(root: Path) -> Iterator[tuple[subprocess.Popen[bytes], int, Path]]:
             [sys.executable, "-c", LAUNCH, str(gate), str(HELD), *arguments], cwd=ROOT, env=environment, stdout=log, stderr=log
         )
         try:
+            _wait_until_held(process, root)
             yield process, port, gate
         finally:
             if process.poll() is None:
@@ -192,11 +200,7 @@ async def test_a_killed_trainer_leaves_an_unknown_end_and_the_next_launch_settle
     environment = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "PYTHONPATH": str(ROOT / "src")}
     trainer = subprocess.Popen([sys.executable, "-c", TRAIN, str(pack), str(tmp_path), str(HELD)], cwd=ROOT, env=environment)
     try:
-        path = feed_path(tmp_path / "metrics.db")
-        deadline = time.monotonic() + 90
-        while not path.exists() or FeedReader(path).state.latest < HELD - 1:
-            assert trainer.poll() is None and time.monotonic() < deadline, "training did not get there"
-            await asyncio.sleep(0.05)
+        _wait_until_held(trainer, tmp_path)
         run = read_training_run(tmp_path / "metrics.db")
         server = LiveInferenceServer(
             tmp_path / "models",
