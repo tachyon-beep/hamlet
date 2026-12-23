@@ -206,7 +206,7 @@ defect. Doing them first gives the milestone a base whose refusals and reports c
 | <a id="c3"></a>3 | [load-saves-as-data](changes/load-saves-as-data/proposal.md) | G5, G13, G23, G25, K3 | None | Nobody should be encouraged to share saves before it lands |
 | <a id="c4"></a>4 | [record-the-execution-profile](changes/record-the-execution-profile/proposal.md) | G11, G22, G24 | 3, for the save format | Exact resume is a central promise and rests on an undefined phrase |
 | <a id="c5"></a>5 | [keep-the-last-good-result](changes/keep-the-last-good-result/proposal.md) | G7, G8, G9, G17, G18 | None | Small tool faults, one sitting |
-| <a id="c6"></a>6 | [explain-lesson-consequences](changes/explain-lesson-consequences/proposal.md) | G6, G15, G27, K1 | None | Practice is new in 0.3.0, so authors will meet these first |
+| <a id="c6"></a>6 | `explain-lesson-consequences` | G6, G15, G27, K1 | None | **Built.** The rules are in [practice-progression](specs/practice-progression/spec.md) |
 | <a id="c7"></a>7 | `tick-effects-in-creation-order` | G20, K4 | None | **Built.** The order is in [command-delivery-order](specs/command-delivery-order/spec.md) |
 | <a id="c8"></a>8 | [compare-any-saved-policy](changes/compare-any-saved-policy/proposal.md) | G14 | None | Needed to judge learning against a baseline |
 | <a id="c9"></a>9 | [transfer-across-curiosity-changes](changes/transfer-across-curiosity-changes/proposal.md) | K2 | None | One rule in one place |

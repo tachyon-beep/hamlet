@@ -97,14 +97,17 @@ and report selections for your experiment.
 ## What changes in a 0.3.0 pack
 
 The tool removes `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
-It changes nothing else. The settings below had no effect or a wrong one, and are now refused. The tool
+It changes nothing else. The settings and commands below had no effect, a wrong one or failed during play, and are now refused. The tool
 leaves them to you. `validate` names the file and line of each one.
 
 - A `sample` command with a parameter that its distribution does not read, or with an impossible value.
 - A `clamp` on `claim_if_free`.
 - `active_temporal: true` on a stratum with `temporal_support: disabled`.
+- A write to `item.<member>` in a loop or an item effect, when a group it can reach has `writable_by: []`.
 
-The [changelog](../../CHANGELOG.md) says what to write instead.
+The [changelog](../../CHANGELOG.md) says what to write instead. It also explains the new
+[order of effects](../../docs/config-schemas/effects.md#tick-order), which needs no edit but stops an old run of a pack
+with effects from resuming.
 
 ## What changes in a 0.2.0 pack
 
