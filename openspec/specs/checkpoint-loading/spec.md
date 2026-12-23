@@ -1,8 +1,10 @@
+# checkpoint-loading Specification
+
 ## Purpose
 
 Let a person open a save, their own or someone else's, without giving the file a way to run code.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A save is read as data
 

@@ -15,8 +15,12 @@ Hamlet SHALL validate each checkpoint against its own experiment, access rules a
 - **AND** a rights-only change that invalidates serving or resume still fails those checks
 
 #### Scenario: Same checkpoint twice
-- **WHEN** the operator supplies two copies of the same checkpoint as distinct runs
+- **WHEN** the operator supplies two copies of the same checkpoint and selects the same policy from each
 - **THEN** the comparison identifies the duplicate and refuses the claimed pair
+
+#### Scenario: Two policies in one checkpoint
+- **WHEN** the operator selects the latest learner and the candidate from one checkpoint, and their parameters differ
+- **THEN** the comparison admits both and reports that they share one training run
 
 ### Requirement: Identify the treatment being compared
 Hamlet SHALL preserve reward comparisons and support an explicitly labelled information comparison in which only permitted publication and its necessary metadata differ. It SHALL establish matching physical rules, vision, input generation, ordered held-out trials, evaluation protocol, horizon and selected measure.
@@ -64,3 +68,34 @@ Each comparison SHALL identify both source runs, effective training seeds, check
 - **WHEN** a selected measure has no eligible sample on one side for a paired episode
 - **THEN** the report identifies the exclusion, keeps both sample counts and calculates no difference from a fabricated value
 - **AND** no aggregate paired estimate is reported when no valid pairs remain
+
+### Requirement: Each side names the policy it plays
+
+A comparison SHALL let the operator choose the latest learner, the candidate or a declared baseline for each side, and SHALL record the choice, the parameters' identity and the work behind them.
+
+#### Scenario: Did later training help?
+
+- **GIVEN** one save that holds a candidate from batch 40 and a learner from batch 100
+- **WHEN** the operator compares the two
+- **THEN** both play the same held-out worlds and the report gives the paired difference
+- **AND** it says that both come from one training run
+
+#### Scenario: Is it better than waiting?
+
+- **WHEN** the operator compares a learner with a declared baseline that always chooses `WAIT`
+- **THEN** the report gives the paired difference and shows no training work for the baseline
+- **AND** it says that the two sides choose actions in different ways
+
+#### Scenario: A save without a candidate
+
+- **WHEN** the operator asks for a candidate that the save does not hold
+- **THEN** the comparison refuses that side and names the save
+
+### Requirement: Identical policies are refused
+
+A comparison SHALL refuse two sides that hold the same parameters under the same observation and action contract, whichever files they came from.
+
+#### Scenario: A candidate that is also the latest learner
+
+- **WHEN** both sides resolve to the same parameters
+- **THEN** the comparison identifies the duplicate and reports no difference
