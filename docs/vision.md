@@ -67,8 +67,8 @@ an authorability gap, and the most telling kind.
   models of the real world who wants a trained agent for their own system. They author a
   simplified scenario, train against it, and leave with a model plus an interface contract. The
   contract is the declared variables and actions, not the substrate, so a policy trained on a
-  coarse world should drop into a higher-fidelity one that exposes the same telemetry. They must
-  be able to keep training that brain in their own game, and they own the game plugin. A
+  coarse world should be a usable starting point in a higher-fidelity one that exposes the same
+  telemetry. They must be able to keep training that brain in their own game, and they own the game plugin. A
   model-export path does not exist yet and is the main gap for this user.
 - **The novice author,** someone with a mechanic idea and no RL engineering background. They are
   the standard Hamlet is judged by rather than a current user. Every barrier that needs
@@ -120,10 +120,11 @@ This is one hand-run witness of one axis, not a measured authoring success rate.
 **The token observation transfers across worlds.** Observations are typed tokens with a fixed
 per-type schema. Measured on 2026-12-07, all 60 compilable shipped levels (2-D and 3-D grids,
 N-dimensional grids, continuous and aspatial worlds) share one token type schema hash, while the
-flat observation width ranges from 4 to 474. Transfer is a property of the type schema rather
-than of a fixed width. What a brain learns about a particular thing travels the same way: learned
-slot identity is keyed by the declaration it binds, so the embedding a brain learned for `energy`
-carries to any pack that declares `energy`, and roles a designer names as traits carry by name.
+flat observation width ranges from 4 to 474. A shared schema is necessary for a transfer, not
+sufficient. Both packs also need a token-set encoder, the same brain declaration, and actions and
+rewards that mean the same. The embedding learned for `energy` then goes to the other pack's
+`energy`, and traits carry by name. A transfer gives a new learner a starting point. It does not
+show that the policy acts well in the new world.
 
 **The token regression gate does not discriminate.** A frozen L2 (partial observability)
 baseline trained on the old raster observation reached a seed-level IQM of 98.99 mean greedy
@@ -152,8 +153,9 @@ the gate has not been re-run since its templates changed.
 - **Brain as code** beyond network and training choices: declared action filters (ordered
   overrides and vetoes) and a decision trace.
 - **Model export** for the prototyping modeller.
-- **A second, genuinely different world** authored entirely in config, to test the generality
-  claim along the domain axis as well as the spatial one.
+- **Depth in a second domain.** Worlds without a map or survival needs already run from config
+  alone. Still missing is a longer task in another domain, trained over several seeds and judged
+  on held-out worlds against baselines and a hand-written policy.
 - **The curriculum's lesson, measured.** The [held-out study](experiments/learning-0.2.1.md)
   varied the reward settings in the same L0_0 world. No trained checkpoint in either arm
   encountered a choice below 0.2 energy. Testing the predicted Low Energy Delirium response still
