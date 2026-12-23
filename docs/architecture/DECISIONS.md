@@ -407,6 +407,9 @@ data models (DTOs).
   breaking change.
 - **Status:** the compiler [reports the authored
   schemas](../config-schemas/authoring.md). The web editor is planned.
+- **Amended:** 23 December 2026, [the compiled config governs its
+  run](#the-compiled-config-governs-its-run): a chat with a language model may
+  also write the pack.
 
 ### World rules and VFS
 
@@ -816,6 +819,8 @@ hand-author large packs.
   can change behind the parser.
 - **Status:** in use. See [the authoring
   format](COMPILER.md#125-the-authoring-format-q52).
+- **Clarified:** 23 December 2026, [the config is source
+  code](#the-compiled-config-governs-its-run), however the author writes it.
 
 ### Order of work for several agents
 
@@ -1572,7 +1577,12 @@ every field in the contract, even one that looks cosmetic, such as an item's
 icon. To compare two versions, design them as [two
 contracts](../config-schemas/comparison.md) from the start.
 
-**Status:** built. The **Identity** column in [declaration
+**The config is source code**, written in place of Python. The author may never
+see it as text. It may appear as a form with drop-down lists, sliders and check
+boxes, or as a chat with a language model. Whichever way it is written, the
+compiled pack is the contract. This extends [q23](#q23) and [q52](#q52).
+
+**Status:** the contract is built. The other ways to write a pack are not. The **Identity** column in [declaration
 families](../config-schemas/declarations.md#closed-declaration-families) shows
 what must stay the same to resume. Two ways to [loosen the
 rule](#proposals-not-decided) are proposed and not decided.
