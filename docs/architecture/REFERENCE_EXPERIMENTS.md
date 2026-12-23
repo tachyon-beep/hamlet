@@ -64,24 +64,24 @@ The sketches preserve earlier grammar for historical context.
 > Each affected sketch carries a short note naming which of these it uses. The verdict rows that
 > rest on the removed grammar carry *Landed since* notes; they are not rewritten.
 
-**The time budget.** John's target for a pro/am researcher (11 Dec 2026): "zero setup means take
-20 minutes to write out a config and then send it". Each reference experiment should be writable
+**The time budget.** The target for a pro/am researcher (set 11 December 2026) is 20 minutes to
+write out a config and send it, with zero setup. Each reference experiment should be writable
 in that time. The counts below (Schoolyard: 16 files, 159 lines, about 200 values) are the
 measure of the distance to that budget; templates (`PRIMITIVES.md`) and starters
 (`EXPERIMENTS.md` §5.3) are the proposed way across it.
 
 ## Why three experiments
 
-The original review described the kit as "a system that
-lets you build any DRL experiment you can think of out of primitives and compare it against
-another one of a similar design". An abstract audit of a kit tends to grade each part on its
+The original review described the kit as a system for building any DRL experiment
+an author can think of out of primitives and comparing it against
+another one of a similar design. An abstract audit of a kit tends to grade each part on its
 own terms. A reference experiment grades the parts together, from the author's seat. Three
-are chosen so that each one leans on a different promise:
+are chosen so that each one tests a different promise:
 
 | Experiment | The promise it tests | Expected result |
 | --- | --- | --- |
 | **Schoolyard** | A student can write a world in plain words and get it trained, with no Python. | Expressible, with a lot of friction. |
-| **Zyjkl** | The engine has no built-in idea of survival: an experiment is only "what are you measuring and what are you calling done". | Expressible; survival leaks into telemetry and curiosity. |
+| **Zyjkl** | The engine has no built-in idea of survival: an experiment is only what it measures and what it calls done. | Expressible; survival leaks into telemetry and curiosity. |
 | **Stellaris-like** | Several agents, competing brains and group-level measures, the case that motivated the kit. | Blocked. |
 
 Each section gives the goal in one sentence, a pack sketch in the original syntax, what is
@@ -113,7 +113,7 @@ for what ships.
 | Per-tick rules (`rules` family) | Built, in no shipped pack. *Landed since (#121, 00f971ec):* every survival pack authors its depletion, costs and cascades as rules | `config/rules_config.py`; 00f971ec: `configs/default_curriculum/rules.yaml`, `configs/simple/levels/L0_simple/rules.yaml` |
 | A declared measure separate from reward | Built for terminal rates, final values, expressions and episode length (q16) | [Measures](../config-schemas/measures.md) |
 | Success-based curriculum clock and curiosity annealing | Built (q19) | [Select a measure](../config-schemas/measures.md#measure-progress) |
-| Several agents per world | Target (not built): S1 ruling | `CONTRIBUTING.md:120-123` at 00f971ec; `vfs/schema.py:51-53` |
+| Several agents per world | Target (not built): S1 allows one agent per world | `CONTRIBUTING.md:120-123` at 00f971ec; `vfs/schema.py:51-53` |
 | Filtered reductions (`*_over`, q27) | Built for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
 | Comparing two experiments | Built for two published checkpoints and one declared measure (q20) | [Run comparison](../config-schemas/comparison.md) |
@@ -123,7 +123,7 @@ for what ships.
 
 ## 1. Schoolyard
 
-**Goal:** "Just declare an agent, health, money, tiredness and then give them a job and a bed",
+**Goal:** declare an agent with health, money and tiredness, give it a job and a bed,
 and train it.
 
 **What is measured:** whether the agent saves up before it collapses: the share of episodes
@@ -469,8 +469,8 @@ fire when a level is low), and no way to read back the outcome the student decla
 
 ## 2. Zyjkl
 
-**Goal:** show that an experiment is only "what are you measuring and what are you calling
-done", on "a 0-dimensional stratum with one single meter called zyjkl".
+**Goal:** show that an experiment is only what it measures and what it calls done, on a
+0-dimensional stratum with one single meter called zyjkl.
 
 **What is measured:** ticks until zyjkl reaches 10, and the share of episodes that get there
 before the time limit.
@@ -784,14 +784,14 @@ the interaction between empires.
 | A planet owned by an empire | No | `agent_ref` is world-local (`config/variables_config.py:230-235`) | `AGENTS.md`, `VFS.md` |
 | Galaxy totals and group fitness | No | The filter works, but only one empire lives in a world (S1). | `EXPERIMENTS.md`, `VFS.md` |
 | Competing brains; brain scoped to all, half, one or a random set; explicit pairings | No | brain and learner are level singletons; one Q-network (`population/vectorized.py:404`) | `AGENTS.md` (binding, scoping, pairings), `BAC.md` |
-| Each brain optimising only its own agents' reward | No (ruled in q3: each agent's reward from its own row; team terms only where declared) | as above | `BAC.md`, `EXPERIMENTS.md` |
+| Each brain optimising only its own agents' reward | No (decided in q3: each agent's reward from its own row; team terms only where declared) | as above | `BAC.md`, `EXPERIMENTS.md` |
 | Allies seeing each other's resources | No | access roles are `engine` and `agent` only (`vfs/access_policy.py:16-21`) | `VFS.md` |
 | Raiding or trading with a rival | No | no write to another agent's row; no pair scope | `AGENTS.md`, `VFS.md`, `UAC.md` |
 | A cost paid from a non-meter pool | No | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* yes: a price is a `requires` conjunct and a command on any bounded variable (q26) | `UAC.md` |
 | Cascades on resources above 1.0 | No | `config/bars_v2_config.py:131`, `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* yes: a cascade is a rule with a raw threshold (q26) | `UAC.md` |
 | A galaxy-wide event touching every empire | No (accepted, one row) | `effects/collections.py:13-15`; `for_each ... as:` deleted in #125 | `RUNTIME.md` (effects runtime), `AGENTS.md` |
 | Declared measures, per brain and per galaxy | No | Episode measures aggregate across worlds, without grouping by brain. | `EXPERIMENTS.md` |
-| Selection and evolution of brains | No | nothing implements `population/base.py:4-5` | `EXPERIMENTS.md` (operator set ruled in q21, after per-brain learners) |
+| Selection and evolution of brains | No | nothing implements `population/base.py:4-5` | `EXPERIMENTS.md` (operator set decided in q21, after per-brain learners) |
 | Comparing hawk-vs-dove against dove-vs-dove | No | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
 
 **Overall: blocked.** One fact, S1, blocks most of the list by itself, because every other
@@ -812,18 +812,18 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Compare two experiments of similar design | 3 (all) | Built for shared held-out worlds | [Dispatch A and B](../config-schemas/comparison.md) | [Experiments](EXPERIMENTS.md) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
 | One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `CONTRIBUTING.md:120-123` at 00f971ec | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
-| Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Step B supplies the other agents. | `EXPERIMENTS.md`, `VFS.md` |
+| Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Several agents per world supply the others. | `EXPERIMENTS.md`, `VFS.md` |
 | No brain scoping or pairings; one learner | 1 | Blocks | `universe/families.py:340-349, 420`; `population/vectorized.py:404` | `AGENTS.md`, `BAC.md` |
 | Binary access control | 1 | Blocks | `vfs/access_policy.py:16-21` | `VFS.md` |
 | Costs name only meters | 1 (2 if a Schoolyard student declares money as a plain variable) | Blocks. *Landed since (#121, 00f971ec):* closed (q26) | `universe/validation/semantics.py:840-843` | `UAC.md` |
-| No evolution primitives | 1 | Blocks (operator set ruled in q21, not built) | `population/base.py:4-5` | `EXPERIMENTS.md` |
+| No evolution primitives | 1 | Blocks (operator set decided in q21, not built) | `population/base.py:4-5` | `EXPERIMENTS.md` |
 | Aspatial `INTERACT` takes the first eligible affordance | 1 (Schoolyard aspatial variant) | Friction | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` | `STRATA.md`, `UAC.md` |
 | Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period. | `STRATA.md`, `UAC.md` |
 
 All three experiments benefit from separate measurements, comparisons and a starter
 tier. Episode measures and two-run comparisons are built. The world half of the kit is
 broadly able to say what a student or a zyjkl author means. The Stellaris case is
-dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
+dominated by one limit, S1, so `AGENTS.md` is the critical path for the motivating example.
 
 ### Hidden defaults met along the way
 
@@ -835,55 +835,34 @@ now use commands and expressions.
 
 ---
 
-## Open questions for John
+## Decisions on what the audit asked
 
-> **Open question for John:** should brain, learner, evaluation and run have a "starter" tier?
-> A starter that the compiler fills in silently would be a hidden default. One that stays
-> explicit might be either (a) a named, versioned starter the pack selects in one line (for
-> example `learner: {starter: small_dqn_v1}`), which the compiler expands and records in the
-> artifact so `inspect` shows every value, or (b) a command that writes the full machinery files
-> into the pack for the student to see and edit. Both keep every value visible; (a) keeps the
-> pack short, (b) keeps the pack self-contained. Which, if either, fits the rule?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q17):** Both: a pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and shows in `inspect`; and a command writes the starter's full files into the pack for a student to see and edit. This is the shorter on-ramp.
-
-> **Open question for John:** which settings tier does each machinery family belong to? A
-> reading of the three-tier rule would put `learner`, `brain`, `evaluation` and
-> `run.envelope` in operator config ("stuff you probably shouldn't change but might anyway"),
-> and `run.identity` (seed, worlds, episodes) in user settings. Today all of them live in the
-> pack beside the world's defines, and `run` is level scope. Is that mapping right, and should
-> the tiers be separate files or separate sections?
-
-> **Answered (12 Dec 2026, CHANGES.md q15):** a tier is a property of each field, not of a file or section; operator config may live outside the pack, with every value recorded in the run.
-
-> **Open question for John:** are these three the right yardstick? Two candidates for a
-> fourth: an "A against B" pair (the same world with two reward designs, compared on one
-> declared measure), since comparing is half the kit's stated purpose and none of the three
-> tests it alone; and an items-and-effects experiment, since no shipped pack exercises either.
-
-> **Open question for John:** should the reference experiments live in the repo as packs
-> (for example under `configs/reference/`, beside `model_pack`) and be compiled in CI, so the
-> audit is re-run on every landing? Zyjkl and Schoolyard could be added today; Stellaris would
-> be a list of expected refusals until `AGENTS.md` lands.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q22):** The three reference experiments become packs compiled in CI, as the yardstick. The yardstick also gains an A-against-B pair (decided 12 Dec 2026).
-> *Not built yet: no reference pack exists beyond `configs/reference/model_pack` at 00f971ec.*
-
-That status is specific to the historical revision. See [current packs
-and remaining drafts](#what-can-i-run) for q22 today.
-
-> **Open question for John:** should the meter vocabulary stay embodied? `bars` names
-> movement and interaction rates, "recovery" and "lethal" bounds, and cascades that fire when a
-> level is low. A neutral spelling (per-tick rate, per-action rates keyed by action name, any
-> authored terminal in place of lethal flags, cascades with a comparison) would let tiredness
-> and zyjkl read as they mean. This is a `UAC.md` question; the pending token hash move (meter
-> token folding into `variable_element`) has not landed (`universe/dto/token_spec.py:136`) and may
-> be the natural moment. *Landed since (#121, 00f971ec):* the token hash move landed with meters as variables.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q28):** The meter vocabulary becomes neutral (per-tick rate, per-action rates keyed by action, authored terminals for lethal, cascades with a comparison), with the token hash move; and a meter may be hidden from the agent, since existence and exposure are separate.
-> *Landed since (#121, 00f971ec):* built, more neutrally than ruled: there is no meter vocabulary left. A
-> meter is a bounded variable, its rates and cascades are authored rules, its lethal bound is an
-> authored failure terminal, and its observation token is `variable_element`.
+- **Starters** ([q17](DECISIONS.md#q17), 12 December 2026). Both forms are wanted. A pack selects a
+  named, versioned starter in one line (for example `learner: {starter: small_dqn_v1}`), which the
+  compiler expands, records in the artifact and shows in `inspect`. A command also writes the
+  starter's full files into the pack for a student to see and edit. The first keeps the pack short and
+  the second keeps it self-contained. Both keep every value visible, because a starter filled in
+  silently would be a hidden default. This is the shorter on-ramp.
+- **Settings tiers** ([q15](DECISIONS.md#q15), 12 December 2026). A tier is a property of each field,
+  not of a file or section. Operator config may live outside the pack, with every value recorded in
+  the run. The audit also suggested a mapping: `learner`, `brain`, `evaluation` and
+  `run.envelope` as operator config, and `run.identity` (seed, worlds, episodes) as user settings. That
+  mapping is a proposal and was not decided.
+- **The yardstick** ([q22](DECISIONS.md#q22), 12 December 2026). The three reference experiments become
+  packs compiled in CI, so the audit is re-run on every change. The yardstick also gains an
+  A-against-B pair (the same world with two reward designs, compared on one declared measure), since
+  comparing is half the kit's stated purpose and none of the three tests it alone. An
+  items-and-effects experiment was suggested too, since no shipped pack exercised either at the time.
+  Only the pair was adopted.
+  *Not built at 00f971ec: no reference pack existed beyond `configs/reference/model_pack`.*
+  See [current packs and remaining drafts](#what-can-i-run) for q22 today.
+- **Meter vocabulary** ([q28](DECISIONS.md#q28), 12 December 2026). The vocabulary becomes neutral
+  (per-tick rate, per-action rates keyed by action, authored terminals for lethal, cascades with a
+  comparison), with the token hash move, so that tiredness and zyjkl read as they mean. A meter may be
+  hidden from the agent, since existence and exposure are separate.
+  *Landed since (#121, 00f971ec):* built, and more neutral than the decision asked: there is no meter
+  vocabulary left. A meter is a bounded variable, its rates and cascades are authored rules, its lethal
+  bound is an authored failure terminal, and its observation token is `variable_element`.
 
 ## Not verified
 

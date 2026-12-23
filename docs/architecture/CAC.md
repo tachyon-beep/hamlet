@@ -13,7 +13,7 @@ the declared evidence warrants it.
 | Available today | One selected level, per-world progress samples and optional curiosity annealing. One learner advances, holds and retreats between compatible stages. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
-The [owner rulings](DECISIONS.md) cover q19, q45–51, q55 and q62.
+The [decisions](DECISIONS.md) cover q19, q45–51, q55 and q62.
 The [later amendments](DECISIONS.md#later-amendments) cover automatic
 advance and retreat for one learner, which is built, and extend the design. The full plan structure
 below goes further than the [`practice`](../config-schemas/practice.md) declaration.
@@ -374,8 +374,6 @@ the operator can offer a recording to a learner already practising.
 | [Experiments](EXPERIMENTS.md) | Measures, comparison and selection operators. CAC may schedule a generation boundary (q50). |
 | [Compiler](COMPILER.md) | Compile stages and validate all permitted changes and lesson inputs. |
 | [Runtime](RUNTIME.md) | Apply changes at declared boundaries and restore the accepted state with its record. |
-
-<a id="9-open-questions-for-john-collected"></a>
 
 ## 9. Decisions on lesson changes
 

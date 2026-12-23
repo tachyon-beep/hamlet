@@ -1,7 +1,7 @@
 # Item identity in observations: design review for #135
 
-**This is a historical review, written on 16 December 2026.** The owner accepted
-this recommendation on 16 December and confirmed it on 17 December, including the change to v3's
+**This is a historical review, written on 16 December 2026.** Its recommendation
+was accepted on 16 December and confirmed on 17 December, including the change to v3's
 P4 and the choice of type as the key. Sections 2–4 describe `release-0.2.1`
 at `4ce88bea`, before report R9 (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`).
@@ -25,7 +25,7 @@ and its corrections are folded in.
 ## 1. The question
 
 [Issue #135](https://github.com/tachyon-beep/hamlet/issues/135) asks for a declarable item
-identity signal, and the owner asked for a review first: compare the exposed-state approach with
+identity signal. This review came first: compare the exposed-state approach with
 an explicit author-declared signal, decide what an observer may distinguish, and say whether the
 meaning transfers between packs.
 
@@ -35,12 +35,12 @@ the brain only through its exposed variable rows. v3 calls the matching scope de
 item-type facts and no item traits", v3 §0). This review proposes revising it, by the mechanism
 v3 §2.4 names for the day P4 is taken up.
 
-It also disagrees with two premises, and the owner should know that before reading on:
+It also disagrees with two premises:
 
 - The original v3 §2.4 said "the row-to-item join does not need the embedding". Section 2.4 measures that
   join failing with today's coordinate.
-- The 16 December ruling says "A slot links an instance to its exposed state"
-  ([OPEN_QUESTIONS](../architecture/DECISIONS.md#item-identity)). The link is there in the
+- The 16 December decision says "A slot links an instance to its exposed state"
+  ([item identity](../architecture/DECISIONS.md#item-identity)). The link is there in the
   tensor. The set brains did not learn to use it.
 
 ## 2. What is true today
@@ -196,7 +196,7 @@ traits. The reading "the payload carries the name" is not coherent and is not pr
 | C. Type selector on the item token | whether each type's identity is observed | yes | yes [measured on a proxy, two types] | layout and observation hashes of packs with item types |
 | D. Item traits | `traits: {role: [type, ...]}` in `items` | yes | needs C's lane | as C |
 | E. Descriptor lanes (`exclusive`, `duration`, `cooldown`) in the payload | nothing | only where those differ | yes [inferred] | `token_type_schema_hash`, so all token transfer |
-| F. Wait for step B groups | nothing now | then, yes | then, yes | at step B |
+| F. Wait for groups (A44) | nothing now | then, yes | then, yes | with groups |
 | G. Re-encode the join coordinate | nothing | no | partly [measured] | observation values of every pack with items |
 
 **A** closes problem 4 only. **B** is today's answer; section 2.3 measures its failure with
@@ -223,9 +223,9 @@ generalised first, or the work breaks v3's third ban. [read]
 traits do. Multi-hot trait lanes in the payload would vary the width by pack. D is what carries
 meaning across a rename, so C without D transfers only between packs that keep the type's id.
 
-**F** is not a different design. In step B an item type becomes a group, and "which group is this
-instance" is the same selector. Whether agent kinds get one too is step B's question; v3's first
-ban reserves it, and this review does not answer it.
+**F** is not a different design. With groups, an item type becomes a group, and "which group is
+this instance" is the same selector. Whether agent kinds get one too belongs to the design for
+several agents in one world; v3's first ban reserves it, and this review does not answer it.
 
 **Against v3's four bans** (C with D): no per-slot embedding (the table has one row per type);
 no slot index in a key; no single-owner assumption. The third ban, no branching on the names
@@ -234,7 +234,7 @@ no slot index in a key; no single-owner assumption. The third ban, no branching 
 ## 5. Recommendation [judgement]
 
 **Decide now that item type identity is observable when the author says so, by C with D. Build
-it in step B's first schema move (A44), keyed by the group declaration. In 0.2.1, ship only the
+it in the first schema move for groups (A44), keyed by the group declaration. In 0.2.1, ship only the
 parts that change no contract.**
 
 The design:
@@ -245,7 +245,7 @@ The design:
   (`observable`, required, `config/effects_config.py:290`).
 - **The key is the type, not the profile.** v3 §2.4 said "keyed by the declared profile".
   Behaviour hangs on the type and types share profiles, so a profile key cannot fix problem 1.
-  In step B the type is the group, which is why the build belongs there.
+  With groups, the type is the group, which is why the build belongs there.
 - **The selector is a compact lane, not a payload feature.** `token_type_schema_hash` hashes
   payload features only (`universe/token_hashes.py:52-60`), so it does not move and token
   transfer between packs survives. [read] The effect selector lane is unconditional
@@ -304,9 +304,9 @@ everything again": the transfer hash does not move and five shipped packs declar
 A44 covers item groups (["One group mechanism for agents, items and affordances"](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md#L164)) but has no acceptance criterion for observations and no
 date, so deferring could leave #135 open indefinitely.
 
-Why the recommendation still defers: the key is the open question step B answers. Built now, the
+Why the recommendation still defers: the key is the open question that groups answer. Built now, the
 selector is keyed by type id and rekeyed by group when A44 lands, which breaks the same packs
-twice, against the owner's rule that schema breaks are batched. The join coordinate (G) should
+twice, against the project's rule that schema breaks are batched. The join coordinate (G) should
 move in the same break. That move is heavier than the selector: the encoding version is part of
 the transfer hash (`token_hashes.py:52`), so re-encoding the join stops token transfer from
 older checkpoints on every pack. No shipped pack needs either today.
@@ -320,40 +320,34 @@ traits compile; the item-state join is re-measured on a set brain and its encodi
 
 - A real RL run in which a set brain learns type-dependent behaviour from markers. That would
   weaken section 2.3 and make B a fair interim.
-- A step B plan without item groups in its first schema move.
-- A pack the owner wants in 0.2.1 that has two types under a set brain.
+- A plan for groups that leaves item groups out of its first schema move.
+- A pack needed in 0.2.1 that has two types under a set brain.
 
-## 6. Decisions for the owner
+## 6. Decisions
 
-1. **Revise the interchangeable-items ruling (v3's P4)?** May an observer distinguish item types
-   by authored identity, declared per type? Recommended: yes.
-2. **The key.** Type (the step B group), or profile as v3 §2.4 wrote? Recommended: type.
-3. **Timing.** With A44, or now on the type id? Recommended: A44, with the done-check sentence
-   in section 5 added to it.
-4. **Under `none`.** Do observed types with equal traits refuse and stamp like variable twins?
-   Recommended: yes.
-5. **The slot-order channel.** Accept and document it, or remove it? Removing it means allocating
-   slots independently of rule order, which changes replay. Recommended: document and report it
-   now, and settle it in A44, where instance storage is redesigned.
-6. **Descriptor lanes (E).** Should `exclusive`, `duration` and `cooldown` enter the payload?
-   Recommended: no; it moves the transfer hash for a partial answer.
-7. **The 0.2.1 finding.** A report, or a refusal? Recommended: a report. A refusal would stop
-   packs that are deliberately partially observed, and there is no field yet to say so.
-8. **The join coordinate.** Section 2.4 says the item-state join is weak for every exposed item
-   variable. Re-encode it, and when? Recommended: decide the encoding in A44 with a measurement
-   on real item state, and move it in the same break as the selector. This touches the q53a
-   ruling.
+Recommended in this review and accepted as a whole on 17 December 2026.
 
-**Ruled, 17 December 2026.** The owner confirmed that accepting the recommendation was meant
-as a whole. Decisions 1 to 8 stand as recommended: P4 is revised, the key is the type, the
-build goes with A44, observed types with equal traits are refused and stamped like variable
-twins, the slot-order channel is documented and reported now and settled in A44, descriptor
-lanes stay out of the payload, the 0.2.1 finding is a report, and the join encoding is decided
-in A44 with a measurement.
+1. **The interchangeable-items rule (v3's P4) is revised.** An observer may distinguish item
+   types by authored identity, declared per type.
+2. **The key is the type**, which becomes the group. v3 §2.4 had proposed the profile.
+3. **The build goes with A44**, not now on the type id. The done-check sentence in section 5 is
+   added to A44.
+4. **Under `none`, observed types with equal traits are refused and stamped** like variable
+   twins.
+5. **The slot-order channel is documented and reported now, and settled in A44**, where instance
+   storage is redesigned. Removing it would mean allocating slots independently of rule order,
+   which changes replay.
+6. **Descriptor lanes (E) stay out of the payload.** Adding `exclusive`, `duration` and
+   `cooldown` would move the transfer hash for a partial answer.
+7. **The 0.2.1 finding is a report, not a refusal.** A refusal would stop packs that are
+   deliberately partially observed, and there is no field yet to say so.
+8. **The join encoding is decided in A44**, with a measurement on real item state, and moves in
+   the same break as the selector. Section 2.4 says the item-state join is weak for every
+   exposed item variable. This touches [q53a](../architecture/DECISIONS.md#q53a).
 
 ## 7. Found on the way
 
-- `docs/architecture/DECISIONS.md:199-202` says the item slot field is "Not built". It is
+- The decision log said the item slot field was "Not built". It is
   built (`token-2.1`). *Fixed.*
 - [VFS §5.1](../architecture/VFS.md#51-tokens) cites `IdentityKey` at `token_spec.py:1881` and
   `DegradationKind` at `:2016`. They are at `:1934` and `:2070`. *Fixed:* the two lines were

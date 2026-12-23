@@ -467,7 +467,7 @@ Hamlet knows many capacities before it plays. The level compiler could
 enumerate the shapes a hot region will actually need, supply valid example
 inputs, check coverage and load prepared code on later launches.
 
-I tried this on the pure arithmetic, masks and status outputs of the four
+This was tried on the pure arithmetic, masks and status outputs of the four
 rules. The callable was an importable function with the thresholds,
 factors and source indices passed as tensors.
 

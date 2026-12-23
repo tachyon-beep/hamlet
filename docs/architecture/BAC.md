@@ -6,7 +6,7 @@ model fixed, change a decision rule in one copy and have both workers
 compete for the same job. Seeing one decline work and another lose a
 contest calls for different explanations.
 
-The [owner rulings](DECISIONS.md), their [later amendments](DECISIONS.md#later-amendments)
+The [decisions](DECISIONS.md), their [later amendments](DECISIONS.md#later-amendments)
 and [brain experiments](../design/brains.md) establish
 the design. Section 2 describes the current implementation. Sections
 3 and 4 describe capabilities still to build.

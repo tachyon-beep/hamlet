@@ -675,7 +675,7 @@ as the learner trains.
 
 ## 11. Effects and items at runtime
 
-These are the current execution paths. The [inventory ruling](DECISIONS.md#what-belongs-in-a-vfs-library)
+These are the current execution paths. The [inventory decision](DECISIONS.md#what-belongs-in-a-vfs-library)
 puts item policies in authored VFS. The runtime can allocate instances,
 schedule due work and maintain indexes while the pack defines the rules.
 The specialised manager below still makes some of those decisions.
@@ -886,12 +886,10 @@ world-isolation condition (§3), the next update after restore (§8)
 and the [next milestone](../roadmap.md#two-workers-in-one-world)
 with simultaneous requests. One control world remains independent.
 
-<a id="14-open-questions-for-john-collected"></a>
-
 ## 14. Runtime decisions
 
-The original seven questions are settled. [Decisions and amendments](DECISIONS.md)
-and the [change history](CHANGES.md) preserve the rulings. See the
+These seven points are settled. [Decisions](DECISIONS.md) gives each one
+with its amendments. See the
 [later decisions](DECISIONS.md#decisions-from-the-three-audits) for donor
 exposure, constrained successor values and worlds with no actors.
 

@@ -10,24 +10,23 @@ Explicit opt-ins, templates, several agents per world and the
 [brain pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
 are designed and not built.
 
-John's direction is to let people build experiments **entirely from generic
+The aim is to let people build experiments **entirely from generic
 primitives, without writing code**. This applies equally to a beginner, a studio
 and the person writing a library. Hamlet supplies general operations. The author
 supplies the scenario. The same rule applies to the learner and the viewer.
 
-**Assume authors need configurability.** John confirmed this as a general
-VFS principle on 20 December 2026. When a rule can vary, first look for a way
+**Assume authors need configurability.** This has been a general
+VFS principle since 20 December 2026. When a rule can vary, first look for a way
 to express that variation with generic VFS primitives. Keep alternatives
 composable in the same world. If the existing rules let authors choose
 either behaviour, document the example under the decision it illustrates.
-Reserve owner questions for conflicting meanings, choices that would
+Raise a new design question only for conflicting meanings, choices that would
 exclude an intended experiment or unexpectedly high costs. Distinguish
 an illustrative setting from a default built into Hamlet.
 
 ## Standing guidance for new capabilities
 
-**John’s direction, 20 December.** Apply these choices to each feature
-without asking for fresh approval.
+**Decided 20 December 2026.** Apply these choices to each feature.
 
 - Use [VFS definitions](#prefer-vfs-for-definitions) and the same rules
   for [reproducible draws](#determinism-within-a-seed) across subsystems.
@@ -50,7 +49,7 @@ without asking for fresh approval.
 
 ## Prefer VFS for definitions
 
-**John’s design principle, 20 December.** Across Hamlet, start with the
+**Design principle, 20 December 2026.** Across Hamlet, start with the
 [Variable & Feature System](../architecture/VFS.md#7-expressions)
 when an author defines a value, condition or transformation. That gives
 authors the same arithmetic, conditions, bounds and more advanced
@@ -75,7 +74,7 @@ The author decides when a tool expires and whether to replace it.
 
 ### Experiment values
 
-**21 December 2026 · [owner amendment](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
+**21 December 2026 · [amendment](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
 An author must be able to implement **any experiment state value** in VFS.
 Health, energy, XP, interaction progress and time of day all qualify.
 Use VFS for the values and conditions of UAC settings wherever their
@@ -149,7 +148,7 @@ only source of learning evidence.
 
 ### Authoring the eight decisions
 
-**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#decisions-from-the-three-audits).**
+**[Decision · 21 December 2026](../architecture/DECISIONS.md#decisions-from-the-three-audits).**
 Ultimately an author must be able to change experiment behaviour in VFS.
 Apply this to the settings a learner consumes and the rules a study
 uses, as well as to a worker's world. A supplied policy must expand to
@@ -176,9 +175,9 @@ predicate cannot make missing evidence true or grant extra authority.
 
 ### Reuse a named predicate or save its answer
 
-**John’s VFS direction · 20 December · AU2, WO2–3, EX1–2.** Authors
+**VFS decision · 20 December 2026 · AU2, WO2–3, EX1–2.** Authors
 can name a composition and use it like any other building block
-where its inputs are available. John calls this a **compound primitive**.
+where its inputs are available. This is called a **compound primitive**.
 Its meaning comes entirely from general VFS operations. Authors can
 reuse it in a larger expression, share it through an ordinary library
 or refer to it directly from a rule, reward and stopping condition.
@@ -206,7 +205,7 @@ Check both correctness and cost when resolving a compound primitive.
 
 ## Masking values with ordinary VFS expressions
 
-**John’s design principle, 20 December.** Wherever an author can define
+**Design principle, 20 December 2026.** Wherever an author can define
 a value with VFS, they can also hide detail or change how that value is
 presented. The same operations apply to a signal, an observation, a
 belief, a world rule or a learning weight. Each expression can use the
@@ -241,7 +240,7 @@ to both the representation and repeated work.
 
 ## A valid result or a clear failure
 
-**John’s rule, 20 December.** Every VFS definition must produce a valid
+**Rule, 20 December 2026.** Every VFS definition must produce a valid
 result wherever it is used. Check the receiving declaration’s type,
 shape, bounds, allowed values and whether absence is permitted. This
 applies to ordinary values, replacements and the representation of a
@@ -269,7 +268,7 @@ See also the [invalid default action](brains.md#an-author-specified-default-acti
 
 ## Determinism within a seed
 
-**John’s design principle, 20 December.** VFS is deterministic throughout
+**Design principle, 20 December 2026.** VFS is deterministic throughout
 Hamlet, including when a definition asks for randomness. Repeat the same
 calculation with the same seed, inputs, history and event identity under
 the same execution conditions and the result must agree exactly.
@@ -294,7 +293,7 @@ weight for the same saved example. Its inputs have changed.
 
 ## Advanced primitives and explicit enablement
 
-**John’s decision 15a, 20 December 2026 · AU1–5.** The experiment
+**Decision 15a, 20 December 2026 · AU1–5.** The experiment
 author must explicitly enable each primitive that requires opt-in.
 A library can declare that it needs an opt-in primitive. Selecting that
 library cannot enable the primitive. Apply this rule to Hamlet’s own
@@ -402,8 +401,8 @@ A student can use a teacher’s score for ordinary mixing without one.
 ## When a primitive is missing
 
 The [earlier q10 test](../architecture/PRIMITIVES.md#2-what-a-primitive-is)
-asks whether a composition can preserve the intended meaning. **John extended
-that test on 20 December.** If authors cannot build what they need efficiently,
+asks whether a composition can preserve the intended meaning. **The test was
+extended on 20 December 2026.** If authors cannot build what they need efficiently,
 investigate a primitive gap even when a workaround gives the right answer.
 Fill a gap with the **smallest reusable block of capability**. It must work
 across settings. An optional library can save authoring effort but cannot
@@ -434,7 +433,7 @@ depends on actual throughput. No numerical performance budget has been agreed.
 
 ## Inventory from VFS primitives
 
-The [object and object-array rulings](../architecture/PRIMITIVES.md#3-a-candidate-catalogue-of-primitives)
+The [object and object-array decisions](../architecture/PRIMITIVES.md#3-a-candidate-catalogue-of-primitives)
 and [UAC inventory decision](../architecture/UAC.md#64-inventory-as-an-authored-program)
 put inventory design in the author's hands. Under q11 a bounded collection
 starts as a member of a group. Here is one possible inventory.
@@ -474,15 +473,15 @@ In example X, 132 counts only the member rows. The design's **176 total** also
 includes 22 object and 22 effect rows. Dense processing and storage can multiply
 that cost across observations, replay samples and training updates. A fixed
 logical layout alone does not require every backend to process every absent
-row. Preserve the [18 December pooling ruling](../architecture/DECISIONS.md#a44-groups-and-capacity)
+row. Preserve the [18 December pooling decision](../architecture/DECISIONS.md#a44-groups-and-capacity)
 while investigating which costs are necessary. A different encoding would need
 to preserve the association between each object and its values, visibility,
 learned input meanings and the external handoff.
 
 ## Warnings before a run
 
-**John’s [decision 12k](brains.md#when-should-the-author-see-a-warning),
-20 December.** Tell authors what they are about to do while they can
+**[Decision 12k](brains.md#when-should-the-author-see-a-warning),
+20 December 2026.** Tell authors what they are about to do while they can
 still change it. Name the affected level, agent or component, identify
 the setting, explain the consequence and point to the choice they can
 edit. Use concrete values as soon as they are known.
@@ -508,8 +507,8 @@ see a known consequence even if they never run that command.
 
 ## When a valid experiment is expensive
 
-**John’s [decision 12g](brains.md#should-cost-alone-limit-an-experiment),
-20 December.** Expense alone warrants a warning throughout Hamlet.
+**[Decision 12g](brains.md#should-cost-alone-limit-an-experiment),
+20 December 2026.** Expense alone warrants a warning throughout Hamlet.
 This covers all six pillars, execution, training and
 visualisation. [Show what generates the work](#warnings-before-a-run)
 at compilation when known and in the trainer before launch. An author
@@ -546,8 +545,8 @@ establish that execution is impossible. Keep the rules for invalid
 
 ## Spatial dimensions without a fixed ceiling
 
-**John’s [decision 12h](brains.md#how-many-dimensions-can-a-world-have),
-20 December.** The author declares a finite number of axes for a grid
+**[Decision 12h](brains.md#how-many-dimensions-can-a-world-have),
+20 December 2026.** The author declares a finite number of axes for a grid
 or a continuous world. Hamlet must support 100D and higher when resources
 allow. Keep each world’s layout explicit at compile time. The number of
 axes in another experiment should have no effect on this one.
@@ -602,9 +601,9 @@ and what is built throughout.
 ### VFS · Variable & Feature System
 
 The [VFS walkthrough](variables.md) follows a job’s stock, a report,
-a tool and a debt. John approved
-[paired comparisons across publication changes](variables.md#what-did-the-worker-learn)
-on 20 December, subject to matching physical and evaluation conditions.
+a tool and a debt.
+[Paired comparisons across publication changes](variables.md#what-did-the-worker-learn)
+were approved on 20 December 2026, subject to matching physical and evaluation conditions.
 
 Relate [typed state](../architecture/VFS.md#3-variables), references,
 presence, [permissions](../architecture/VFS.md#4-access-control-and-exposure),
@@ -1106,8 +1105,8 @@ The compiler must have no special path for a particular library or scenario.
 
 ## Curriculum and the three layers
 
-This page groups the design into John's five subsystems. [Curriculum as Code](../architecture/CAC.md#1-why-a-subsystem)
-also has an earlier ruling (q45) calling it a sixth pillar. Keep its own
+This page groups the design into five subsystems. [Curriculum as Code](../architecture/CAC.md#1-why-a-subsystem)
+also has an earlier decision ([q45](../architecture/DECISIONS.md#q45)) calling it a sixth pillar. Keep its own
 compilation step and record. The grouping here leaves that decision intact.
 
 ### Manual curricula

@@ -5,7 +5,7 @@ world comes to hold several of them. Named groups and fixed capacity are
 built. Each world has one agent. The [next milestone](../roadmap.md#two-workers-in-one-world)
 adds a second worker in the same world with the same brain. Several
 brains, arbitrary bindings and the communication designs below come later.
-Read the [amended rulings](DECISIONS.md#later-amendments) alongside
+Read the [later amendments](DECISIONS.md#later-amendments) alongside
 q1–q66.
 
 This document owns the agent model. VFS.md owns the storage and reductions underneath it,
@@ -26,7 +26,7 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | Several agents per world | Next, not built | [One worker, then two](../design/schoolyard.md#one-worker-then-two) |
 | Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level in the [registry](../../src/townlet/universe/families.py) |
 | Brain selectors and explicit pairings | Agreed, pending | [Assignment rules](#4-binding-brains-to-agents-target-not-built) cover both random cadences (q2) |
-| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
+| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Several agents per world add the group argument. | [VFS §10](VFS.md) |
 
 ---
 
@@ -35,8 +35,8 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 An **agent** combines an instanced variable group, a bound brain and
 an action set.
 
-(John's words: "a coherent group of variables that can be instanced". He confirmed the three-part
-form on 11 Dec 2026.)
+Put another way, an agent is a coherent group of variables that can be
+instanced. The three-part form was settled on 11 December 2026.
 
 - **Variable group.** A named set of variable declarations (`health`, `money`, `tiredness`, or a
   single `zyjkl`). The group is the type; each instance is one agent. Nothing in the engine knows
@@ -65,7 +65,7 @@ This is what makes the zyjkl experiment honest: a 0-D stratum, one group with on
 `zyjkl`, one instance, one action, one brain. There is no health, no position and no survival
 for the engine to assume.
 
-John chose one group mechanism for agents, items and affordances (q5).
+Agents, items and affordances share one group mechanism ([q5](DECISIONS.md#q5)).
 
 ## 2. What exists today
 
@@ -147,22 +147,23 @@ can change future decisions without relabelling earlier examples.
 
 ### 4.1 Cooperating and competing brains
 
-> **John's ruling (11 Dec 2026):** both cooperating and competing brains stay on the list, and
-> **cooperating comes first**. His order:
->
-> 1. **one brain per agent;**
-> 2. **several brains cooperating inside one agent;**
-> 3. **several brains competing inside one agent.**
->
-> Competing brains across agents (each brain playing its own agents, the selectors above) also
-> stay on the list.
+Both cooperating and competing brains are in scope, and **cooperating comes
+first**. The [order was decided](DECISIONS.md#order-of-the-brain-designs) on 11 December 2026:
 
-> **John's ruling (11 Dec 2026):** in step 1, "one brain per agent" is **either, and the user
-> picks**: one shared network that every agent runs on its own inputs (parameter sharing), or a
-> separate network per agent. Under the no-hidden-defaults rule this is an explicit user-tier
-> setting with no default; a pack that does not say which is refused.
+1. **one brain per agent;**
+2. **several brains cooperating inside one agent;**
+3. **several brains competing inside one agent.**
 
-John: "they both have to be options", with **self-play** as the case for a shared network: one
+Competing brains across agents (each brain playing its own agents, the selectors above) are
+also in scope.
+
+In the first of these, "one brain per agent" is **either of two arrangements, and the user
+picks** ([q42](DECISIONS.md#q42), 11 December 2026): one shared network that every agent runs on
+its own inputs (parameter sharing), or a separate network per agent. Under the no-hidden-defaults
+rule this is an explicit user-tier setting with no default; a pack that does not say which is
+refused.
+
+Both have to be options. **Self-play** is the case for a shared network: one
 network plays every side of a game against itself, so each agent's experience improves the same
 policy. Shared is also cheaper (one network, replay and learner over every agent row, which is
 what RUNTIME.md §13 first describes).
@@ -185,7 +186,7 @@ through rewind. See [binding and scoping](BAC.md#43-binding-and-scoping)
 for the short pool case and what must be retained.
 
 The selectors above split *agents* between brains, which is what competing brains need: each
-brain plays its own agents. Cooperation as John describes it splits the work *inside* one agent,
+brain plays its own agents. Cooperation splits the work *inside* one agent,
 or passes information between brains:
 
 - **Sharing the workload:** four brains each control one limb of a large robot. One agent, one
@@ -225,7 +226,10 @@ participant lifetime or controller copy and the first readable tick.
 Declare what happens on departure, expiry or reassignment. Recheck
 permission at delivery. Slot reuse alone never passes on a message.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q40):** Both are allowed, each declared: one shared team reward, a declared reward per brain, or a shared term plus each brain's own. Build shared team reward first. Cooperation still requires multiple controllers.
+**Credit between cooperating brains** ([q40](DECISIONS.md#q40), 12 December 2026). Both kinds of
+reward are allowed, each declared: one shared team reward, a declared reward per brain, or a
+shared term plus each brain's own. Build shared team reward first. Cooperation still requires
+multiple controllers.
 
 **Competing inside one agent (third).** Several brains each propose an action for the *same*
 head, and something decides which proposal the agent takes.
@@ -240,22 +244,23 @@ can teach a proposal. Its unobserved consequences are unknown.
 
 Competing brains across agents (the selectors above) stay on the list too.
 
-## 5. The path from S1 (A44 built, multiple agents pending)
+<a id="5-the-path-from-s1-a44-built-multiple-agents-pending"></a>
 
-> **John's ruling (11 Dec 2026):** several agents per world comes first. Step B below is the next
-> step; step A (several brains) follows it. The step names are kept so references elsewhere in the
-> set still resolve.
+## 5. From one agent per world to several (groups built, several agents pending)
 
-> **John's ruling (11 Dec 2026, after the Gemini review triage):** three things land **before**
-> step B: the token type schema change (UAC.md §9) carrying a join key that ties each agent's and
-> item's state rows to its own token (VFS.md §9.2), so the schema moves once; the evaluator fixes
-> (each report names the terminal that fired and its outcome, and evaluation worlds no longer
-> follow the training roster, RUNTIME.md §10); and the learning check (#8) against random and
-> constant baselines. Step B follows them; step A follows step B.
->
-> (Ruled since, 12 Dec, in v3: items join through the `owner_slot` already in their rows, and
-> agents get no key while each world holds one agent. Step B adds the agent key; VFS.md §9.2
-> lists the four things the token lane must not build so it can.)
+Several agents in one world come first, and several brains follow
+([q1](DECISIONS.md#q1), 11 December 2026).
+
+Three things had to land **before** several agents per world ([q53](DECISIONS.md#q53),
+11 December 2026): the token type schema change (UAC.md §9) carrying a join key that ties each
+agent's and item's state rows to its own token (VFS.md §9.2), so the schema moves once; the
+evaluator fixes (each report names the terminal that fired and its outcome, and evaluation worlds
+no longer follow the training roster, RUNTIME.md §10); and the learning check (#8) against random
+and constant baselines.
+
+The join key was settled on 12 December 2026: items join through the `owner_slot` already in their
+rows, and agents get no key while each world holds one agent. Several agents per world add the
+agent key; VFS.md §9.2 lists the four things that must not be built so it can.
 
 All three are done. The token type schema change landed in #121 and the learning check in
 #125. In that check `L0_0_minimal` beat random and wait-only, while `L0_5_dual_resource` and
@@ -264,17 +269,17 @@ its exposed state rows in that world (q53a, [VFS §9.2](VFS.md)). The projected 
 constraints in v3 still hold.
 
 **16 December 2026.** The [held-out study](../experiments/learning-0.2.1.md)
-completed the evaluation requirement. The owner
-[authorised step B](DECISIONS.md#step-b-and-teaching-quality) and kept
-teaching-level quality as a separate investigation.
+completed the evaluation requirement. Work on several agents per world
+[may begin](DECISIONS.md#step-b-and-teaching-quality), and teaching-level
+quality remains a separate investigation.
 
 The [evaluator](../config-schemas/evaluation.md#episode-results)
 records matching events, the selected stop and the authored measures.
 An ending alone implies no verdict. Keep the evaluation worlds and
 protocol with each checkpoint or baseline result.
 
-**Delivery order** (11 December 2026, q1 and q54). Step B ships
-the shared network first. Require an explicit sharing setting and
+**Delivery order** (11 December 2026, q1 and q54). Several agents per world start
+with the shared network. Require an explicit sharing setting and
 explain why `per_agent: separate` is refused until the
 [separate owners](BAC.md#43-binding-and-scoping) follow.
 
@@ -286,7 +291,7 @@ settle the requests once before applying effects that depend on success.
 Record delivery, costs and each worker’s reward. The author decides
 what happens when an allocation cannot be delivered.
 
-**Step B puts several agents in one world.** Start with one shared
+**Several agents in one world come first.** Start with one shared
 network, replay and learner. The compiler includes the group bound,
 contention and participant stopping rules in the experiment identity.
 
@@ -303,7 +308,7 @@ contention and participant stopping rules in the experiment identity.
 - Check interaction within a world and isolation between worlds.
   Budget for [per-instance state](RUNTIME.md#135-what-it-costs-target-not-built).
 
-**Step A adds several named brains.** After independent networks
+**Several named brains come next.** After independent networks
 per slot, support cooperation inside an agent, then competition
 inside an agent. Different brains can also compete across agents
 through [assignment](#4-binding-brains-to-agents-target-not-built)
@@ -321,7 +326,7 @@ the rivals need different participants in that world.
   permission or denial (q64–65).
 
 Brain-vs-brain comparison inside one run (EXPERIMENTS.md §4) and evolution (EXPERIMENTS.md §6)
-wait for step A. Until then, comparison means run against run.
+wait for several brains. Until then, comparison means run against run.
 
 <a id="51-which-open-questions-now-come-first"></a>
 
@@ -334,7 +339,7 @@ seeded tie-break, preserve the draw and its participants. Keep the
 [resume and random state](RUNTIME.md) across the same boundary as the
 decisions they affect.
 
-**After the last departure.** [The owner ruling](DECISIONS.md#evaluation-and-participant-decisions)
+**After the last departure.** [The decision of 21 December 2026](DECISIONS.md#evaluation-and-participant-decisions)
 allows a world to continue without participants when the author
 defines in VFS what still advances and how the world stops or admits
 another participant. Diagnose the missing policy if no stop fires
@@ -378,25 +383,23 @@ See [VFS §0](VFS.md#0-what-vfs-is) for the student group and
 [the reference experiments](REFERENCE_EXPERIMENTS.md) for the
 original authoring cost estimate.
 
-## 7. Original questions and rulings
+<a id="7-original-questions-and-rulings"></a>
 
-1. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): one group mechanism for agents, items and affordances.** (CHANGES.md q5) Was: Items and affordances as groups in the same declaration as agents, or separate families?
-2. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): instance capacity is a maximum fixed at compile; nothing is created at run time past it.** (CHANGES.md q6) Was: Instance capacity fixed per world at compile, or created at run time?
-3. **Departure** (12 December 2026, q7). Require a setting per group. Build “leaves” first. Presence clears until the episode ends and capacity stays fixed. Staying brainless and waiting remain later options.
-4. **Random assignment** (12 December 2026, q2). Require either `per_run` or `per_episode` with a seeded, recorded draw. Both options are agreed and pending.
-5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** (CHANGES.md q3) Was: Does each agent's reward stay its own (step B), and does each brain optimise only its own
-   agents' reward (step A)?
-6. ~~Step A or step B first?~~ Decided 11 Dec 2026: step B, several agents per world, first (§5).
-7. **Contention** (12 December 2026, q38, [amended](DECISIONS.md#later-amendments)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
-8. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): as q8: only declared exposure, filtered by the stratum's vision.** (CHANGES.md q39) Was: What does an agent observe of the other agents in its world: everything, a declared subset, or
-   only what its stratum's vision allows?
-9. **Cooperating brains** (12 December 2026, q40). Support a declared shared team reward first, then a reward per brain or a shared term plus individual terms.
-10. **Latency** (12 December 2026, q41). Another cooperating brain can first read a new instruction on the next tick. There is no mid-tick re-encoding.
-11. ~~Step 1: one shared network or a network per agent?~~ Decided 11 Dec 2026: either, the user
-    picks, as a required user-tier setting with no default (§4.1).
-12. **Decided 12 Dec 2026 (John accepted the lean): yes: a binding may name a frozen opponent drawn from a pool of the brain's last N checkpoints, with N declared, sampled uniformly by a seeded draw and recorded in the run identity.** (CHANGES.md q43) Was: Self-play opponents: should a binding be able to name a frozen checkpoint (an opponent pool of
-    earlier versions), and how is the pool declared and sampled (§4.1)?
-13. **Competing brains** (12 December 2026, q44). Build fixed priority first and allow an arbiter brain later. Losing brains learn off-policy from the executed action.
+## 7. Decisions that govern this chapter
+
+- **Order** ([q1](DECISIONS.md#q1), 11 December 2026). Several agents per world come before several brains (§5).
+- **Random assignment** ([q2](DECISIONS.md#q2), 12 December 2026). Require either `per_run` or `per_episode` with a seeded, recorded draw. Both options are agreed and pending.
+- **Reward** ([q3](DECISIONS.md#q3), 12 December 2026). Each agent's reward is computed from its own row, with team terms only where declared.
+- **Groups** ([q5](DECISIONS.md#q5), 12 December 2026). One group mechanism serves agents, items and affordances.
+- **Capacity** ([q6](DECISIONS.md#q6), 12 December 2026). Instance capacity is a maximum fixed at compile. Nothing is created at run time past it.
+- **Departure** ([q7](DECISIONS.md#q7), 12 December 2026). Require a setting per group. Build “leaves” first. Presence clears until the episode ends and capacity stays fixed. Staying brainless and waiting remain later options.
+- **Contention** ([q38](DECISIONS.md#q38), 12 December 2026, [amended](DECISIONS.md#later-amendments)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
+- **What an agent sees of others** ([q8](DECISIONS.md#q8) and [q39](DECISIONS.md#q39), 12 December 2026). Only declared exposure, filtered by the stratum's vision.
+- **Cooperating brains** ([q40](DECISIONS.md#q40), 12 December 2026). Support a declared shared team reward first, then a reward per brain or a shared term plus individual terms.
+- **Latency** ([q41](DECISIONS.md#q41), 12 December 2026). Another cooperating brain can first read a new instruction on the next tick. There is no mid-tick re-encoding.
+- **Shared or separate networks** ([q42](DECISIONS.md#q42), 11 December 2026). The user picks, as a required user-tier setting with no default (§4.1).
+- **Frozen opponents** ([q43](DECISIONS.md#q43), 12 December 2026). A binding may name a frozen opponent drawn from a pool of the brain's last N checkpoints, with N declared, sampled uniformly by a seeded draw and recorded in the run identity.
+- **Competing brains** ([q44](DECISIONS.md#q44), 12 December 2026). Build fixed priority first and allow an arbiter brain later. Losing brains learn off-policy from the executed action.
 
 ## 8. Related
 

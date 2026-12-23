@@ -22,7 +22,7 @@ A pause, a budget cut and a measurement need separate meanings.
 
 ## Decisions
 
-| John’s decision | Consequence | Map |
+| Decision | Consequence | Map |
 | --- | --- | --- |
 | [1 · Save after a complete tick](#save-the-turn-you-just-finished) | Offer both tick and episode saves. Warn about the cost of saving a live world. | TR1, EX3 |
 | [2 · Run a declared set of trials](#run-a-set-of-trials) | Launch variations and training seeds together. Report each attempt and the variation across independent training runs. Primarily for studios and researchers. | EX8, OB4–5 |
@@ -55,8 +55,7 @@ discards the open episode, and resuming
 to reach the same state. For a long simulation the cost of that
 repetition can exceed the cost of a larger save.
 
-An earlier design illustrated a checkpoint at step 500
-(`a800da6a:internal/docs/architecture-archive/hld/03-run-bundles-provenance.md:239–297`).
+An earlier design illustrated a checkpoint at step 500.
 [Q34](../architecture/RUNTIME.md#85-rng-custody) preserved live
 random state. This decision extends **where a save can be taken**.
 
@@ -161,7 +160,7 @@ Check a known mismatch before launch. Halt with the source, record,
 world, tick and stack if a mismatch emerges later. Make exhaustion of
 the source explicit. Never silently repeat the last row. A standalone
 experiment that depends on a recording must [account for that input](compiler.md#what-the-recipient-gets).
-This ruling covers recorded events. It gives Hamlet no responsibility
+This decision covers recorded events. It gives Hamlet no responsibility
 for a live game adapter or production data service.
 
 For human teaching examples, use the [separate demonstration recorder](visualisation.md#show-a-student-how-to-do-a-shift).
@@ -225,7 +224,7 @@ wrong question.
 | Recovery | The latest safe save, or a deliberate rewind to a verified one |
 | Candidate selection | An authored validation rule applied to named candidates, including how to handle ties and missing readings |
 | Self-play | [Q43](../architecture/BAC.md#44-cooperating-and-competing-brains) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
-| Final evaluation | [Q56](../architecture/DECISIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
+| Final evaluation | [Q56](../architecture/DECISIONS.md#q56) keeps one shared held-out set, separate from training and validation |
 
 For each candidate, keep the checkpoint identity, validation inputs,
 score, selection rule and outcome. A selection should never delete
@@ -330,7 +329,7 @@ simulation rules no direct access to another world.
 
 ### Change the lesson or the population
 
-**One learner advances and retreats automatically**, as John required on
+**One learner advances and retreats automatically**, as decided on
 20 December 2026. A [practice plan](../config-schemas/practice.md) compiles
 the stages and applies VFS conditions to a declared measure. The lesson
 changes when a batch is accepted. The stage and its evidence survive
@@ -472,8 +471,7 @@ when present. Report every change that affects interpretation.
 A smaller prototype can still teach reusable features when action
 heads need to change.
 
-The original studio requirement named normalisation and cadence
-(`a800da6a:internal/docs/product/decisions/0119-the-exit-door-is-load-bearing-train-here-deploy-there.md:15–35`).
+The original studio requirement named normalisation and cadence.
 The [developer owns the plugin](../architecture/EXPORT.md#scope).
 Hamlet owes the developer a trainable model, its contract and a guide.
 The portable package and guide are [not built](../architecture/EXPORT.md#status).

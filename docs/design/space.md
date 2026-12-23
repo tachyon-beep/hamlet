@@ -15,8 +15,8 @@ the way and whether a late arrival matters. These are separate choices.
 
 ## What belongs in the design
 
-John settled four questions on 20 December 2026. The numbers identify
-those decisions on this page. They do not renumber the [earlier rulings](../architecture/DECISIONS.md).
+Four questions were settled on 20 December 2026. The numbers identify
+those decisions on this page. They do not renumber the [earlier decisions](../architecture/DECISIONS.md).
 
 | Decision | What the author can rely on | Map |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ planned next.
 **Design amendment · 21 December 2026.** The author can use typed VFS
 constants for dimensions, bounds, bins, coordinates and other fixed
 Strata inputs. An inherited arena width can vary by level under the
-[override ruling](compiler.md#level-overrides). A shared structure
+[override decision](compiler.md#level-overrides). A shared structure
 needs explicit specialisation before it can vary. Validate each effective
 geometry, including rank, feasible positions, representation and cost.
 
@@ -209,7 +209,7 @@ the journey the author intended.
 | Lookout | Has a position and can stay fixed | Where to stand, what is in view and which non-movement actions remain legal |
 | Dispatcher | Participates without a location | Explicit aspatial or universal status, reports it can read and assignments it can issue |
 
-John allowed a warning or an error if the compiler finds an agent
+The decision allows a warning or an error if the compiler finds an agent
 without a location in a spatial world. **The recommendation is a
 compile error** when the compiler can establish that neither a valid
 placement nor an explicit opt-out exists. Show the declaration and
@@ -323,7 +323,7 @@ layout and the reader’s permissions intact.
 A day can repeat every seven ticks. A three-tick burst needs elapsed
 time even in a world with no day. A training cutoff, an episode ending
 and a learner update each answer a different question. The [21 December
-clock ruling](../architecture/DECISIONS.md#clocks-and-dates)
+clock decision](../architecture/DECISIONS.md#clocks-and-dates)
 clarifies q32 and q62. The level period belongs to the current helper.
 An authored VFS clock needs no level calendar. Different operating
 windows and private schedules can coexist over the same tick. The

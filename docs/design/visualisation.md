@@ -20,7 +20,7 @@ observations support any broader claim about learning.
 
 ## Decisions
 
-| John’s decision | What the author can do | Map |
+| Decision | What the author can do | Map |
 | --- | --- | --- |
 | [1 · Follow real training](#follow-a-world-while-it-trains) | Watch completed ticks of a selected training world, including a world that never resets. Keep checkpoint play and replay available. | OB1, EX7 |
 | [2 · Record a human demonstration separately](#show-a-student-how-to-do-a-shift) | People operate experiments and watch agents. Collect human examples in a separate recorder. General play against a model stays deferred. | EX9, BR8, BR16 |
@@ -30,7 +30,7 @@ observations support any broader claim about learning.
 | [6 · Give an agent eyes](#give-an-agent-eyes) | Compose a sensor from VFS declarations, attach it to a face or another viewpoint and publish structured readings, images or both. | AG6, AG3, BR13, TR3 |
 
 These are design commitments. The examples and checks below apply them
-alongside earlier rulings. They set no release deadline.
+alongside earlier decisions. They set no release deadline.
 
 **Built today:** a [feed of one training world](../architecture/VISUALISATION.md#the-training-feed),
 checkpoint play, playback of recordings, the permitted entry view and
@@ -154,7 +154,7 @@ Today the viewer lists the declared [possible causes](../../frontend/README.md#r
 of a change. It does not show which rules fired on a tick.
 
 An older inspector draft sought agreement
-between live and saved evidence (`a800da6a:internal/docs/architecture-archive/hld/07-telemetry-ui-surfacing.md:97–109,135–146`).
+between live and saved evidence.
 Keep that property for the same facts under the same permissions.
 If the operator omitted detailed writes to save space, disclose that.
 Label any later reconstruction with its inputs and assumptions.
@@ -243,7 +243,7 @@ selects a lane and a periodic episode interval. The recommendation is
 to add a bounded history. Queue size, compression and file location
 remain operational choices.
 
-An earlier recording plan (`a800da6a:internal/docs/archive-2025/plans/archive/2025-11-03-episode-replay-recording-design.md:506–541`)
+An earlier recording plan
 wanted to preserve the lead-up to a change. Apply the general VFS
 event rule. An author might ask for ten turns before two workers claim
 the last shift and five after. Allow a declared amount of recent history

@@ -14,8 +14,8 @@ it even when a learner has been paid to do something else.
 | [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two checkpoints](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
-See the [owner rulings](DECISIONS.md) and
-[later amendments](DECISIONS.md#later-amendments) for decisions.
+See the [decisions](DECISIONS.md) and their
+[later amendments](DECISIONS.md#later-amendments).
 A reference experiment illustrates a question. Its settings and predicted
 strategies need measurement before anyone treats them as evidence.
 
@@ -403,8 +403,6 @@ The future four-empire comparison needs to identify each seat, controller,
 training history and opponent. State which assignments change, how seats
 are balanced and whose outcome counts. Replacing a rival changes the
 decision problem beyond either treatment in §4.
-
-<a id="9-open-questions-for-john-collected"></a>
 
 ## 9. Decisions on inherited experience
 

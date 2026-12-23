@@ -5,7 +5,7 @@
 > Give a worker health, money, tiredness, a job and a bed. Can they save enough
 > before collapsing? What changes when another worker joins the same world?
 
-**John's decisions.** Start with one worker. The author can add a second in
+**What was decided.** Start with one worker. The author can add a second in
 the same world through a straightforward configuration change. All behaviour,
 including any rules about sharing, comes from general primitives. Authors write
 no code. Hamlet has no special knowledge of workers, jobs, beds or shifts.
@@ -143,7 +143,7 @@ queue. Both workers’ slots stay absent until episode end (q7).
 | While unattended, clear one order per tick and stop when the queue is empty | Clear one order at tick 13 and the other at 14, then stop. Record both world changes without inventing a worker, WAIT, wage or policy draw. |
 
 Remove the stop and the unattended policy. The engine must explain
-which behaviour is missing. [The ruling](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
+which behaviour is missing. [The decision](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 also permits a policy that advances the world until a new participant
 arrives. A running world needs separate admission support for that
 variant. An incoming worker has its own lifetime and cannot silently

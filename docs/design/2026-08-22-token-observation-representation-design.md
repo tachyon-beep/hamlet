@@ -40,7 +40,7 @@ Tokens fix observation *structure*, not magnitude. Scale stays with the declared
 normalization surface. This document must not be read as "the obs problem is
 solved" in the scale sense.
 
-## Owner rulings this design is built on (2026-08-22, in-session)
+## Decisions this design is built on (22 August 2026)
 
 1. **Transfer contract: cross-universe by token type.** A checkpoint transfers wherever
    token *types* match, across different vocabularies (affordance sets, meter rosters,
@@ -62,7 +62,7 @@ solved" in the scale sense.
    primitive — the tick — as an engine-written VFS variable; day/night, seasons, and phase
    are *authored* via VFS expressions and observed as ordinary variable tokens. The
    `temporal` block was Townlet Town content frozen into the engine; it un-freezes.
-   **Round-2 correction:** this ruling stands, but the machinery it rides on is a BUILD,
+   **Round-2 correction:** this decision stands, but the machinery it rides on is a BUILD,
    not a dependency check — see Section 6 unit 2, rescoped.
 
 ## Review amendments
@@ -96,12 +96,12 @@ in this revision:
    variables have no normalization field at all (structural root of
    `hamlet-bf42ac60b5`), and the design's named normalization source
    (`VariableDef.normalization`) is consumed nowhere at runtime. Fixed: normalization
-   authority ruled, a third admitted authoring surface (required `normalization` on
+   authority decided, a third admitted authoring surface (required `normalization` on
    exposed profile variables), and boundedness certification (Section 2).
 3. **`vfs_hash` and the mirror**: redefining `observation_schema_hash` silently redefines
    `vfs_hash` (a four-term composition the oracle matrix reads), and "TokenSpec replaces
    ObservationSpec" killed the VFS `ObservationField` mirror's only producer without
-   saying what replaces it. Fixed: both ruled in Section 5.
+   saying what replaces it. Fixed: both decided in Section 5.
 4. **Item state cannot come from the scope-driven publisher** — item scope is rejected by
    the registry at three layers; item state lives in the separate `item_vfs` arena.
    Fixed: two fill paths for `variable_element`, stated (Section 3).
@@ -109,7 +109,7 @@ in this revision:
    in the current field DTO, and `exposed_to` fails OPEN to `["agent"]` in the required
    authoring file. Fixed: the nine-row scope table with compile-time refusals (Section 2),
    explicit exposure at the cut, and the DTO consequence named in unit 3.
-6. **Ruling 6's machinery does not exist**: agent-profile expression evaluation has zero
+6. **Decision 6's machinery does not exist**: agent-profile expression evaluation has zero
    call sites; global-profile evaluation is mark-gated and inert on the shipped default
    (`hamlet-df3a96bbac`); no `tick` VFS variable exists; two parallel temporal
    bookkeepings (`global_tick`, `time_of_day`) need reconciling; and the evaluator runs
@@ -117,10 +117,10 @@ in this revision:
    shift the differential would flag). Fixed: unit 2 rescoped as a build (Section 6).
 7. **Trigger 3 fires on day one for `trial_b_blind_organism`** (verified by two lenses
    independently: ≈10× from 249 variable elements alone; ≈25× with its 250-item pool).
-   ⚖ owner call — see Section 6 unit 5.
+   See Section 6 unit 5 for the decision.
 
-VFS-standalone findings from the widened mandate are filed as tracker issues — and, per
-the owner's no-tech-debt rider, **filed with a named discharge vehicle each, never
+VFS-standalone findings from the widened mandate are filed as tracker issues — and, under
+the no-tech-debt rule, **filed with a named discharge vehicle each, never
 parked**:
 
 | Ticket | Finding | Discharge vehicle |
@@ -195,7 +195,7 @@ possible, for it. Nothing in this unit builds them.
   `semantic_type` one-hot (6), normalization signature (kind one-hot 9 + canonical
   parameter vector, absent-marked), dtype flag (3), lifetime one-hot (3), normalized
   declared initial value, log-scaled element count, and the owner/slot coordinate where
-  applicable. Exact widths in unit 3's table; sketch ≈ +30 features. Ruling 2 is
+  applicable. Exact widths in unit 3's table; sketch ≈ +30 features. Decision 2 is
   unchanged: identity is still declared payload — the block just stops dropping the
   declaration.
 - **The value sub-block is 2 wide (`VALUE_BLOCK_WIDTH = 2`), with a width-used feature.**
@@ -360,7 +360,7 @@ DTOs, `ObservationActivity`, the allocated-vs-active framing CLAUDE.md teaches (
 move at landing), and the mask's RND constructor contract (Section 3b); the raster and
 window encoders; the temporal block; the VFS `ObservationField` mirror and
 `vfs/observation_builder.py`'s `VFSObservationSpec` (see Section 5 — the mirror's fate is
-ruled, not implied); the two inert normalization paths above. `observation_schema_hash` is
+decided, not implied); the two inert normalization paths above. `observation_schema_hash` is
 redefined over the TokenSpec. `COMPILED_SCHEMA_VERSION` bumps; stale `.compiled` artifacts
 refuse loudly — and the `.compiled` payload schema itself changes (the serializer
 round-trips `VFSObservationSpec` today with required fields; that block is replaced, named
@@ -477,7 +477,7 @@ be relearned.
 
 ## 5. Transfer, provenance, and the oracle
 
-- **Hashes — ruled, not deferred** (round 2): `observation_schema_hash` is redefined over
+- **Hashes — decided, not deferred** (round 2): `observation_schema_hash` is redefined over
   the TokenSpec type-schema + slot-binding content and moves on every pack, once.
   **`vfs_hash` keeps its name and meaning: the TokenSpec-derived `observation_schema_hash`
   occupies slot 2 of the same four-term composition** — so `vfs_hash` also moves on every
@@ -545,9 +545,9 @@ Implementation units, in dependency order — each lands green, each gets its ow
    regression). Acceptance keeps the inert-guard — every live token type N > 0 in at least
    one committed pack that compiles AND runs in the suite — **extended to scopes**: every
    scope row in Section 2's table demonstrably behaves as the table says (lands, or
-   refuses loudly). **Trial-pack interaction (owner-adopted 2026-08-22):**
+   refuses loudly). **Trial-pack interaction (decided 22 August 2026):**
    `trial_b_blind_organism` breaches trigger 3 immediately if exposed/migrated (≈10–25× —
-   round 2, two lenses). Ruling: the retired corpus's trial packs resolve on their
+   round 2, two lenses). Decision: the retired corpus's trial packs resolve on their
    existing 2026-10-06 disposition clock *before* this unit; the inert-guard is satisfied
    by purpose-built or promoted packs, and trigger 3 is evaluated only on packs that
    survive disposition. A retired-corpus artifact does not force-promote approach A.
@@ -639,7 +639,7 @@ reads never hold cross-tick views.
   (round 2's one unread giant — a single grep settles it and gates the deletion list's
   completeness; if it does, the "tokens never change what the world does" criterion needs
   re-examination there first).
-- Whether temporal *mechanics* beyond observation exist that ruling 6's observation change
+- Whether temporal *mechanics* beyond observation exist that decision 6's observation change
   must leave untouched.
 - The exact per-type payload widths `W_t` and the real `total_dims` table (post
   explicit-exposure), including descriptor-block widths.

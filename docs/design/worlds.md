@@ -41,7 +41,7 @@ information to a worker.
 
 ### 1. Define reward in BAC with VFS
 
-**John's decision · EX2, BR2, EX5, OB2, TR2–4.** The author can define
+**Decision · EX2, BR2, EX5, OB2, TR2–4.** The author can define
 the final reward the brain receives. Warn when a transformation loses
 the usual benefit of potential shaping, which can otherwise help learning
 without changing which policy is optimal.
@@ -81,7 +81,7 @@ who owns the definition. It leaves those controls and the
 
 ### 2. Name the ending and let the author judge it
 
-**John's decision · EX1, OB3, EX4, OB5.** Where the rules define a
+**Decision · EX1, OB3, EX4, OB5.** Where the rules define a
 named ending, UAC records what happened and whom it concerns. No
 universal win, loss or compulsory participant score follows. Authors
 can use VFS to judge success for each perspective, ask a question
@@ -173,7 +173,7 @@ ending and the same measures.
 
 ### 3. Define stopping conditions through VFS
 
-**John's direction · EX1, EX2, AG1, EX3.** The experiment author can say
+**Decision · EX1, EX2, AG1, EX3.** The experiment author can say
 “500 turns” or use a dynamic VFS predicate. The world supplies the facts
 needed to evaluate that rule. Success, loss, leader position and reward
 carry no automatic instruction to set `done`.
@@ -194,7 +194,7 @@ The author can choose any of those consequences independently. Keep
 [per-instance departure](../architecture/AGENTS.md#51-dependencies-for-several-agents)
 distinct from stopping a world or a training run.
 
-**After the last departure · owner decision, 21 December 2026.**
+**After the last departure · decision, 21 December 2026.**
 An authored world stop can close the world on that transition.
 Otherwise, [continuing without participants](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 requires explicit VFS rules for advancing the world and its pending
@@ -351,7 +351,7 @@ and order within the world. The engine may index pending work by deadline.
 
 ### Authoring retries and placement candidates
 
-**Owner decision · 21 December 2026 · WO6.** Periodic retries
+**Decision · 21 December 2026 · WO6.** Periodic retries
 [keep their declared interval](../../openspec/specs/spawn-attempts/spec.md)
 and a single scheduled replacement requests one random placement
 candidate. Both rules are fixed today. The target VFS design must let
@@ -431,7 +431,7 @@ single later VFS write. A zero-delay assignment to x follows the immediate
 assignment, whatever their declaration order. Two live assignments due
 together execute in [enqueue order](../../openspec/specs/command-delivery-order/spec.md).
 Changing a delay expression's input in a sibling cannot change its due tick.
-John [approved these semantics](../architecture/DECISIONS.md#independent-branches-and-bounded-allocation)
+These semantics were [approved](../architecture/DECISIONS.md#independent-branches-and-bounded-allocation)
 on 21 December 2026.
 
 **What to test.** Reverse the branches and compare the results. Repeat

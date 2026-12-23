@@ -173,8 +173,8 @@ Each capability has a stable local ID. The design column tells you where to look
 These labels are review judgements. They do not grant primitive status or describe
 implementation progress. The [candidate catalogue](../architecture/PRIMITIVES.md#3-a-candidate-catalogue-of-primitives)
 contains proposals. The linked sources anchor each row at the discussion snapshot
-`84cee601d48`. Read numbered decisions in the [decision log](../architecture/CHANGES.md)
-with their [dated amendments](../architecture/DECISIONS.md). A ruling
+`84cee601d48`. Read numbered decisions on the [decisions page](../architecture/DECISIONS.md)
+with their [dated amendments](../architecture/DECISIONS.md#later-amendments). A decision
 settles only the point it addresses.
 
 | Area | Question for a reviewer |
@@ -244,7 +244,7 @@ That shared-world experiment is the
 | **AG1** [Populate a world](../architecture/AGENTS.md#3-instancing-several-agents-target-not-built) · q1, q5–7, q48 | **Compose** · Declare a group, per-instance state, population, compiled maximum, actions and binding. Change one worker to two in the same world through configuration. | Add another worker to the town yourself. Give an [aspatial dispatcher](space.md#who-is-in-the-yard) no location. | Control spawning, presence and departure. Diagnose missing placement in a spatial world unless explicitly aspatial. Declare what happens if one agent finishes early. | Keep instance count distinct from the number of parallel worlds. |
 | **AG2** [Resolve contention](../architecture/AGENTS.md#51-which-open-questions-now-come-first) · q33, q38 | **Open** · Compose sharing from state, conditions and transitions. Can [one resolution](schoolyard.md#two-requests-for-one-unit) govern all dependent changes for the right actors and target? | Let both use a place or make them compete. Change only the authored rules. | Separate spatial blocking, instance bounds and use limits. | If the author chooses a seeded tie-break, apply it once per conflict and record who succeeded. |
 | **AG3** [Control information](../architecture/VFS.md#4-access-control-and-exposure) · q8, q24, q28, q29, q39, q64–66 | **Compose** · Declare access and exposure for the experiment. Visibility and presence can vary by observer and level. A level override cannot expose a private variable. Separate acting inputs, legality, privileged training data and spectator information. A [mask](brains.md#masking-and-transforming-inputs) cannot grant access to hidden inputs. Give two students [different observations](authoring-from-primitives.md#what-the-student-can-observe) in one world. | Hide money, show reputation or send a [signal to one worker](brains.md#choosing-who-receives-a-signal). Who can read it and when? | Reproduce what the actor knows. Could a signal change with the light at the same distance? | Keep training-only information out of acting. Could agents learn the meaning of a signal? |
-| **AG4** [Identify the right thing](../architecture/DECISIONS.md#item-identity) · q53a, [18 Dec ruling](../architecture/DECISIONS.md#a44-groups-and-capacity) | **Compose** · Join each instance to its state. Separate presence, instance, observable type and current holder. Declare which types are interchangeable. | Which of two boxes is empty? Can the brain link the reading to the right box? | Preserve identity across changes of owner or position. Report changes in trait membership on transfer. | Two different entities may legitimately look alike. |
+| **AG4** [Identify the right thing](../architecture/DECISIONS.md#item-identity) · q53a, [18 Dec decision](../architecture/DECISIONS.md#a44-groups-and-capacity) | **Compose** · Join each instance to its state. Separate presence, instance, observable type and current holder. Declare which types are interchangeable. | Which of two boxes is empty? Can the brain link the reading to the right box? | Preserve identity across changes of owner or position. Report changes in trait membership on transfer. | Two different entities may legitimately look alike. |
 | **AG5** [Reason about groups](../architecture/VFS.md#101-two-different-reductions) · q27 | **Compose** · Select instances in a world, filter them and reduce a value. Declare the empty result. | Measure the wealth of surviving empires. [Check whether everyone is still alive and mobile](worlds.md#a-question-with-no-preferred-answer). | Use selected group totals in the rules. | World rules cannot read other worlds. Reports can aggregate across them. |
 | **AG6** [Give an agent eyes](visualisation.md#give-an-agent-eyes) | **Compose** · Define a camera’s pose, attachment, range and permissions through VFS. Supply structured readings, images or both. Keep the spectator camera independent. | Turn the worker’s head in place. Check [what else it can still see](schoolyard.md#which-way-is-the-worker-looking). | Reproduce the sensor and preprocessing in the game plugin. | Compare image input with explicit features. Record the cost, source and sampling time. |
 
@@ -254,7 +254,7 @@ The [design sequence](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-mul
 starts with two agents sharing one brain. They can take different actions from their
 own observations.
 
-**[John’s decision, 20 December](brains.md#one-trained-model-two-brains).**
+**[Decision, 20 December 2026](brains.md#one-trained-model-two-brains).**
 An author can also put the same trained model in two different brains and run
 them against each other in one world. In Schoolyard the model scores choices.
 The complete brain includes the rules that govern how it acts on those scores.
@@ -462,8 +462,8 @@ The sketches preserve intent, even where their configuration syntax has since ch
 
 ### Ideas from earlier designs
 
-At commit `0d19e431fdc`, `docs/product/prds/0001-corpus-FROZEN.md` collected ideas from
-John and an earlier agent. The letters below locate them in that document. These are
+At commit `0d19e431fdc`, `docs/product/prds/0001-corpus-FROZEN.md` collected
+earlier ideas. The letters below locate them in that document. These are
 prompts for discovering missing design concepts. Their predictions, scoring procedure
 and earlier implementation verdicts have no role in this map.
 

@@ -20,7 +20,7 @@ was held fixed between trials.
 
 ## Decisions
 
-| John’s decision | Consequence | Map |
+| Decision | Consequence | Map |
 | --- | --- | --- |
 | [1 · Standalone compiled experiments](#what-the-recipient-gets) | A compatible Hamlet installation can inspect and run a complete compiled experiment without the original pack. Make the expanded declarations available to the recipient. | AU1–3, AU5, EX3 |
 | [2 · New lessons during training](#a-new-lesson-during-training) | Declare the teaching input in advance. An operator can then supply compatible demonstrations that did not exist at compilation. Preserve the lesson and record the intervention. | BR2, BR8, EX4–5, TR1 |
@@ -44,7 +44,7 @@ private filesystem paths.
 
 A 2025 plan sought offline compilation and reuse across runs
 (`2f213223d81:docs/tasks/completed/TASK-004A-COMPILER-IMPLEMENTATION.md:76–90,1873–1882`).
-[Q35](../architecture/DECISIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
+[Q35](../architecture/DECISIONS.md#q35) kept one
 artifact covering all levels. Decision 1 gives the recipient a
 supported way to use that artifact on its own. [Two detached levels
 and a bank stream](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
@@ -194,7 +194,7 @@ and give the reason and repair. The author must enable it explicitly.
 [Settings belong to fields](../architecture/COMPILER.md#112-the-three-tiers).
 Keep each value’s source separate from who may vary it.
 
-| Example | What follows from the earlier rulings |
+| Example | What follows from the earlier decisions |
 | --- | --- |
 | Visibility rules, clock definitions, terminal predicates and reward term list | Keep these definitions fixed during a run. An authored rule can still change sight with the light or give workers different hours. The brain owns its reward formula. |
 | Declared reward weights, reports and planned lesson changes | User choices subject to the rules for drift. A measure used for progression affects continuation even if reports are otherwise independent. |
@@ -203,7 +203,7 @@ Keep each value’s source separate from who may vary it.
 
 ### Level overrides
 
-**21 December 2026 · [owner decision](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
+**[Decision · 21 December 2026](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
 Consider a pack with a constant of three rooms and four cells in each.
 An arena takes its width from the product. An author changes only East
 to five rooms. These cases specify the expected behaviour. The names and
@@ -289,8 +289,7 @@ unchanged pack forces a rebuild.
 | Did I change a published copy? | Preserve the original and report the changed contents, including purely presentational edits. |
 | Can I resume, compare or transfer? | Check the [specific contract](../architecture/COMPILER.md#9-identity-and-hashes) for that operation. A cache hit cannot answer these questions. |
 
-A 2025 design envisaged a reusable world and separately compiled brains
-(`a800da6a:internal/docs/architecture-archive/COMPILER_ARCHITECTURE.md:136–151,221–231`).
+A 2025 design envisaged a reusable world and separately compiled brains.
 Preserve independent reuse of unchanged work within a checked whole.
 Editing a brain may reuse the world calculations, yet still requires
 checking whether that brain can distinguish the available targets.

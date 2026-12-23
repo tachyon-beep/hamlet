@@ -49,9 +49,19 @@ The tool does not check expressions. `validate` does, and each refusal names the
   Write `1.0 * tick` when a command stores one in a `scalar`.
 - The same seed can play differently. Branches of [`parallel`](docs/config-schemas/effects.md#independent-branches) no
   longer see each other's changes, and random draws in commands and [item replacements](docs/config-schemas/items.md) fall differently.
+- [Replacement items](docs/config-schemas/items.md#spawning) arrive differently. A `poisson` schedule spends one
+  double precision draw on each due tick and can refuse at any rate. A refused `periodic` replacement waits a whole
+  period, and a `random` one tries one position whatever `spawn_count` says
+  ([evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established)).
+- Three of the [execution limits](docs/config-schemas/effects.md#execution-limits) were engine constants in 0.2.1: a delay
+  of 1,000 ticks, 10,000 pending blocks per world and a cascade depth of 10. There was no limit on work per tick. Most
+  shipped packs declare those values and 100,000 for the work limit.
 - Start new training runs. Compiled packs, checkpoints, metrics databases and recordings from 0.2.1 are refused.
 - The current formats are configuration schema `8.0.0`, compiled schema `1.105`, checkpoint format `42`, recording
   format `11`, metrics database `12` and viewer protocol `7.0.0`. In 0.2.1 they were `5.0.0`, `1.96`, `37`, `7`, `10` and `4.0.0`.
+- Files from development builds of 0.3.0 are refused too.
+- Hashes move. `effects_hash` covers the execution limits, `items_appearance_hash` the spawn attempt
+  rules, and action and transition identities the source of each read.
 - Update `frontend/` together with the engine. The viewer refuses a server that speaks another
   [protocol version](docs/manual/REPLAY_USAGE.md#websocket-protocol-700).
 - [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
@@ -60,10 +70,14 @@ The tool does not check expressions. `validate` does, and each refusal names the
 ### Added
 
 - [Movement functions](docs/config-schemas/movement.md), for [falling and gliding](examples/side_view/README.md) or moves of several cells.
+  Every pack in `configs/` that has space attaches one that returns its input.
 - [`practice`](docs/config-schemas/practice.md) moves a learner between lessons, forward and back.
 - [`candidate`](docs/config-schemas/candidate.md) keeps the model with the best training result.
   [`evaluate_policy.py --candidate`](docs/config-schemas/candidate.md#play-the-candidate) plays it.
-- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains.
+  A run that declares neither `practice` nor `candidate` learns as it would without them
+  ([evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)).
+- [`--watch-world`](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows) shows a world while it trains,
+  what the agent saw at each decision and which work was discarded.
 - [`--inference-view participant`](docs/manual/REPLAY_USAGE.md#choose-who-is-watching) sends viewers only what the agent itself may know.
 - [`--max-world-steps`](docs/config-schemas/run.md#launch-overrides) stops a launch after a number of live transitions.
 - [`compare_runs.py --treatment information`](docs/config-schemas/comparison.md#compare-what-a-policy-sees) compares
@@ -88,7 +102,9 @@ The tool does not check expressions. `validate` does, and each refusal names the
 
 - Renaming a file or naming a calculation no longer changes an experiment.
 - What happens in one world no longer changes another world's state or random draws. Worlds still
-  train one shared learner.
+  train one shared learner. A world checks an item rule's `when` only for its own attempt.
+- Training reports count completed and interrupted interactions from the recorded decisions. They used to divide ticks
+  by a duration.
 
 ## [0.2.1] - 2026-12-20
 

@@ -17,8 +17,8 @@ schedule increased recorded low-energy SLEEP episodes in every seed. One
 seed still fell below the declared count of 20. All six greedy policies
 waited throughout the fresh cohort.
 
-**Status on 19 December 2026 UTC, before the declared runs.** The owner
-allocated the study machine to the release. Six CPU workers will run there under
+**Status on 19 December 2026 UTC, before the declared runs.** The
+study machine has been allocated to the release. Six CPU workers will run there under
 the [amendment of 19 December](#amendments). Only timing launches, tests and
 smoke runs have been inspected. No declared checkpoint has been evaluated.
 
@@ -438,8 +438,8 @@ was started again. The arms, the one change, the seeds, the budget, the cohorts,
 held-out measures and the decision rule are unchanged.
 
 - **Where the runs are made.** In the 4-core development container, not on the machine
-  that ran the learning study. That machine was in use by other work and the owner chose
-  not to wait for it. The device is still CPU with one thread per process.
+  that ran the learning study. That machine was in use by other work, so the runs did
+  not wait for it. The device is still CPU with one thread per process.
 - **Jobs.** `--jobs 3` in place of `--jobs 6`. The expected wall time is about 4 hours
   (inferred, from the timing launches above).
 - **What this changes about the control.** The control arm's check against the study
@@ -454,8 +454,8 @@ held-out measures and the decision rule are unchanged.
 - **What had been seen.** Nothing new since the amendment of 17 December. No declared
   run has published a checkpoint or been evaluated.
 
-**19 December 2026 UTC, before any declared run on the study machine.** The
-owner made that machine available and authorized the six runs on it. The design,
+**19 December 2026 UTC, before any declared run on the study machine.** That
+machine became available and the six runs were approved for it. The design,
 comparison with the original study, budget, seeds, cohorts and decision thresholds
 are unchanged. The earlier container limits no longer apply. The launch uses
 `--jobs 6 --gpus ""`, one thread each for OpenMP, MKL and OpenBLAS, and the

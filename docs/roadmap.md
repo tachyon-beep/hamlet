@@ -6,7 +6,7 @@ The [status table](architecture/HLD.md#4-honest-status) says what works now
 and the [changelog](../CHANGELOG.md) records what changed.
 
 Numbers such as A45 are stable names for planned activities. Numbers such as
-q38 refer to [owner decisions](architecture/DECISIONS.md). Defects and
+q38 refer to [design decisions](architecture/DECISIONS.md). Defects and
 smaller requests are in the [issue tracker](https://github.com/tachyon-beep/hamlet/issues).
 
 ## Next
@@ -14,7 +14,7 @@ smaller requests are in the [issue tracker](https://github.com/tachyon-beep/haml
 ### Two workers in one world
 
 Every world holds one agent today. The next milestone puts a second worker in the
-same world, using the same trained brain. John chose this order on 20 December 2026.
+same world, using the same trained brain. This order was decided on 20 December 2026.
 
 1. Declare a [worker group](design/schoolyard.md#one-worker-then-two) with room for two.
    Run it with one active worker, then change only the active count to two. Hold the

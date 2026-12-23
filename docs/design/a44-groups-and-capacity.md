@@ -7,11 +7,11 @@ and [editable pack examples](../../examples/collections/README.md) describe the 
 [groups family](../config-schemas/groups.md). The agent's capacity remains 1.
 [Section 7.2](#72-steps) records what was built. The [M1 and P3 report](../experiments/a44-encoder-join.md)
 covers the supervised measurements for #135. Both `item_join` settings keep both
-slot coordinates under [ruling 4(a)](#rulings-18-december-2026).
+slot coordinates under [decision 4(a)](#rulings-18-december-2026).
 
-This is also the design record for the first track of step B. The independent review
-corrected the proposal on 17 December and the owner accepted the five recommendations
-in §9.2 on 18 December. The basis, historical file and line references, comparisons of
+This is also the design record for the first part of the work towards several agents in one
+world. The independent review corrected the proposal on 17 December and the five recommendations
+in §9.2 were accepted on 18 December. The basis, historical file and line references, comparisons of
 alternatives and pre-implementation estimates below describe that proposal. Use
 [VFS §9](../architecture/VFS.md#9-variable-groups-and-instancing) for the current
 storage and observation contracts. The measurement results do not establish policy
@@ -21,9 +21,9 @@ Basis: the release line at `f294a04a` (declaration schema 4.0.0, compiled schema
 checkpoint format 36, encoding `token-2.1`, transport `compact-1`). Paths are under
 `src/townlet/` unless they start with `docs/`, `planning/`, `scripts/`, `configs/` or `tests/`.
 
-Labels: **[read]** read in the source or a recorded ruling at the basis, with file and line;
-**[measured]** run for this plan on CPU, with how; **[judgement]** my reasoning, not run and not
-ruled. Nothing here was run on CUDA, and nothing here says anything about CUDA.
+Labels: **[read]** read in the source or a recorded decision at the basis, with file and line;
+**[measured]** run for this plan on CPU, with how; **[judgement]** reasoning, not run and not
+decided. Nothing here was run on CUDA, and nothing here says anything about CUDA.
 
 In the original comparisons, **[compiled]** means a shipped pack compiled
 by `scripts/a44_encoder_join/pack_census.py`. **[arithmetic]** marks estimates
@@ -31,10 +31,10 @@ computed from those counts. **[measured, toy]** marks supervised regression on
 reset observations, with five seeds unless stated. The subsequent M1 and P3
 measurements have their own protocol and source revisions.
 
-Rulings are quoted from `docs/architecture/DECISIONS.md`, `docs/architecture/CHANGES.md`,
+Decisions are quoted from the [decisions page](../architecture/DECISIONS.md),
 the [activity list](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md) and section 12 of
 [the selector design](item-identity-selector.md). Where this plan recommends something that a
-recorded ruling words differently, it says which ruling and what the change costs.
+recorded decision words differently, it says which decision and what the change costs.
 
 ## Review and corrections (17 December 2026)
 
@@ -47,26 +47,25 @@ changed here, and what it checked and found correct. The probes this plan now re
 **What the review found.**
 
 - **The comparison of core designs was not like for like.** The plan recommended a block of rows
-  per group in place of the selector lane ruled on 17 December. Three inputs to that comparison
+  per group in place of the selector lane decided on 17 December. Three inputs to that comparison
   were wrong.
   - It said the lane would be unconditional "because the batch moves the resume gate on every
-    pack anyway". The ruling's condition is that A44 "moves the layout hash on every pack anyway"
-    [read: `docs/design/item-identity-selector.md:395-397`]. The plan's own table had the layout
+    pack anyway". The decision's condition is that A44 "moves the layout hash on every pack anyway"
+    [read: [selector design §12](item-identity-selector.md#rulings-and-what-remains)]. The plan's own table had the layout
     hash moving on at most six packs.
   - It gave `configs/test/items_smoke` 39 rows under blocks. Effect rows scale with item capacity,
     so the pack goes from 13 item, 13 member and 52 effect rows to 39, 39 and 156, and its
     `total_dims` from 487 to 1,423 [compiled, by a stand-in: section 2.7].
   - Its row formula left effect rows out, and it called the cost of per-group capacity a
     consequence of the first question when it is a separate choice.
-- **"Packs and checkpoints break once" was false.** q7 and q33, both ruled on 12 December, add
-  required per-group fields in A45 and A46 [read: `docs/architecture/DECISIONS.md:92, 95`,
-  `docs/architecture/CHANGES.md:125-129`]. Every pack is rewritten again in each.
+- **"Packs and checkpoints break once" was false.** [q7](../architecture/DECISIONS.md#q7) and [q33](../architecture/DECISIONS.md#q33), both decided on
+  12 December, add required per-group fields in A45 and A46. Every pack is rewritten again in each.
 - **Two payload lanes were missing from the plan.** `item_slot` on the item row and `owner_slot`
   on its member rows hold the item's row number divided by the arena size. Under blocks they
   encode the block, so they encode the group, for every brain. The review also showed that the
   join's weakness on slots never seen in training comes from these two lanes alone (section 6.2).
 - **The join's effect on `brain_hash` contradicted the selector design**, which says the join
-  "moves the brain's identity" [read: `docs/design/item-identity-selector.md:346-349`].
+  "moves the brain's identity" [read: [selector design §11.4](item-identity-selector.md#114-what-the-measurements-mean-for-the-design-judgement)].
 - **Other faults:** variable traits had no home after agent variables move; two tests asked for a
   mid-episode checkpoint, which does not exist; the bag's isolation check does not apply to what
   the bag holds; `vfs_hash` moves on 34 packs, not "at most the 6"; random row allocation costs
@@ -77,17 +76,17 @@ changed here, and what it checked and found correct. The probes this plan now re
 **What changed in the plan.**
 
 - **The recommendation for the core design changed.** It was a block of rows per group, with no
-  lane. It is now the ruled design: one pooled item arena and a selector lane on the item row,
+  lane. It is now the decided design: one pooled item arena and a selector lane on the item row,
   present only where a level has an observed item group. Section 2.7 compares four designs like
   for like and says which facts decide it and what would reverse it.
 - **Why it changed, in short.** On every shipped pack the two designs now give the same rows and
   the same hashes, so nothing shipped separates them. Blocks make `item_slot` carry the group,
-  which needs a ruled lane redefined before the twin rule is true. Blocks reserve rows per group,
+  which needs a decided lane redefined before the twin rule is true. Blocks reserve rows per group,
   which multiplies rows for any world that mixes types up to a shared limit. The lane leaves the
   allocator and the rollback surface alone. What blocks still do better is in section 2.7.
 - **The recommendation for the declaration stays** (a `groups` family now), on different grounds.
   The plan no longer claims one break. Section 2.8 gives the rewrite count for each option.
-- **Section 9 is rewritten.** 9.1 lists only what a rule or ruling settles. 9.2 has five questions
+- **Section 9 is rewritten.** 9.1 lists only what a rule or decision settles. 9.2 has five questions
   in place of three, including `item_slot` and whether the join is declared.
 - **Sections 2.3 to 2.6, 3, 4, 5, 6, 7 and 8 are rewritten** for the new recommendation and the
   missing subjects. Step B4 (random row choice) is dropped from the batch.
@@ -99,13 +98,13 @@ changed here, and what it checked and found correct. The probes this plan now re
   to the group. A lane built under the same declaration moves the same three [read:
   `universe/dto/token_spec.py:1686-1687`].
 - "None under the lane" also needs the two `effect_`-prefixed hash keys left as they are. The
-  17 December ruling keeps them "until A44" and its mapping table has them "Renamed in the batch"
-  [read: `docs/design/item-identity-selector.md:218, 385-386`]. With the rename, the layout hash
-  moves on every pack and the ruling's condition makes the lane unconditional. That is the choice
+  17 December decision keeps them "until A44" and its mapping table has them "Renamed in the batch"
+  [read: [selector design §9 and §12](item-identity-selector.md#rulings-and-what-remains)]. With the rename, the layout hash
+  moves on every pack and the decision's condition makes the lane unconditional. That is the choice
   in 9.2 question 2.
 - The review proposed static blocks for agent groups. This plan leaves the `agent` token's
   mechanism to A45 and A46, because the review's own point about two agent groups (section 2.6)
-  shows a static map there depends on a ruling A46 has not made.
+  shows a static map there depends on a decision A46 has not made.
 
 **What was checked and found correct.**
 
@@ -123,7 +122,7 @@ changed here, and what it checked and found correct. The probes this plan now re
 - The review sampled 28 groups of citations. In 22 the lines and the use made of them were
   correct. One cited a removed stub (`tests/test_townlet/builders.py`). In five the lines were
   quoted correctly and the plan's use of them was wrong or overstated:
-  `docs/architecture/DECISIONS.md:204-207`, `docs/design/item-identity-selector.md:395-397`,
+  the [13 December decision](../architecture/DECISIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) on schema moves, [selector design §12](item-identity-selector.md#rulings-and-what-remains),
   `items/manager.py:106-111`, `vfs/registry.py:706-740` and the capacity plumbing lines in
   `token_spec.py`. All six are corrected here.
 
@@ -137,7 +136,7 @@ changed here, and what it checked and found correct. The probes this plan now re
    size is derived, as now, from the ground cap and the bag.
 3. Which group an item row belongs to is published in a selector lane on the row, the mechanism
    effect rows already use. The lane exists only on a level that has an observed item group. This
-   is the design ruled on 17 December.
+   is the design decided on 17 December.
 4. In a mixed catalog, groups declared `identity: interchangeable` share one
    entry. If all item groups are interchangeable there is no catalog or selector
    lane. Renaming a member binding during migration can still affect hashes (§4.1).
@@ -169,11 +168,11 @@ changed here, and what it checked and found correct. The probes this plan now re
 > item-state join is re-measured on a set brain and its encoding decided. [read:
 > [`ACTIVITIES.md:164-165`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md#L164-L165)]
 
-The rulings behind it [read: `docs/architecture/DECISIONS.md:57-58, 104`]:
+The decisions behind it:
 
-- q5: "One group mechanism for all three."
-- q6: instance capacity is "A maximum fixed at compile".
-- q11: an object array is "A member of a group first; ownership as its own group is a later
+- [q5](../architecture/DECISIONS.md#q5): "One group mechanism for all three."
+- [q6](../architecture/DECISIONS.md#q6): instance capacity is "A maximum fixed at compile".
+- [q11](../architecture/DECISIONS.md#q11): an object array is "A member of a group first; ownership as its own group is a later
   template".
 
 ### 1.2 Delivered
@@ -203,7 +202,7 @@ The rulings behind it [read: `docs/architecture/DECISIONS.md:57-58, 104`]:
 | An affordance group with capacity above 1 | no activity | [A48](../roadmap.md) covers an affordance as a template over a brainless group and gives no instance count. A44 refuses it as not built. |
 | An object array as its own group with an owner reference | later template | q11 |
 | One `instance` token type replacing `agent`, `item` and `affordance` | not planned | It would move the transfer hash on every pack for no behaviour (section 4.4). |
-| `per_agent: separate` | step A | q54 |
+| `per_agent: separate` | the several-brains work | q54 |
 
 [judgement] The boundary with A45 is the instance axis of agents. A44 makes the agent a declared
 group with a capacity and a key; A45 makes that capacity take values above 1. The boundary with
@@ -338,10 +337,9 @@ Rules [judgement, except where marked]:
   pooled arena (section 2.3), and a value above the arena size is refused because it can never be
   reached. A44 accepts exactly 1 for kinds `agent` and `affordance`, and refuses anything else
   with a diagnostic that says the agent axis is A45's and that several instances of one
-  affordance are not built. q54 rules the same treatment for `per_agent: separate`
-  [read: `docs/architecture/CHANGES.md:77, 86`].
-- **`identity`** is `observed` or `interchangeable`, the spelling ruled on 17 December
-  [read: `docs/design/item-identity-selector.md:377`]. A44 accepts `interchangeable` for kind
+  affordance are not built. [q54](../architecture/DECISIONS.md#q54) decides the same treatment for `per_agent: separate`.
+- **`identity`** is `observed` or `interchangeable`, the spelling decided on 17 December
+  [read: [selector design §12](item-identity-selector.md#rulings-and-what-remains)]. A44 accepts `interchangeable` for kind
   `item` only.
 - **`members`** are variable declarations. An item member keeps today's limits: scalar, bool or
   reference, episode lifetime, no expression (`variables_config.py:129-139`).
@@ -413,9 +411,8 @@ pooled arena is a different shape from that sketch. The sketch is marked "not de
 - **The arena.** The item token type's capacity is the arena size:
   `max_items_in_world + bag capacity × agent capacity`. That is today's formula
   (`token_spec.py:1458-1462`) with the bag member's `capacity` in place of
-  `max_items_per_agent`. It is derived from declared numbers and shown by `inspect`. q58 rules
-  that a value derived visibly from a declared one is not a hidden default
-  [read: `docs/architecture/DECISIONS.md:77`].
+  `max_items_per_agent`. It is derived from declared numbers and shown by `inspect`. [q58](../architecture/DECISIONS.md#q58) decides
+  that a value derived visibly from a declared one is not a hidden default.
 - **Why the arena is the right size.** A live item is on the ground or in a bag, so the ground
   cap plus the bags is the most that can be alive [read: `items/manager.py:410-413`]. No row is
   reserved for a group that is not using it.
@@ -473,7 +470,7 @@ describes the conversion and the review needed for shared references.
 
 ### 2.5 Identity: observed and interchangeable
 
-The 17 December rulings carry over [read: `docs/design/item-identity-selector.md:372-400`]:
+The 17 December decisions carry over [read: [selector design §12](item-identity-selector.md#rulings-and-what-remains)]:
 
 - The key is the item type, which is now the group.
 - Under `slot_identity: learned`, each observed group has one learned row, carried between packs
@@ -483,7 +480,7 @@ The 17 December rulings carry over [read: `docs/design/item-identity-selector.md
 - Trait-membership changes are reported on transfer, for effects too.
 
 How a row finds its key is the selector design's mechanism, unchanged
-[read: `item-identity-selector.md:18-24, 78-95`]:
+[read: [selector design §0 and §2](item-identity-selector.md#2-one-catalog-mechanism-for-effects-and-items)]:
 
 - Where a level has an observed item group, each `item` row carries a compact `context_index`
   lane. It selects a catalog entry: one per observed group in declaration order, then one shared
@@ -492,7 +489,7 @@ How a row finds its key is the selector design's mechanism, unchanged
   for the learned row and `member[selector]` for traits (`agent/networks.py:253-262`). The
   catalog-selected types are found by the lane, not by name (`token_spec.py:1970-1973`).
 - The lane is transport, not payload. No payload feature is added, so
-  `token_type_schema_hash` does not move [read: `item-identity-selector.md:97-101`,
+  `token_type_schema_hash` does not move [read: [selector design §2](item-identity-selector.md#2-one-catalog-mechanism-for-effects-and-items),
   `universe/token_hashes.py:51-61`].
 - The publisher must write the lane before the visibility mask, so that a hidden or empty row
   stays all zero (`token_publishers.py:775-776`).
@@ -500,7 +497,7 @@ How a row finds its key is the selector design's mechanism, unchanged
 The shared entry has one key of its own and, under `learned`, one row. The selector design left
 this to A44 as question 3. [judgement] Give it a row: every entry then has a key, the table
 builder has no special case, and the row carries between packs as "an item of no declared type".
-No measurement I can design separates the two choices, because a zero-initialised row that is
+No available measurement separates the two choices, because a zero-initialised row that is
 never needed stays near zero.
 
 A brain's view of `interchangeable`:
@@ -508,7 +505,7 @@ A brain's view of `interchangeable`:
 | Brain | Can it tell two interchangeable groups apart? |
 | --- | --- |
 | Set brain | The selector is shared or absent. Learned member keys may separate the groups. Under `none`, different exposed member signatures or traits can distinguish them. |
-| `flat_mlp` | Not from the lane. It can from member rows, and from the order of rows when one group's rule always spawns first (section 6.5). The twin rule makes no check for `flat_mlp` [read: `item-identity-selector.md:153`]. |
+| `flat_mlp` | Not from the lane. It can from member rows, and from the order of rows when one group's rule always spawns first (section 6.5). The twin rule makes no check for `flat_mlp` [read: [selector design §5](item-identity-selector.md#5-the-twin-rule-for-item-types)]. |
 
 ### 2.6 The agent key and the four bans
 
@@ -524,8 +521,8 @@ The four bans [read: `docs/design/token-identity-v3.md:235-244`] and how the des
 **A slot coordinate is not a key, and it can still carry identity.** The item row publishes
 `item_slot`, its arena row divided by the arena size
 [read: `token_publishers.py:738-740, 768`]. Each of its member rows carries the same number as
-`owner_slot` in its descriptor [read: `token_spec.py:1218-1223, 1718-1719`]. q53a ruled this as
-the join between an item and its state [read: `docs/architecture/DECISIONS.md:199-203`]. In a
+`owner_slot` in its descriptor [read: `token_spec.py:1218-1223, 1718-1719`]. q53a decided this as
+the join between an item and its state ([q53a](../architecture/DECISIONS.md#q53a), 13 December). In a
 pooled arena the number says which row, and nothing about the group. Under a block per group it
 would say which block, so it would say which group, to every brain and under
 `slot_identity: none`. Section 2.7 counts that against blocks. Section 6.2 shows the lane is
@@ -554,7 +551,7 @@ say three villagers and two wolves, a villager sees two villagers and two wolves
 three villagers and one wolf. A static map from `agent` row to group then depends on the
 observer's group. A lane does not. A static map works if each brain observes from one group
 only, or if the rows cover every instance including the observer's own. Which of these holds is
-A46's ruling on exposure (q8, q39). A44 therefore builds the key and no `agent` catalog and no
+A46's decision on exposure (q8, q39). A44 therefore builds the key and no `agent` catalog and no
 static `agent` map. Both designs in 2.7 end with two mechanisms, static slots and a catalog, so
 "one mechanism" is not a reason to choose either.
 
@@ -569,13 +566,13 @@ what a group's capacity is.
 - **Design 1a: blocks, amended.** As Design 1, with the anonymous block given the arena's
   derived size in place of the sum. Interchangeable groups then never multiply rows. An observed
   group still reserves `capacity` rows of its own.
-- **Design 2: a pooled arena and a selector lane for items** (recommended; the design ruled on
+- **Design 2: a pooled arena and a selector lane for items** (recommended; the design decided on
   17 December). Affordance groups keep their static slots. The `agent` token is left to A45 and
   A46.
 - **Design 3: a lane on every dynamic type.** Design 2, plus a lane on `agent` rows when A45
   gives them rows. This is the selector design's own extension: "One rule for every dynamic
   type: a lane where the catalog is non-empty"
-  [read: `docs/design/item-identity-selector.md:217`]. In A44 it builds exactly what Design 2
+  [read: [selector design §9](item-identity-selector.md#9-mapping-onto-a44-groups)]. In A44 it builds exactly what Design 2
   builds, because the `agent` type has no rows at capacity 1. The two differ only in what A45
   and A46 do, so the choice between them is not A44's.
 
@@ -621,7 +618,7 @@ one row per owner slot over the whole arena (`token_spec.py:1718-1719`). A row i
 when its slot holds an instance of its group
 (`environment/token_publishers.py:1026-1047`).
 
-**Three constructed step-B packs** [arithmetic: `results/pack_census.txt`, part 5; compact
+**Three constructed packs with several agents** [arithmetic: `results/pack_census.txt`, part 5; compact
 widths 9 for an item row, 3 for a member row, 6 for an effect row, from part 1]. Each cell is
 rows, then dimensions. No such pack exists, and A44 cannot compile one, because it refuses more
 than one agent.
@@ -658,14 +655,14 @@ hashes. [read: `universe/token_hashes.py:69-86, 100-118`]
 | `total_dims` | 1 | 0 | 0 | 6 (one per item row) |
 | `token_type_schema_hash`, encoding, transport | 0 | 0 | 0 | 0 |
 
-- The last column is the design exactly as ruled. The two keys
+- The last column is the design exactly as decided. The two keys
   `effect_catalog_context_refs` and `effect_catalog_contexts` are on every type entry of every
-  pack (`token_hashes.py:82, 108`), and the ruling has A44 rename them
-  [read: `docs/design/item-identity-selector.md:112-116, 218`]. The rename moves the layout hash
-  everywhere, and the ruling then makes the lane unconditional
-  [read: `item-identity-selector.md:395-397`].
+  pack (`token_hashes.py:82, 108`), and the decision has A44 rename them
+  [read: [selector design §3 and §9](item-identity-selector.md#3-hashes-and-versions)]. The rename moves the layout hash
+  everywhere, and the decision then makes the lane unconditional
+  [read: [selector design §12](item-identity-selector.md#rulings-and-what-remains)].
 - The third column is the same design with the rename not done. Nothing in A44 otherwise moves
-  the layout hash on every pack (section 4.1 has it on 3), so the ruling's condition is not met
+  the layout hash on every pack (section 4.1 has it on 3), so the decision's condition is not met
   and the lane stays conditional. Its costs are two hash-payload keys that say `effect_` while
   listing item entries, and two selector rules ("always" for `effect`, "when non-empty" for
   `item`).
@@ -681,10 +678,10 @@ hashes. [read: `universe/token_hashes.py:69-86, 100-118`]
 | Where the group is read from | The row's position, a compiled map | A lane on the row, written at run time |
 | Allocator | A free row of the instance's block; a block can be full while the arena has room | Unchanged: the lowest free row of the arena (`items/manager.py:429-432`). One new check: the group's live count against its capacity |
 | Rollback surface | Unchanged if free rows stay one set per world and a spawn takes the lowest free row inside its block's range; changed if they become a set per block (`effects/admission.py:119-151`) | Unchanged |
-| `item_slot` and `owner_slot` | Encode the block, so the group. Either the twin rule's premise is false under `none`, or the lane is redefined as the row within its block. Redefined, two items in different blocks share a value, and the coordinate join ruled as q53a no longer names one item | Mean what they mean today |
+| `item_slot` and `owner_slot` | Encode the block, so the group. Either the twin rule's premise is false under `none`, or the lane is redefined as the row within its block. Redefined, two items in different blocks share a value, and the coordinate join decided as q53a no longer names one item | Mean what they mean today |
 | `flat_mlp` reads the group | From the row position: 0.0004 to 0.0005 | From an ordinal lane: 0.25 to 0.49. From a one-hot: 0.0034 to 0.0044 |
-| Set brain, `learned` | One learned row per block, read through the static buffer (`agent/networks.py:143-144, 256`) | One learned row per entry, read through the selector (`networks.py:253-254`): 0.0004 and 0.0005 [read: `item-identity-selector.md:271`] |
-| Set brain, `none` | Can read the block from `item_slot` unless the lane is redefined. Not measured. The nearest recorded number is the ordinal lane, 0.0039 and 0.0235 [read: `item-identity-selector.md:272`] | Traits only. The twin rule holds as ruled |
+| Set brain, `learned` | One learned row per block, read through the static buffer (`agent/networks.py:143-144, 256`) | One learned row per entry, read through the selector (`networks.py:253-254`): 0.0004 and 0.0005 [read: [selector design §11.1](item-identity-selector.md#111-the-selector-with-four-types)] |
+| Set brain, `none` | Can read the block from `item_slot` unless the lane is redefined. Not measured. The nearest recorded number is the ordinal lane, 0.0039 and 0.0235 [read: [selector design §11.1](item-identity-selector.md#111-the-selector-with-four-types)] | Traits only. The twin rule holds as decided |
 | Changing one group's capacity | Moves every later block, and every `item_slot` value after it | Moves nothing |
 | The two `effect_` hash keys | Accurate as they are | A choice: 9.2 question 2 |
 | Done-check wording, "carries a selector" | Not met in words; reworded | Met |
@@ -694,23 +691,23 @@ hashes. [read: `universe/token_hashes.py:69-86, 100-118`]
 The three `flat_mlp` numbers are [measured, toy: `scripts/a44_encoder_join/flat_types_train.py`,
 `results/flat_types.txt`]: the four-type task of the selector design's section 11.1, 3,000
 steps, ranges over five seeds. The reader with type counts and no binding scores 0.308 on that
-task [read: `item-identity-selector.md:267`]. In the blocks arm each block has 3 rows and items
+task [read: [selector design §11.1](item-identity-selector.md#111-the-selector-with-four-types)]. In the blocks arm each block has 3 rows and items
 take its lowest rows; a larger block with a random row was not run.
 
 **Why Design 2.** [judgement, from the facts above]
 
 1. **Nothing shipped separates the two.** With the anonymous block sized as the arena, Design 1a
    and Design 2 give every shipped pack the same rows and the same hashes. The hash advantage the
-   first plan claimed for blocks came from mis-stating the ruling's condition.
-2. **Blocks put the group into a payload lane.** `item_slot` and `owner_slot` are ruled and
+   first plan claimed for blocks came from mis-stating the decision's condition.
+2. **Blocks put the group into a payload lane.** `item_slot` and `owner_slot` are decided and
    built. Under blocks they either leak the group to every brain, or they are redefined and the
    coordinate join becomes ambiguous. Design 2 leaves identity, capacity, the join and
    `item_slot` as four separate decisions. Design 1a ties them together.
-3. **Reservation falls on mixed pools.** Step B gives every agent a bag, and items move between
+3. **Reservation falls on mixed pools.** With several agents, each has a bag, and items move between
    ground and bags. A world that allows any mix of types is the plain case, and blocks multiply
    its rows by the number of observed groups (X: 396 against 176; Y: 192 against 16).
 4. **The build is smaller and is already specified.** The network side needs no change
-   [read: `item-identity-selector.md:88`]. The allocator and the rollback are not touched. The
+   [read: [selector design §2](item-identity-selector.md#2-one-catalog-mechanism-for-effects-and-items)]. The allocator and the rollback are not touched. The
    site table and the tests exist in the selector design.
 5. **`flat_mlp` is served well enough.** A one-hot reaches 0.0034 to 0.0044, under the 0.01 the
    first plan set as its own pass mark for this brain.
@@ -730,7 +727,7 @@ take its lowest rows; a larger block with a random row was not run.
 
 **What would reverse the recommendation.**
 
-- A planned family of step-B packs like Z: a few observed item groups, each with exposed state
+- A planned family of multi-agent packs like Z: a few observed item groups, each with exposed state
   and a small limit of its own. Blocks then cost about half the rows.
 - A decision that `flat_mlp` is the brain for worlds with several observed item types and that a
   one-hot whose width varies by pack is not acceptable. The ordinal lane is too weak for it
@@ -753,14 +750,12 @@ observed groups, because the layout of every such pack changes.
   are added where the selector design put them.
 - **Declaration A+: a `groups` family now that already carries A45's and A46's fields.**
 
-**What A45 and A46 add.** Two rulings of 12 December put required settings on the group:
+**What A45 and A46 add.** Two decisions of 12 December put required settings on the group:
 
-- q7 (A45): what happens when an agent instance finishes early is "A required per-group setting
-  with no default", with "leaves" built first
-  [read: `docs/architecture/DECISIONS.md:92`, `docs/architecture/CHANGES.md:125-129`].
-- q33 (A46): "each group declares whether its instances block. Spawn separation goes with
-  spawning, on the group." The same ruling has the stratum declare what a cell may hold
-  [read: `DECISIONS.md:95`].
+- [q7](../architecture/DECISIONS.md#q7) (A45): what happens when an agent instance finishes early is "A required per-group setting
+  with no default", with "leaves" built first.
+- [q33](../architecture/DECISIONS.md#q33) (A46): "each group declares whether its instances block. Spawn separation goes with
+  spawning, on the group." The same decision has the stratum declare what a cell may hold.
 
 Under the rule against hidden defaults, each is a new required field. The stratum's field
 reaches every pack whatever A44 does.
@@ -782,19 +777,19 @@ reaches every pack whatever A44 does.
 | What A45 carries besides the agent axis | One field | The whole structural rewrite | Nothing in the declaration |
 
 The first version of this plan said A rewrites every pack once and B twice. Both counts were
-wrong. It cited the 13 December ruling that asks for "one move, so packs and checkpoints break
-once" [read: `DECISIONS.md:204-207`]. That ruling names four items of the 0.2.1 move (q57,
-q30, the item slot field and the leftover hidden defaults). It is not a rule about step B.
+wrong. It cited the 13 December decision that asks for "one move, so packs and checkpoints break
+once". That decision names four items of the 0.2.1 move (q57,
+q30, the item slot field and the leftover hidden defaults). It is not a rule about later moves.
 
-**What A+ would require the owner to decide now.**
+**What A+ would require deciding first.**
 
 - The name and the values of q7's setting, before A45 designs presence. Only "leaves" would be
   accepted. With one agent per world it has no effect: the episode ends when the agent finishes.
 - The name and the values of q33's blocking setting and the form of spawn separation, before A46
   designs space. Only "does not block" could be accepted, because cell capacity is not built.
-- Whether a required field with one accepted value and no behaviour is acceptable. q54 is a
-  precedent: `per_agent` is required and `separate` is refused as not built
-  [read: `docs/architecture/CHANGES.md:86`]. Against it, A48 is to make the compiler refuse a
+- Whether a required field with one accepted value and no behaviour is acceptable. [q54](../architecture/DECISIONS.md#q54) is a
+  precedent: `per_agent` is required and `separate` is refused as not built.
+  Against it, A48 is to make the compiler refuse a
   required field with no behavioural consumer ([roadmap](../roadmap.md)).
 - If A45 or A46 then chooses another spelling, the packs are rewritten anyway.
 
@@ -812,25 +807,25 @@ q30, the item slot field and the leftover hidden defaults). It is not a rule abo
 through the declaration, the layout hash on none, and the resume gate on 6. The #135 done-check
 could close with the smallest possible change. B1's blast radius under A is large: 61 packs, 59
 test files with a literal `scope: agent`, 99 test files and 36 source files that mention
-`item_profile` [measured: `grep -rl` over `tests` and `src`, `--include=*.py`]. If the owner
-wants item identity delivered before any step-B declaration work, B is the way.
+`item_profile` [measured: `grep -rl` over `tests` and `src`, `--include=*.py`]. If item
+identity had to be delivered before any declaration work for several agents, B would be the way.
 
-### 2.9 Counter-evidence I looked for
+### 2.9 Counter-evidence
 
-For each main choice, the fact that would weaken it, and what I found.
+For each main choice, the fact that would weaken it, and what a search for it found.
 
 | Choice | Looked for | Found |
 | --- | --- | --- |
-| A pooled arena | A ruling that requires per-group storage | None. q6 says "a maximum fixed at compile". The VFS sketch has `capacity_per_world` per group and is marked "not decided" (`docs/architecture/VFS.md:978`). |
+| A pooled arena | A decision that requires per-group storage | None. q6 says "a maximum fixed at compile". The VFS sketch has `capacity_per_world` per group and is marked "not decided" (`docs/architecture/VFS.md:978`). |
 | A pooled arena | A shipped pack with a limit per type | None. `max_total` on an appearance rule is cumulative (`config/items_config.py:389-392`). |
 | A lane | A shipped pack whose rows or hashes it changes | None with the lane conditional and the keys kept: every migrated group is interchangeable. [compiled: section 2.7] |
 | A lane | `flat_mlp` cannot use it | True for the ordinal (0.25 to 0.49). A one-hot works on the toy (0.0034 to 0.0044). [measured, toy] |
 | A lane | The member rows of several groups multiply under a pool | True: `N × Σ m` rows. Pack Z in 2.7 is the case. No shipped pack exposes members of more than one group. [measured: `pack_census.py`] |
 | Group = item type, with its own roster | A shipped pack where two types share a profile | None of the six item packs does. [measured: `pack_census.py`] The experiment builder `scripts/item_identity_135/packlib.py` does, in its `shared` mode. |
-| `kind` on the group | A ruling that the kind must be inferred | VFS section 9.2 says an agent kind is "a group that AGENTS binds to a brain". That is a proposal marked "not decided". The engine has three drivers today, and `kind` names which. A48 may remove it. |
+| `kind` on the group | A decision that the kind must be inferred | VFS section 9.2 says an agent kind is "a group that AGENTS binds to a brain". That is a proposal marked "not decided". The engine has three drivers today, and `kind` names which. A48 may remove it. |
 | Affordances declared as groups now | q13 puts the affordance template in A48 | True. A44 declares the group (name, capacity 1, members) and leaves every affordance parameter where it is. The alternative, leaving `scope: affordance` in place until A48, keeps a second spelling for two packs' sake. |
 | The agent group named in A44 | Nothing reads its name at capacity 1 | True for observation: the name first reaches a key in A45. It is read by the kind checks, the group table and the member spelling now. |
-| A `groups` family | `"group"` is a reserved token type name (`token_spec.py:134`) | A family name is not a token type name, so nothing collides. What the reserved token type is meant to be I could not determine from the source. |
+| A `groups` family | `"group"` is a reserved token type name (`token_spec.py:134`) | A family name is not a token type name, so nothing collides. The source does not say what the reserved token type is for. |
 | Bag as a member | The bag's capacity shapes the action vocabulary (`items_config.py:204-212`) | True. It stays a compile-time number, so the vocabulary stays fixed. |
 | Encoder-side join | It might bind only because the toy has one member | The toy has two profiles with one member each. A roster of several members is not measured (section 6.2). |
 | Encoder-side join | It might fail on slots it was not trained on | It does, with the slot lanes published. It does not with them zeroed (section 6.2). |
@@ -958,7 +953,7 @@ migration cannot keep, because a profile no type uses has no group.
 
 | Choice | What differs from 4.1 |
 | --- | --- |
-| The two keys renamed and the lane unconditional (the design as ruled) | `layout_hash`, `observation_schema_hash` and `vfs_hash` move on all 58 compiling packs. `total_dims` grows by one per item row on the 6 item packs, and their observation tensors gain a column per item row. One selector rule in place of two. |
+| The two keys renamed and the lane unconditional (the design as decided) | `layout_hash`, `observation_schema_hash` and `vfs_hash` move on all 58 compiling packs. `total_dims` grows by one per item row on the 6 item packs, and their observation tensors gain a column per item row. One selector rule in place of two. |
 | Design 1a, blocks amended | Nothing differs on shipped packs. Packs written later with observed groups get a different layout from the one Design 2 gives them. |
 | Design 1 as first written | `items_smoke` also moves by size: 487 to 1,423 dimensions. |
 | Declaration B | `variables_hash` does not move. `items_hash` and the resume gate move on the 6 item packs only. `vfs_hash`, `layout_hash` and `observation_schema_hash` do not move through the declaration. No `groups` hash; `environment` stays. |
@@ -978,10 +973,10 @@ which is why an unconditional lane moves the layout hash on a pack with no items
   shows moves nothing but the checkpoint format.
 - **The join.** The selector design says the encoder-side join "changes the network, so it moves
   the brain's identity and needs its own check against v3's bans"
-  [read: `docs/design/item-identity-selector.md:346-349`]. The first version of this plan had
+  [read: [selector design §11.4](item-identity-selector.md#114-what-the-measurements-mean-for-the-design-judgement)]. The first version of this plan had
   `brain_hash` not moving and did not say that this departs from that text. For the brain's
   identity to move, the join has to be a declared field of `TokenSetConfig`
-  (`config/brain_config.py:54-69`). 9.2 question 5 asks.
+  (`config/brain_config.py:54-69`). 9.2 question 5 covers this.
 - **The join against the bans.** It adds no parameter in its second variant and no table. It
   gathers by the compiled binding of a member row to its owner slot, which is a slot index used
   as an address, not as a key or an embedding. Bans 1 and 2 are about embeddings and keys, so the
@@ -1013,10 +1008,10 @@ changes on all 58 valid packs. The six packs with changed `items_hash` also
 move their resume gate. All 58 retain the same compact layout. The three
 deliberately invalid packs still fail validation.
 
-This is one break for A44, not one break for step B. A45 adds q7's field and A46 adds q33's
+This is one break for A44, not one break for A44 to A46 together. A45 adds q7's field and A46 adds q33's
 fields and the stratum's (section 2.8). Each is a declaration schema move and a resume-gate move
 on every pack. The first version of this section said "Packs and checkpoints break once"; that
-was true of A44's own batch and false of step B.
+was true of A44's own batch and false of the sequence.
 
 ## 5. Migration
 
@@ -1277,12 +1272,12 @@ confirmations. The CPU experiments below informed the plan. The production
 measurements in the report decide the implemented choices (§9.2).
 
 The selector design left its questions 1, 8 and 3 to A44
-[read: `docs/design/item-identity-selector.md:393-400`]. The numbers below are its numbers, not
+[read: [selector design §12](item-identity-selector.md#rulings-and-what-remains)]. The numbers below are its numbers, not
 those of section 9.2.
 
-**Question 1, conditional or unconditional lane.** No measurement. The ruling's condition is
+**Question 1, conditional or unconditional lane.** No measurement. The decision's condition is
 whether A44 moves the layout hash on every pack. It does only if the two `effect_` keys are
-renamed (section 2.7). 9.2 question 2 asks both together.
+renamed (section 2.7). 9.2 question 2 takes both together.
 
 **Question 8, a one-hot for `flat_mlp`.** [measured, toy: `flat_types_train.py`,
 `results/flat_types.txt`] On the four-type task, 3,000 steps, ranges over five seeds:
@@ -1295,7 +1290,7 @@ renamed (section 2.7). 9.2 question 2 asks both together.
 | Type counts, no binding (reference) | 0.308 |
 
 The reference is the selector design's, from its run of the same task on the full held-out set
-[read: `docs/design/item-identity-selector.md:267`]; this probe drops the worlds in which one
+[read: [selector design §11.1](item-identity-selector.md#111-the-selector-with-four-types)]; this probe drops the worlds in which one
 type has more than three items, which a three-row block cannot hold. The ordinal fails: three
 of five seeds are above that reference. The one-hot passes the 0.01 mark the first plan set.
 [judgement] Build the one-hot for `flat_mlp` in B2. Its width is the number of catalog entries,
@@ -1337,8 +1332,8 @@ the brain read this from the observation", and supervised regression on real obs
 that.
 
 One training comparison would be informative without deciding the encoding: whether the join
-changes what an agent learns on a level whose reward depends on per-item state. If the owner
-wants it, it is declared in advance as: one such level; two cohorts (join on, join off) of three
+changes what an agent learns on a level whose reward depends on per-item state. If that evidence
+is wanted, the run is declared in advance as: one such level; two cohorts (join on, join off) of three
 seeds each; mean evaluation return at a fixed step budget; the join "matters" if the cohorts'
 ranges do not overlap. It needs the join to be a declared setting. It can run beside the build,
 and nothing waits for it.
@@ -1346,7 +1341,7 @@ and nothing waits for it.
 ### 6.5 The slot-order channel
 
 Review decision 5 of the item-identity review leaves it to A44
-(`docs/design/item-identity-review.md:334, 349`). A spawn takes the lowest free row
+([review §6](item-identity-review.md#6-decisions)). A spawn takes the lowest free row
 (`items/manager.py:431`), so row order records spawn order. The review measured that a brain can
 read a type from that order when one type's rule always spawns first.
 
@@ -1370,7 +1365,7 @@ item packs are `flat_mlp`.
 **Implemented choice.** A44 keeps the lowest-free-row allocator. A `flat_mlp`
 can use row position as a clue to spawn order. A `token_set` can use
 `item_slot` and the matching `owner_slot` on present member rows. Both
-production join settings retain these coordinates under ruling 4(a).
+production join settings retain these coordinates under decision 4(a).
 Declaring groups interchangeable shares or omits their selector. It does
 not hide correlations between slot order and item behaviour.
 
@@ -1431,7 +1426,7 @@ Three things the first version's staging got wrong, and what replaces them:
 
 ### 7.3 Tests, and the mutant each must kill
 
-The selector design's tests T1 to T14 [read: `docs/design/item-identity-selector.md:227-242`]
+The selector design's tests T1 to T14 [read: [selector design §10](item-identity-selector.md#10-tests-and-build-order)]
 are used as written, with "type" read as "group". They are not repeated here. The table lists
 where each lands and the tests this plan adds.
 
@@ -1526,7 +1521,7 @@ is not measured.
 migration check makes it verifiable, but it will conflict with any other open PR that touches a
 pack.
 
-**What I could not determine from the repository.**
+**What the repository does not settle.**
 
 - What the reserved token type name `group` (`token_spec.py:134`) is intended for.
 - Whether any consumer outside the tree reads `environment.affordances`.
@@ -1555,36 +1550,37 @@ profile, which include the six item packs, and not all 58.
 - The encoder join's indexed add, for determinism under the settings the suite uses.
 - Throughput with a larger item token count.
 
-## 9. Questions for the owner
+## 9. Decisions
 
-### 9.1 Settled by a standing rule or a recorded ruling
+### 9.1 Settled by a standing rule or a recorded decision
 
-Only what a rule or a ruling settles without a choice. The first version listed two entries here
+Only what a rule or a decision settles without a choice. The first version listed two entries here
 that were choices: "rename the two `effect_` hash keys" and "a conditional lane". Both are now
 9.2 question 2.
 
-| Question | Rule or ruling | Outcome |
+| Question | Rule or decision | Outcome |
 | --- | --- | --- |
 | Keep `scope`, `item_profile` or `environment.affordances` as accepted old spellings? | One spelling per concept; no compatibility shims | No. Each is refused with a message naming its replacement. This applies under Declaration A only. |
 | May the agent group's capacity be left out? | No hidden defaults | No. It is required, and it replaces the unstated 1. |
 | An agent group with capacity above 1 in A44? | q54's precedent: refuse what is not built, by name | Refused, naming A45. |
 | A traitless observed group and the shared entry under `slot_identity: none`? | The [selector twin rule](item-identity-selector.md#5-the-twin-rule-for-item-types) applies | Refused on a feedforward set brain. Binding recurrent set brains get `history_only`. Linear rows with mean pooling refuse these varying-presence twins. |
-| The spelling of the identity setting? | Ruled 17 December (`item-identity-selector.md:377`) | `identity: observed` or `interchangeable`. |
-| Report trait-membership changes on transfer? | Ruled 17 December (`item-identity-selector.md:390-391`) | Yes, for effects too. |
-| Is the arena size, derived from the ground cap and the bag, a hidden default? | q58 (`docs/architecture/DECISIONS.md:77`) | No. It is derived from declared values and shown by `inspect`. |
+| The spelling of the identity setting? | Decided 17 December ([selector design §12](item-identity-selector.md#rulings-and-what-remains)) | `identity: observed` or `interchangeable`. |
+| Report trait-membership changes on transfer? | Decided 17 December ([selector design §12](item-identity-selector.md#rulings-and-what-remains)) | Yes, for effects too. |
+| Is the arena size, derived from the ground cap and the bag, a hidden default? | [q58](../architecture/DECISIONS.md#q58) | No. It is derived from declared values and shown by `inspect`. |
 
-### 9.2 The owner's call
+### 9.2 Design choices, alternatives and reasons
 
-Only what blocks the first step or is expensive to reverse.
+Only what blocks the first step or is expensive to reverse. Options (a) to (c) are the ones
+compared; the [decisions of 18 December](#rulings-18-december-2026) follow.
 
-**1. How does an item row tell the brain its group, and what is a group's capacity?**
+**1. How an item row tells the brain its group, and what a group's capacity is.**
 
 - *Options.* (a) One pooled item arena; a selector lane on the item row; a group's capacity is a
-  limit on live instances. This is the design ruled on 17 December. (b) A block of rows per
+  limit on live instances. This is the design decided on 17 December. (b) A block of rows per
   observed group, sized by its capacity, with identity read from the row's position;
   interchangeable groups share a pool of the arena's size. (c) Blocks as this plan first had
   them, where interchangeable groups also add up.
-- *Recommended:* (a). This reverses the first version of this plan, which recommended (c).
+- *Chosen:* (a). This reverses the first version of this plan, which recommended (c).
 - *What decides it.* Nothing shipped separates (a) from (b). Under (b), `item_slot` carries the
   group and must be redefined before the twin rule is true; rows multiply for any world that
   mixes types up to a shared limit; the allocator changes. (b) is better for `flat_mlp` and for
@@ -1593,34 +1589,34 @@ Only what blocks the first step or is expensive to reverse.
   every such pack changes, and brains trained on them are discarded.
 - *Evidence.* Section 2.7; `results/pack_census.txt`; `results/flat_types.txt`.
 
-**2. Rename the two `effect_`-prefixed hash keys in A44, and is the lane then unconditional?**
+**2. Whether A44 renames the two `effect_`-prefixed hash keys, which would make the lane unconditional.**
 
 - *Options.* (a) Keep the two keys and make the lane conditional. No shipped pack's layout hash
   moves for the mechanism. Two keys inside a hash payload say `effect_` while listing item
-  entries, and there are two selector rules. (b) Rename them, as the 17 December ruling has A44
+  entries, and there are two selector rules. (b) Rename them, as the 17 December decision has A44
   do. `layout_hash`, `observation_schema_hash` and `vfs_hash` then move on all 58 compiling
-  packs; the ruling's own condition then makes the lane unconditional; the six item packs gain
+  packs; that decision's own condition then makes the lane unconditional; the six item packs gain
   one observation column per item row; there is one selector rule.
-- *Recommended:* (a). It follows "preserve artifact identity where behaviour has not changed",
+- *Chosen:* (a). It follows "preserve artifact identity where behaviour has not changed",
   and it lets the migration be checked by equal hashes and bit-equal observations on every pack.
   It sets aside "one spelling per concept" for two names that no author types.
 - *Cost to reverse.* One move of three hashes on every pack, which can ride any later batch that
   moves the layout everywhere.
-- *Evidence.* Sections 2.7 and 4.2; `docs/design/item-identity-selector.md:112-116, 218, 395-397`.
+- *Evidence.* Sections 2.7 and 4.2; [selector design §3, §9 and §12](item-identity-selector.md#rulings-and-what-remains).
 
-**3. Which declaration, given that A45 and A46 rewrite every pack again?**
+**3. Which declaration, given that A45 and A46 rewrite every pack again.**
 
 - *Options.* (a) A `groups` family now: all 61 packs in A44, then a field each in A45 and A46.
   (b) Lower today's families: 6 packs in A44, then all 61 structurally in A45 and again in A46.
   (c) A `groups` family now that already carries q7's and q33's fields, each with one accepted
   value: all 61 in A44, and at best only the stratum in A46.
-- *Recommended:* (a). The structural rewrite changes no behaviour in A44, so it can be checked
+- *Chosen:* (a). The structural rewrite changes no behaviour in A44, so it can be checked
   bit for bit; in A45 it cannot. Not (c): it asks for spellings from two activities that are not
   designed, and for required fields with nothing to consume them.
 - *Cost to reverse.* After B1, a second rewrite of every pack and fixture.
-- *Evidence.* Section 2.8; `docs/architecture/DECISIONS.md:92, 95`.
+- *Evidence.* Section 2.8; [q7](../architecture/DECISIONS.md#q7) and [q33](../architecture/DECISIONS.md#q33).
 
-**4. What happens to `item_slot`, and to `owner_slot` on member rows?**
+**4. What happens to `item_slot`, and to `owner_slot` on member rows.**
 
 - *Options.* (a) Keep them published and read, as now. Set brains keep a slot input; on slots
   not seen in training the join is no better than no binding; the slot-order channel stays for
@@ -1628,41 +1624,44 @@ Only what blocks the first step or is expensive to reverse.
   them. No payload, encoding or transfer hash moves. `flat_mlp` is unaffected. (c) Remove both
   from the payload. `token_type_schema_hash` and the encoding version move on every pack, all
   token transfer across the change stops, and q53a is reversed.
-- *Recommended:* (b), if M1 confirms the join and the zeroed arm on rollouts. Otherwise (a).
+- *Chosen:* (b) on condition that M1 confirmed the join and the zeroed arm on rollouts, otherwise
+  (a). The condition was not met, so [(a) applies](#question-4-resolved-on-19-december-2026).
 - *Cost to reverse.* (b): one branch in the encoder, tied to the join setting; no hash beyond
   that setting's. (c): a second encoding break.
 - *Evidence.* Section 6.2, the zeroed arm: 0.0004 to 0.0008 and 0.0003 to 0.0022 on trained and
   on unseen slots, against 0.026 to 0.323 on unseen slots with the lanes read.
 
-**5. Is the encoder-side join a declared setting of the `token_set` encoder?**
+**5. Whether the encoder-side join is a declared setting of the `token_set` encoder.**
 
 - *Options.* (a) Declared: a required field with two values, today's coordinate join and the
   encoder-side join. `brain_hash` moves on the 13 packs with a `token_set` brain, 12 of which
   expose no item member and compute the same thing under either value. The migration writes
   today's value. (b) Not declared: the encoder's definition changes and only checkpoint format
   37 marks it. `brain_hash` moves on no pack. One shipped pack changes what its brain computes.
-- *Recommended:* (a). The selector design, accepted as a whole on 17 December, says the join
+- *Chosen:* (a). The selector design, accepted as a whole on 17 December, says the join
   moves the brain's identity. A declared setting also makes the join something an experiment can
-  vary, and gives question 4 (b) a place to live.
+  vary, and would have given question 4 (b) a place to live.
 - *Cost to reverse.* Removing the field later moves `brain_hash` on the same 13 packs again.
-- *Evidence.* Section 4.3; `docs/design/item-identity-selector.md:346-349`;
+- *Evidence.* Section 4.3; [selector design §11.4](item-identity-selector.md#114-what-the-measurements-mean-for-the-design-judgement);
   `universe/families.py:456-465`.
 
-### Rulings (18 December 2026)
+<a id="rulings-18-december-2026"></a>
 
-The owner accepted all five recommendations of 9.2 as written.
+### Decisions (18 December 2026)
 
-| Question | Ruled |
+All five recommendations of 9.2 were accepted as written.
+
+| Question | Decided |
 | --- | --- |
 | 1 | (a): one pooled item arena, a selector lane on the item row, capacity as a limit on live instances. |
 | 2 | (a): the two `effect_`-prefixed hash keys keep their names; the lane is conditional. |
 | 3 | (a): a `groups` family now, in all 61 packs; A45 and A46 each add a field. |
-| 4 | (b), if M1 confirms the join and the zeroed arm on rollouts; otherwise (a). M1 decides which, and its result is recorded here. |
+| 4 | (b), if M1 confirms the join and the zeroed arm on rollouts; otherwise (a). M1 decides which, and its result is recorded below. |
 | 5 | (a): the join is a declared, required setting of the `token_set` encoder. |
 
 #### Question 4 resolved on 19 December 2026
 
-**R4(a) applies.** The owner made option (b) conditional on the rollout
+**(a) applies.** Option (b) was conditional on the rollout
 measurement. Zeroing `item_slot` on item tokens and `owner_slot` on their
 member tokens improved the mean on withheld slots in all eight comparisons.
 It worsened the mean on seen slots in three. That fails the predeclared
@@ -1711,8 +1710,8 @@ plan. Rows marked S3, B1–B3 and P1 describe the implemented choices.
 | What the bag holds: instance ids, or arena rows? | Instance ids, as now, with the bag's own isolation check | S3 |
 | May a remove command run inside an effect cascade? | Yes, with the rollback extended to cover despawn | P1 |
 | The spelling of the bag reads | `count(bag)`, `count(bag, <group>)` | P1 |
-| How an `agent` row of another instance is told apart by group | Leave to A46's ruling on exposure | A45, A46 |
+| How an `agent` row of another instance is told apart by group | Leave to A46's decision on exposure | A45, A46 |
 | Where affordance traits live | Stay in `affordances` until A48 | A48 |
 | Whether `kind` survives templates | Leave to A48 | A48 |
 | Whether `max_items_in_world` becomes a rule about space | Leave to A46 | A46 |
-| The optional training comparison of 6.4 | Not needed; run it only if the owner wants the evidence | Any time |
+| The optional training comparison of 6.4 | Not needed; run it only if the evidence is wanted | Any time |

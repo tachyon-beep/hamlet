@@ -66,8 +66,7 @@ Spellings considered and rejected [judgement]:
 | `exposed_to: [agent]` | That is value exposure, tied to `readable_by` and normalisation (`config/variables_config.py:69, 146`). A46 extends it per observer. |
 | A bool of any name | `false` would be a state with no name. The literal names both, and pairs with the brain's `slot_identity`. |
 
-`identity` is a heavily used word here (`slot_identity`, `IdentityKey`). Section 12 asks the
-owner to confirm it.
+`identity` is a heavily used word here (`slot_identity`, `IdentityKey`). Section 12 confirms it.
 
 ## 2. One catalog mechanism for effects and items
 
@@ -113,7 +112,7 @@ exists only where a level has an observed type moves only those levels.
 `effect_catalog_contexts` appear on every type entry of every pack. Renaming them moves the
 layout and observation hashes everywhere. A build on the type id keeps those two literals as
 wire names while the Python field is renamed; A44 renames them in its batch. This is a second
-spelling in the hash payload until then, and section 12 asks the owner to accept it.
+spelling in the hash payload until then, accepted under question 4 of section 12.
 
 | Pack | What moves, with the conditional lane |
 | --- | --- |
@@ -349,35 +348,40 @@ A reader with the values but no binding scores 0.1205.
   identity and needs its own check against v3's bans. It is unmeasured as such; the widened-row
   arm is its proxy. This design proposes it as the join answer to measure in A44.
 
-## 12. Questions for the owner
+## 12. Design questions and recommendations
 
-1. **Conditional lane?** It spares packs without observed types, at the cost of two selector
-   rules until A44. Recommended: yes.
-2. **An observed type with no trait under `none`:** a twin of the shared entry, refused, or only
-   reported? Recommended: refused, as for variables.
-3. **Does the shared entry get a learned row?** A row per entry is simpler and carries between
-   packs as "an anonymous item". Recommended: yes.
-4. **Keep the two `effect_`-prefixed hash keys** in a build before A44? Recommended: yes; rename
-   in A44's batch.
-5. **Spelling:** `identity: observed | interchangeable`. Confirm, or choose another.
-6. **The join (sections 8 and 11.4):** re-encode the coordinate, or join inside the encoder?
+The numbers are used by the decisions and the implementation table below.
+
+1. **A conditional lane.** It spares packs without observed types, at the cost of two selector
+   rules until A44. Recommended.
+2. **An observed type with no trait under `none`** is a twin of the shared entry. It could be
+   refused or only reported. Recommended: refused, as for variables.
+3. **A learned row for the shared entry.** A row per entry is simpler and carries between
+   packs as "an anonymous item". Recommended.
+4. **The two `effect_`-prefixed hash keys** in a build before A44. Recommended: keep them and
+   rename in A44's batch.
+5. **Spelling:** `identity: observed | interchangeable`.
+6. **The join (sections 8 and 11.4):** re-encode the coordinate, or join inside the encoder.
    Recommended: do not re-encode. Measure the encoder-side join in A44 and decide then. Until
    then, set brains should be assumed not to bind item state to its item.
-7. **Report trait-membership changes on transfer**, for effects too? Today they are silent.
+7. **Trait-membership changes on transfer**, for effects too. Today they are silent. The
+   alternative is to report them.
 8. **`flat_mlp` and the ordinal:** accept a weak signal for that brain, as for effects, or give
-   it a one-hot of the catalog index? A one-hot varies the flat layout by pack, which is already
+   it a one-hot of the catalog index. A one-hot varies the flat layout by pack, which is already
    true of `flat_mlp`. Recommended: accept the ordinal now and measure a one-hot in A44.
 
-### Rulings and what remains
+<a id="rulings-and-what-remains"></a>
+
+### Decisions and what remains
 
 Recorded 17 December 2026.
 
-**Ruled by the owner.**
+**Decided as design choices.**
 
 - Question 5: the spelling is `identity: observed | interchangeable`.
 - The recommendation stands as a whole: the key is the item type, and v3's P4 is revised.
 
-**Settled by the standing requirements, and accepted by the owner on 17 December.** These
+**Settled by the standing requirements, and accepted on 17 December.** These
 follow from a rule the release already works under.
 
 - Question 2: refuse. A variable in the same position is refused today, and one rule covers
@@ -405,7 +409,7 @@ Schema 5.0.0, compiled schema 1.95 and checkpoint format 37 replace
 the versions at the basis. The declared join enters `brain_hash`. Encoding
 stays at `token-2.1` and transport at `compact-1`.
 
-The [18 December rulings](a44-groups-and-capacity.md#rulings-18-december-2026)
+The [18 December decisions](a44-groups-and-capacity.md#rulings-18-december-2026)
 and [M1 and P3 report](../experiments/a44-encoder-join.md) resolve the choices
 above. The current key vocabulary and agent constraints are in
 [token identity v3 §2.4](token-identity-v3.md#24-items-and-agents).
@@ -415,7 +419,7 @@ above. The current key vocabulary and agent constraints are in
 | 1 | A compact `context_index` lane exists only if at least one item group is observed. In a mixed catalog the observed groups come first, followed by a single shared `*` entry. |
 | 2 | A traitless observed entry and `*` are twins under `none`. Apply §5's per-brain rule, including `history_only` on a recurrent binding encoder. A single entry alone has no twin. |
 | 3 | Under `learned` each entry gets a row keyed by group, including `*` when present. |
-| 4 | The artifact uses `catalog_contexts`. The hash payload keeps `effect_catalog_contexts` and `effect_catalog_context_refs`, as ruled on 18 December. |
+| 4 | The artifact uses `catalog_contexts`. The hash payload keeps `effect_catalog_contexts` and `effect_catalog_context_refs`, as decided on 18 December. |
 | 5 | Declare `identity: observed` or `identity: interchangeable` on the item group. Put item traits in `groups.traits`. Only observed groups can carry these traits. |
 | 6 | A `token_set` declares `item_join: coordinates` or `item_join: members`. Both retain the slot lanes per A44 question 4(a). The latter adds value-weighted member projections to the owner encoding. |
 | 7 | Transfer reports group changes and published trait membership changes, including effects. |

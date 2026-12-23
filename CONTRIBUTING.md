@@ -150,10 +150,9 @@ A pull request that breaks these will be asked to change.
 - [docs/README.md](docs/README.md): map of the documentation and how far each part can be
   trusted.
 - [docs/architecture/HLD.md](docs/architecture/HLD.md): high-level design.
-- [docs/architecture/DECISIONS.md](docs/architecture/DECISIONS.md) and
-  [docs/architecture/CHANGES.md](docs/architecture/CHANGES.md): the decisions log. Every design
-  ruling has a number (q1 to q66). Where merged code and a ruling disagree, the ruling stands
-  until it is changed.
+- [docs/architecture/DECISIONS.md](docs/architecture/DECISIONS.md): the design decisions, by number
+  (q1 to q66) or by date and heading. Where merged code and a decision disagree, the decision
+  stands until it is changed.
 - [docs/design/](docs/design/) and [docs/roadmap.md](docs/roadmap.md): the design by subject, and planned work.
 - [docs/config-schemas/](docs/config-schemas/): reference for every config declaration.
 

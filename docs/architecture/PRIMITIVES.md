@@ -2,46 +2,40 @@
 
 Start with the
 [primitive test](#2-what-a-primitive-is) and the worked examples of
-[inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
-discussion. The [later amendments](DECISIONS.md#later-amendments)
+[inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). The [later amendments](DECISIONS.md#later-amendments)
 extend q10 and q11. The [experiment values decision](DECISIONS.md#experiment-values-and-level-overrides)
 applies throughout the catalogue. The versioned template mechanism in §4
-remains a design. File references describe `07b865072` or the
-revision named in the note.
+remains a design.
 
-## 1. What John has ruled
+## 1. The language and its library
 
-From the conversation on 11 Dec 2026, in his words:
+The [line between the language and its library](DECISIONS.md#primitives-and-value-add) was drawn on 11 December 2026:
 
-- This is "where we start to go 'what's a primitive', 'what's a collection of primitives we
-  should template for them' and so on".
-- "We don't want an 'inventory system' inside our core code, but we might provide a templated
-  one."
-- "Items is fine: they're entities in the system. But the concept of an object having 'a
-  collection of items' is not the same."
-- "Object and object array = primitive. The concept of having an object array as an inventory,
-  drop and pick-up commands, weight, splitting stacks and so forth are all 'value add'."
-- The analogy is original C: the language and bare-bones libraries came first, "but 20 years
-  later you're going why does `#include <String.h>` have a capital".
+- An object and an object array are primitives.
+- Items are entities in the system. An object having a collection of items is a different concept.
+- Using an object array as an inventory, with drop and pick-up commands, weight, splitting stacks
+  and so forth, is added value.
+- Core has no inventory system. Hamlet may provide a templated one.
+- The analogy is original C. The language and bare-bones libraries came first, and an odd choice
+  such as the name of `<String.h>` was still there 20 years later.
 
 So the core is a small language of primitives; conveniences built from them are a library on top;
 and the library's names and shape are hard to fix once people depend on them.
 
-On 12 Dec 2026 he added, in his words (spelling tidied):
+[Four points](DECISIONS.md#templates-are-made-only-of-primitives) were added on 12 December 2026:
 
-- Inventory as a whole ("the whole array + ownership + stacks and splits + sorting + item commands
-  and so forth") is "either a template or a compound primitive (we need a better name, I'm thinking
-  molecule vs atomic) - the idea being that its still low level but its a 'precompiled library' of
-  primitives we made for a specific purpose (and anyone else can make their own libraries too)".
-- "A molecule can only ever be made of atoms - e.g. the system only ever supports primitives, its
-  nocode end to end from the users perspective ... if they can't do something that's a gap in our
-  primitive library (or they lack imagination)."
-- "They are writing libraries of primitives, they aren't writing native python."
-- "The libraries would likely be either yaml defining relationships between primitives or some
-  other similar sort of markup that gets compiled into something actually fast."
+- Inventory as a whole (the array, ownership, stacks and splits, sorting, item commands and so
+  forth) is a template or compound primitive. It is still low level, but it is a precompiled library
+  of primitives made for a specific purpose. Anyone else can make their own libraries too.
+- A template can only ever be made of primitives. The system only ever supports primitives, with no
+  code end to end from the author's side. If authors can't build something, that is a gap in the
+  primitive library.
+- Authors write libraries of primitives. They do not write native Python.
+- The libraries would likely be YAML that defines relationships between primitives, or some
+  similar markup that gets compiled into something fast.
 
-**Atom** and **molecule** are John's proposed names for primitive and template, not yet settled
-("we need a better name"). These documents keep "primitive" and "template" until he picks.
+> **Proposal (names not decided):** **atom** and **molecule** have been proposed as names for
+> primitive and template. These documents keep "primitive" and "template" until a name is chosen.
 
 ## 2. What a primitive is
 
@@ -88,7 +82,7 @@ an exact decision `tick`. The author chooses how a tick relates to time,
 the starting date, rollover rules and what each observer can read.
 An ordinary VFS library can package those declarations. It would
 expand visibly and use the same compiler as a hand-written pack.
-The [owner clarification](DECISIONS.md#clocks-and-dates) sets the
+The [clocks and dates decision](DECISIONS.md#clocks-and-dates) sets the
 performance goal for compiled VFS. A Python calendar would give one
 library behaviour that other authors could not express.
 
@@ -221,17 +215,17 @@ A built-in stack command would hide that problem from the next author.
 ## 3. A candidate catalogue of primitives
 
 The table separates delivery from the proposed classification of each
-operation. The rulings below and the [extended VFS design](VFS.md#experiment-values)
+operation. The decisions cited here and the [extended VFS design](VFS.md#experiment-values)
 settle who controls behaviour. The exact set of low-level operations
 needed to implement it remains open.
 
-| Area | Concept | Built today | Proposed verdict |
+| Area | Concept | Built today | Proposed classification |
 | --- | --- | --- | --- |
 | Space | stratum family, topology, boundary, distance (STRATA.md) | Built | Primitive |
 | Space | [Arena geometry and placement](STRATA.md#drawing-a-layout) | Fixed geometry and placement modes | Strata checks feasibility and resolves geometry. VFS supplies fixed inputs, selection rules and relative weights. |
 | State | variable: type, bounds, scope, lifetime, access, exposure, normalisation (VFS.md §3) | Built | Primitive |
 | State | Instanced group with fixed capacity ([VFS §9](VFS.md#9-variable-groups-and-instancing)) | Built in A44. One agent per world. | Primitive |
-| State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive (John's ruling)** |
+| State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive** (11 December 2026) |
 | State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS. |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
 | Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
@@ -250,25 +244,21 @@ These examples show which parts of each concept an author can already compose.
 | Concept | Where it lives today | What it would be built from |
 | --- | --- | --- |
 | **Inventory** with pickup, use and drop | [Pack declarations](../config-schemas/items.md#inventory-management) select objects, name programs, check predicates and state what changes. | A collection, selection, membership edits, spatial placement, ordinary writes and optional removal. No verb or member name is reserved for inventory. |
-| **Needs with decay** (the bars vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | `config/bars_v2_config.py`; cascades and modulations lowered in `vfs/vtc.py`. *Landed since (#121):* the `bars` family is deleted from core (`universe/declarations.py:23-29`, 00f971ec); packs write the rates and cascades as `rules` and the lethal bounds as `terminals` by hand (`configs/default_curriculum/rules.yaml`) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
+| **Needs with decay** (the former `bars` vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | Each pack writes them by hand: bounded variables, rates and cascades as [rules](../../configs/default_curriculum/rules.yaml) and lethal bounds as [terminals](../../configs/default_curriculum/terminals.yaml). The specialised `bars` family was removed in #121 (00f971ec) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
 | **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the active level’s period (q32). | An [authored VFS clock](#clocks-and-dates) and an availability predicate. |
 
-> **John's ruling (12 Dec 2026, CHANGES.md q11):** An object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.
+**Object arrays** ([q11](DECISIONS.md#q11), 12 December 2026). An object array starts as a member of a
+group (an agent's `bag`). An object array as its own group with an owner reference is a later template.
 
-> **Open question for John:** are bars (needs with decay and cascades) a template over rules, or
-> a primitive? They are the most-used surface in the demonstration pack, so moving them is the
-> largest test of the template layer.
+**Bars** ([q12](DECISIONS.md#q12), 12 December 2026). Needs with decay and cascades become a template over
+rules, not a primitive. They are the most-used surface in the demonstration pack, so they are the
+largest test of the template layer.
 
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q12):** Bars become a template over rules, not a primitive.
+**Affordances** ([q13](DECISIONS.md#q13), 12 December 2026). An affordance is a template over a brainless
+group, custom actions and legality. Multi-tick progress (commitment over several ticks) is the
+primitive part. The pack defines [whether interruption earns a refund](UAC.md#46-affordances).
 
-> **Open question for John:** is an affordance a primitive, or a template over a brainless group,
-> custom actions and legality? Multi-tick progress (an agent committed to an affordance for
-> several ticks, with refunds on interruption) is the part that looks like it needs runtime
-> support.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q13):** An affordance is a template over a brainless group, custom actions and legality; multi-tick progress (commitment over several ticks, refunds on interruption) is the primitive part.
-
-Read “multi-tick progress” here and in the historical rulings below
+Read “multi-tick progress” here and in the decisions below
 with the [later decision](../design/worlds.md#follow-one-action-through-the-world).
 The engine preserves a commitment across decisions and settles it
 once. A single authored rule could advance repair work by the worker's
@@ -283,8 +273,8 @@ starting configuration, including any declared brain and learner.
 [Q17](UAC.md#2-the-authoring-test-uac-must-pass) also calls for writing
 the expanded files out for editing.
 
-> **Proposal, decided (molecule ruling and q14, below):** a template is a named, versioned,
-> inspectable config fragment that expands to primitives at compile time.
+A template is a named, versioned,
+inspectable config fragment that expands to primitives at compile time ([q14](DECISIONS.md#q14)).
 
 Only the experiment may [enable an advanced operation](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement).
 Check after expanding all dependencies, including bundled templates.
@@ -317,24 +307,25 @@ A template has the following properties.
   explicit in the expanded declarations. Expansion needs no general
   programming language or Python hooks.
 
-> **John's ruling (12 Dec 2026, molecules):** these properties stand as the definition of a
-> molecule. "No new semantics" is the ruling that a molecule is made only of atoms; "Parameterised,
-> not programmable" is the ruling that users write libraries of primitives in markup, never
-> Python. Molecules expand at compile time. The compiler lowers their atoms to tensors.
+These properties define a template (12 December 2026). "No new semantics" means a template is made
+only of primitives. Parameters do not make it a programming language: authors write libraries of
+primitives in markup, never Python. Templates expand at compile time. The compiler lowers their
+primitives to tensors.
 
-> **John's ruling (22 Dec 2026, defaults and execution limits):** a template may carry
-> defaults for its own settings, such as 24 hours in a day in `std/time`, because they show in
-> the compiled pack before the run. A template never sets an
-> [execution limit](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
-> Only the pack or its starter can. A limit covers the whole world, so two templates could
-> otherwise bring different values, and importing a library must not change the experiment's own
-> settings. Template expansion enforces this once templates exist.
+**Defaults and execution limits** ([22 December 2026](DECISIONS.md#template-defaults-and-execution-limits)).
+A template may carry
+defaults for its own settings, such as 24 hours in a day in `std/time`, because they show in
+the compiled pack before the run. A template never sets an
+[execution limit](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
+Only the pack or its starter can. A limit covers the whole world, so two templates could
+otherwise bring different values, and importing a library must not change the experiment's own
+settings. Template expansion enforces this once templates exist.
 
-> **John's ruling (22 Dec 2026, tick length):** a pack declares the real
-> length of a tick once. A template that needs it, such as time or physics,
-> takes it from the pack and never supplies its own. It describes the whole
-> world, so it is not one of a template's own settings. See
-> [move functions](DECISIONS.md#move-functions).
+**Tick length** (22 December 2026). A pack declares the real
+length of a tick once. A template that needs it, such as time or physics,
+takes it from the pack and never supplies its own. It describes the whole
+world, so it is not one of a template's own settings. See
+[move functions](DECISIONS.md#move-functions).
 
 Expansion itself adds no per-tick dispatch. The expanded declarations
 still incur storage, evaluation, publication and learning costs (§2).
@@ -357,10 +348,10 @@ Following the C analogy, and learning from `<String.h>`:
 > - **one source of truth for listing**, so the web front end and `inspect` can show what exists
 >   and what each template expands to.
 
-> **John's policy (12 Dec 2026): no backward compatibility until Hamlet is a working product
-> people use.** Until then the deprecation path above is not built: a template version that
-> changes simply replaces the old one, and a pack naming a removed version is refused, naming the
-> replacement. Versions in names stay, so the path can be added once people depend on them.
+**No backward compatibility until Hamlet is a working product people use** (12 December 2026).
+Until then the deprecation path above is not built: a template version that
+changes simply replaces the old one, and a pack naming a removed version is refused, naming the
+replacement. Versions in names stay, so the path can be added once people depend on them.
 
 **Reproducing a run and editing its source.** The compiled experiment
 contains the resolved expansion. Running it needs no library lookup.
@@ -388,33 +379,26 @@ Templates and starters may help meet the [20-minute authoring target](HLD.md#11-
 The original Schoolyard counts describe an older sketch. Time an author
 building and changing a working pack before claiming a saving.
 
-q14 calls for a versioned, namespaced standard library in the repository
-and pack-local libraries. Hash the expanded declarations. The name
+[q14](DECISIONS.md#q14) calls for a versioned, namespaced standard library in the repository
+and pack-local libraries. Packs may define local templates, namespaced to
+the pack. Hash the expanded declarations. The name
 `std/inventory@1` illustrates this convention. Its contents remain to be
 built.
 
-> **John's ruling (12 Dec 2026, molecules):** the `std/` library is Hamlet's own molecule
-> library, and a pack's local templates are a user-written molecule library; both follow the
-> same rules. `std/inventory` is the first molecule in this sense: the object array (an atom,
-> q11) plus ownership, stacks and splits, sorting and the item commands. Under q13 an affordance
-> is a molecule whose one atomic part is multi-tick progress.
->
-> **Two follow-up questions for John:**
->
-> 1. **[OBVIOUS] Can a molecule use another molecule?** Obvious default: yes, every molecule
->    expands in the end to atoms only, and the one it uses is pinned by version
->    (`std/needs@1`). Policy it hides: libraries come to depend on each other, so a fix to one
->    `std/` molecule reaches every library built on it, which is the `<String.h>` problem
->    again. John's "only ever made of atoms" could also be read as forbidding this.
-> 2. **[OBVIOUS] Can a user's library be used outside the pack that wrote it?** q14 allows
->    pack-local templates; John's "anyone else can make their own libraries too" reads wider.
->    Obvious default: a library is its own namespace and version, imported by name, hashed as
->    expanded, the same way as `std/`. Policy it hides: Hamlet then has a library ecosystem,
->    so somebody has to decide where shared libraries live and who may publish one.
+**One set of rules for every library** (12 December 2026). The `std/` library is Hamlet's own template
+library, and a pack's local templates are a user-written one; both follow the
+same rules. `std/inventory` is the first template in this sense: the object array (a primitive,
+q11) plus ownership, stacks and splits, sorting and the item commands. Under q13 an affordance
+is a template whose one primitive part is multi-tick progress.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q60):** A molecule may use another molecule, pinned by version; everything expands in the end to atoms only.
+**Templates that use templates** ([q60](DECISIONS.md#q60), 12 December 2026). A template may use another
+template, pinned by version (`std/needs@1`). Everything expands in the end to primitives only. The
+cost is that libraries come to depend on each other, so a fix to one `std/` template reaches every
+library built on it, which is the `<String.h>` problem again.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q61):** A user's molecule library may be used outside the pack that wrote it, as its own namespace and version, imported by name and hashed as expanded, like `std/`. Where shared libraries live is left for later.
+**Sharing a library** ([q61](DECISIONS.md#q61), 12 December 2026). A user's template library may be used
+outside the pack that wrote it, as its own namespace and version, imported by name and hashed as
+expanded, like `std/`. Where shared libraries live, and who may publish one, is left for later.
 
 ## 5. What this means for the pillars
 
@@ -427,11 +411,11 @@ built.
 | Strata | Supply geometry, movement and visibility queries for authored conditions. Preserve [time as a VFS definition](STRATA.md#9-time). |
 | [CAC](CAC.md) | A curriculum can reuse VFS conditions over authorised practice measures. Keep lesson changes and their record separate from world rules. |
 
-## 6. Open questions for John (collected)
+## 6. Decisions that govern this page
 
-1. **Historical q10, extended by the [20 December amendment](DECISIONS.md#authorship-and-collections).** **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
-2. **Decided 12 Dec 2026 (John accepted the lean): an object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.** (CHANGES.md q11) Was: Object array: a member of a group, its own group with an owner, or either?
-3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): bars become a template over rules, not a primitive.** (CHANGES.md q12) Was: Bars: template over rules, or primitive?
-4. **Q13, 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances).** An affordance is a template over a brainless group, actions and legality. General operations keep commitments across ticks and settle once. The pack defines how work advances and whether interruption earns a refund.
-5. **Decided 12 Dec 2026 (John accepted the lean): a versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.** (CHANGES.md q14) Was: Where does the template library live?
-6. **Decided 12 Dec 2026 (John accepted the lean): a versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.** (CHANGES.md q14) Was: Can a pack define local templates?
+- [q10](DECISIONS.md#q10), 12 December 2026, extended by the [20 December amendment](DECISIONS.md#authorship-and-collections): the primitive test. A primitive needs its own compiler semantics and cannot be expressed by composing others.
+- [q11](DECISIONS.md#q11): object arrays (§3).
+- [q12](DECISIONS.md#q12): bars as a template over rules (§3).
+- [q13](DECISIONS.md#q13), 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances): affordances (§3). General operations keep commitments across ticks and settle once. The pack defines how work advances and whether interruption earns a refund.
+- [q14](DECISIONS.md#q14): the standard library and pack-local templates (§4.1).
+- [q60](DECISIONS.md#q60) and [q61](DECISIONS.md#q61): templates that use templates, and shared libraries (§4.1).

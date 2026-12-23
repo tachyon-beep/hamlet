@@ -626,15 +626,13 @@ Not built, and needed by `AGENTS.md`'s agent model:
 > different identities and can be compared. A random scope names its seed and whether it is drawn
 > once per run or per episode, and the draw is recorded in the artifact or the run.
 
-> **Open question for John:** Is a random brain set drawn once per run or once per episode? Either
-> way it must be seeded and recorded; the compiler needs to know which to hash.
+**Random draws** ([q2](DECISIONS.md#q2), 12 December 2026). The author must choose `per_run` or
+`per_episode`, and the draw is seeded and recorded either way. Both modes are targets. The
+compiler needs the choice to know which one to hash.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q2):** Require the author to choose `per_run` or `per_episode` and record the seeded draw. Both modes are targets.
-
-> **Open question for John:** Does each brain optimize only its own agents' reward? The compiler
-> would then lower one reward program per brain scope rather than one per level.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q3):** Each agent's reward is computed from its own row; team terms only where declared.
+**Rewards** ([q3](DECISIONS.md#q3), 12 December 2026). Each agent's reward is computed from its own
+row, with team terms only where declared. With several brains the compiler would lower one reward
+program per brain scope rather than one per level.
 
 ### 12.2 Refusing what parses but cannot run (target, partly built)
 
@@ -673,15 +671,15 @@ slots per world raises an advisory. Exceeding a technical storage
 limit still fails. At runtime a full target refuses an additional
 instance. Reapplication can have different semantics.
 
-> **John's ruling (12 Dec 2026, from his local Hamlet session, made exact in v3):** the compiler
-> decides the twin rule per brain in one place (`binding_findings`). On the linear, mean-pooled
-> set brain, twins whose presence varies refuse, always-present twins compile, and a
-> `slot_identity: learned` that would be inert is refused (`BRAIN-SLOT-IDENTITY-INERT`); report
-> R1 and the `sums_only` stamp go together. Feedforward set brains refuse twins; recurrent ones
-> compile with R6 and a `history_only` stamp (VFS.md §5.1). Stamps enter no hash. This matches
-> q25's "refuse or cut what never runs".
+**Entities a brain cannot tell apart** ([12 December 2026](DECISIONS.md#token-identity)). The compiler
+decides the twin rule per brain in one place (`binding_findings`). On the linear, mean-pooled
+set brain, twins whose presence varies refuse, always-present twins compile, and a
+`slot_identity: learned` that would be inert is refused (`BRAIN-SLOT-IDENTITY-INERT`); report
+R1 and the `sums_only` stamp go together. Feedforward set brains refuse twins; recurrent ones
+compile with R6 and a `history_only` stamp ([VFS §5.1](VFS.md#51-tokens)). Stamps enter no hash. This matches
+the q25 rule to refuse or cut what never runs.
 
-*Landed since (#121, 12 Dec; 00f971ec):* built as ruled. `binding_findings`
+Built in #121 on 12 December 2026 (00f971ec). `binding_findings`
 (`universe/compilers/observation.py:240`) decides the rule per level; `BRAIN-SLOT-IDENTITY-INERT`
 is refused there (`observation.py:181`); the stamps are recorded in every run record a comparison
 reads (run database, TensorBoard, checkpoints, evaluation reports, the regression benchmark) and
@@ -714,7 +712,7 @@ missing opt-in. A dependency cannot grant permission to itself.
 
 ### 12.5 The authoring format (q52)
 
-John (11 Dec 2026): "we might find that yaml isn't a good fit anyway as we add more complexity".
+YAML may turn out to be a poor fit as complexity grows, a concern raised on 11 December 2026.
 Nothing in the design depends on YAML as such. The contract is the **compiled, hashed artifact**:
 declaration hashes are taken over resolved values, not text or source locations (§9), so the same
 world written in another format would compile to the same identity. The parser and its strict
@@ -728,20 +726,19 @@ most authors would never see it, and the format can favour being a clean, diffab
 being pleasant to type. Templates (§12.4) and Curriculum as Code (CAC.md) are where the growth in
 complexity is expected.
 
-> **Open question for John:** keep YAML, move to another format (for example a typed
-> configuration language), or accept several formats that lower to the same DTOs? And should that
-> wait until templates and CAC show where YAML starts to strain?
+**The format stays YAML for now** ([q52](DECISIONS.md#q52), 12 December 2026). The DTOs are the
+contract and the web front end will write most configs, so a format change waits until people
+hand-author large packs. The alternatives were another format, such as a typed configuration
+language, or several formats that lower to the same DTOs.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q52):** Keep YAML for now. The DTOs are the contract and the web front end will write most configs, so a format change waits until people hand-author large packs.
-
-> **John's ruling (12 Dec 2026, molecules; fits q52):** molecule libraries are written in YAML
-> or similar markup that defines relationships between primitives, and are compiled into
-> something fast (PRIMITIVES.md §4). This sits inside q52: the format may change later behind
-> the parser, because the DTOs and the expanded artifact are the contract.
+Template libraries follow the same decision. They are written in YAML
+or similar markup that defines relationships between primitives, and are compiled into
+something fast (PRIMITIVES.md §4). The format may change later behind
+the parser, because the DTOs and the expanded artifact are the contract.
 
 ### Constants and level overrides
 
-**Target · [owner decision, 21 December 2026](DECISIONS.md#experiment-values-and-level-overrides).**
+**Target · [decision of 21 December 2026](DECISIONS.md#experiment-values-and-level-overrides).**
 Allow a typed VFS definition wherever the receiving field needs a fixed
 value. For example, `ROOMS * CELLS_PER_ROOM` can supply an arena width,
 a placement bound and the scale of a report. The compiler can also use

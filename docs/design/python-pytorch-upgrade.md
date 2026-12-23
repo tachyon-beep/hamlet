@@ -13,7 +13,7 @@ phase snapshot together. The largest measured savings came from changing
 the work submitted to PyTorch. Installing a newer wheel alone gave
 much smaller differences.
 
-**Owner decision on compatibility.** Hamlet is still defining its scope.
+**Compatibility.** Hamlet is still defining its scope.
 The upgrade can make a clean break. Start fresh experiments
 on the new stack. There is no requirement to maintain the old runtime,
 migrate old artifacts or reproduce earlier training trajectories. Exact
@@ -135,7 +135,7 @@ Both PyTorch builds reported CUDA 13.2.
 The proposed combination ran on CPU and CUDA. Local `uv` 0.13.8 could
 not fetch 3.15.3 from its embedded downloads. A temporary 0.14.0 could.
 In scratch, a locked sync for C with both extras and `--no-install-project`
-installed 92 packages. The probes imported Hamlet from `src/`. I then
+installed 92 packages. The probes imported Hamlet from `src/`. A later step
 ran the full locked editable install, imported Townlet 0.2.1 without
 `PYTHONPATH`, round-tripped a payload through LZ4 and validated
 `configs/reference/dispatch_a` with that installation.
@@ -358,8 +358,8 @@ expected values, actual result and stack trace.
 
 If a representation forces an all-pairs scan where the author declared
 only two contacts, address the [primitive gap](authoring-from-primitives.md#when-a-primitive-is-missing).
-Bring the measured cost and the consequences for each audience to the
-owner before changing what people can build.
+Set out the measured cost and the consequences for each audience
+before changing what people can build.
 Do not silently reduce workers, histories, forecasts or objectives.
 
 ## Recommended delivery sequence

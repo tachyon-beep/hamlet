@@ -7,18 +7,18 @@ A worker can go to bed because the job is closed, because it predicts a rival
 will get there first, because it remembers a signal or because a rule forbids
 working. The same recorded action fits all four stories.
 
-This page records John's decisions about what an author can vary, with an
+This page records decisions about what an author can vary, with an
 example of each. [BAC §2](../architecture/BAC.md#2-what-exists-today)
 describes what is built. Each level has one neural brain and one learner.
 Treat the rest as planned unless a section says it is built.
 
-**Owner amendments · 21 December 2026.** The [successor rule](#which-choices-can-teach-a-value),
+**Amendments · 21 December 2026.** The [successor rule](#which-choices-can-teach-a-value),
 [update ownership](#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
 and [direct Q head decision](../architecture/BAC.md#22-brain-slots)
 extend the design below. Authors express experiment behaviour in VFS.
 The compiler and runtime enforce types, permissions and ownership.
 
-**John’s decisions on 20 December 2026**
+**Decisions of 20 December 2026**
 
 | Experiment | What the author can vary |
 | --- | --- |
@@ -80,10 +80,10 @@ names refer to the [historical sources](#historical-sources).
 
 ### One trained model, two brains
 
-**John’s decision, 20 December 2026 · BR1, BR3–4, AG1, OB2, TR2**
+**Decision, 20 December 2026 · BR1, BR3–4, AG1, OB2, TR2**
 
-> I should be able to take the same trained model, put it in two different
-> brains and run them against each other in the same world.
+An author must be able to take the same trained model, put it in two
+different brains and run them against each other in the same world.
 
 The **trained model** in this example is the network with its learned
 weights. The **brain** is the complete decision maker. Here it includes
@@ -116,10 +116,10 @@ proposals for one agent’s action, a different case.
 
 ### Configurable foresight
 
-**John’s decision, 20 December 2026 · BR7, BR1, BR4, OB2, OB5**
+**Decision, 20 December 2026 · BR7, BR1, BR4, OB2, OB5**
 
-> I should be able to take the same trained model and run it against itself
-> with different levels of foresight, including none at all.
+An author must be able to take the same trained model and run it against
+itself with different levels of foresight, including none at all.
 
 An author can turn explicit foresight off for either brain. When enabled,
 the author can vary **depth** (how many future steps to consider) and
@@ -155,11 +155,11 @@ comparison with prediction turned off.
 
 ### Learned and authored world models
 
-**John’s decision 2a, 20 December 2026 · BR7, BR4, OB2, OB5**
+**Decision 2a, 20 December 2026 · BR7, BR4, OB2, OB5**
 
-> I should be able to run the same trained model against itself in the
-> same world, one brain using a learned world model and the other using
-> an authored one.
+An author must be able to run the same trained model against itself in the
+same world, one brain using a learned world model and the other using an
+authored one.
 
 Keep the trained **decision model** and its weights the same. Each brain
 can independently select the **world model** it uses to predict the
@@ -177,8 +177,8 @@ Varying one worker's estimate must leave the real cost unchanged.
 
 The [earlier design](#historical-sources) described the learned predictor.
 The new decision adds an authored alternative. The ability to turn
-foresight off still stands. Under [q64](../architecture/VFS.md)
-(1208), neither source may read hidden state when acting. A training-only
+foresight off still stands. Under [q64](../architecture/DECISIONS.md#q64),
+neither source may read hidden state when acting. A training-only
 label can still help a predictor learn.
 An imagined path must leave the live state and its random draws untouched.
 [Decision 11](#learning-from-imagined-experience) lets a learner practise
@@ -187,7 +187,7 @@ Check [runtime cost](authoring-from-primitives.md#bac--brain-as-code) for both s
 
 ### A non-ML policy is a complete brain
 
-**John’s decision 3, 20 December 2026 · BR1, BR4, BR5, BR8, AG1**
+**Decision 3, 20 December 2026 · BR1, BR4, BR5, BR8, AG1**
 
 A policy composed entirely from generic primitives can control an agent,
 cooperate, compete, participate in experiments and teach another brain.
@@ -196,7 +196,7 @@ is optional. A worker following rules still makes decisions. A passive
 object with no brain makes none.
 
 The [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-(332–354) illustrates evaluation with network scores. Preserve the ability
+allows a policy with no network scores. Preserve the ability
 to choose among legal actions directly from declared rules. Requiring a
 dummy network, optimiser or replay buffer would force the author to configure
 and potentially run machinery the policy never uses. Q4 still applies to
@@ -205,10 +205,10 @@ legality rules.
 
 ### Learning from a non-ML policy
 
-**John’s decision 3, continued · BR8, BR2, AG2, OB2, OB5**
+**Decision 3, continued · BR8, BR2, AG2, OB2, OB5**
 
-> I should be able to train a model from a non-ML policy and then run it
-> against the policy that trained it in the same world.
+An author must be able to train a model from a non-ML policy and then run it
+against the policy that trained it in the same world.
 
 An enthusiast should be able to train a learner from a non-ML policy
 without writing code. A **policy** chooses what to do. A **world model**
@@ -236,8 +236,8 @@ each learner’s inputs. The original plan put imitation before learning
 through the agent’s own play
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:170–179`).
 The [teaching study](../experiments/teaching-quality-213.md#the-scripted-policies)
-(37–38, 285–300) separately describes a hand-written policy used for
-comparison. John confirmed the teacher can also compete directly against
+separately describes hand-written policies used for
+comparison. The teacher can also compete directly against
 its student.
 
 The [earlier design](#historical-sources) also proposed declaring the
@@ -248,11 +248,11 @@ are distinct operations. Decision 10 preserves both ways to start a new student.
 
 ### One teacher, two learning objectives
 
-**John’s decision 3a, 20 December 2026 · BR1–2, BR4, BR8, AG1–2, OB2, OB4–5**
+**Decision 3a, 20 December 2026 · BR1–2, BR4, BR8, AG1–2, OB2, OB4–5**
 
-> I should be able to train two models from the same non-ML policy, one
-> using imitation and the other using experience, and run them against
-> each other and their teacher in the same world.
+An author must be able to train two models from the same non-ML policy, one
+using imitation and the other using experience, and run them against each
+other and their teacher in the same world.
 
 The author chooses the teaching policy and each learner’s objectives
 independently. Both students can learn from the teacher before either
@@ -274,22 +274,22 @@ different situations. To isolate the effect of the objective, try giving both
 learners the same demonstrations and record any differences in training
 budget or model design. Sharing identical demonstrations is a proposed
 control. The decision requires the same teaching policy. For scored
-evaluation, use held-out worlds ([q56](../architecture/CHANGES.md),
-line 79) and keep the competing models fixed. An [unseen-case claim](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
+evaluation, use held-out worlds ([q56](../architecture/DECISIONS.md#q56))
+and keep the competing models fixed. An [unseen-case claim](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 also needs disjoint exposure through earlier teaching and inherited
 parameters. If that history is unknown or overlaps, keep an otherwise
 valid descriptive comparison and withhold the claim.
 
 ### Who learns from whom during play
 
-**John’s decision 3b, 20 December 2026 · BR2, BR4, BR8, AG1–3, OB2**
+**Decision 3b, 20 December 2026 · BR2, BR4, BR8, AG1–3, OB2**
 
-> I should be able to have one student learn from both the teacher and the
-> other student, while the other student only learns from its own experience,
-> all in the same world.
+An author must be able to have one student learn from both the teacher and
+the other student, while the other student only learns from its own
+experience, all in the same world.
 
 [BAC §4.2](../architecture/BAC.md#42-what-a-brain-declaration-must-carry-to-support-binding)
-(405–406) separated who controls an agent from whose play trains a learner.
+separates who controls an agent from whose play trains a learner.
 The author can select multiple compatible participants **for each learner**
 during a training match. Learning from a rival can go one way.
 [Decision 12m](#who-teaches-the-student-after-a-swap) defines which
@@ -308,19 +308,19 @@ Each learner keeps its own updates, discount and shaping (q4). The author
 can change who teaches A without changing who controls a worker or earns
 the reward (q3).
 
-Keep the acting and training views separate. Under [q64–65](../architecture/VFS.md)
-(1208–1214), any privileged access is declared per brain for training only.
+Keep the acting and training views separate. Under [q64](../architecture/DECISIONS.md#q64),
+any privileged access is declared per brain for training only.
 Using B’s examples gives A no extra access to B’s private state when acting.
 Trace which participants supplied examples for an update separately from
 which participants were eligible to supply them.
 
 ### Combining objectives for one student
 
-**John’s decision 3c, 20 December 2026 · BR2, BR8, OB2, OB5**
+**Decision 3c, 20 December 2026 · BR2, BR8, OB2, OB5**
 
-> I should be able to have the same student learn from the same teacher
-> using both imitation and experience at the same time, and configure
-> the relative weighting of each.
+An author must be able to have the same student learn from the same teacher
+using both imitation and experience at the same time, and configure the
+relative weighting of each.
 
 For each learner, the author can choose one or more objectives for each
 source. One student can imitate the teacher while learning from the
@@ -354,12 +354,12 @@ Decision 3c adds concurrent, weighted objectives for a single student.
 
 ### Changing the balance during training
 
-**John’s decision 3d, 20 December 2026 · BR2, BR8, EX4, OB2–3, OB5, TR1**
+**Decision 3d, 20 December 2026 · BR2, BR8, EX4, OB2–3, OB5, TR1**
 
 Every plan uses [VFS weight functions](#calculating-teaching-weights-with-vfs).
 A constant float keeps a weight fixed. A function of progress can change
 it on a schedule. The [curriculum controls](../architecture/CAC.md#2-the-drift-plan)
-(102–128) can trigger a stage change when a declared measure meets a
+can trigger a stage change when a declared measure meets a
 condition. The learner evaluates the functions for the active stage.
 
 In [Schoolyard](schoolyard.md#when-to-reduce-imitation), A can gradually
@@ -368,7 +368,7 @@ the teacher’s actions. Keep the settings for B’s examples and B’s own
 training fixed. A can still learn from the teacher even if imitation
 reaches zero.
 
-The [q55 ruling](../architecture/CHANGES.md) (78) governs weights
+Decision [q55](../architecture/DECISIONS.md#q55) governs weights
 on **rewards**. Here the job can pay exactly the same amount throughout.
 Changing the relative weight of two learning objectives neither changes the
 rewards already earned nor requires the author to change the world.
@@ -388,11 +388,11 @@ and scaling. The example sets no default threshold, timing or interpolation rule
 
 ### Anticipating another agent
 
-**John’s decision 4, 20 December 2026 · BR9, BR1, BR4, BR7, AG1–3, OB2, OB5, TR2**
+**Decision 4, 20 December 2026 · BR9, BR1, BR4, BR7, AG1–3, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in four different brains
-> in the same world, one predicting actions, one predicting goals, one
-> doing both and one doing neither.
+An author must be able to put the same trained model in four different
+brains in the same world, one predicting actions, one predicting goals, one
+doing both and one doing neither.
 
 The author can independently enable **next-action prediction** and **goal
 inference** about other agents for each brain. Put the same trained
@@ -421,8 +421,8 @@ recorded goal when available. A later action alone cannot establish intent.
 Keep the current scene fixed and vary which earlier movements the observer
 saw. A visible fact, a signal and an inference can disagree. The observer
 can also miss a correction (`00f971ec:docs/architecture/VFS.md:540–597`).
-Any privileged labels stay in training under [q64](../architecture/VFS.md)
-(1208). An agent cannot consult a rival’s private goal when choosing a move.
+Any privileged labels stay in training under [q64](../architecture/DECISIONS.md#q64).
+An agent cannot consult a rival’s private goal when choosing a move.
 
 **Historical basis.** The original *social model* used permitted cues and a history of observed
 actions to predict **what another agent might do next** and **what goal
@@ -434,11 +434,11 @@ prediction of other agents to study competition for an assembly line
 
 ### Choosing each prediction source
 
-**John’s decision 4a, 20 December 2026 · BR9, BR1, BR4, AG1–3, OB2, OB5, TR2**
+**Decision 4a, 20 December 2026 · BR9, BR1, BR4, AG1–3, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in nine different brains
-> in the same world, one for each combination of learned, authored or
-> disabled action and goal prediction.
+An author must be able to put the same trained model in nine different
+brains in the same world, one for each combination of learned, authored or
+disabled action and goal prediction.
 
 For each brain, choose the source of the next-action prediction and the
 source of the goal inference independently. Each can use a learned predictor,
@@ -470,11 +470,11 @@ are independent of the [world model](#learned-and-authored-world-models).
 
 ### Can agents learn a convention?
 
-**John’s decision 5, 20 December 2026 · BR10, BR1, BR4, AG1, AG3–4, OB2, OB5, TR2**
+**Decision 5, 20 December 2026 · BR10, BR1, BR4, AG1, AG3–4, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in four different brains
-> in the same world, one for each combination of learned or authored
-> sending and interpretation of signals.
+An author must be able to put the same trained model in four different
+brains in the same world, one for each combination of learned or authored
+sending and interpretation of signals.
 
 The author chooses independently, **for each brain**, how it selects a
 signal to send and how it interprets a signal it receives. Each choice
@@ -507,18 +507,18 @@ does not tell us what a learned policy took the symbol to mean.
 **Historical basis.** The roadmap (`05cfbaa7192:README.md:386–396`)
 proposed discrete symbols whose meaning could emerge through shared
 experience. Two examples gave the same symbol opposite uses. The
-[early curriculum](#historical-sources) (131–142) imagined a worker
+early curriculum imagined a worker
 learning from `123` to skip a trip to the job. The earlier proposal
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:410–420`)
 imagined learning from `123` to head towards the job. Both were sketches.
 
 ### Choosing who receives a signal
 
-**John’s decision 5a, 20 December 2026 · BR10, BR1, BR4, AG1, AG3–4, OB2, OB5, TR2**
+**Decision 5a, 20 December 2026 · BR10, BR1, BR4, AG1, AG3–4, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in eight different brains
-> in the same world, one for each combination of learned or authored
-> recipient selection, sending and interpretation of signals.
+An author must be able to put the same trained model in eight different
+brains in the same world, one for each combination of learned or authored
+recipient selection, sending and interpretation of signals.
 
 The author can declare delivery to an individual, a group or everyone
 eligible for a broadcast. The author can also let a brain **choose whom
@@ -558,11 +558,11 @@ Decision 5a lets the sender’s choice itself become part of the experiment.
 
 ### When sending consumes an action
 
-**John’s decision 5b, 20 December 2026 · BR10, BR1, BR4, WO4, AG1–3, OB2, OB5, TR2**
+**Decision 5b, 20 December 2026 · BR10, BR1, BR4, WO4, AG1–3, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in sixteen different
-> brains in the same world, the eight combinations above each with and
-> without signalling consuming an action.
+An author must be able to put the same trained model in sixteen different
+brains in the same world, the eight combinations above each with and without
+signalling consuming an action.
 
 The author uses general action composition to decide which choices can
 occur together. Each [communication setup from 5a](#choosing-who-receives-a-signal)
@@ -589,18 +589,18 @@ the job. A single rule for the entire world would prevent this match.
 and described sending as an action
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:95–98, 359–361`).
 The [later proposal](../architecture/AGENTS.md#41-cooperating-and-competing-brains)
-(201–226) combines several choices in one tick. The decision preserves
+combines several choices in one tick. The decision preserves
 both behaviours. How to express them while keeping the trained model’s
 input and output meanings stable remains a [design question](authoring-from-primitives.md#bac--brain-as-code).
 
 ### When a signal arrives
 
-**John’s decision 5c, 20 December 2026 · BR10, BR4, WO1–4, AG1–4, OB2, OB5, TR2**
+**Decision 5c, 20 December 2026 · BR10, BR4, WO1–4, AG1–4, OB2, OB5, TR2**
 
-> I should be able to put the same trained model in 48 different brains
-> in the same world, the sixteen combinations above each with next tick
-> delivery, a fixed delay and a calculated delay. (subject to hardware
-> limitations)
+An author must be able to put the same trained model in 48 different brains
+in the same world, the sixteen combinations above each with next-tick
+delivery, a fixed delay and a calculated delay, subject to hardware
+limitations.
 
 For every [combination from 5b](#when-sending-consumes-an-action), the
 author can declare delivery on the next tick, after a fixed number of
@@ -638,7 +638,7 @@ before treating a machine as able to run it.
 
 **Historical basis.** The old VFS design distinguished a message’s age
 from its delivery (`00f971ec:docs/architecture/VFS.md:524–526`).
-[Q41](../architecture/CHANGES.md) (351) covers cooperating brains
+[Q41](../architecture/DECISIONS.md#q41) covers cooperating brains
 inside one agent. Decision 5c governs signals between different agents.
 
 **Design implication.** Apply the [general VFS principle](authoring-from-primitives.md)
@@ -649,19 +649,19 @@ The example sets no universal expiry rule.
 
 ### Choosing a goal and acting on it
 
-**John’s decision 6, 20 December 2026 · BR1, BR5, EX1, OB2**
+**Decision 6, 20 December 2026 · BR1, BR5, EX1, OB2**
 
 A brain can select a new goal and use it to choose an action **in the
 same tick**, using the observation it already has. Selecting the goal
 requires no second look at the world and grants no extra world action.
 If one cooperating brain writes a goal for another brain inside the
 same agent, the second can first read that choice **on the next tick**.
-[Q41](../architecture/CHANGES.md) (351) still applies.
+[Q41](../architecture/DECISIONS.md#q41) still applies.
 
 The author can use generic VFS primitives to define goals, completion
 tests, interruptions and when to reconsider. A goal can end while both
-the agent and the episode continue. [Agent and world endings](../architecture/EXPERIMENTS.md)
-(94–103) have their own conditions.
+the agent and the episode continue. An agent's [early finish](../architecture/DECISIONS.md#q7) and
+a world's [episode boundary](../architecture/EXPERIMENTS.md#2-episode-boundaries) have their own conditions.
 
 **Try it in [Schoolyard](schoolyard.md#changing-goals-before-closing-time).**
 A worker reaches the job by tick 16. One brain can switch from getting
@@ -675,16 +675,16 @@ that picks an action each tick (Brain 91–96, 237–248, 761–795). The
 original sketch used the new goal immediately
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:78–98, 151–164`).
 Keep the [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-required by [q9](../architecture/DECISIONS.md) (135). The
+required by [q9](../architecture/DECISIONS.md#q9). The
 old execution graph remains retired. Reconsidering the goal every 50
 ticks was one example.
 
 ### When a rule insists on a forbidden choice
 
-**John’s decision 7, 20 December 2026 · BR3, WO4, EX2, OB2**
+**Decision 7, 20 December 2026 · BR3, WO4, EX2, OB2**
 
-> If I want exceptions I should be able to configure those through VFS
-> primitives.
+An author who wants exceptions must be able to configure them through VFS
+primitives.
 
 The author composes the veto condition from generic VFS primitives over
 information the brain may use. **When the condition holds, the action is
@@ -700,9 +700,9 @@ other applicable veto. The exception leaves the choice to the brain.
 
 **Historical basis.** An emergency override could replace a proposed
 action in the [early design](#historical-sources). A hard veto still took
-precedence (Brain 134, 362–366, 1123–1143, 1162–1170). The
-[later proposal](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-(344–360) left exploration open. Decision 7 resolves that point. The
+precedence (Brain 134, 362–366, 1123–1143, 1162–1170). A later BAC
+proposal left exploration open. Decision 7 resolves that point:
+[a hard veto also covers exploration](../architecture/BAC.md#filters-choices-and-evidence-of-a-decision). The
 author defines any exceptions without a special emergency rule in Hamlet.
 
 **Keep the other experiments distinct.** The early design described two
@@ -716,11 +716,11 @@ from interventions that do leave a permitted choice.
 
 ### When no choice survives
 
-**John’s decision 7a, 20 December 2026 · AU4, BR3, WO4, OB2**
+**Decision 7a, 20 December 2026 · AU4, BR3, WO4, OB2**
 
-> I think the default state here is that the experiment is defective,
-> there's no honest 'escape hatch' so we rely on the trainer being clear
-> about what the problem was and what the state was when it happened
+The default here is that the experiment is defective. There is no honest
+escape hatch, so the trainer must be clear about what the problem was and
+what the state was when it happened.
 
 If a live agent must choose an action and its brain excludes every legal
 choice, **the experiment is defective**. The trainer must halt with a
@@ -740,10 +740,10 @@ able to find the conflicting declarations from that report.
 
 **Historical basis.** The [early design](#historical-sources) suggested
 a safe fallback (Brain 1140–1143). Such a choice must itself be legal
-and survive the vetoes. [Strata](../architecture/STRATA.md)
-(284, 294–295) makes waiting an authored action.
-[UAC](../architecture/UAC.md#44-actions-and-legality) (301–307)
-and [Runtime](../architecture/RUNTIME.md) (191–200) discuss
+and survive the vetoes. [Strata](../architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions)
+makes waiting an authored action.
+[UAC](../architecture/UAC.md#44-actions-and-legality)
+and [Runtime](../architecture/RUNTIME.md#5-one-tick-end-to-end) discuss
 world legality. Decision 7a covers the conflict inside the brain.
 
 A worker can still forfeit a shift if the author models that behaviour
@@ -753,7 +753,7 @@ the defect and change the experiment.
 
 ### Which choices can teach a value?
 
-**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#evaluation-and-participant-decisions).**
+**[Decision · 21 December 2026](../architecture/DECISIONS.md#evaluation-and-participant-decisions).**
 Decision 7 settles acting. For a constrained objective the learner
 must also exclude vetoed choices when valuing a successor. An unrestricted
 estimate requires a separate explicit objective. It still respects world
@@ -781,10 +781,10 @@ world terminal. A live required decision still follows decision 7a.
 
 ### An author-specified default action
 
-**John’s decision 7b, 20 December 2026 · AU3–4, BR3, WO4, OB2**
+**Decision 7b, 20 December 2026 · AU3–4, BR3, WO4, OB2**
 
-> yes, the default still triggers an error if it can't actually fire,
-> but its the 'cheapest possible primitive' for this issue - 'do this'
+The default still triggers an error if it cannot fire. It is the cheapest
+possible primitive for this case.
 
 An author may name **one default action**. If the decision otherwise
 produces no action, the instruction is simply “do this”. Hamlet has
@@ -809,18 +809,18 @@ names waiting as the default. The same default works on tick 15 and fails
 on tick 16. Trace whether the brain selected waiting itself or used the
 author’s instruction. The visible action alone cannot tell the two apart.
 
-This preserves [q18](../architecture/DECISIONS.md) (63).
+This preserves [q18](../architecture/DECISIONS.md#q18).
 The choice comes from the declaration. If the trainer invented a
 move, it could pass for a strategy the worker learned. It could also be a
 move the real game never offers or skew a comparison between two brains.
 
 ### Learning from a corrected choice
 
-**John’s decision 7c, 20 December 2026 · BR2–3, BR8, OB2, OB5**
+**Decision 7c, 20 December 2026 · BR2–3, BR8, OB2, OB5**
 
-> I should be able to have the same student learn from both the teacher's
-> original proposal and its final executed action at the same time, and
-> configure the relative weighting of each.
+An author must be able to have the same student learn from both the
+teacher's original proposal and its final executed action at the same time,
+and configure the relative weighting of each.
 
 One student can imitate the teacher’s original proposal, its final
 executed action, or **both from the same decision in the same update**.
@@ -845,18 +845,18 @@ executed action nor a resulting transition for learning.
 
 **Historical basis.** The [early design](#historical-sources) recorded
 the proposal, any emergency adjustment and the final action separately
-(Brain 733–755). The [later BAC proposal](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-(356–360) asks which choice should train the learner. Decision 7c
-preserves both as imitation targets. [Q44](../architecture/CHANGES.md)
-(354) still governs rival brains competing for control of one agent.
+(Brain 733–755). A later BAC proposal
+asked which choice should train the learner. Decision 7c
+preserves both as [imitation targets](../architecture/BAC.md#teaching-sources-and-objectives). [Q44](../architecture/DECISIONS.md#q44)
+still governs rival brains competing for control of one agent.
 
 ### Learning without observing the world
 
-**John’s decision 8, 20 December 2026 · AG1–3, BR1–2, BR4, BR8, OB2, OB4–5**
+**Decision 8, 20 December 2026 · AG1–3, BR1–2, BR4, BR8, OB2, OB4–5**
 
-> I should be able to train two students from the same teacher, one
-> with access to changing world state and one without, and run them
-> against each other and their teacher in the same world.
+An author must be able to train two students from the same teacher, one with
+access to changing world state and one without, and run them against each
+other and their teacher in the same world.
 
 Both students learn. The author gives A access to selected changes in
 the world and gives B a constant policy input. The teacher, A and B
@@ -869,8 +869,8 @@ both students learn to imitate the same teacher’s executed choices. A
 can learn when tiredness changes the teacher’s choice. B can learn an
 overall preference from the same examples. The teacher’s action
 is a training target. Neither student gets it as an input when deciding.
-A [fixed evaluation action](../config-schemas/evaluation.md)
-(58–65) bypasses learning and cannot stand in for B.
+A [fixed evaluation action](../config-schemas/evaluation.md#running-a-policy)
+bypasses learning and cannot stand in for B.
 
 **What to compare.** Keep the observation restriction in effect when
 training each policy and when the three meet. Compare preferences as
@@ -882,18 +882,16 @@ before attributing a win to observation.
 
 **What the history establishes.** The [August design](#historical-sources)
 proposed disabling perception to compare behaviours (Brain 124).
-The [November baseline](#historical-sources)
-(15, 43) sought to preserve constant policies expressed through a
-zero-width hidden layer. A review mentioned the resulting bias values
-(`1499ecf4f25:docs/remediation/bac/plan-reviews/round-02-independent-T01.md:13`).
+A November 2026 baseline sought to preserve constant policies expressed through a
+zero-width hidden layer. A review mentioned the resulting bias values.
 The [December review](#historical-sources) (132) treated zero widths
-as a defect. [The brain guide](../config-schemas/brain.md)
-(17–21, 184–191) requires positive hidden widths. Decision 8 preserves
+as a defect. The brain guide's [encoder](../config-schemas/brain.md#encoder)
+and [head](../config-schemas/brain.md#head) require positive hidden widths. Decision 8 preserves
 the experiment by letting authors specify what each student observes.
 
 ### What a decision trace can show
 
-**John’s decision 9, 20 December 2026 · BR1, AG3, OB1–2**
+**Decision 9, 20 December 2026 · BR1, AG3, OB1–2**
 
 A brain may report why it chose a goal or action. Let the author
 compose this behaviour from generic primitives. A symbol with an
@@ -919,13 +917,13 @@ or another permitted observation.
 live inspection and recorded replay. It distinguished the active goal
 from the agent’s stated reason (Brain 117–119, 136, 707–755, 1215–1238).
 Publishing a reason also appears in `00f971ec92f:docs/architecture/BAC.md:243–250`.
-The [later trace](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-(353–354) describes scores, filters and selection. Decision 9 keeps
+The [later trace](../architecture/BAC.md#filters-choices-and-evidence-of-a-decision)
+describes scores, applied rules and selection. Decision 9 keeps
 the separate report alongside those facts.
 
 ### Reusing demonstrations from an earlier run
 
-**John’s decision 10, 20 December 2026 · AU4, BR2, BR8, EX4–5, OB1–2, TR2**
+**Decision 10, 20 December 2026 · AU4, BR2, BR8, EX4–5, OB1–2, TR2**
 
 **The primary use is a manual curriculum.** An author can save
 demonstrations from one experiment, pick the examples that teach a
@@ -968,18 +966,18 @@ explain which lesson and objective are affected. Preserve the
 dataset for imitation (Brain 250–252). Its companion draft explicitly
 identified previous runs as the source
 (`3191cd90c89:docs/architecture/hld/02-brain-as-code.md:302–304`).
-[BAC 405–406](../architecture/BAC.md) discusses whose play
-trains each learner. [Runtime 512–518](../architecture/RUNTIME.md)
+[BAC](../architecture/BAC.md#teaching-sources-and-objectives) discusses whose play
+trains each learner. [Runtime](../architecture/RUNTIME.md#9-telemetry-metrics-and-recording)
 describes recordings for viewing. Decision 10 connects saved teaching
 examples to [curriculum design](authoring-from-primitives.md#manual-curricula).
 
 ### Teaching one part of a brain
 
-**John’s decision 10a, 20 December 2026 · BR1–2, BR4, BR7, EX4, OB2, TR2**
+**Decision 10a, 20 December 2026 · BR1–2, BR4, BR7, EX4, OB2, TR2**
 
-> I should be able to take the same trained brain, train just the world
-> model in one copy and just the decision model in another and run them
-> against each other and the original in the same world.
+An author must be able to take the same trained brain, train just the world
+model in one copy and just the decision model in another and run them
+against each other and the original in the same world.
 
 An author can direct a lesson to **any individual trainable component**.
 The [curriculum](#reusing-demonstrations-from-an-earlier-run) determines
@@ -1014,7 +1012,7 @@ already learned to play.
 
 ### Combining parts from separately trained brains
 
-**John’s decision 10b, 20 December 2026 · BR1, BR4, BR7, TR2**
+**Decision 10b, 20 December 2026 · BR1, BR4, BR7, TR2**
 
 An author can assemble a new brain from compatible components of different
 saved brains. In [Schoolyard](schoolyard.md#five-brains-competing-for-one-shift),
@@ -1040,10 +1038,10 @@ Decision 10b explicitly allows several saved sources for one brain.
 
 ### Training the combined brain
 
-**John’s decision 10c, 20 December 2026 · BR2, BR4, BR7, EX4, OB2, OB5, TR2**
+**Decision 10c, 20 December 2026 · BR2, BR4, BR7, EX4, OB2, OB5, TR2**
 
-> I should be able to take a copy of C, train both models together and
-> run all five against each other in the same world.
+An author must be able to take a copy of C, train both models together and
+run all five against each other in the same world.
 
 Start **D** from the complete, newly assembled C. Train D’s world model
 and decision model together in one learning phase. The author can keep
@@ -1062,11 +1060,11 @@ components and then training them together
 
 ### Which objectives can change each component?
 
-**John’s decision 10d, 20 December 2026 · BR2, BR4, BR7–8, OB2, OB5**
+**Decision 10d, 20 December 2026 · BR2, BR4, BR7–8, OB2, OB5**
 
-> I should be able to configure the relative weighting of each objective
-> independently for each component, and run the two copies of C against
-> each other and the original in the same world.
+An author must be able to configure the relative weighting of each objective
+independently for each component, and run the two copies of C against each
+other and the original in the same world.
 
 For each learner and [source of examples](#who-learns-from-whom-during-play),
 the author chooses which components each objective may update. Each
@@ -1098,7 +1096,7 @@ also change the model that supplied the forecast.
 
 ### Calculating teaching weights with VFS
 
-**John’s decision 10e, 20 December 2026 · AU4, BR2, EX4, OB2–3, TR1**
+**Decision 10e, 20 December 2026 · AU4, BR2, EX4, OB2–3, TR1**
 
 **Every objective weight for every component is a VFS function.**
 The simplest function is a constant float such as `1.0`. The author can
@@ -1152,7 +1150,7 @@ neither a skipped update nor a freeze.
 
 ### Weighting an example when it is reused
 
-**John’s decision 10f, 20 December 2026 · BR2, EX4, OB2, TR1**
+**Decision 10f, 20 December 2026 · BR2, EX4, OB2, TR1**
 
 A VFS weight function can combine the following declared inputs.
 Each has a different meaning when replaying a decision.
@@ -1170,13 +1168,13 @@ the teacher is exhausted. The author can keep the sampling frequency
 fixed throughout.
 
 Respect the learner’s declared permissions. A value available only for
-training under [q64](../architecture/VFS.md) (1208) stays out of
+training under [q64](../architecture/DECISIONS.md#q64) stays out of
 the acting brain’s inputs. Show which recorded facts and current values
 produced the weight for a selected example.
 
 ### Random weights within a seed
 
-**John’s decision 10g, 20 December 2026 · BR2, EX3, OB2, TR1**
+**Decision 10g, 20 December 2026 · BR2, EX3, OB2, TR1**
 
 An author can train against a well-trained model and draw a random weight
 each turn using the VFS [sampling primitive](../config-schemas/expressions.md#sampling)
@@ -1191,12 +1189,11 @@ tell when a draw occurs and which uses share it.
 
 ### Learning from imagined experience
 
-**John’s decision 11, 20 December 2026 · BR11, BR2, BR4, BR7, OB2, OB5, TR2**
+**Decision 11, 20 December 2026 · BR11, BR2, BR4, BR7, OB2, OB5, TR2**
 
-> I should be able to take the same trained brain and run nine copies
-> against each other in the same world, one for each combination of
-> learned, authored or disabled world models for training and foresight
-> during play.
+An author must be able to take the same trained brain and run nine copies
+against each other in the same world, one for each combination of learned,
+authored or disabled world models for training and foresight during play.
 
 The author makes two independent choices for each copy.
 
@@ -1239,7 +1236,7 @@ source](#learned-and-authored-world-models) to each independently.
 
 ### Confidence in an imagined future
 
-**John’s decision 11a, 20 December 2026 · BR2, BR7, BR11, OB2, OB5**
+**Decision 11a, 20 December 2026 · BR2, BR7, BR11, OB2, OB5**
 
 Both learned and authored world models can supply an optional, inspectable
 confidence estimate for each imagined sequence. Keep the estimate with
@@ -1278,11 +1275,11 @@ offers no explanation.
 
 ### What does the worker believe is happening now?
 
-**John’s decision 12, 20 December 2026 · BR12, BR1, BR4, BR7, AG3, OB2, OB5, TR2**
+**Decision 12, 20 December 2026 · BR12, BR1, BR4, BR7, AG3, OB2, OB5, TR2**
 
-> I should be able to take the same trained brain and run nine copies
-> against each other in the same world, one for each combination of
-> learned, authored or disabled belief estimation and foresight.
+An author must be able to take the same trained brain and run nine copies
+against each other in the same world, one for each combination of learned,
+authored or disabled belief estimation and foresight.
 
 A **belief** is an explicit, inspectable estimate of the current situation.
 A worker can remember a signal from earlier, believe the job is still
@@ -1326,11 +1323,11 @@ is disabled.
 
 ### Which evidence reaches each part of the brain?
 
-**John’s decision 12a, 20 December 2026 · BR13, BR1, BR4, BR12, AG3, OB2, TR2**
+**Decision 12a, 20 December 2026 · BR13, BR1, BR4, BR12, AG3, OB2, TR2**
 
-> I should be able to take the same trained brain and run four copies
-> against each other in the same world, one with the decision model
-> receiving observations, one beliefs, one both and one neither.
+An author must be able to take the same trained brain and run four copies
+against each other in the same world, one with the decision model receiving
+observations, one beliefs, one both and one neither.
 
 The author chooses what each component receives independently within
 the fixed pipeline. A belief estimator can use a signal while the
@@ -1354,7 +1351,7 @@ observations or beliefs (Brain 1129–1133).
 
 ### Masking and transforming inputs
 
-**John’s decision 12b, 20 December 2026 · AU6, AG3, BR13, BR10, OB2**
+**Decision 12b, 20 December 2026 · AU6, AG3, BR13, BR10, OB2**
 
 Wherever a value is defined using VFS, the author can use the same
 [conditional and list operations](authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions).
@@ -1371,7 +1368,7 @@ the treatment of the input separate from whether an action is legal.
 
 ### When a result is invalid
 
-**John’s decision 12c, 20 December 2026 · AU4, AU6, BR13, OB2**
+**Decision 12c, 20 December 2026 · AU4, AU6, BR13, OB2**
 
 The [general VFS rule](authoring-from-primitives.md#a-valid-result-or-a-clear-failure)
 applies to every component. Reject a declaration before launch wherever
@@ -1383,7 +1380,7 @@ a legitimate zero and a missing observation can mean different things.
 
 ### What happens to information already remembered?
 
-**John’s decision 12d, 20 December 2026 · BR14, BR13, AU4, AU6, AG3, OB2, TR2–3**
+**Decision 12d, 20 December 2026 · BR14, BR13, AU4, AU6, AG3, OB2, TR2–3**
 
 The author can control three things independently. What arrives now?
 What does the agent retain from earlier turns? What can each component
@@ -1419,11 +1416,11 @@ The control over named records comes from this decision.
 
 ### Can learned memory survive an episode reset?
 
-**John’s decision 12e, 20 December 2026 · BR14, BR4, EX1, EX3, OB2, TR3**
+**Decision 12e, 20 December 2026 · BR14, BR4, EX1, EX3, OB2, TR3**
 
-> I should be able to take the same trained brain and run two copies
-> against each other in the same world, one retaining its memory across
-> episodes and the other starting each episode with no memory.
+An author must be able to take the same trained brain and run two copies
+against each other in the same world, one retaining its memory across
+episodes and the other starting each episode with no memory.
 
 Declare the lifetime of recurrent state independently for each copy.
 Both can remember events within an episode. At the boundary, A starts
@@ -1447,10 +1444,10 @@ after it left the worker’s field of view
 The sketch assumes the worker learns to remember its position. That
 outcome needs testing. Its example stays inside one episode.
 
-The [brain guide](../config-schemas/brain.md#memory) (159–171)
+The [brain guide](../config-schemas/brain.md#memory)
 and [export design](../architecture/EXPORT.md#the-contract-an-outside-game-must-meet)
-(52–53) reset recurrent state between episodes. [VFS](../architecture/VFS.md)
-(170, 947–949) already describes stored values with a persistent lifetime.
+reset recurrent state between episodes. [VFS](../architecture/VFS.md#31-the-declaration)
+already describes stored values with a persistent lifetime.
 A saved coordinate and the internal state of a recurrent model can
 therefore have different lifetimes.
 
@@ -1459,7 +1456,7 @@ can still end an episode and settle its rewards.
 
 ### Can an earlier episode supply learning context?
 
-**John’s decision 12f, 20 December 2026 · BR2, BR14, EX1, OB2**
+**Decision 12f, 20 December 2026 · BR2, BR14, EX1, OB2**
 
 Authors choose how much earlier experience each learner uses to
 understand a decision. That choice can reach across episode boundaries
@@ -1474,9 +1471,9 @@ move of a new episode. Only one learner replays the earlier sighting
 of the bed. Both score the new move alone. Silently shortening the
 history could remove the only evidence that explains that move.
 
-Keep the [terminal rules](../config-schemas/terminals.md)
-(3–6) intact. Success or failure ends the return. At a time limit
-[BAC 223–228](../architecture/BAC.md) uses the recorded successor.
+Keep the [terminal rules](../config-schemas/terminals.md#precedence-and-payment)
+intact. A terminal ends the return, whether it means success or failure. At a time limit
+[the training loop](../architecture/BAC.md#26-the-training-loop-summary) uses the recorded successor.
 Neither case substitutes the next episode’s opening state.
 [Decision 12i](#can-todays-lesson-train-how-yesterdays-memory-was-formed)
 lets the author set how far gradients flow through that context.
@@ -1484,12 +1481,12 @@ lets the author set how far gradients flow through that context.
 **Historical basis.** The earlier learner started each replay sample with empty recurrent
 state. It could use some decisions as context while scoring only a later
 one (`00f971ec92f:docs/architecture/BAC.md:107–114, 132–137`). The
-[learner guide](../config-schemas/learner.md#replay) (187–193)
+[learner guide](../config-schemas/learner.md#replay)
 still distinguishes scoring a window from scoring one designated step.
 
 ### Should cost alone limit an experiment?
 
-**John’s decision 12g, 20 December 2026 · AU4–5, BR2, WO1**
+**Decision 12g, 20 December 2026 · AU4–5, BR2, WO1**
 
 This is a [system-wide principle](authoring-from-primitives.md#when-a-valid-experiment-is-expensive).
 Warn when a valid experiment is expensive. Show the cause and scale
@@ -1500,7 +1497,7 @@ reduce the population to make a run fit.
 
 ### How many dimensions can a world have?
 
-**John’s decision 12h, 20 December 2026 · WO1, AU5, BR1, TR2–3**
+**Decision 12h, 20 December 2026 · WO1, AU5, BR1, TR2–3**
 
 Hamlet imposes no fixed upper limit on the number of axes in a grid
 or continuous space. The author declares a finite number that the
@@ -1521,7 +1518,7 @@ axis 100.
 
 ### Can today’s lesson train how yesterday’s memory was formed?
 
-**John’s decision 12i, 20 December 2026 · BR2, BR14–15, OB2**
+**Decision 12i, 20 December 2026 · BR2, BR14–15, OB2**
 
 For each trainable component, the author can let the error on a scored
 choice travel back through none, a selected span or all of the permitted
@@ -1551,7 +1548,7 @@ Independent spans per component are part of this decision.
 
 ### Which memory should the learner start from?
 
-**John’s decision 12j, 20 December 2026 · BR2, BR14–15, OB2, TR1**
+**Decision 12j, 20 December 2026 · BR2, BR14–15, OB2, TR1**
 
 Choose independently for each compatible component.
 
@@ -1581,7 +1578,7 @@ distinguishes recorded and current inputs to teaching weights.
 
 ### When should the author see a warning?
 
-**John’s decision 12k, 20 December 2026 · AU4–5, AU7, OB2, TR1–2**
+**Decision 12k, 20 December 2026 · AU4–5, AU7, OB2, TR1–2**
 
 Apply this [throughout Hamlet](authoring-from-primitives.md#warnings-before-a-run).
 Show a warning during compilation as soon as the relevant facts are
@@ -1598,7 +1595,7 @@ inexpensive.
 
 ### Who keeps a memory when two brains swap workers?
 
-**John’s decision 12l, 20 December 2026 · AG1, AG3, AU7, BR4, BR14, OB2, TR1, TR3**
+**Decision 12l, 20 December 2026 · AG1, AG3, AU7, BR4, BR14, OB2, TR1, TR3**
 
 The author chooses independently for each persistent memory what happens
 when an agent and its brain copy separate.
@@ -1635,11 +1632,11 @@ is a separate choice.
 
 ### Who teaches the student after a swap?
 
-**John’s decision 12m, 20 December 2026 · AG1, BR2, BR4, BR8, BR16, OB2, AU7**
+**Decision 12m, 20 December 2026 · AG1, BR2, BR4, BR8, BR16, OB2, AU7**
 
-> I should be able to have three students in the same world, one
-> learning from East, one from brain B and one only from brain B
-> when its controlling East.
+An author must be able to have three students in the same world, one
+learning from East, one from brain B and one only from brain B when it is
+controlling East.
 
 Choose the source independently for each teaching relationship. Match
 the agent, the individual brain copy or both together **at the time
@@ -1703,7 +1700,7 @@ can describe all participants without paying any brain or ranking a run.
 
 ### What can a new learner inherit when the reward changes?
 
-**John’s decision 13, 20 December 2026 · BR1, BR2, TR2, TR3, AU7, OB3**
+**Decision 13, 20 December 2026 · BR1, BR2, TR2, TR3, AU7, OB3**
 
 **A weak player can be the intended result.** A worker who keeps taking
 paid shifts while exhausted makes a legitimate trade. The new reward
@@ -1728,19 +1725,18 @@ the author’s goal as well as reporting the reward. Low reward alone
 cannot diagnose a broken experiment. A forbidden action, invalid value
 or incompatible interface still invokes the usual checks.
 
-**Historical basis.** The [August design](2026-08-22-token-observation-representation-design.md)
-(471–473) distinguished copying the head’s parameters from learning new
+**Historical basis.** The [August design](2026-08-22-token-observation-representation-design.md#4-network-consumption-and-the-flat-view)
+distinguished copying the head’s parameters from learning new
 action values. [BAC §2.10](../architecture/BAC.md#210-transfer)
 describes a reward mismatch blocking even a partial policy transfer.
 Decision 13 makes initialisation a separate, explicit choice.
 
 ### Can a learned arbiter see the current proposals?
 
-**John’s decision 14, 20 December 2026 · BR1, BR5, AG3, AU6, OB2, TR2**
+**Decision 14, 20 December 2026 · BR1, BR5, AG3, AU6, OB2, TR2**
 
-> I should be able to run two copies of the same trained arbiter in
-> the same world, one with access to the current proposals and one
-> without.
+An author must be able to run two copies of the same trained arbiter in the
+same world, one with access to the current proposals and one without.
 
 When several brains compete for the same choice inside one agent, the
 arbiter selects **which brain to follow**. The author can expose the
@@ -1772,11 +1768,12 @@ imitation of a proposal.
 
 ### Does zero teaching weight pause the optimiser?
 
-**John’s decision 15, 20 December 2026 · BR2, AU3–4, EX4, OB2, TR1–2**
+**Decision 15, 20 December 2026 · BR2, AU3–4, EX4, OB2, TR1–2**
 
-> Explicit opt-in, and I should be able to run two copies of the same
-> trained brain in the same world, one with the world model frozen and
-> the other with all the teaching weights for its world model set to zero.
+Freezing a component needs an explicit opt-in. An author must be able to run
+two copies of the same trained brain in the same world, one with the world
+model frozen and the other with all the teaching weights for its world model
+set to zero.
 
 **Conditional freezing requires [explicit opt-in](#who-enables-a-primitive-inside-a-library).**
 Enabling the primitive lets the author use it. The author selects the
@@ -1810,11 +1807,10 @@ at replay. Several examples may share that update.
 
 ### Who enables a primitive inside a library?
 
-**John’s decision 15a, 20 December 2026 · AU1–5**
+**Decision 15a, 20 December 2026 · AU1–5**
 
-> B, and that applies to our own libraries as well. The compiler should
-> tell the user which primitives need to be enabled, why and how to
-> enable them.
+This rule applies to Hamlet’s own libraries as well. The compiler must tell
+the user which primitives need to be enabled, why and how to enable them.
 
 Only the experiment author can enable a primitive that requires opt-in.
 Apply [the same rule across subsystems](authoring-from-primitives.md#advanced-primitives-and-explicit-enablement).
@@ -1828,7 +1824,7 @@ Setting an ordinary teaching weight to zero does not invoke the freeze primitive
 
 ### Can a lesson train the model that sets its weight?
 
-**John’s decision 16, 20 December 2026 · BR2, BR11, AU3–4, OB2, OB5**
+**Decision 16, 20 December 2026 · BR2, BR11, AU3–4, OB2, OB5**
 
 **Training through a live teaching weight requires its own explicit
 opt-in.** In [ordinary mixing](#which-objectives-can-change-each-component),
@@ -1858,7 +1854,7 @@ that happens to evaluate to zero can have different
 
 ### Can a student’s loss train a separate teacher?
 
-**John’s decision 17, 20 December 2026 · BR2, BR4, BR8, AG3, AU3–4, OB2**
+**Decision 17, 20 December 2026 · BR2, BR4, BR8, AG3, AU3–4, OB2**
 
 **Yes, by explicit opt-in for each directed connection.** Name the
 source brain and objective, the live calculation carrying the training
@@ -1872,8 +1868,8 @@ back through the score. This requires [learning through a weight](#can-a-lesson-
 and permission for West’s forecast loss to train the teacher’s confidence
 component. Sharing a reward, example or live value grants neither.
 
-**Each brain keeps its own learner.** Under [q4](../architecture/CHANGES.md)
-(300), only the receiving learner applies updates to its parameters and
+**Each brain keeps its own learner.** Under [q4](../architecture/DECISIONS.md#q4),
+only the receiving learner applies updates to its parameters and
 optimiser state. An [active freeze](#does-zero-teaching-weight-pause-the-optimiser)
 still protects that component. Preserve training permissions and acting
 observations separately. Record which objective supplied each signal,
@@ -1917,30 +1913,30 @@ silently or reinterpret earlier hashes.
 ### Keep distinct ways of sharing · AG1, BR2, BR4–6, EX3
 
 The [agent design](../architecture/AGENTS.md#4-binding-brains-to-agents-target-not-built)
-(lines 118–155, 164–172, 291–297) starts with one brain per acting agent.
+starts with one brain per acting agent.
 Several agents can use the same parameters. Each still has its own inputs,
 actions and memory. The proposal to reject overlapping assignments at that
 stage cannot become a permanent ban on several brains inside one agent.
 
-| Author's choice | What the rulings settle | Where it is specified |
+| Author's choice | What the decisions settle | Where it is specified |
 | --- | --- | --- |
-| Which agents does this brain control? | All, half, one, an explicit pairing or a random set. Q2 requires a recorded, seeded choice per run or per episode. For a frozen rival, q43 specifies a uniform seeded draw from the last N checkpoints, with N declared. | [BAC §4.3](../architecture/BAC.md#43-binding-and-scoping), [agent selectors](../architecture/AGENTS.md#4-binding-brains-to-agents-target-not-built) and [decisions 171–176](../architecture/CHANGES.md). |
-| Who learns? | Q42/54 require an explicit choice. Shared comes first, separate networks next, then cooperating brains, then competing brains within an agent. Q4 gives each trainable brain its own learner, discount and potential shaping. | [BAC §4.2](../architecture/BAC.md#42-what-a-brain-declaration-must-carry-to-support-binding). [Decisions 86–89, 300, 352](../architecture/CHANGES.md) distinguish one brain serving many agents from several learners. |
+| Which agents does this brain control? | All, half, one, an explicit pairing or a random set. Q2 requires a recorded, seeded choice per run or per episode. For a frozen rival, q43 specifies a uniform seeded draw from the last N checkpoints, with N declared. | [BAC §4.3](../architecture/BAC.md#43-binding-and-scoping), [agent selectors](../architecture/AGENTS.md#4-binding-brains-to-agents-target-not-built) and decisions [q2](../architecture/DECISIONS.md#q2) and [q43](../architecture/DECISIONS.md#q43). |
+| Who learns? | Q42/54 require an explicit choice. Shared comes first, separate networks next, then cooperating brains, then competing brains within an agent. Q4 gives each trainable brain its own learner, discount and potential shaping. | [BAC §4.2](../architecture/BAC.md#42-what-a-brain-declaration-must-carry-to-support-binding). Decisions [q54](../architecture/DECISIONS.md#q54), [q4](../architecture/DECISIONS.md#q4) and [q42](../architecture/DECISIONS.md#q42) distinguish one brain serving many agents from several learners. |
 | Who gets credit? | Q3 starts from each agent's own row with team terms only by declaration. Inside one agent, q40 allows shared credit first, individual credit, **and a shared term plus each brain's own**. | [BAC §4.4](../architecture/BAC.md#44-cooperating-and-competing-brains). |
-| When do cooperating decisions interact? | Q41 makes a choice available to the other brain one tick later, with no mid-tick re-encoding. [Decision 6](#choosing-a-goal-and-acting-on-it) allows immediate use of a new goal within one brain. Q64/65 limit privileged reads to declared training use and keep access per variable and observer. | [Agents §4.1](../architecture/AGENTS.md#41-cooperating-and-competing-brains), [VFS §11.2](../architecture/VFS.md#112-proposed-shape) and [q41](../architecture/CHANGES.md) (351). |
+| When do cooperating decisions interact? | Q41 makes a choice available to the other brain one tick later, with no mid-tick re-encoding. [Decision 6](#choosing-a-goal-and-acting-on-it) allows immediate use of a new goal within one brain. Q64/65 limit privileged reads to declared training use and keep access per variable and observer. | [Agents §4.1](../architecture/AGENTS.md#41-cooperating-and-competing-brains), [VFS §11.2](../architecture/VFS.md#112-proposed-shape) and [q41](../architecture/DECISIONS.md#q41). |
 | Who decides when two brains want the same control? | Q44 starts with fixed priority and allows an arbiter brain. [Decision 14](#can-a-learned-arbiter-see-the-current-proposals) lets each arbiter see or go without current proposals. Losing brains learn off-policy from the action actually taken. | [Agents §4.1](../architecture/AGENTS.md#41-cooperating-and-competing-brains) and [BAC §4.4](../architecture/BAC.md#44-cooperating-and-competing-brains). |
 
 **Try the other cooperation example.** A robot has four limbs. Each has four
-possible moves. [John's example](../architecture/AGENTS.md#41-cooperating-and-competing-brains)
-(201–226) asks for four choices on one tick. Can an author express independent
+possible moves. [The robot example](../architecture/AGENTS.md#41-cooperating-and-competing-brains)
+asks for four choices on one tick. Can an author express independent
 choices without listing 256 combinations or taking four turns? If two moves
 together exceed a limit, what resolves the conflict? Named action heads are a
 proposal. Compiling independent choices once could avoid scoring the full
 product every tick. Joint constraints still need a faithful result.
 
-**When to deliver the shared case.** John placed two workers sharing
-one world in the [next milestone](../roadmap.md#two-workers-in-one-world)
-on 20 December. This establishes the order of delivery without changing
+**When to deliver the shared case.** Two workers sharing
+one world are the [next milestone](../roadmap.md#two-workers-in-one-world),
+as decided on 20 December 2026. This establishes the order of delivery without changing
 the comparisons authors need to be able to run.
 
 **Count learners from the declared bindings.** Q4 gives each trainable
@@ -1950,7 +1946,7 @@ to each agent slot across worlds or to each instance within each world.
 For every mutable parameter identify who owns the optimiser state and
 which losses can reach it.
 
-**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#later-learning-choices).**
+**[Decision · 21 December 2026](../architecture/DECISIONS.md#later-learning-choices).**
 Initially one learner owns updates to each live trainable parameter set.
 If two decisions use the same encoder, the author can supply VFS rules
 for when and how strongly each permitted objective contributes. Both
@@ -1962,16 +1958,16 @@ With two independent copies, an update to one leaves the other unchanged.
 
 The [four-worker example](schoolyard.md#who-learns-from-four-workers)
 distinguishes these experiments by asking whose next decision can change
-after one update. Preserve both readings in the design. The rulings do
+after one update. Preserve both readings in the design. The decisions do
 not by themselves require four independent learners.
 The compiler can batch compatible work under either reading.
 
 ### Preserve private and shared curiosity · BR2, EX2, EX3
 
-[Q59](../architecture/CHANGES.md) puts [curiosity](../architecture/BAC.md#25-exploration-and-curiosity)
+[Q59](../architecture/DECISIONS.md#q59) puts [curiosity](../architecture/BAC.md#25-exploration-and-curiosity)
 in the learner. The [learner declaration](../config-schemas/learner.md#curiosity)
 offers both scopes, `per_world` and `shared`. The December review records
-owner approval for private curiosity
+that private curiosity was approved
 (`6530a73502d:docs/remediation/bac/findings.md:9–19, 56–57, 119`).
 
 Hold world B's actions and local history fixed. Let A visit somewhere new
@@ -1992,7 +1988,7 @@ learners would need its own declaration. Q59 establishes no such sharing.
 
 ## Experiments for discussion
 
-[Q9](../architecture/DECISIONS.md) (135) retired the three-layer
+[Q9](../architecture/DECISIONS.md#q9) retired the three-layer
 brain architecture. Keep the [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
 of perception, memory, evaluation, filters and action. Several ideas from
 the earlier design (`00f971ec92f:docs/architecture/BAC.md:242–260, 281–286`)
@@ -2037,14 +2033,14 @@ declared horizon is a separate issue from a short launch.
 ### What did the viewer show? · OB1, OB4
 
 `c8becf3fee4:docs/product/roadmap.md:80–88` asked to see the exact model
-evaluated. [Runtime 539–544, 559–563](../architecture/RUNTIME.md)
+evaluated. [Visualisation](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching)
 and [Replay](../manual/REPLAY_USAGE.md#sources) distinguish live
 refresh from recordings. A newer save is [a new source](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching),
 so results stay with the model that produced them. Pending and failed loads
 are not shown yet. If a report names save 5 and training has reached save 9,
 can the viewer revisit the policy and worlds behind that result? What should
 remain visible if refresh fails? Both questions are open.
-The earlier session protocol was dropped (`6530a73502d:docs/remediation/bac/findings.md:37,157`).
+The earlier viewing protocol was dropped (`6530a73502d:docs/remediation/bac/findings.md:37,157`).
 
 ### What survives a retry? · TR1, EX3
 
@@ -2053,16 +2049,16 @@ verification and resume. Preserve three distinct outcomes, described in an
 earlier account (`00f971ec92f:docs/architecture/BAC.md:196–203, 220–227`).
 
 - **Refuse a bad continuation** before changing run data. A different training
-  seed changes identity. A shorter [launch bound](../config-schemas/run.md)
-  (55–66, 84–109) leaves the declared horizon and schedules intact.
+  seed changes identity. A shorter [launch bound](../config-schemas/run.md#launch-overrides)
+  leaves the declared horizon and schedules intact.
 - **Retry the same completion** without counting it twice. A changed result
   under that identity is a conflict. The earlier account limits duplicate
   detection to live history. It promises no permanent log of every event.
 - **Rewind deliberately** to a verified save. Restore before removing later
-  results. [Recording roots and backups](../config-schemas/run.md)
-  (188–196) and [original snapshots and launch logs](../manual/UNIFIED_SERVER_USAGE.md)
-  (25–32, 45–53) limit the cleanup. Q34 retains live random state. The
-  [execution ruling](execution-and-training.md#save-the-turn-you-just-finished)
+  results. [Recording roots and backups](../config-schemas/run.md#recording-settings)
+  and [original snapshots and launch logs](../manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
+  limit the cleanup. Q34 retains live random state. The
+  [execution decision](execution-and-training.md#save-the-turn-you-just-finished)
   adds completed-tick saves alongside episode saves. They are not built.
   Today a [resumed run](../architecture/RUNTIME.md#82-checkpoints-are-taken-only-at-batch-episode-boundaries)
   repeats the unfinished batch.
@@ -2074,12 +2070,12 @@ earlier account (`00f971ec92f:docs/architecture/BAC.md:196–203, 220–227`).
 | Use the same model in two complete brains | [The 20 December decision](#one-trained-model-two-brains) allows a different decision rule around the same compatible trained model. Identify both the shared model and the two brain declarations. |
 | Continue training independent copies of one brain | [Decision 10a](#teaching-one-part-of-a-brain) preserves the original and lets each copy train a different component. |
 | Assemble a trainable brain from several saves | [Decision 10b](#combining-parts-from-separately-trained-brains) preserves each source and the assembled brain. [Decision 10c](#training-the-combined-brain) lets an author train those parts together in another copy. |
-| Reuse learned features across different worlds | [The August token decision](2026-08-22-token-observation-representation-design.md) (44–48, 466–473, 498–503) allows matching token types across different vocabularies. It distinguishes feature reuse from action values that must be learned again. With matching inputs and actions, [decision 13](#what-can-a-new-learner-inherit-when-the-reward-changes) lets the author retain or reset the head when the reward changes. No immediate competence is promised. |
+| Reuse learned features across different worlds | [The August token decision](2026-08-22-token-observation-representation-design.md#decisions-this-design-is-built-on-22-august-2026) allows matching token types across different vocabularies. It distinguishes [feature reuse from action values that must be learned again](2026-08-22-token-observation-representation-design.md#5-transfer-provenance-and-the-oracle). With matching inputs and actions, [decision 13](#what-can-a-new-learner-inherit-when-the-reward-changes) lets the author retain or reset the head when the reward changes. No immediate competence is promised. |
 | Transfer a compatible policy inside Hamlet | [BAC](../architecture/BAC.md#210-transfer) checks both brains, action meanings, drive and learning assumptions even for a partial transfer. Identify the recipient's own retained state. Report changed trait carriers even when names agree, including [effects](item-identity-selector.md#rulings-and-what-remains). |
 | Continue learning in the developer's game | The [first export profile](../architecture/EXPORT.md#which-combinations-can-travel) uses a stateless token-set encoder, Q head and one-step DQN. The developer owns the plugin. Reuse transfer checks (q36). Preserve movement, custom `when`, interaction eligibility, resolution `requires`, [policy filters](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built) and applicable memory timing. Verify a learning update to inherited parameters from new play. |
 
 **Change the available actions.** Preserve compatible learned features under
-the August ruling and [decision 10b](#combining-parts-from-separately-trained-brains).
+the August token decision and [decision 10b](#combining-parts-from-separately-trained-brains).
 Check what the encoder actually depends on. Reusing it says nothing about
 whether the old policy can choose the new actions.
 
@@ -2097,9 +2093,6 @@ Short source names and line numbers refer to these revisions. For example,
 - **Brain** · `3191cd90c89:docs/architecture/BRAIN_AS_CODE.md`
 - **Criteria** · `3191cd90c89:docs/architecture/hld/10-success-criteria.md`.
   `3191cd90c89:docs/product/vision.md:89–97` adopted the controlled comparisons.
-- **Curriculum** · `a800da6a:internal/docs/architecture-archive/TOWNLET_CURRICULUM_V4.md`
-- **November baseline** · `1499ecf4f25:docs/remediation/bac/2026-11-01-design-baseline.md`
-  (local history, may be absent in a fresh clone).
 - **December review** · `6530a73502d:docs/remediation/bac/findings.md`
 
 [Return to the capability map](capability-map.md#brains)

@@ -102,8 +102,8 @@ and explicit brain bindings (§7).
 
 ## 2. The authoring test UAC must pass
 
-John's high-school example is the yardstick: "just declare an agent, health, money, tiredness
-and then give them a job and a bed." A student who can write that, train it and see what the
+A high-school student's experiment is the yardstick: declare an agent with health, money and
+tiredness, then give it a job and a bed. A student who can write that, train it and see what the
 agent learned, without Python, is the user UAC is built for. [The original audit](REFERENCE_EXPERIMENTS.md) sketches it beside a
 Stellaris-like experiment and the `zyjkl` experiment.
 
@@ -125,20 +125,22 @@ declared reward and the reporting question alone. Compare a second
 with an increase to `run.identity.worlds`. Only the latter is currently
 supported. Independent worlds cannot compete for the same job.
 
-John's budget for this (11 Dec 2026): "zero setup means take 20 minutes to write out a config and
-then send it". The original sketch in `REFERENCE_EXPERIMENTS.md` §1 took 16 files and about 159 lines,
+The budget for this (set 11 December 2026) is 20 minutes to write out a config and send it, with zero
+setup. The original sketch in `REFERENCE_EXPERIMENTS.md` §1 took 16 files and about 159 lines,
 most of them brain, learner, evaluation and run rather than world. Templates (`PRIMITIVES.md` §4)
 and starters (`EXPERIMENTS.md` §5.3) are the proposed way down to that budget.
 The estimate describes a historical sketch. For a timed trial record
 the author's experience, guide, supplied starter and editable files.
 Distinguish writing the pack from training and interpreting a policy.
 
-> **Open question for John:** Should the authoring test be a written acceptance criterion
-> (a pack a student writes from a one-page guide, checked by `validate` and `check`), and should
-> UAC offer a shorter on-ramp for it? Any on-ramp would have to keep "no hidden defaults": the
-> settings a beginner does not write must come from a named, visible tier, not from code.
+**The shorter on-ramp** ([q17](DECISIONS.md#q17), 12 December 2026) takes two forms. A pack selects a
+named, versioned starter in one line, which the compiler expands, records in the artifact and
+shows in `inspect`. A command also writes the starter's full files into the pack for a student to
+see and edit. Both keep the rule against hidden defaults: the settings a beginner does not write
+come from a named, visible tier, not from code.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q17):** Both: a pack selects a named, versioned starter in one line, which the compiler expands, records in the artifact and shows in `inspect`; and a command writes the starter's full files into the pack for a student to see and edit. This is the shorter on-ramp. The written acceptance test is the Schoolyard reference experiment compiled in CI (q22).
+**The written acceptance test** is the Schoolyard reference experiment compiled in CI
+([q22](DECISIONS.md#q22)).
 
 ---
 
@@ -604,7 +606,7 @@ Item `tags` were removed under q25.
 ### 6.4 Inventory as an authored program
 
 **Inventory is the reference example of a VFS library** (q5, q10–14,
-[owner clarification](DECISIONS.md#what-belongs-in-a-vfs-library)).
+[21 December 2026](DECISIONS.md#what-belongs-in-a-vfs-library)).
 A pack may define pickup, use, drop, ownership, weight, stacking, splitting,
 sorting and transfer entirely from general operations. A supplied library
 has the same permissions as an author’s own declarations. The [worked
@@ -675,7 +677,7 @@ A44 implements the common group declaration. The agent uses the level's
 brain and action space. Item and affordance groups have no brain.
 [AGENTS](AGENTS.md) describes the path to several agents in one world.
 
-**Accepted next milestone.** [Step B](../roadmap.md#two-workers-in-one-world)
+**Accepted next milestone.** [A second worker in the same world](../roadmap.md#two-workers-in-one-world)
 keeps the world count fixed and the brain shared. With capacity for two,
 changing the active count from one to two must give each worker its own
 state, permitted observation, action, history and reward. The declaration
@@ -800,9 +802,9 @@ supplies the spatial queries.
 
 ---
 
-## 12. Open questions for John (collected)
+## 12. Decisions that govern this chapter
 
-The [rulings and amendments](DECISIONS.md#later-amendments)
+The [decisions and amendments](DECISIONS.md#later-amendments)
 settle ownership of reward and stopping (§1), the starter goal (q17),
 explicit settings (q18), refusal of inert fields (q25), raw thresholds
 (q26) and optional meter exposure (q28). The current resource warning

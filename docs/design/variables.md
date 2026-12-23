@@ -26,10 +26,10 @@ operations should describe fuel in a fleet or an example’s weight in a lesson.
 | [Change what the lesson tests](#what-did-the-worker-learn) | 16 · Generalisation, 17 · paired comparisons | OB4–5, TR2–4 |
 
 Numbers index this walkthrough. The map IDs remain the
-requirements. The [owner rulings](../architecture/DECISIONS.md)
+requirements. The [decisions](../architecture/DECISIONS.md)
 and [standing guidance](authoring-from-primitives.md#standing-guidance-for-new-capabilities)
 settle most of the design. Recommendations below are judgements,
-not rulings. Examples are uncalibrated and confer no delivery date.
+not decisions. Examples are uncalibrated and confer no delivery date.
 
 ## What a consumer needs
 
@@ -223,7 +223,7 @@ to find the limits of composing this efficiently from named spatial expressions.
 the other 90%. Exchange their wear, then exchange their holders. Check the
 tool each action selects, the wear attached to that instance and what the
 policy can distinguish. An author may deliberately conceal the difference.
-Inspect the [item identity rulings](../architecture/DECISIONS.md#item-identity)
+Inspect the [item identity decisions](../architecture/DECISIONS.md#item-identity)
 before inferring what a network can recover from a row number.
 
 **9 · Give the author control of ownership.** Put one tool in a bag and on a
@@ -410,7 +410,7 @@ them change each other’s opportunities. Masking a component inside a fixed
 experiment changes one consumer. Changing publication for the entire
 experiment creates a separate pack under q29.
 
-**John’s decision, 20 December 2026 · OB5.** Allow a **labelled information
+**Decision, 20 December 2026 · OB5.** Allow a **labelled information
 comparison** across the two experiments. Both packs can calculate exact
 stock and availability. Change only which fact reaches the worker. Record
 the publication difference and both experiment identities. Check each

@@ -3,13 +3,12 @@
 This page covers what Hamlet is for, how its parts fit together and
 which of them are built. The [status table](#4-honest-status) separates
 current from planned work. Each chapter in the [document map](#5-document-map)
-owns the detail of its subject. The [changelog](../../CHANGELOG.md) and
-the [architecture changes](CHANGES.md) record what changed. See the
-[README](../../README.md) for release status. The [decision log](DECISIONS.md#later-amendments)
-links the numbered rulings to later owner decisions. Use those decisions
+owns the detail of its subject. The [changelog](../../CHANGELOG.md) records
+what changed. See the [README](../../README.md) for release status. The
+[decisions page](DECISIONS.md) gives each numbered decision and its
+[later amendments](DECISIONS.md#later-amendments). Use those decisions
 for intent, and the implementation and tests for what the code does.
 A proposal or an example alone settles neither question.
-
 ## 1. What Hamlet is for
 
 Hamlet (Python package `townlet`) lets an author describe a world, a mind
@@ -84,7 +83,7 @@ A blank pack and an editable starter answer different questions.
 
 [Curriculum as Code](CAC.md) joined the original five pillars under q45.
 It has its own compilation step and run record in the design. The current
-compiler has nine stages. The ruling does not specify a tenth stage.
+compiler has nine stages. The decision does not specify a tenth stage.
 
 | Pillar | What it owns | Where the author sees it |
 | --- | --- | --- |
@@ -194,7 +193,9 @@ metadata so a viewer names the right quantity. Check the actual resume
 identity before discarding an otherwise usable save. See the
 [family registry](../../src/townlet/universe/families.py) for the roles.
 
-## 4. Honest status
+<a id="4-honest-status"></a>
+
+## 4. What ships, what is next and what is later
 
 | Scope | What to rely on |
 | --- | --- |
@@ -235,7 +236,7 @@ experiment. Use these chapters for the systems around them.
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
 | [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
-| [Decisions](DECISIONS.md#later-amendments) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
+| [Decisions](DECISIONS.md) | What was decided, when and why, with later amendments |
 
 Use [configuration references](../config-schemas/) for fields,
 [the project vision](../vision.md) for product context and
@@ -245,15 +246,18 @@ Use [configuration references](../config-schemas/) for fields,
 
 ## 6. Decisions and amendments
 
-1. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** (CHANGES.md q37) Was: The status chain: should the `internal/` audits these documents used to cite come into the
-   repo, or should the documents stand without them (this revision assumes the latter)?
-2. ~~Step A or step B first?~~ Decided 11 Dec 2026: several agents per world first. The
-   questions that now come first are listed in AGENTS.md §5.1.
-3. ~~Is bitwise-exact resume a fixed requirement?~~ Decided 11 Dec 2026: re-seed at episode
-   boundaries ([Runtime §8.5](RUNTIME.md#85-rng-custody)). Revised 13 Dec 2026 (q34): live mid-episode RNG custody stays,
-   alongside episode-boundary re-seeding of effect streams.
-4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the project's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
+These four decisions shape the whole design:
 
-See the [eight subsequent rulings](DECISIONS.md#decisions-from-the-three-audits)
+- **Independent documents** ([q37](DECISIONS.md#q37), 12 December 2026). The documents stand on their
+  own. Private audits are neither cited nor brought into the repository.
+- **Several agents first** ([q1](DECISIONS.md#q1), 11 December 2026). Several agents per world come
+  before several brains. [Agents §5.1](AGENTS.md#51-dependencies-for-several-agents) lists what that depends on.
+- **Exact resume** ([q34](DECISIONS.md#q34)). The decision of 11 December 2026 was to re-seed at episode
+  boundaries ([Runtime §8.5](RUNTIME.md#85-rng-custody)). Revised 13 December 2026: live mid-episode RNG custody stays,
+  alongside episode-boundary re-seeding of effect streams.
+- **The yardstick** ([q22](DECISIONS.md#q22), 12 December 2026). The three reference experiments become packs
+  compiled in CI, and an A-against-B pair is added ([Reference experiments](REFERENCE_EXPERIMENTS.md)).
+
+See the [eight decisions of 21 December 2026](DECISIONS.md#decisions-from-the-three-audits)
 for author control of experiment behaviour and the scope of the first
 external training profile.

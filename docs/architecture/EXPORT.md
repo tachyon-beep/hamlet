@@ -1,7 +1,7 @@
 # Taking a trained model out of Hamlet: the contract and what a guide needs
 
 A studio prototypes a decision in Hamlet and
-continues training in its own game. The [owner rulings](DECISIONS.md#later-amendments)
+continues training in its own game. The [decisions](DECISIONS.md#later-amendments)
 and [handoff decision](../design/execution-and-training.md#hand-the-model-to-a-developer)
 require a trainable model, a documented interface and a guide.
 

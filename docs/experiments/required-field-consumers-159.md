@@ -9,7 +9,7 @@ Two of the fifteen required fields have no behavioural consumer.
 `version` on the declaration reaches only the identity hash and the fragment
 merge. The other thirteen change what the simulation does. Both findings held up
 when checked by hand. Nothing was removed or changed: whether either field should
-stay required is an owner decision, and removing one would move the schema.
+stay required is a design decision, and removing one would move the schema.
 
 The report is a prototype and is not a gate. All runs are CPU-only.
 
@@ -219,7 +219,7 @@ No test asserts how a real `rules` field is consumed. The two tests that run on 
 real tree check that the report covers exactly the fields Pydantic requires and
 that the analysis converges.
 
-## Decisions for the owner
+## What to do about each finding
 
 1. **`telemetry_label` on rule writes.** Every rule write must spell
    `telemetry_label`, and all 556 under `configs/` spell it `null`, for a value
@@ -238,7 +238,7 @@ that the analysis converges.
    analysed. Some of its readers format it into a `site=` string, and what reads
    that string was not traced.
 
-**Accepted by the owner on 17 December 2026.** Neither field changed in 0.2.1.
+**Deferred on 17 December 2026.** Neither field changed in 0.2.1.
 Declaration schema 4.0.0 was frozen, and removing or renaming a field moves it. This
 is a deferral and not a finding that the fields are wanted: a required field with no
 behavioural consumer is what the compiler check planned under [A48](../roadmap.md) is meant to

@@ -37,7 +37,7 @@ windows, interaction progress, eligibility to spawn and expiry all fall
 within [authored definitions](PRIMITIVES.md#which-settings-belong-in-vfs).
 The compiler can specialise their execution. A dedicated runtime path
 today does not settle what authors should be able to express. See the
-[history of time in VFS](CHANGES.md#time-in-vfs).
+[history of time in VFS](DECISIONS.md#time-in-vfs).
 
 **Survival and calendars are author choices.** A meter is a bounded variable.
 An author can declare a stop, set a time limit or record a fact without
@@ -259,7 +259,7 @@ A raw row can later have a different occupant. Use a live reference in
 a collection when membership must end on removal (§9.1). The retired
 `pair`, `message`, `zone`, `group` and `agent_private` scopes remain invalid.
 
-[Step B](../roadmap.md#two-workers-in-one-world)
+The [next milestone](../roadmap.md#two-workers-in-one-world)
 needs distinct world and actor identities. A policy can share weights
 across instances while each keeps its own history, legal choices and
 reward. Bind presence, subject, controller and observation to the
@@ -513,51 +513,47 @@ leave a set encoder without learned identities unable to distinguish two otherwi
 identical declarations from a single frame. The compiler applies the following
 per-brain rules, which also cover observed item groups (§9.2).
 
-> **John's ruling (12 Dec 2026, token identity, settled in his local Hamlet session):** learned slot identity is
-> re-keyed by the entity it binds (variable id, affordance name, effect id) instead of by static
-> slot. Measured in that session: zero-shot transfer error 0.020 against 0.187 today, as good as
-> designer-declared traits, and it tells effect twins apart. Designer-declared traits come too, in
-> the same lane (John: "Now, in this lane"); that session reports they add no schema or hash cost.
-> Items join through the numeric slot fields described in §9.2 (q53a).
-> Agents have no join key while each world holds one agent.
+**Learned identity follows the entity** ([12 December 2026](DECISIONS.md#token-identity)). Learned slot identity is
+keyed by the entity it binds (variable id, affordance name, effect id) instead of by static
+slot. Measured on that date: zero-shot transfer error 0.020 against 0.187 with static-slot keys, as
+good as designer-declared traits, and it tells effect twins apart. Designer-declared traits come with
+it and were reported to add no schema or hash cost.
+Items join through the numeric slot fields described in §9.2 (q53a).
+Agents have no join key while each world holds one agent.
 
-> **John's ruling (12 Dec 2026, settled in his local Hamlet session; made exact by v3, next
-> box):** the `token_set` brain with a linear row encoder and `mean` pooling stays as a real weak
-> baseline instead of being refused outright (John: "Warn, refuse only inert"). It sees totals and
-> how many tokens are present, never which token holds which value. This moved his earlier
-> ruling that every `token_set` collision refuses. The exact rule per brain, including which
-> twins this brain still refuses, is in the next box.
+**The summing brain stays as a weak baseline** (12 December 2026). The `token_set` brain with a
+linear row encoder and `mean` pooling is kept as a real weak
+baseline instead of being refused outright: it warns, and refuses only what would be inert. It sees
+totals and how many tokens are present, never which token holds which value. This replaced an earlier
+decision that every `token_set` collision refuses. The rule for each brain, including which
+twins this brain still refuses, follows.
 
-> **John's ruling (12 Dec 2026, from his local Hamlet session's v3 design, §4.1, with rulings A
-> and B made after it):** the twin rule depends on the kind of brain.
->
-> - **Flat MLP:** compiles with no check, warning or stamp; it reads slots by position. Declared
->   traits are never read (report R7).
-> - **Feedforward set brains** (attention, or a small network per token) under `none`: twins
->   refuse (`TOKEN-IDENTITY`). Every frame is symmetric in the twins and there is no history;
->   swapping energy and health on L1 moved nothing under any of the four set brains.
-> - **Recurrent set brains** under `none` (ruling A): twins compile with warning **R6** and a
->   **`history_only`** stamp. v3's fallback (refuse, as the feedforward row) does not apply.
->   Measured in that session: they recover which twin is which from history when the twins' rules
->   differ, 1.25× to 10.5× slower than learned identity, and on one setup 2 of 5 seeds didn't get
->   there. The compiler can't tell twins whose rules differ from twins whose rules are equal
->   (which can never be told apart), so they get the stamp rather than a clean pass.
-> - **Linear row encoder with `mean` pooling**, feedforward or recurrent: under `none`, twins
->   whose presence varies refuse; twins that are always present compile. Under `learned`, the
->   level is refused where no embedded slot has varying presence (`BRAIN-SLOT-IDENTITY-INERT`)
->   and compiles otherwise. Report **R1** ("brain reads sums only") fires on every such level, and
->   (ruling B) the **`sums_only`** stamp fires whenever R1 fires, once for each token type with two
->   or more value-carrying slots, under either setting, not only for always-present twins.
->   Traits on always-present tokens are inert here and reported (R5), not refused.
->
-> A stamp is a `degraded:` line carried by the compiled level, its artifact, the run's records,
-> the checkpoint and the evaluation report. It enters no hash and gates no resume.
-> Not yet measured: the evidence is supervised learning on one toy dynamic; real RL training with
-> sequence replay hasn't been tried.
+**The twin rule depends on the kind of brain** (12 December 2026). It is set out in the
+[v3 design](../design/token-identity-v3.md), §4.1, with decisions A and B made after it.
 
-The [current encoder contract](../config-schemas/brain.md#slot-identity)
-extends those historical results. With `item_join: members` a value
-can weight its member descriptor and owner coordinate before pooling.
+- **Flat MLP:** compiles with no check, warning or stamp; it reads slots by position. Declared
+  traits are never read (report R7).
+- **Feedforward set brains** (attention, or a small network per token) under `none`: twins
+  refuse (`TOKEN-IDENTITY`). Every frame is symmetric in the twins and there is no history;
+  swapping energy and health on L1 moved nothing under any of the four set brains.
+- **Recurrent set brains** under `none` (decision A): twins compile with warning **R6** and a
+  **`history_only`** stamp. v3's fallback (refuse, as the feedforward row) does not apply.
+  Measured: they recover which twin is which from history when the twins' rules
+  differ, 1.25× to 10.5× slower than learned identity, and on one setup 2 of 5 seeds didn't get
+  there. The compiler can't tell twins whose rules differ from twins whose rules are equal
+  (which can never be told apart), so they get the stamp rather than a clean pass.
+- **Linear row encoder with `mean` pooling**, feedforward or recurrent: under `none`, twins
+  whose presence varies refuse; twins that are always present compile. Under `learned`, the
+  level is refused where no embedded slot has varying presence (`BRAIN-SLOT-IDENTITY-INERT`)
+  and compiles otherwise. Report **R1** ("brain reads sums only") fires on every such level, and
+  (decision B) the **`sums_only`** stamp fires whenever R1 fires, once for each token type with two
+  or more value-carrying slots, under either setting, not only for always-present twins.
+  Traits on always-present tokens are inert here and reported (R5), not refused.
+
+A stamp is a `degraded:` line carried by the compiled level, its artifact, the run's records,
+the checkpoint and the evaluation report. It enters no hash and gates no resume.
+Not yet measured: the evidence is supervised learning on one toy dynamic; real RL training with
+sequence replay hasn't been tried.
 This can preserve distinctions lost with `coordinates` even under
 linear mean pooling. Positions and group roles still enter separately.
 The compiler derives binding findings per level, including `sums_only`
@@ -573,12 +569,12 @@ traits. R9 reports equal selectors with no exposed members or, under `none`, equ
 multisets of member signatures. It is advisory. It neither simulates histories
 nor tests whether a trained model can bind a visible value to its owner (§9.2).
 
-> **John's ruling (12 Dec 2026, v3 with ruling D):** declared traits are one root mapping per
-> family (`variables`, `effects`, `affordances`), naming each role and the entities that play it:
-> `traits: {role: [entity, ...]}`, or `traits: {}` when there are none. No entity carries a
-> per-entity trait field; this replaces v3 §3.1's per-entity list. Each family is its own
-> vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
-> `profile:id` everywhere (in trait lists, identity keys and reports).
+**Declared traits** (12 December 2026, decision D on the v3 design) are one root mapping per
+family (`variables`, `effects`, `affordances`), naming each role and the entities that play it:
+`traits: {role: [entity, ...]}`, or `traits: {}` when there are none. No entity carries a
+per-entity trait field; this replaces v3 §3.1's per-entity list. Each family is its own
+vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
+`profile:id` everywhere (in trait lists, identity keys and reports).
 
 **Traits on groups.** `groups.traits` names observed item groups. `groups.member_traits`
 names variable members as `group:member`, including on the agent. World variables
@@ -1067,8 +1063,8 @@ perform a write by concealing it inside a pure predicate.
 
 **Functions that write (built).** [Move functions](DECISIONS.md#move-functions)
 need a second kind of function, because a helper can record the asked move
-in VFS. John ruled on 22 December 2026 that such a function lists every
-variable it writes, including through its helpers, and that the compiler
+in VFS. Decided on 22 December 2026: such a function lists every
+variable it writes, including through its helpers, and the compiler
 checks the list. The [change](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-attach-move-functions/design.md#a-function-names-what-it-writes)
 says where each kind can be called. A pure function works in any
 expression that could contain its body. A writing function works only as a
@@ -1298,37 +1294,27 @@ exposure to one another are not built.
 
 The 12 December v3 design carried no item group fact on the item row and deferred
 item traits. The [16–18 December decisions](DECISIONS.md#item-identity)
-supersede that part. The following questions and rulings record the original
+supersede that part. The decisions below record the original
 scope of instancing. A44 implements q5 and q6. The per-agent terminal setting
 in q7 still needs the agent axis.
 
-> **Open question for John:** is instance capacity fixed per world at compile (as items are
-> now, which keeps the token layout and checkpoint shapes fixed), or do you want instances
-> created at run time beyond a declared cap (README's "variables created at run time")?
+- **Capacity** ([q6](DECISIONS.md#q6), 12 December 2026). Instance capacity is a maximum fixed at
+  compile, which keeps the token layout and checkpoint shapes fixed. Nothing is created at run time
+  past it.
+- **One mechanism** ([q5](DECISIONS.md#q5), 12 December 2026). Agents, items and affordances share one
+  group mechanism, with a brain or without one.
+- **Departure** ([q7](DECISIONS.md#q7), 12 December 2026). What happens to an agent instance that
+  finishes mid-episode is a required setting per agent group, with no default. The first option built
+  is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless
+  and waiting stay on the list as later options. This fixes what presence means in VFS. See
+  [EXPERIMENTS](EXPERIMENTS.md) and [AGENTS](AGENTS.md).
+- **Objects** ([11 December 2026](DECISIONS.md#primitives-and-value-add)). An object and an object array are primitives. An instance of a group
+  is an object; a bounded collection of objects held as state is an object array. Using an object
+  array as an inventory (pick up, drop, weight, stacks) is added value for the template layer, not
+  VFS (`PRIMITIVES.md`).
 
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q6):** Instance capacity is a maximum fixed at compile; nothing is created at run time past it.
-
-> **Open question for John:** should items and affordances become groups in the same
-> declaration as agents (one mechanism, a brain or no brain), or stay as separate families with
-> their own scopes?
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q5):** One group mechanism for agents, items and affordances.
-
-> **Open question for John:** when an agent instance is removed mid-episode (it "dies" by a
-> declared rule), is its brain's episode over for that instance only, with the world running
-> on? That is a terminal-per-instance question for [EXPERIMENTS](EXPERIMENTS.md) and
-> [AGENTS](AGENTS.md), but it fixes what presence means in VFS.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q7):** What happens to an agent instance that finishes mid-episode is a required setting per agent group, with no default. The first option built is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless and waiting stay on the list as later options.
-
-> **John's ruling (11 Dec 2026):** "object and object array = primitive". An instance of a group
-> is an object; a bounded collection of objects held as state is an object array. Using an object
-> array as an inventory (pick up, drop, weight, stacks) is "value add" for the template layer, not
-> VFS (`PRIMITIVES.md`). The `owner: villager_ref` sketch above is one way to hold the relation;
-> an object-array member on the holder is the other, and `PRIMITIVES.md` §3 asks John which.
-
-The 11 December sketch proposed an `owner: villager_ref` field. The owner chose
-an object array on the holder (q11). A44 implements named collection members (§9.1).
+The 11 December sketch proposed an `owner: villager_ref` field. The decision
+was an object array on the holder ([q11](DECISIONS.md#q11)). A44 implements named collection members (§9.1).
 The [21 December clarification](DECISIONS.md#what-belongs-in-a-vfs-library)
 resolves the earlier wording about templates. Inventory **is a VFS library**.
 Its contents are ordinary VFS declarations. Core provides general objects,
@@ -1418,11 +1404,10 @@ being in the bag. A tool in both a bag and a repair list contributes
 once to a reduction over that bag. General reductions over members
 still need typed access to each selected instance and its fields.
 
-> **Open question for John:** should `#117`'s `sum_agents` land first as the narrow built-in
-> (sum over the agents of one world, no filter), or wait for the general `*_over` family with
-> `where:` and `empty:`?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q27):** The general filtered reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`) come first; #117's narrow `sum_agents` is not built separately.
+**Filtered reductions come first** ([q27](DECISIONS.md#q27), 12 December 2026). The general
+reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`)
+come first. #117's narrow `sum_agents`, a sum over the agents of one world with no filter, is not
+built separately.
 
 The original unfiltered functions in #123 have been removed. The
 [migrator](../../scripts/README.md#migrate-020-or-021-packs) supplies
@@ -1490,26 +1475,21 @@ are independent of that permission. When extending an S1 experiment,
 identify the intended readers of each existing grant. Diagnose an
 ambiguous grant before it can widen or remove access.
 
-> **Open question for John:** does a brain ever get privileged reads beyond its agents'
-> observations (centralised training, a shared team critic), or is "a brain sees only through
-> its agents" a fixed rule?
+Three points are decided (12 December 2026):
 
-> **John's ruling (12 Dec 2026, CHANGES.md q64; he accepted the lean):** Privileged reads are allowed for training only, declared per brain, never when acting; not needed while cooperation uses a shared team reward (q40), so they come with a learner beyond DQN.
-
-> **Open question for John:** do competing brains get an access boundary of their own (brain A
-> may not observe brain B's agents' private state even when the variable policy would allow
-> it), or is access purely per variable and per observer instance?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q65; he accepted the lean):** Competing brains get no access boundary of their own: access stays per variable and per observer instance, and brains act only through agents.
-
-> **Open question for John:** is a richer actor set in scope before agents-per-world exists?
-> Under S1 every new reader would be unobservable, so this pass treats it as design only.
-
-> **John's ruling (12 Dec 2026, CHANGES.md q66; he accepted the lean):** A richer actor set is built with step B (several agents per world), not before.
+- **Privileged reads** ([q64](DECISIONS.md#q64)), such as centralised training or a shared team critic,
+  are allowed for training only, declared per brain, never when acting. They are not needed while
+  cooperation uses a shared team reward (q40), so they come with a learner beyond DQN.
+- **Competing brains** ([q65](DECISIONS.md#q65)) get no access boundary of their own. Access stays per
+  variable and per observer instance, and brains act only through agents.
+- **A richer actor set** ([q66](DECISIONS.md#q66)) is built with several agents per world, not before.
+  Under S1 every new reader would be unobservable.
 
 ---
 
-## 12. Known gaps and open questions
+<a id="12-known-gaps-and-open-questions"></a>
+
+## 12. Known gaps
 
 The [later amendments](DECISIONS.md#later-amendments) record the
 decisions behind these points.
@@ -1528,7 +1508,7 @@ decisions behind these points.
 - **Generality.** An ordinary library must have no privileged operations.
   Apply the [primitive test](PRIMITIVES.md#2-what-a-primitive-is) to
   inefficient compositions and specialised clock dependencies.
-- **Existing rulings.** Engine write permissions (q24), refusal of inert
+- **Settled points.** Engine write permissions (q24), refusal of inert
   fields (q25), raw thresholds (q26) and exposure per experiment (q29)
   are settled. The [default curriculum](../../configs/default_curriculum/)
   declares rules but its empty effect and item catalogs cannot exercise

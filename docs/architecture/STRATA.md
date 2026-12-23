@@ -427,11 +427,11 @@ when no reader asks about the path.
 
 ### 6.1 Move functions
 
-> **John's rulings (22 Dec 2026):** the author attaches exactly one move
-> function to every command. The command sets the vector, the function
-> returns the real movement, and the standard move is times 1.0. The mask
-> judges the move the agent asks for. A longer move carries no automatic
-> charge. See [the decision](DECISIONS.md#move-functions).
+**One move function per command** ([22 December 2026](DECISIONS.md#move-functions)). The author
+attaches exactly one move function to every command. The command sets the
+vector, the function returns the real movement, and the standard move is
+times 1.0. The mask judges the move the agent asks for. A longer move
+carries no automatic charge.
 
 A function returns a request. Strata resolves it against edges, walls and
 the lattice and owns the resulting position. Gravity, wind or a heavy load
@@ -659,7 +659,7 @@ decision tick. The next mask uses the committed successor tick.
 ## 10. Several agents per world on one stratum (target, not built)
 
 S1 has one agent per world and zero other-agent token rows.
-[Step B](../roadmap.md#two-workers-in-one-world)
+The [next milestone](../roadmap.md#two-workers-in-one-world)
 keeps worlds independent and adds multiple actors inside each one.
 Use the same world and instance identity for positions, movement,
 visibility and [state joins](VFS.md#92-identity-and-state).
@@ -694,11 +694,10 @@ encoding for selecting another actor remain open.
 Today all axes of a substrate have the same kind. An elevator can be
 modelled as a movement request under q31 in the proposed design.
 
-> **Open question for John:** for mixed axes, how do metrics compose (L2 across a continuous
-> plane plus a discrete floor count?), what is the movement vocabulary, and how does partial
-> visibility treat a discrete axis next to continuous ones?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q63; he accepted the lean):** Mixed axes are refused until a reference experiment needs one.
+**Mixed axes are refused until a reference experiment needs one** ([q63](DECISIONS.md#q63),
+12 December 2026). Three points stay open until then: how metrics compose (for example L2 across a
+continuous plane plus a discrete floor count), what the movement vocabulary is, and how partial
+visibility treats a discrete axis next to continuous ones.
 
 ---
 
