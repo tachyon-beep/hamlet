@@ -38,6 +38,7 @@ from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.accounting import validate_training_evidence
 from townlet.training.candidate import CandidateState
+from townlet.training.execution_profile import validate_profile_history
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
     CHECKPOINT_STAGING_PREFIX,
@@ -100,6 +101,7 @@ _DIGEST_LIMIT = "A digest shows whether the file is intact. It does not show who
 # 42: each level stamps `movement_hash`, null without space, and resume compares it.
 # 43: a save holds only plain values, tensors and uint32 vectors, and flat prioritised replay saves tensors.
 #     A brain with no hidden layers in its `q` head or flat encoder also has another `brain_hash`.
+#     It records the execution profiles that the run was trained under.
 CHECKPOINT_FORMAT_VERSION = 43
 
 
@@ -138,6 +140,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "practice_state",
         "candidate_state",
         "training_evidence",
+        "execution_profiles",
         "transfer_report_digest",
         "run_identity",
         "sink_envelope",
@@ -237,7 +240,8 @@ def _unsupported_version(version: object, *, semantics: str) -> ValueError:
     return ValueError(
         f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
         "The current format is read as data. It holds only plain values and tensors, and flat prioritized replay saves its priorities "
-        "and unit IDs as tensors. It also requires event-scoped command draws and consumer-snapshot VFS expressions. "
+        "and unit IDs as tensors. It records the execution profiles that the run was trained under. "
+        "It also requires event-scoped command draws and consumer-snapshot VFS expressions. "
         f"{semantics}"
         f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
         "and one random replacement tries one position. "
@@ -330,6 +334,7 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires a nonempty diagnosis.")
     elif verdict.keys() != {"status"}:
         raise ValueError("Demo checkpoint declared_horizon_verdict only allows a diagnosis with status failed.")
+    validate_profile_history(checkpoint["execution_profiles"], completed_batches=checkpoint["episode"])
     if (checkpoint["practice_state"] is None) != (checkpoint["practice_hash"] is None):
         raise ValueError("Demo checkpoint practice_state must be present exactly when the level declares practice")
     boundary = CheckpointBoundary.validate(checkpoint)

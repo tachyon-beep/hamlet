@@ -149,6 +149,11 @@ Different learned snapshots can have identical configuration hashes and pay
 different bonuses. To compare bonuses or total rewards under `source_snapshot`,
 also match `policy.checkpoint.sha256` and the source-world mapping.
 
+`execution_profile` is the [execution profile](../architecture/RUNTIME.md#81-what-is-promised)
+of the evaluation itself. `policy.checkpoint.execution_profiles` lists the profiles that the
+checkpoint was trained under, with the first batch episode of each. They are records. Neither
+enters an identity hash, and a difference refuses nothing.
+
 `policy.baseline`
 names the selected declaration or is null for a checkpoint policy. Baselines
 report null network fields and epsilon. Per-world `action_counts` count only

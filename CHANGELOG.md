@@ -53,6 +53,9 @@ names the file and line of each.
 - The TensorBoard tag `<agent>/Episode/Policy_Entropy` is now
   [`<agent>/Episode/Normalised_Score_Entropy`](docs/manual/TENSORBOARD_INTEGRATION.md#per-lane-per-batch-episode), which
   is what it measures. The values stay.
+- Training, evaluation and the live server [refuse any system but Linux](docs/architecture/DECISIONS.md#where-hamlet-runs)
+  at once, with one plain message. They used to fail with an import error, or on macOS after the first save. Checking a
+  pack with `python -m townlet.universe` still works there.
 - [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
   targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
   change only where the order of two effects matters. No shipped pack gives a different result.
@@ -78,6 +81,11 @@ names the file and line of each.
 - [Policy transfer](docs/config-schemas/learner.md#changing-curiosity) accepts any change of curiosity, from one setting to the
   whole kind. It used to refuse with `reward_mismatch`. The report names each changed setting with both values, says when
   the inherited scores include past novelty payments, and shows both day lengths.
+- Saves, the metrics database and evaluation reports record the [execution profile](docs/architecture/RUNTIME.md#81-what-is-promised):
+  the versions of Hamlet and its libraries, the device and the CPU threads that identical results depend on.
+- A resume [names each part of the profile that changed](docs/config-schemas/run.md#continue-with-another-version-or-machine)
+  since the save, marks the change in the run's record and continues. A metrics database from 0.3.0 has no profile. Its
+  format is the same, so it still opens.
 - Every error that stops training ends with the run, the level, the batch and the
   [last safe save](docs/config-schemas/run.md#find-where-a-run-stopped). Only four kinds of error did before.
 - A [recording that fails](docs/config-schemas/run.md#recording-settings) says so. The error names the cause and the setting,

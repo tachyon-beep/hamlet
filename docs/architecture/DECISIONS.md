@@ -1632,9 +1632,9 @@ rule](#proposals-not-decided) are proposed and not decided.
 **23 December 2026 · extends q36.** There are two ways to share a result.
 
 - **The recipe.** Share the config and the seed, and let the other person train
-  their own. A recipe also names the Hamlet version, the device and the number
-  of episodes, because identical results are promised only on the [same execution
-  profile](RUNTIME.md#81-what-is-promised).
+  their own. A recipe also names the number of episodes and the [execution
+  profile](RUNTIME.md#81-what-is-promised), which includes the Hamlet version and
+  the device. Identical results are promised only on the same one.
 - **The finished brain.** One [export](EXPORT.md#one-export-three-uses) holds the
   weights in a format that cannot carry code, the config, and a description of
   what the brain reads and can do. Hamlet supports playing it as exported.
@@ -1697,6 +1697,39 @@ save.
 - **Not included:** the live view never stops training.
 
 **Status:** built. See [recording settings](../config-schemas/run.md#recording-settings).
+
+### Where Hamlet runs
+
+**24 December 2026.** Training, evaluation and the live server run on Linux. On any
+other system each command refuses at the start with one plain message.
+
+| System | Decision |
+| --- | --- |
+| Windows | Not supported now. A [port](../roadmap.md#authoring-and-compiler) is later work. |
+| macOS | Not supported. |
+
+- **Why:** runs and saves rely on Linux file locks, folder handles and extended
+  attributes. Without the check a command failed with an import error, or after its
+  first save.
+- **Not affected:** `python -m townlet.universe` still checks a pack on the other
+  systems.
+
+**Status:** built. See [purpose and boundaries](RUNTIME.md#2-purpose-and-boundaries).
+
+### A changed execution profile is a warning
+
+**24 December 2026.** A resume continues when its [execution
+profile](RUNTIME.md#81-what-is-promised) differs from the one in the save. It names
+each difference first, and the run records where the change happened. Another device
+is still refused.
+
+- **Why:** a new library version or thread count can change the last digits, and an
+  operator may accept that to finish a run. Curiosity state is bound to its device,
+  so that check stays a refusal.
+- **Limits:** the profile covers what is known to matter. It carries a version, so
+  that a part added later is visible.
+
+**Status:** built.
 
 ### Feature complete and full scope
 

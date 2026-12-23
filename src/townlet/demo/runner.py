@@ -98,6 +98,7 @@ from townlet.training.episode import (
     RunnerCompletionReason,
     freeze_lane_outcome,
 )
+from townlet.training.execution_profile import EXECUTION_PROFILES_KEY, current_profile, profile_changes
 from townlet.training.load_modes import (
     CheckpointRef,
     SaveReason,
@@ -402,6 +403,8 @@ class DemoRunner:
         if self._level.practice_program is not None:
             self._practice = PracticeState.initial(self._level.practice_program)
         self._candidates = CandidateState.initial(candidate_rule_hash(self._level))
+        #: The execution profiles the retained work was trained under, oldest first (``townlet.training.execution_profile``).
+        self._execution_profiles: list[dict[str, Any]] = []
         self._last_owned_batch_episode: int | None = None
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
@@ -1191,6 +1194,7 @@ class DemoRunner:
             "declared_horizon_verdict": dict(self._declared_horizon_verdict),
             "practice_state": None if self._practice is None else self._practice.to_state(),
             "candidate_state": self._candidates.to_state(),
+            "execution_profiles": copy.deepcopy(self._execution_profiles),
             "transfer_report_digest": self._transfer_report_digest,
         }
 
@@ -1418,6 +1422,7 @@ class DemoRunner:
         self.completed_live_agent_steps = completed_live_agent_steps
         self._declared_horizon_verdict = checkpoint["declared_horizon_verdict"]
         self._practice, self._candidates = practice, candidates
+        self._execution_profiles = checkpoint["execution_profiles"]
         self._install_practice()
         self._transfer_report_digest = transfer_digest
         if self.max_environment_steps is not None:
@@ -2088,6 +2093,9 @@ class DemoRunner:
 
         # Initialize training components
         device = process_device()
+        # Read on the thread that trains. A restored save replaces this with the profiles it records.
+        profile = current_profile(device)
+        self._execution_profiles = [{"from_episode": 0, "profile": profile}]
 
         settings = level.settings
         episode_time_limit = settings.episode.time_limit
@@ -2270,6 +2278,13 @@ class DemoRunner:
         # Logged here, after admission, so the run's own log holds it.
         self.db.set_system_state(LAUNCH_OVERRIDES_KEY, launch_overrides)
         logger.info("Launch overrides: %s", launch_overrides)
+        # Compared here, after admission and before the first new batch, so the run's own log holds the lines.
+        changes = profile_changes(self._execution_profiles[-1]["profile"], profile)
+        for change in changes:
+            logger.warning("%s since the save. Exact continuation is not promised from episode %d.", change, self.current_episode)
+        if changes:
+            self._execution_profiles = [*self._execution_profiles, {"from_episode": self.current_episode, "profile": profile}]
+        self.db.set_system_state(EXECUTION_PROFILES_KEY, json.dumps(self._execution_profiles, sort_keys=True))
         # What this level's brain cannot bind: recorded on every run, `[]` when nothing.
         degraded = degraded_lines(level.binding_degradations)
         self.db.set_system_state("binding_degradations", json.dumps(list(degraded)))

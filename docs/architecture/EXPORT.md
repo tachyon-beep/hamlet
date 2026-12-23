@@ -30,6 +30,10 @@ reads and can do.
 | Train it further in Hamlet | A new run starts from its weights | The new run follows its own contract. Nothing about what it learns |
 | Train it further in another game | The developer's plugin updates the weights | The package describes the interface. The rest belongs to the plugin |
 
+Identical results are promised only on the same [execution
+profile](RUNTIME.md#81-what-is-promised). A brain that plays or trains
+elsewhere carries no such promise.
+
 Weights alone do not continue the old run. They leave out the replay buffer, the
 optimiser's state, how far exploration had wound down and the random state.
 Inside Hamlet, [transfer](BAC.md#210-transfer) already starts a run from existing

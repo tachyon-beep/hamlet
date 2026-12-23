@@ -19,6 +19,11 @@ from typing import get_args
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from townlet.supported_system import SUPPORTED, UNSUPPORTED_SYSTEM
+
+if not SUPPORTED:
+    sys.exit(UNSUPPORTED_SYSTEM)
+
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.demo.policy_transfer import PolicyTransfer

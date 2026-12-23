@@ -4,6 +4,8 @@ The unified server starts a training thread and a separate live inference proces
 
 ## Start a run
 
+Training and the live server [need Linux](../architecture/DECISIONS.md#where-hamlet-runs).
+
 From the repository root, choose a configuration pack and level. Keep port 8766 if you want to
 use the supplied viewer, which connects to no other.
 The compiler gives each training lane an ID using the level's
@@ -32,7 +34,8 @@ subdirectory.
 
 On a CPU, the number of threads can change the last digits of the trained weights. When you
 compare two runs, give both the same number, for example by setting `OMP_NUM_THREADS=4`
-for each launch.
+for each launch. A resume that finds another number, or another version of a library,
+[says so and continues](../config-schemas/run.md#continue-with-another-version-or-machine).
 
 ## Record episodes for replay and video
 

@@ -5,6 +5,11 @@ shared: a decision is played when a connection asks for one that nobody has seen
 launch, limits what any connection receives (``townlet.demo.viewer_frames``).
 """
 
+from townlet.supported_system import SUPPORTED, UNSUPPORTED_SYSTEM
+
+if __name__ == "__main__" and not SUPPORTED:
+    raise SystemExit(UNSUPPORTED_SYSTEM)
+
 import argparse
 import asyncio
 import json

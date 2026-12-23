@@ -36,7 +36,7 @@ Hamlet SHALL refuse to train, serve or evaluate on a system it does not support,
 #### Scenario: Training on Windows
 
 - **WHEN** a Windows user runs the training command, or asks for its help
-- **THEN** one message says that training needs Linux and suggests WSL2
+- **THEN** one message says that training needs Linux
 - **AND** no import error appears
 
 #### Scenario: Checking a pack elsewhere

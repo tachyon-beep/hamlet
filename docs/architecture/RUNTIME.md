@@ -30,6 +30,12 @@ runtime uses that level's compiled rules, observation layout, action
 vocabulary, brain bindings, learner and [run](../config-schemas/run.md).
 Read the identities for the **operation** being attempted.
 
+**Training, evaluation and the live server need Linux.** They rely on its
+file locks, folder handles and extended attributes. On any other system each
+command stops at the start and says so, even when asked for its help. Checking
+a pack with `python -m townlet.universe` needs none of them. See
+[where Hamlet runs](DECISIONS.md#where-hamlet-runs).
+
 | Question | Evidence to use |
 | --- | --- |
 | Which world is this? | Expand `run.identity.worlds` once, in numeric order from `w0` (q58). `inspect`, `<metrics-db>.run.json` and the checkpoint identify the roster. A row points into that roster. |
@@ -436,9 +442,43 @@ guarantee no longer holds.
 On the same execution profile, resuming an accepted save must reproduce
 the result of uninterrupted training. A crash can lose work after that
 save. The [determinism checks](../../tests/test_townlet/integration/test_determinism.py)
-compare traces under controlled conditions. CPU and CUDA have separate
-profiles. A retry must avoid duplicate credit. A deliberate rewind can
-discard later results. A changed training design starts a different run.
+compare traces under controlled conditions. A retry must avoid duplicate
+credit. A deliberate rewind can discard later results. A changed training
+design starts a different run.
+
+The **execution profile** is what must match, beside the pack and the seed,
+for two runs to give identical results. Version 1 has these parts:
+
+| Part | Why it matters |
+| --- | --- |
+| Hamlet version | The engine's own rules and arithmetic. Commits between two releases share a number, so name the commit too when you share a recipe from one. |
+| Python, PyTorch and NumPy versions | They do the calculations and make the random draws. |
+| Device type and model | A CPU and a CUDA card round differently, and so can two models of either. |
+| CUDA and cuDNN versions | They do the arithmetic on a card. On a CPU both read `not used`. |
+| CPU instruction set | PyTorch chooses its CPU routines by it. |
+| CPU thread count | PyTorch divides a sum between threads, and the order of the additions can change the last digits. |
+
+Hamlet reads the thread count on the thread that trains and never sets it.
+It comes from `OMP_NUM_THREADS` and `MKL_NUM_THREADS`, or else from
+PyTorch's default. Hamlet sets no PyTorch determinism option either, so the
+profile lists none. It holds no host name, user name, path or serial number.
+
+The [profile](../../src/townlet/training/execution_profile.py) is a record.
+No identity hash reads it.
+
+- **Each save and the run database** list the profiles that the run was
+  trained under, each with the first batch episode that used it. One entry
+  means that the whole run kept one profile. A later entry marks where
+  exact continuation stopped being promised.
+- **An evaluation report** has the profile of the evaluation itself, and
+  the list from the save that it played.
+
+A resume on the recorded device compares its own profile with the last one
+in the save. It prints a line for each difference before the first new batch,
+adds an entry and continues. It prints nothing when they match. A rewind also
+removes the entries of the work that it discards. A resume on another device
+is still [refused](#84-restore-and-its-refusals).
+See [an example](../config-schemas/run.md#continue-with-another-version-or-machine).
 
 ### 8.2 Checkpoints are taken only at batch-episode boundaries
 
@@ -453,7 +493,7 @@ resumed in place.
 
 Checkpoint format 43 records the command draw domain, verified work
 counters, transfer report digest where applicable, replay payment evidence,
-practice position and selected candidates. Keep older saves with the
+practice position, selected candidates and [execution profiles](#81-what-is-promised). Keep older saves with the
 version that wrote them. The loader checks the episode binding, counters and generator state before installation. A
 recipient checks its own [transfer report](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
 before resuming. In one 96-decision run, shutdown after decision 62 meant

@@ -128,9 +128,10 @@ that reach low energy.
   Avoid [copying state that no phase changes](architecture/COMPILER.md#plan-recurring-work-once) and explain what a
   design costs for each decision. After an edit, [rebuild only what it affects](architecture/COMPILER.md#reuse-checked-work-within-the-pack).
   A [Python and PyTorch upgrade](design/python-pytorch-upgrade.md) is proposed, not adopted.
-
-- **Windows.** Training needs Linux today. A port has to replace the file locks, folder handles
-  and extended attributes that runs and saves rely on.
+- **Windows port.** Training, evaluation and the live server [need Linux](architecture/DECISIONS.md#where-hamlet-runs)
+  today. A port has to replace three things together: the file locks on run folders, saves, transfers
+  and the training feed, the folder handles that saves and run records are written and cleaned up through,
+  and the extended attributes that carry a save's permissions to the next one.
 
 ### World rules
 

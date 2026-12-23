@@ -302,6 +302,31 @@ here is 1,000,000 bytes. A level with wider observations or a larger buffer need
 Publishing a save also reads the previous one in full to check it, so larger
 saves take longer to write.
 
+### Continue with another version or machine
+
+Exact continuation is promised only on the same [execution profile](../architecture/RUNTIME.md#81-what-is-promised):
+the versions of Hamlet and its libraries, the device, and the CPU's instruction set and
+thread count. A resume that differs in one of these still runs. It first prints a line for
+each difference, once per launch:
+
+```text
+CPU thread count changed from 4 to 1 since the save. Exact continuation is not promised from episode 14.
+```
+
+To keep the promise, stop the run, restore the old value and rewind to a save from before
+the change. For the thread count, set `OMP_NUM_THREADS` and `MKL_NUM_THREADS` before the launch.
+A save from another device is refused.
+
+The save's `execution_profiles` and the same key of the database's `system_state` list each
+profile with the first batch episode that used it. A second entry marks the change.
+
+```bash
+python -m sqlite3 path/to/metrics.db "SELECT value FROM system_state WHERE key='execution_profiles'"
+```
+
+A metrics database from 0.3.0 has no such key. Its format is the same, so it still opens. Its run
+cannot continue, because saves from 0.3.0 are refused.
+
 ### Find where a run stopped
 
 Every error that stops training ends with a line that names the run, the

@@ -145,6 +145,7 @@ this world has no objects to interact with.
 
 ### Train an agent and watch it
 
+Training, evaluation and the live server need Linux. The checks above don't.
 Start training from the repository root. This works on a CPU.
 
 ```bash

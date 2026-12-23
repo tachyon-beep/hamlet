@@ -23,6 +23,11 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from townlet.supported_system import SUPPORTED, UNSUPPORTED_SYSTEM  # noqa: E402
+
+if not SUPPORTED:
+    sys.exit(UNSUPPORTED_SYSTEM)
+
 from townlet.config.measures_config import MeasureConfig  # noqa: E402
 from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, evaluate_policy  # noqa: E402
 from townlet.demo.trial_inputs import due  # noqa: E402

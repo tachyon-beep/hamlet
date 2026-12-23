@@ -7,6 +7,9 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Setting up
 
+You need Linux to train, evaluate, serve or run the tests. `python -m townlet.universe` checks a pack
+without it.
+
 You need Python 3.14 or newer and [uv](https://github.com/astral-sh/uv). A CUDA GPU is optional.
 The viewer in `frontend/` also needs Node.js, in a version its Vite release accepts; see
 [frontend/README.md](frontend/README.md#prerequisites).
