@@ -173,6 +173,20 @@ A field such as `vision_range` takes a literal value. When it holds a name or a 
 schema refusal shows the path from a practice setting to that field. Change what the world
 offers instead, for example an `available_when` condition.
 
+## Practice changes
+
+`PRACTICE_CHANGES_OUTCOME` warns that a change of [practice stage](config-schemas/practice.md) can change what a
+reward term pays, the curiosity weight or what a movement function does. The message shows the path from the
+setting. Examples already in replay keep their original payments and results. The message also says whether the
+replay rule can put both in one batch. See
+[pay, curiosity and movement](config-schemas/practice.md#pay-curiosity-and-movement-after-a-change).
+
+`PRACTICE_CONDITION_NEVER_HOLDS` warns that a transition can never happen. Its condition is false for every count
+that the window size, the worlds and the episodes allow, or the run is too short to reach the stage it leaves.
+The message gives the largest value of each count that the condition reads. Change the condition,
+`window.size` or `run.identity.episodes`. The compiler stays silent when there are too many
+combinations to check or when a count leaves the condition without a value.
+
 ## Functions
 
 These codes concern a pack's own [functions](config-schemas/functions.md). A fault inside a body is

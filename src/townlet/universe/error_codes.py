@@ -153,6 +153,8 @@ class ErrorCode(StrEnum):
     STEP_OVER_TARGET = "STEP_OVER_TARGET"
     SPATIAL_DISCLOSURE = "SPATIAL_DISCLOSURE"
     CLAIM_NEVER_EMPTY = "CLAIM_NEVER_EMPTY"
+    PRACTICE_CHANGES_OUTCOME = "PRACTICE_CHANGES_OUTCOME"
+    PRACTICE_CONDITION_NEVER_HOLDS = "PRACTICE_CONDITION_NEVER_HOLDS"
     RESOURCE_ESTIMATE = "RESOURCE_ESTIMATE"
     RESOURCE_WARNING = "RESOURCE_WARNING"
 
@@ -171,6 +173,8 @@ class ErrorCode(StrEnum):
             self.STEP_OVER_TARGET,
             self.SPATIAL_DISCLOSURE,
             self.CLAIM_NEVER_EMPTY,
+            self.PRACTICE_CHANGES_OUTCOME,
+            self.PRACTICE_CONDITION_NEVER_HOLDS,
             self.RESOURCE_WARNING,
         }:
             return DiagnosticSeverity.WARNING
@@ -209,6 +213,8 @@ _HELP = {
     ErrorCode.PRACTICE: "practice-and-candidates",
     ErrorCode.PRACTICE_SETTING_WRITE: "practice-and-candidates",
     ErrorCode.CANDIDATE: "practice-and-candidates",
+    ErrorCode.PRACTICE_CHANGES_OUTCOME: "practice-changes",
+    ErrorCode.PRACTICE_CONDITION_NEVER_HOLDS: "practice-changes",
     ErrorCode.TOKEN_CENSUS: "token-encoding",
     ErrorCode.TOKEN_BINDING_DEGRADED: "token-encoding",
     ErrorCode.OBSERVATION_CLIPPED: "observation-clipping",

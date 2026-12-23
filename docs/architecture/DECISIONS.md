@@ -878,11 +878,21 @@ declared CAC step, with four guards:
 
 - **Why:** the meaning of the return changes with the weights, so it cannot
   judge progress.
-- **Status:** [planned](CAC.md#scheduled-reward-changes) in A49. A weight cannot
-  be scheduled today.
+- **Status:** the declared schedule is [planned](CAC.md#scheduled-reward-changes)
+  in A49. A weight cannot be scheduled today. It can read a practice setting, as
+  the amendment of 23–24 December allows.
 - **Amended:** 20–21 December 2026, [execution](#later-amendments): a continuing
   world can advance the ramp by ticks or VFS-defined events. The fixed terms,
   rescoring evidence and independent measure stay.
+- **Amended:** 23–24 December 2026: a reward term may also read a
+  [practice setting](../config-schemas/practice.md#pay-curiosity-and-movement-after-a-change),
+  so its worth can change between stages. The curiosity weight and movement
+  functions may too. The compiler warns and the experiment runs. This route has
+  no ramp and no rescoring, so guards 1 and 2 do not apply to it, and retained
+  examples keep their original payments. Guard 3 still holds. The list of terms
+  stays fixed, as guard 4 asks, but a term's condition and value may read the
+  setting as well as its weight. All four guards still bind a declared schedule
+  once it is built.
 
 <a id="q56"></a>
 

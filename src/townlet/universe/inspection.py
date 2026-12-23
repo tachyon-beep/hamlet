@@ -7,12 +7,14 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
+from townlet.config.functions_config import CallStatement, ReturnStatement
+from townlet.config.measures_config import FinalVariable
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.functions import pack_functions, pack_programs
-from townlet.universe.compilers.practice import setting_readers, stage_openings
+from townlet.universe.compilers.practice import ReadingSite, SettingReader, setting_readers, stage_openings
 from townlet.universe.families import PACK_FUNCTIONS
-from townlet.universe.source_map import SourceMap, variable_location_key
+from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.vfs.functions import FunctionLibrary, FunctionProgram
 from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CompiledVariable
@@ -140,6 +142,57 @@ def _formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
     return {variable.name: variable.ast for variable in _computed(compiled) if variable.ast is not None}
 
 
+def _movement_sites(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> Iterator[ReadingSite]:
+    """Each statement that an attached function runs, in its own body or a helper's.
+
+    The compiled steps hold every named formula written out, so the names come from the body. The steps still
+    decide what counts: a value that nothing uses is not in them.
+    """
+    program = level.transition_schedule.movement_program
+    config, library = PACK_FUNCTIONS.read(compiled.family_values), _library(compiled, sources)
+    if program is None or config is None or library is None or level.practice_program is None:
+        return
+    settings = {setting.variable for setting in level.practice_program.settings}
+    declared = {function.name: (index, function) for index, function in enumerate(config.functions)}
+    attached = {name: lowered for hook in (program.move, program.after_move) for _, name, lowered in hook.attached()}
+    for name, lowered in attached.items():
+        if not settings & lowered.reads:
+            continue
+        for function in (name, *_callees(library, name)):
+            index, body = declared[function][0], declared[function][1].body
+            for row, statement in enumerate(body):
+                if isinstance(statement, CallStatement):
+                    field, text = "call", statement.call
+                elif isinstance(statement, ReturnStatement):
+                    field, text = "return", statement.result
+                else:
+                    field, text = "value", statement.value
+                key = f"functions:functions[{index}].body[{row}].{field}"
+                # No parameter or local may take a variable's name, so every variable found here is read here.
+                reads = read_paths(parse_expr(text, Origin.synthetic(key, key)))
+                yield ReadingSite(key, f"movement function {name}", reads, locate(sources, key), name)
+
+
+def practice_readers(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> tuple[SettingReader, ...]:
+    """Everything in the level that reads a practice setting, whichever declaration owns it. Empty without a plan."""
+    program, sources = level.practice_program, compiled.source_map
+    if program is None:
+        return ()
+    checked = {**compiled.effect_expressions, **level.level_expressions}
+    sites = [ReadingSite.of_expression(key, expr, expr.origin.location) for key, expr in checked.items()]
+    for expr in level.reward_program.world_expressions:
+        key = expr.origin.pointer
+        sites.append(ReadingSite.of_expression(key, expr, locate(sources, key)))
+    if level.measures is not None:
+        for name, measure in level.measures.measures.items():
+            if isinstance(measure.source, FinalVariable):
+                field = f"measures:{name}.source.variable"
+                key = f"levels/{level.level_name}/{field}"
+                sites.append(ReadingSite(key, field, frozenset({measure.source.variable}), locate(sources, key), None))
+    sites.extend(_movement_sites(compiled, level, sources))
+    return tuple(setting_readers(program, compiled.declared_variables, _formulas(compiled), sites, sources))
+
+
 def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
     """The stages, what each one opens, and everything a setting can reach."""
     plan, program = level.practice, level.practice_program
@@ -157,8 +210,7 @@ def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
     for action in level.runtime_action_space.actions:
         if action.enabled and action.source == "custom":
             gates[f"action {action.name}"] = checked[f"actions:{action.name}:when"]
-    formulas = _formulas(compiled)
-    openings = stage_openings(program, formulas, gates)
+    openings = stage_openings(program, _formulas(compiled), gates)
     return {
         "hash": level.practice_hash,
         "origin": _origin(sources, f"{prefix}practice"),
@@ -184,9 +236,7 @@ def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
         "replay": plan.replay.model_dump(mode="json"),
         "readers": [
             {"setting": entry.setting, "via": list(entry.via), "reader": entry.reader, "location": entry.location}
-            for entry in setting_readers(
-                program, compiled.declared_variables, formulas, {**compiled.effect_expressions, **checked}, sources
-            )
+            for entry in practice_readers(compiled, level)
         ],
     }
 
@@ -229,18 +279,20 @@ def _library(compiled: CompiledUniverse, sources: SourceMap) -> FunctionLibrary 
     return pack_functions(compiled.family_values, sources, Path(".") if compiled.experiment_dir is None else compiled.experiment_dir)
 
 
+def _callees(library: FunctionLibrary, name: str) -> list[str]:
+    """Every function that ``name`` calls, through its helpers too, each once."""
+    found = dict.fromkeys(library.functions[name].calls)
+    for inner in tuple(found):
+        found.update(dict.fromkeys(_callees(library, inner)))
+    return list(found)
+
+
 def _movement(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
     """What each attached function does for this level. An action row names the functions it attaches."""
     program = level.transition_schedule.movement_program
     library = _library(compiled, sources)
     if program is None or library is None:
         return None
-
-    def callees(name: str) -> list[str]:
-        found = dict.fromkeys(library.functions[name].calls)
-        for inner in tuple(found):
-            found.update(dict.fromkeys(callees(inner)))
-        return list(found)
 
     attached = {name: lowered for hook in (program.move, program.after_move) for _, name, lowered in hook.attached()}
     return {
@@ -250,7 +302,7 @@ def _movement(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
             name: {
                 "location": library.functions[name].origin.location,
                 "returns_input": lowered.returned_input is not None,
-                "calls": {callee: library.functions[callee].origin.location for callee in callees(name)},
+                "calls": {callee: library.functions[callee].origin.location for callee in _callees(library, name)},
                 "reads": sorted(lowered.reads),
                 "writes": sorted(lowered.writes),
                 "steps": program_steps(lowered),

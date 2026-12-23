@@ -49,12 +49,18 @@ the file and line of each.
 
 - The compiler warns about a claim on a numeric slot that can never be empty. A slot is empty only while its value is
   below zero, so start it at `-1`.
+- The compiler and the launch warn when a change of [practice](docs/config-schemas/practice.md) stage can change a
+  reward, the curiosity weight or movement. The warning shows the path and says that examples already in replay keep
+  their original payments.
+- They also warn about a practice transition whose condition can never hold, such as ten samples from a window of five.
 
 ### Fixed
 
 - A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
   in the function. It used to be an unclassified error at the pack folder.
 - A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.
+- `inspect` lists every reader of a practice setting. Rewards, the curiosity weight, movement functions and measures
+  that name a variable used to be missing.
 
 ## [0.3.0] - 2026-12-23
 

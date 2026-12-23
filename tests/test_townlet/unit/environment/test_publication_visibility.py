@@ -168,9 +168,10 @@ def test_hidden_connection_changes_only_the_requested_region_report(tmp_path: Pa
         pack = _wall_pack(tmp_path / str(joined), joined=joined, disclosure=disclosure)
         product = UniverseCompiler().compile(pack, use_cache=False)
         restored = CompiledUniverse.from_dict(product.to_dict())
+        level = restored.get_level("L0_effects")
         notices = [
             note.message
-            for note in level_advisories(restored, restored.get_level("L0_effects"), restored.source_map)
+            for note in level_advisories(restored, level, restored.source_map, episodes=level.run.identity.episodes)
             if note.code.value == "SPATIAL_DISCLOSURE"
         ]
         assert any("connections outside vision" in note for note in notices) is (disclosure == "whole_region")

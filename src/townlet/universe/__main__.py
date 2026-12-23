@@ -138,7 +138,8 @@ def _print_level_table(compiled: CompiledUniverse) -> None:
 
 
 def _print_advisories(compiled: CompiledUniverse, name: str) -> None:
-    for issue in level_advisories(compiled, compiled.get_level(name), compiled.source_map):
+    level = compiled.get_level(name)
+    for issue in level_advisories(compiled, level, compiled.source_map, episodes=level.run.identity.episodes):
         print(f"{issue.severity.upper()} {issue.format()}")
 
 
@@ -339,7 +340,7 @@ def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
         **execution_summary(compiled, level_name),
         "diagnostics": [
             {"stage": CompilationStage.LEVELS.label, **dataclasses.asdict(issue)}
-            for issue in level_advisories(compiled, level, compiled.source_map)
+            for issue in level_advisories(compiled, level, compiled.source_map, episodes=level.run.identity.episodes)
         ],
         "summary": _metadata_to_dict(compiled.level_summary(level_name)),
         "group_table": _group_payload(compiled, level_name),
