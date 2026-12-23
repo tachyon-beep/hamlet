@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -22,7 +22,11 @@ from townlet.universe.families import WORLD_VARIABLES
 from townlet.universe.storage import learner_storage, replay_row_bytes, world_storage
 from townlet.vfs.collections import CollectionLayout
 from townlet.vfs.history import walk
+from townlet.vfs.schema import VariableDef
+from townlet.vfs.storage_dtype import NON_NUMERIC_TYPES
+from townlet.vfs.vtc import AFFORDANCE_OCCUPANCY_COMPOSITIONS, CompiledVTCActionWrite, CompiledVTCTransitionRule
 from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable
+from townlet.world.expression.proofs import constant_number, is_constant
 
 if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
@@ -361,6 +365,79 @@ def _spatial_disclosures(universe: CompiledUniverse, level: CompiledUniverse.Lev
             )
 
 
+def _may_start_empty(variable: VariableDef, claim: CompiledVTCActionWrite) -> bool:
+    """Whether any slot this claim looks at can start empty, which takes a value below zero in every element."""
+    if variable.initial_value_mode is not None:
+        return variable.initial_value_mode not in ("zeros", "ones", "eye")
+    initial: Any = variable.default
+    if variable.type == "scalar" and isinstance(initial, list):
+        assert claim.affordance_index is not None  # The compiler binds every claim to its source's row.
+        initial = initial[claim.affordance_index]  # One starting value per affordance.
+    slots = [initial]
+    if claim.composition == "capacity_claim":
+        assert claim.clamp is not None
+        slots = initial[: int(claim.clamp[1])]
+    return any(bool((torch.tensor(slot) < 0).all()) for slot in slots)
+
+
+def _never_lowers_below_zero(write: CompiledVTCActionWrite | CompiledVTCTransitionRule, day_length: int | None) -> bool:
+    """Prove that a write to a number at zero or above leaves it there. Only a constant value is ever proved."""
+    if write.clamp is not None:
+        low, high = write.clamp
+        if high < 0:
+            return False
+        if low >= 0:
+            return True
+    if write.composition == "max":
+        return True
+    if not is_constant(write.expression_ast):
+        return False
+    value = constant_number(write.expression_ast, day_length)
+    return value is not None and value >= 0
+
+
+def _claims_never_empty(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
+    """Numeric claims whose every slot is proved to stay at zero or above, where it counts as taken.
+
+    Only action writes and rules can write affordance-scope state. An action writes its source's row alone. A rule
+    can write every row. Other claims are no way out: while every slot is taken they write nothing. Every declared
+    action counts, enabled here or not, so a release that another level enables keeps its claim quiet in this one.
+    """
+    schedule = level.transition_schedule
+    actions = schedule.action_write_program.writes
+    custom = {action.name: index for index, action in enumerate(universe.actions.actions.custom_actions)}
+    variables = {variable.id: variable for variable in level.vfs_variables}
+    for claim in actions:
+        variable = variables[claim.variable_id]
+        if claim.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS or variable.type in NON_NUMERIC_TYPES:
+            continue
+        if claim.composition == "capacity_claim" and claim.clamp is not None and claim.clamp[1] == 0:
+            continue  # An authored count of zero claims nothing on purpose.
+        writes: list[CompiledVTCActionWrite | CompiledVTCTransitionRule] = [
+            rule for rule in schedule.transition_rule_program.rules if rule.variable_id == claim.variable_id
+        ]
+        writes += [
+            write
+            for write in actions
+            if (write.variable_id, write.affordance_index) == (claim.variable_id, claim.affordance_index)
+            and write.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS
+        ]
+        if variable.bounds is not None and variable.bounds[0] >= 0:
+            # Bounds hold when a phase commits. Until then a claim composes on what the phase's earlier writes left.
+            writes = [write for write in writes if write.phase == claim.phase]
+        if _may_start_empty(variable, claim) or not all(_never_lowers_below_zero(write, level.settings.day_length) for write in writes):
+            continue
+        advice = "Give an empty slot an initial_value of -1."
+        if variable.bounds is not None and variable.bounds[0] > -1:
+            advice = "Give an empty slot an initial_value of -1 and lower the bounds to include it."
+        yield (
+            f"actions:custom_actions[{custom[claim.action_name]}].writes[{claim.write_index}]",
+            f"Action '{claim.action_name}' can never claim '{claim.variable_id}' at {claim.source_affordance}. "
+            f"A numeric slot is empty only below zero. Every slot here starts at zero or above "
+            f"and no write takes it lower, so all of them count as taken. {advice}",
+        )
+
+
 def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> Iterator[CompilationMessage]:
     """Render the same facts for a recorded artifact or a freshly selected launch view."""
     name = level.level_name
@@ -382,6 +459,8 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
         yield message(ErrorCode.STEP_OVER_TARGET, explanation, key)
     for key, explanation in _spatial_disclosures(universe, level):
         yield message(ErrorCode.SPATIAL_DISCLOSURE, explanation, key)
+    for key, explanation in _claims_never_empty(universe, level):
+        yield message(ErrorCode.CLAIM_NEVER_EMPTY, explanation, key)
     if level.reward_program.potentials and not level.reward_program.identity_delivery:
         yield message(
             ErrorCode.POTENTIAL_DELIVERY,

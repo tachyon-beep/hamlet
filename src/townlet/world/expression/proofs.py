@@ -67,7 +67,13 @@ def is_constant(ast: ASTNode) -> bool:
 
 
 def constant_value(ast: ASTNode, day_length: int | None) -> int | None:
-    """A constant integer, or no proof if a standalone caller has no clock or the value is undefined."""
+    """A constant integer, or no proof where ``constant_number`` has none."""
+    value = constant_number(ast, day_length)
+    return None if value is None else int(value)
+
+
+def constant_number(ast: ASTNode, day_length: int | None) -> int | float | None:
+    """A constant as stored, or no proof if a standalone caller has no clock or the value is undefined."""
     assert is_constant(ast), "only a constant folds at compile time"
     if day_length is None and calls_requiring(ast, REQUIRES_DAY_LENGTH):
         return None
@@ -91,12 +97,13 @@ def constant_value(ast: ASTNode, day_length: int | None) -> int | None:
     try:
         value = evaluator.settled_live(ast, site="constant fold", live=None)
     except ExpressionDomainError:
-        return None  # An undefined value cannot prove the reference is null.
+        return None  # An undefined value proves nothing.
     except ValueError as error:
         # The checker collects literal-rule diagnostics alongside the type proof.
         # An invalid literal inside this branch must retain the expression's source location.
         raise TypeCheckError(str(error)) from error
-    return int(value[0])
+    number: int | float = value[0].item()
+    return number
 
 
 def _selection(node: ASTNode) -> tuple[ASTNode, ASTNode, ASTNode] | None:

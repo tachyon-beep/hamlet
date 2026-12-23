@@ -459,7 +459,8 @@ class WriteSpec(BaseModel):
     clamp: WriteClamp | None = Field(
         description=(
             "Inclusive post-write bounds, or null when unbounded. For capacity_claim the high endpoint instead "
-            "declares a required integer slot count from zero through the target's first element dimension."
+            "declares a required integer slot count from zero through the target's first element dimension. "
+            "claim_if_free requires null."
         ),
     )
 

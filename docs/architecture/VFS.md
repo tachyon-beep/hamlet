@@ -762,7 +762,7 @@ phase and 0.25 when the rule moves to the next phase.
 | `additive_delta` | current + value | the expression is a delta |
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
-| `claim_if_free` | writes the claimant only where the row is free | action writes with `source_affordance` only |
+| `claim_if_free` | writes the claimant only where the row is [empty](#64-occupancy-claims) | action writes with `source_affordance` only. `clamp` must be `null`. |
 | `capacity_claim` | operation takes the first free slot of N | action writes only. `clamp` high declares N. See [declaration limits](#64-occupancy-claims). |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
@@ -790,12 +790,25 @@ scope, or in a rule, is refused.
 covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py) (`_claim_payload_refusal`)
 expects a slot axis after world and affordance. It uses the upper
 `clamp` endpoint as a nonnegative integer count within that width.
-The lower endpoint does not set a minimum. The count and payload must
+The lower endpoint does not set a minimum. A `claim_if_free` has one place
+and stores its value as written, so a `clamp` on it is refused
+(`VTC-WRITE-TYPE`). The count and payload must
 fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py)
 has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py) (`REFERENCE_WRITE_COMPOSITIONS`)
 does not admit this composition. A numeric vector alone cannot guarantee
 world-local owners. Numeric values also retain their old numbers under
 a world permutation where typed references would be remapped.
+
+**An empty slot.** A numeric slot is empty only while its value is below
+zero. Zero counts as taken. Write −1 for an empty slot, in `initial_value`
+and in any write that releases it. A slot with several elements is empty
+while every element is below zero. A reference is empty while it is null,
+and a Boolean while it is false.
+
+The compiler warns (`CLAIM_NEVER_EMPTY`) when it can prove that every slot
+a claim looks at stays at zero or above. It checks the initial value, the
+bounds, and each rule and action write that can reach those slots. It proves
+only constant values, so a release worked out from state gives no warning.
 
 **Typed places.** Use [general typed storage and selection](../design/variables.md#east-and-west).
 An action's transition expressions and conditions can read its declared

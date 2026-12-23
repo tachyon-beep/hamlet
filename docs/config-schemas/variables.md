@@ -531,7 +531,8 @@ Two further write rules hold for action writes and transition rules alike, refus
   the signed 64-bit range is invalid for those vectors. [Integer scalars](#integer-indices)
   require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
-  would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
+  would rewrite into another row) is refused; write `clamp: null`. A `claim_if_free` stores its value as written and also
+  requires `clamp: null`. A `capacity_claim`'s clamp
   declares its slot count. The compiler requires a target with a slot axis and
   an integral high endpoint from zero through the width of that axis. A zero
   count selects nothing. A numeric vector stores numbers without the
