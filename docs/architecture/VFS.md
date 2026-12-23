@@ -1430,7 +1430,7 @@ come first. #117's narrow `sum_agents`, a sum over the agents of one world with 
 built separately.
 
 The original unfiltered functions in #123 have been removed. The
-[migrator](../../scripts/README.md#migrate-020-or-021-packs) supplies
+[migrator](../../scripts/README.md#migrate-020-021-or-030-packs) supplies
 `where: true` to preserve their behavior under S1.
 
 

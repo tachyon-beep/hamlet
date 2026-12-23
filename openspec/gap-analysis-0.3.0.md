@@ -194,14 +194,14 @@ interaction, placement, observation, draws, endings, learning, saves and output.
 ## Specs to implement
 
 Each item is an OpenSpec change in [`changes/`](changes/) with a proposal, design, requirements and
-tasks. Do them in this order unless a dependency says otherwise.
+tasks. A built item names the specs that now hold its rules. Do them in this order unless a dependency says otherwise.
 
 **First, make 0.3.0 mean what it says.** These are small, mostly independent, and close every
 defect. Doing them first gives the milestone a base whose refusals and reports can be trusted.
 
 | # | Change | Closes | Depends on | Why here |
 | --- | --- | --- | --- | --- |
-| <a id="c1"></a>1 | [refuse-settings-without-effect](changes/refuse-settings-without-effect/proposal.md) | G1, G2, G3, G4, G10, G19, G21 | None | The only gaps that can give an author a wrong experiment in silence |
+| <a id="c1"></a>1 | `refuse-settings-without-effect` | G1, G2, G3, G4, G10, G19, G21 | None | **Built.** The rules are in [command-sampling](specs/command-sampling/spec.md), [slot-claims](specs/slot-claims/spec.md) and [author-diagnostics](specs/author-diagnostics/spec.md) |
 | <a id="c2"></a>2 | [check-object-writes-at-compile](changes/check-object-writes-at-compile/proposal.md) | G12 | None | Finds in seconds a fault that now appears hours into a run |
 | <a id="c3"></a>3 | [load-saves-as-data](changes/load-saves-as-data/proposal.md) | G5, G13, G23, G25, K3 | None | Nobody should be encouraged to share saves before it lands |
 | <a id="c4"></a>4 | [record-the-execution-profile](changes/record-the-execution-profile/proposal.md) | G11, G22, G24 | 3, for the save format | Exact resume is a central promise and rests on an undefined phrase |

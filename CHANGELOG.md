@@ -23,7 +23,7 @@ the file and line of each.
 
 | Refused | Write instead |
 | --- | --- |
-| A [`sample`](docs/config-schemas/effects.md) parameter that its distribution does not read, such as `min` and `max` on `normal` | Remove it. To limit a `normal` draw, clamp the stored value in the next command. |
+| A [`sample`](docs/config-schemas/effects.md#sample-command) parameter that its distribution does not read, such as `min` and `max` on `normal` | Remove it. To limit a `normal` draw, clamp the stored value in the next command. |
 | A `sample` parameter with an impossible value, such as a `rate` of 0, a negative `std`, a `p` of 3 or a `min` above `max` | A value that the distribution allows |
 | A `clamp` on [`claim_if_free`](docs/config-schemas/enabled_actions.md#occupancy-writes-affordance-contention), which was ignored | `clamp: null`. Limit the value in the write's `expression` if you need to. |
 | [`active_temporal: true`](docs/config-schemas/declarations.md#level-settings) on a stratum with `temporal_support: disabled` | `temporal_support: enabled` for a clock, or `active_temporal: false` and `day_length: null` for none |
@@ -46,6 +46,7 @@ the file and line of each.
 
 - A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
   in the function. It used to be an unclassified error at the pack folder.
+- A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.
 
 ## [0.3.0] - 2026-12-23
 
