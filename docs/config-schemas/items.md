@@ -140,7 +140,8 @@ fails with `ITEM_ARENA_CATALOG_EMPTY`.
 | `description` | Optional human-readable metadata. |
 
 Changing `name` or `icon` changes `items_hash`, so a saved run made before the change cannot resume.
-Changing `description` does not.
+Changing `description` does not. The compiled pack is a
+[contract for its run](../architecture/DECISIONS.md#the-compiled-config-governs-its-run), even where a field looks cosmetic.
 
 ## Actions
 

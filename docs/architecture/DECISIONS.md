@@ -1562,6 +1562,21 @@ an ordinary authored variable, and nothing enforces a single declaration. See th
 references and the [side view example](../../examples/side_view/README.md). The [design](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-attach-move-functions/design.md)
 gives the reasons for the engineering choices.
 
+## 23 Dec 2026
+
+### The compiled config governs its run
+
+**23 December 2026.** A pack is a contract with the engine. A run that breaks
+the contract loses the protection it gives, including resume. This holds for
+every field in the contract, even one that looks cosmetic, such as an item's
+icon. To compare two versions, design them as [two
+contracts](../config-schemas/comparison.md) from the start.
+
+**Status:** built. The **Identity** column in [declaration
+families](../config-schemas/declarations.md#closed-declaration-families) shows
+what must stay the same to resume. Two ways to [loosen the
+rule](#proposals-not-decided) are proposed and not decided.
+
 ## Proposals not decided
 
 These ideas are recorded so that nobody mistakes them for decisions. None of
@@ -1580,6 +1595,13 @@ them is required.
 | [q25](#q25) | Build `rank_scaled` normalisation once several agents share a world. The [roadmap](../roadmap.md#brains) lists it. |
 | [q61](#q61) | Where shared libraries live and who may publish one. |
 | [Templates](#templates-are-made-only-of-primitives) | Call a primitive an "atom" and a template a "molecule". The documents keep "primitive" and "template". |
+
+**Raised beside [the compiled config governs its run](#the-compiled-config-governs-its-run)**
+
+- A compiler flag, perhaps named `volatile`, that lets an author say a field may
+  change without a refusal. The rule stays the same. An author who marks a field
+  volatile gives up the contract's protection for it, and says so in the pack.
+- A second path for changing a pack partway through an A/B test.
 
 **Described in a chapter**
 
