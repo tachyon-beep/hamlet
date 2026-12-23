@@ -88,7 +88,6 @@ from townlet.training.transfer import (
     StatePolicy,
     TransferArtifact,
     TransferReport,
-    describe_changes,
     prepare_transfer,
 )
 
@@ -3813,7 +3812,7 @@ class VectorizedPopulation(PopulationManager):
                 state_policy,
                 tuple(state),
             )
-            _logger.info("Transfer plan before installation: %s", describe_changes(report.meaning_changes, full="the transfer report"))
+            _logger.info("Transfer plan before installation: %s", report.describe(full="the transfer report"))
             self._require_compiled_reward_transform()
             if fresh:
                 epoch, retired = self.exploration.fresh_learning_for_transfer(boundary=boundary)

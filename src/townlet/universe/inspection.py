@@ -138,7 +138,7 @@ def _computed(compiled: CompiledUniverse) -> list[CompiledVariable]:
     ]
 
 
-def _formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
+def named_formulas(compiled: CompiledUniverse) -> dict[str, ASTNode]:
     """Each computed world or agent variable's checked formula, with what its function calls read."""
     return {variable.name: variable.ast for variable in _computed(compiled) if variable.ast is not None}
 
@@ -191,7 +191,7 @@ def practice_readers(compiled: CompiledUniverse, level: CompiledUniverse.LevelMe
                 key = f"levels/{level.level_name}/{field}"
                 sites.append(ReadingSite(key, field, frozenset({measure.source.variable}), locate(sources, key), None))
     sites.extend(_movement_sites(compiled, level, sources))
-    return tuple(setting_readers(program, compiled.declared_variables, _formulas(compiled), sites, sources))
+    return tuple(setting_readers(program, compiled.declared_variables, named_formulas(compiled), sites, sources))
 
 
 def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
@@ -211,7 +211,7 @@ def _practice(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata,
     for action in level.runtime_action_space.actions:
         if action.enabled and action.source == "custom":
             gates[f"action {action.name}"] = checked[f"actions:{action.name}:when"]
-    openings = stage_openings(program, _formulas(compiled), gates)
+    openings = stage_openings(program, named_formulas(compiled), gates)
     return {
         "hash": level.practice_hash,
         "origin": _origin(sources, f"{prefix}practice"),
@@ -721,7 +721,7 @@ def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWrit
     enabled = {action.name for action in level.action_metadata.actions if action.enabled}
     deployed = set(level.settings.enabled_affordances)
     schedule, checked = level.transition_schedule, level.level_expressions
-    formulas = {variable: read_paths(ast) for variable, ast in _formulas(compiled).items()}
+    formulas = {variable: read_paths(ast) for variable, ast in named_formulas(compiled).items()}
     found: defaultdict[tuple[str, str, str], set[str]] = defaultdict(set)
 
     def add(writes: Iterable[tuple[str, Iterable[str]]], writer: str, kind: str) -> None:

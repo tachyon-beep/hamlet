@@ -219,8 +219,10 @@ Moving a trained brain to a second ship pack: its `fuel` embedding is carried to
 `fuel`. A gauge the new pack adds starts cold. A gauge you renamed starts cold. And the carry is
 only as good as the match: if the new pack's `fuel` runs 0 to 100 where the old one ran 0 to 1,
 the brain meets a token it never trained on. Transfer also checks that each value head means the
-same thing in both packs: the same action, and the same reward, which is the level's drive
-(`drive_hash`) together with its exploration's reward settings. A drive names terminals by id, so two
+same thing in both packs: the same action, and the same reward. That means the level's drive
+(`drive_hash`), its target transform and, where the drive pays a potential, the discount. A different day length
+counts only where the drive depends on it. A curiosity change is [reported](#read-the-plan-before-installation) and
+does not block. A drive names terminals by id, so two
 ships whose drives pay on differently named terminals (`hull_breached` in one, `breached` in the
 other) are refused with `reward_mismatch`. Name them alike.
 
@@ -359,10 +361,11 @@ this experiment and seed. Other declarations can change them.
 Hamlet checks the source publication against its compiled donor, validates
 the recipient and stages the copy. The log prints `Transfer plan before
 installation` with a short list of the changed meanings: each field with its
-value before and after, at most 20 of them and a count of the rest. It says so
+value before and after, at most 20 of them and a count of the rest. Curiosity
+settings and the day length come first. It says so
 when nothing changed. A refusal prints the same list. A successful
 installation records the whole plan under `report` in
-`metrics.db.transfer.json` with schema `policy-transfer-v2`, and the log line
+`metrics.db.transfer.json` with schema `policy-transfer-v3`, and the log line
 `Transfer report` gives the path of that file and repeats the list.
 Keep that file for training resume. A recipient checkpoint records its
 digest, so a changed or missing report stops recovery before the sinks
@@ -383,7 +386,22 @@ transfer by digest without the donor or the report.
 - `meaning_changes` leaves out what no world depends on: the experiment's
   name, wording and presentation, `run`, the evaluation declarations, measures
   other than the progress measure and the `candidate` rule.
-- `heads` compares the meaning of each action and its reward. The
+- `curiosity_changes` repeats the changed [curiosity](learner.md#curiosity)
+  settings from that list. They never block a transfer, whichever kinds the two
+  levels use.
+- `inherits_novelty` is true when the donor's settings could pay it for novelty.
+  The log then says that the inherited scores include past novelty payments,
+  so expect them to be too high at first where the new run pays less. It
+  describes the donor's own level, not an earlier donor that it started from.
+- `source` and `target` each give the level's `day_length`, the drive terms
+  that depend on it in `clocked_terms`, and `pays_novelty`. A different day
+  length is refused only if one of the two lists names a term. A term depends
+  on it through `time_in_window`, called directly, in a named formula or in
+  the terminal condition that the term names.
+- `heads` compares the meaning of each action and its reward. The reward
+  part covers the drive, the [target transform](learner.md#reward-transforms)
+  and, where the drive pays a potential, the discount. A `reward_mismatch`
+  means that one of these or the day length differs. The
   [movement functions](movement.md) attached to an action are part of its
   meaning, with every function they call. Doubling a move, freezing it or
   charging energy for it makes a different action. A fifth

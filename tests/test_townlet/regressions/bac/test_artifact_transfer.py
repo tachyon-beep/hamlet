@@ -748,14 +748,18 @@ def _reward_identities(pack):
     return [head.reward_identity for head in TransferIdentity.from_universe(compiled, LEVEL).heads]
 
 
-def test_adaptive_transfer_reward_identity_tracks_progress_independently_of_vision(tmp_path):
+def _evaluated_rewards(pack):
+    return learner_reward_parameters(UniverseCompiler().compile(pack, use_cache=False), LEVEL)
+
+
+def test_adaptive_progress_is_part_of_an_evaluated_reward_and_not_of_a_transferred_head(tmp_path):
     pack = _adaptive_target(tmp_path, "shared")
     level = pack / "levels" / LEVEL
-    original = _reward_identities(pack)
+    original, evaluated = _reward_identities(pack), _evaluated_rewards(pack)
     _change_yaml(level / "level.yaml", lambda data: data["level"].update(active_vision="partial", vision_range=0.5))
-    assert _reward_identities(pack) == original
+    assert _reward_identities(pack) == original and _evaluated_rewards(pack) == evaluated
     _change_yaml(level / "measures.yaml", lambda data: data["measures"]["duration"].update(better="lower"))
-    assert _reward_identities(pack) != original
+    assert _reward_identities(pack) == original and _evaluated_rewards(pack) != evaluated
 
 
 def test_delivered_reward_parameters_exclude_the_training_transform(tmp_path):
@@ -782,23 +786,23 @@ def test_transfer_reward_identity_only_uses_gamma_when_a_potential_pays_it(tmp_p
 
 
 @pytest.mark.parametrize("origin", ["weight", "shaping"])
-def test_transfer_reward_identity_only_uses_a_clock_read_by_the_reward_program(tmp_path, origin):
+def test_an_evaluated_reward_only_uses_a_clock_read_by_the_reward_program(tmp_path, origin):
     pack = _adaptive_target(tmp_path, "shared")
     level = pack / "levels" / LEVEL
     _change_yaml(pack / "stratum.yaml", lambda data: data["stratum"].update(temporal_support="enabled"))
     _change_yaml(level / "level.yaml", lambda data: data["level"].update(active_temporal=True, day_length=24))
-    original = _reward_identities(pack)
+    original = _evaluated_rewards(pack)
     _change_yaml(level / "level.yaml", lambda data: data["level"].update(day_length=12))
-    assert _reward_identities(pack) == original
+    assert _evaluated_rewards(pack) == original
     expression = "where(time_in_window(tick, 9, 15), 1.0, 0.0)"
     if origin == "weight":
         _change_yaml(level / "learner.yaml", lambda data: data["learner"]["intrinsic"].update(weight=expression))
     else:
         _change_yaml(level / "drive.yaml", lambda data: data["drive"]["shaping"][0].update(value=expression))
-    timed = _reward_identities(pack)
+    timed = _evaluated_rewards(pack)
     assert timed != original
     _change_yaml(level / "level.yaml", lambda data: data["level"].update(day_length=24))
-    assert _reward_identities(pack) != timed
+    assert _evaluated_rewards(pack) != timed
 
 
 @pytest.mark.parametrize("scope", ["shared", "per_world"])

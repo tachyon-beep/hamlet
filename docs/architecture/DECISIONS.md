@@ -968,6 +968,13 @@ stays part of the run's identity.
   [`learner.intrinsic`](../config-schemas/learner.md#curiosity).
 - **Amended:** 20–21 December 2026, [world, payment and
   judgement](#later-amendments): keep novelty with the learner.
+- **Transfer:** decided 23 December 2026. A curiosity change is reported and
+  does not block a [transfer](BAC.md#210-transfer). Until then the reward check
+  still included curiosity. The donor's scores contain the novelty it was
+  paid, so the report says that too. Exact resume still checks curiosity.
+- **Day length:** a transfer to another day length is refused where a drive
+  term depends on it, because the drive then pays for different ticks. Where
+  only the curiosity weight reads it, both lengths are reported.
 
 ### Libraries
 

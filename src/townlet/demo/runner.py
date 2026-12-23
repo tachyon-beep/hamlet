@@ -120,7 +120,6 @@ from townlet.training.telemetry import (
     episode_scalars,
 )
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
-from townlet.training.transfer import describe_changes
 from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.terminals import event_record
@@ -2217,7 +2216,7 @@ class DemoRunner:
                 transfer = self.transfer.install(self.population)
                 transfer_report = transfer.encode()
                 report_path = transfer_report_path(self.db_path)
-                transfer_summary = f"{report_path}\n{describe_changes(transfer.meaning_changes, full=str(report_path))}"
+                transfer_summary = f"{report_path}\n{transfer.describe(full=str(report_path))}"
                 self._transfer_report_digest = canonical_hash(json.loads(transfer_report))
             self.population.sync_exploration_metrics()
             self._capture_native_boundary()

@@ -220,7 +220,7 @@ uv run scripts/run_demo.py --config configs/test/token_transfer_c --level L0_tra
 Here `partial` copies compatible parameters and leaves the rest at their initial
 values. `fresh_target` starts the receiving learner with fresh training state.
 `runs/transfer-target/metrics.db.transfer.json` records what carried over and
-every declared meaning that changed. `training.log` lists the first twenty of
+every declared meaning that changed. `training.log` lists up to twenty of
 those changes. Keep the checkpoint, its digest, the metrics database, run
 declaration and configuration snapshot together.
 

@@ -189,7 +189,7 @@ and the [q25 amendment](DECISIONS.md#later-amendments).
 | Did the source change? | `config_hash` covers captured relative paths and YAML text. A label edit can change it without changing a single policy input. |
 | Can this installation reuse its cache? | [Provenance and freshness](COMPILER.md#82-cache) also depend on the root, implementation, versions and source snapshot. One artifact serves all levels (q35). |
 | Can training continue? | [Resume](RUNTIME.md) verifies the selected level, registered identity roles, interface, roster, run identity and saved state. Restore the last accepted boundary with its random streams (q34). |
-| Can parameters move? | [Transfer](BAC.md#210-transfer) checks the encoder, token contract, bindings and action meanings under the requested policy. Matching widths alone are insufficient. The recipient starts its own training history. |
+| Can parameters move? | [Transfer](BAC.md#210-transfer) checks the encoder, token contract, bindings, action meanings and what the reward pays for under the requested policy. A curiosity change is reported and does not block. Matching widths alone are insufficient. The recipient starts its own training history. |
 | Can two results be paired? | [Comparison](../config-schemas/comparison.md) admits each checkpoint under its own experiment, then checks the chosen treatment, common evaluation inputs and selected measure. A pairing grants no right to resume or transfer. |
 
 ### 3.3 Why the contract matters

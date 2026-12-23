@@ -301,9 +301,19 @@ The [implementation](../../src/townlet/training/transfer.py) checks the
 source publication and both named levels before installation. Both
 require a token-set encoder, compatible token type schemas, matching
 `brain_hash` and matching action heads including reward meaning. A flat
-encoder is ineligible. The reward check includes drive, curiosity, target
-transform and, where used, shaping discount, clock period and adaptive
-progress measure.
+encoder is ineligible.
+
+The reward check asks whether a score still means the same thing. It
+compares the drive and the target transform. It compares the discount only
+where the drive pays a potential, and the day length only where a drive term
+depends on it. A term can call `time_in_window` itself, read a named formula
+that does, or pay on a terminal condition that does.
+
+Curiosity never decides a transfer ([q59](DECISIONS.md#q59)). The report
+names each changed setting with both values and says when the donor's scores
+include novelty payments. A day length that only the curiosity weight reads
+is reported in the same way. The donor's curiosity state stays with the
+donor. Resuming a run is different: there curiosity must match.
 
 For an object action the source, checked predicate and named program define what
 the head selects. The level can change which groups offer that program, their

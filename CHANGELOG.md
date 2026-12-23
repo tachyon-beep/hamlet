@@ -65,11 +65,19 @@ names the file and line of each.
   stay the same.
 - `inspect --level` no longer prints `Identity only` settings, and its JSON has no `brain.identity_only`. Every layer
   setting that a `q` head or `flat_mlp` encoder still accepts is used.
+- The transfer report is now [`policy-transfer-v3`](docs/config-schemas/brain.md#read-the-plan-before-installation). Its
+  `reward_identity` values no longer cover curiosity, so do not compare them with those in older reports. The
+  `reward_identity` that evaluation reports is a different value and stays.
+- A transfer to another day length is refused when a drive term depends on it through a named formula or a terminal
+  condition. Only a direct call to `time_in_window` was found before.
 
 ### Added
 
 - [Policy transfer](docs/config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet) accepts a donor with any replay
   type. It used to refuse flat `prioritized` replay.
+- [Policy transfer](docs/config-schemas/learner.md#changing-curiosity) accepts any change of curiosity, from one setting to the
+  whole kind. It used to refuse with `reward_mismatch`. The report names each changed setting with both values, says when
+  the inherited scores include past novelty payments, and shows both day lengths.
 - Every error that stops training ends with the run, the level, the batch and the
   [last safe save](docs/config-schemas/run.md#find-where-a-run-stopped). Only four kinds of error did before.
 - A [recording that fails](docs/config-schemas/run.md#recording-settings) says so. The error names the cause and the setting,

@@ -111,7 +111,7 @@ def _evaluate(pack: Path, out: Path, capsys) -> str:
 
 
 def _compare(pack: Path, out: Path, capsys) -> str:
-    sides = [item for side in ("--a", "--b") for item in (side, str(pack), LEVEL, str(_saves(out)[-1]))]
+    sides = [item for side in ("--a", "--b") for item in (side, str(pack), LEVEL, str(_saves(out)[-1]), f"{side}-policy", "latest")]
     with pytest.raises(SystemExit):
         compare_runs.main([*sides, "--measure", "duration", "--episodes", "1"])
     return capsys.readouterr().err
