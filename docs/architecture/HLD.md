@@ -10,6 +10,9 @@ what changed. See the [README](../../README.md) for release status. The
 for intent, and the implementation and tests for what the code does.
 A proposal or an example alone settles neither question.
 
+In names such as Universe as Code and Brain as Code, the code is the pack. You
+write declarations, not Python.
+
 ## How to read these pages
 
 Each statement in these pages is one of five kinds. This key says how
