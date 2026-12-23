@@ -1,5 +1,5 @@
 # L5's "multi-agent" premise is not true today. The env batch is N independent
-# single-agent worlds (owner ruling S1, 2026-10-25): agents never share a world, so
+# single-agent worlds (S1): agents never share a world, so
 # this pack runs N agents side by side, each alone. The relational state it used to
 # declare (pair-scope `trust`, the never-written affordance `occupied_by`) is gone
 # with the pair scope. A shared world needs a declared agents-per-world parameter;
