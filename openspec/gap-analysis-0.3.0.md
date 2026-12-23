@@ -123,7 +123,7 @@ Some designs also list smaller questions under "Open assumptions". Those are not
 
 ## Stale pages
 
-One documentation change, [spec 11](#c11), closes all of these. None needs code.
+One documentation change, [number 11](#c11), corrected all of these. None needed code.
 
 | Page | What to correct |
 | --- | --- |
@@ -152,7 +152,7 @@ One documentation change, [spec 11](#c11), closes all of these. None needs code.
 | DECISIONS | q55's evidence is stored already. q30 has no record of local fragments. The proposed items-and-effects reference exists as Lunchbox and Workshop. "Permitted evidence" is two stage numbers ([G16](#g16)) |
 | `presentation.md` | It names a method that is gone |
 
-The same change adds the short notes that [G26](#g26) needs.
+The same change added the short notes that [G26](#g26) needed.
 
 ## Planned work
 
@@ -210,8 +210,8 @@ defect. Doing them first gives the milestone a base whose refusals and reports c
 | <a id="c7"></a>7 | `tick-effects-in-creation-order` | G20, K4 | None | **Built.** The order is in [command-delivery-order](specs/command-delivery-order/spec.md) |
 | <a id="c8"></a>8 | `compare-any-saved-policy` | G14 | None | **Built.** The rules are in [paired-evaluation](specs/paired-evaluation/spec.md) |
 | <a id="c9"></a>9 | [transfer-across-curiosity-changes](changes/transfer-across-curiosity-changes/proposal.md) | K2 | None | One rule in one place |
-| <a id="c10"></a>10 | [refuse-unused-layer-settings](changes/refuse-unused-layer-settings/proposal.md) | K5 | None | Already approved. It breaks brain identities, so batch it with 7 |
-| <a id="c11"></a>11 | [correct-architecture-pages](changes/correct-architecture-pages/proposal.md) | All stale pages, G16, G26, K6 | None. Can run at any time | No code. Doing it early stops finished work being planned again |
+| <a id="c10"></a>10 | `refuse-unused-layer-settings` | K5 | None | **Built.** The rule is in [author-diagnostics](specs/author-diagnostics/spec.md) |
+| <a id="c11"></a>11 | `correct-architecture-pages` | All stale pages, G16, G26, K6 | None | **Done.** It changed pages only |
 
 **Then the milestone, two workers in one world.** Changes 12 to 14 complete the roadmap's two
 steps. Changes 15 and 16 finish A46.

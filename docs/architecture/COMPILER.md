@@ -696,9 +696,8 @@ R1 and the `sums_only` stamp go together. Feedforward set brains refuse twins; r
 compile with R6 and a `history_only` stamp ([VFS §5.1](VFS.md#51-tokens)). Stamps enter no hash. This matches
 the q25 rule to refuse or cut what never runs.
 
-Built in #121 on 12 December 2026 (00f971ec). `binding_findings`
-(`universe/compilers/observation.py:240`) decides the rule per level; `BRAIN-SLOT-IDENTITY-INERT`
-is refused there (`observation.py:181`); the stamps are recorded in every run record a comparison
+Built in #121 on 12 December 2026. [`binding_findings`](../../src/townlet/universe/compilers/observation.py) decides the rule per level; `BRAIN-SLOT-IDENTITY-INERT`
+is refused there (`_inert_refusal`); the stamps are recorded in every run record a comparison
 reads (run database, TensorBoard, checkpoints, evaluation reports, the regression benchmark) and
 recomputed on load. `check` reports what a level's brain cannot bind, and near-twins.
 
