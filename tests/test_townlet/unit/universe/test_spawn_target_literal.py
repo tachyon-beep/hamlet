@@ -106,6 +106,7 @@ def test_a_constant_affordance_spawn_target_is_refused_at_its_line(tmp_path: Pat
     message = _refusal(_pack(tmp_path, sleep_target=target))
     assert "[EFFECT-SPAWN-TARGET]" in message
     assert f"spawn_effect target '{target}' is a constant row index" in message
+    assert "hold the affordance's index in an int variable" in message
     assert re.search(r"affordances\.yaml:\d+", message), message
 
 

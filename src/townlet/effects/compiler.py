@@ -611,7 +611,8 @@ def spawn_target_literal_refusal(target: str) -> str:
     return (
         f"An interrupt_effect or spawn_effect target '{target}' is a constant row index. A row is one world's entity (an agent row is its "
         "world; an item row belongs to one world), and the batch is independent worlds (S1), so in every other world "
-        "it names another world's entity. Use 'self' or 'target', or an int expression over this world's state."
+        "it names another world's entity. Use 'self' or 'target', or an int expression over this world's state. "
+        "An affordance effect takes neither name: hold the affordance's index in an int variable and use that variable as the target."
     )
 
 

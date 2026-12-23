@@ -181,13 +181,22 @@ what is already known, within two seconds. To watch checkpoints or recordings af
 
 ### Options of the standalone viewer
 
-Only the standalone viewer has these options.
+Only the standalone viewer has these options. The others that begin with `--viewer-` replace one setting of the
+level's [`evaluation`](../config-schemas/evaluation.md#running-a-policy) declaration for this viewer. They change what
+it plays and never the run.
 
 | Option | Effect |
 | --- | --- |
 | `--port N` | Listen on another port, 8766 by default. The supplied frontend connects only to 8766. |
 | `--step-delay SECONDS` | Set the time between decisions at speed 1, 0.2 by default. 0 plays without a wait. Each connection's speed setting divides it. |
-| `--viewer-seed N` | Replace the seed in the level's [`evaluation`](../config-schemas/evaluation.md) declaration for this viewer. It seeds `mc_dropout` and fresh curiosity. It does not change the worlds, and a `greedy_eval` policy makes the same choices with any value. To name the seed the run trained on, use `--run-seed`. |
+| `--viewer-seed N` | Replace `seed`. It seeds `mc_dropout` and fresh curiosity. It does not change the worlds, and a `greedy_eval` policy makes the same choices with any value. To name the seed the run trained on, use `--run-seed`. |
+| `--viewer-episode-cap N` | End a played episode after N decisions. The default is the level's time limit. |
+| `--viewer-epsilon X` | Replace `epsilon`, the chance from 0 to 1 of a random legal action. |
+| `--viewer-policy-mode MODE` | Replace `policy_mode`: `greedy_eval` or `mc_dropout`. |
+| `--viewer-reward-metric METRIC` | Replace `reward_metric`, the reward total that the viewer reports: `extrinsic`, `intrinsic`, `shaping` or `total`. |
+| `--viewer-curiosity-initialization KIND` | Replace `curiosity_initialization`: `fresh` or `source_snapshot`. |
+| `--viewer-curiosity-update-policy POLICY` | Replace `curiosity_update_policy`: `reward_statistics_only`, `read_only` or `local_learning`. |
+| `--viewer-curiosity-source-world-ids ID ...` | Name one training world for each viewer world, in order, when each world has its own curiosity and it starts from a `source_snapshot`. |
 
 ## Security
 
