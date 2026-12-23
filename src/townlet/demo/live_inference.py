@@ -5,9 +5,11 @@ shared: a decision is played when a connection asks for one that nobody has seen
 launch, limits what any connection receives (``townlet.demo.viewer_frames``).
 """
 
+import argparse
 import asyncio
 import json
 import logging
+import math
 import os
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
@@ -905,7 +907,7 @@ class LiveInferenceServer:
         return {"type": "refused", "command": command, "reason": reason}
 
     async def _handle_command(self, session: ViewerSession, data: dict[str, Any]) -> None:
-        """Carry out one command. All but the last three change only this connection."""
+        """Carry out one command. All but the last two change only this connection."""
         command = data.get("command")
         if not isinstance(command, str) or not command:
             raise CommandRefusedError(command, "WebSocket payload requires a non-empty string 'command' field.", private=False)
@@ -1561,7 +1563,7 @@ def run_server(
     logger.info("Starting live inference server on %s:%s", host, port)
     logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
     logger.info(f"Checkpoint directory: {checkpoint_dir}")
-    logger.info(f"Step delay: {step_delay}s ({1 / step_delay:.1f} steps/sec)")
+    logger.info("Step delay: %ss", step_delay)
     if config_dir:
         logger.info(f"Config directory: {config_dir}")
     logger.info(f"Connect Vue frontend to: ws://localhost:{port}/ws")
@@ -1569,9 +1571,15 @@ def run_server(
     uvicorn.run(server.app, host=host, port=port)
 
 
+def _delay(text: str) -> float:
+    seconds = float(text)
+    if not 0 <= seconds < math.inf:
+        raise argparse.ArgumentTypeError(f"{text} is not a number of seconds from 0 up")
+    return seconds
+
+
 def main(argv: Sequence[str] | None) -> None:
     """Command-line entry point: ``python -m townlet.demo.live_inference``."""
-    import argparse
 
     parser = argparse.ArgumentParser(description="Watch checkpoints from a selected training run.")
     parser.add_argument("--checkpoint-dir", required=True)
@@ -1598,7 +1606,9 @@ def main(argv: Sequence[str] | None) -> None:
         metavar="ORIGIN",
         help=f"Add a browser origin to the CORS allow-list (repeatable). Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
     )
-    parser.add_argument("--step-delay", type=float, default=0.2)
+    parser.add_argument(
+        "--step-delay", type=_delay, default=0.2, metavar="SECONDS", help="time between decisions at speed 1 (default 0.2, 0 for no wait)"
+    )
     parser.add_argument(
         "--view",
         choices=VIEWS,

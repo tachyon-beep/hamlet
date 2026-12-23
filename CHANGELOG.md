@@ -79,6 +79,8 @@ the file and line of each.
 
 ### Fixed
 
+- The standalone viewer starts with `--step-delay 0`, which plays without a wait. It refuses a negative delay.
+- `HAMLET_DEBUG_ITEMS` lines name the item and its world. They used to give only the event.
 - A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
   in the function. It used to be an unclassified error at the pack folder.
 - A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.

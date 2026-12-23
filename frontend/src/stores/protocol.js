@@ -135,8 +135,7 @@ export function attemptKey(decision) {
 }
 
 /**
- * Commands. Each affects only this connection, except the three kept from 5.0.0:
- * list_recordings, refresh_checkpoint and toggle_auto_checkpoint.
+ * Commands. Each affects only this connection, except refresh_checkpoint and toggle_auto_checkpoint.
  */
 export const commands = {
   follow: target => ({ command: 'follow', ...target }), // { kind, world_id }, and episode for a recording

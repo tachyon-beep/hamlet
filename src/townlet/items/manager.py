@@ -310,7 +310,7 @@ class ItemManager:
         """Emit debug logs when HAMLET_DEBUG_ITEMS is enabled."""
         if not self._debug_items:
             return
-        self._logger.debug(message, extra=kwargs)
+        self._logger.debug("%s %s", message, " ".join(f"{name}={value}" for name, value in kwargs.items()))
 
     # -- worlds -----------------------------------------------------------------------
 
