@@ -202,12 +202,12 @@ defect. Doing them first gives the milestone a base whose refusals and reports c
 | # | Change | Closes | Depends on | Why here |
 | --- | --- | --- | --- | --- |
 | <a id="c1"></a>1 | `refuse-settings-without-effect` | G1, G2, G3, G4, G10, G19, G21 | None | **Built.** The rules are in [command-sampling](specs/command-sampling/spec.md), [slot-claims](specs/slot-claims/spec.md) and [author-diagnostics](specs/author-diagnostics/spec.md) |
-| <a id="c2"></a>2 | [check-object-writes-at-compile](changes/check-object-writes-at-compile/proposal.md) | G12 | None | Finds in seconds a fault that now appears hours into a run |
+| <a id="c2"></a>2 | `check-object-writes-at-compile` | G12 | None | **Built.** The rule is in [object-references](specs/object-references/spec.md) |
 | <a id="c3"></a>3 | [load-saves-as-data](changes/load-saves-as-data/proposal.md) | G5, G13, G23, G25, K3 | None | Nobody should be encouraged to share saves before it lands |
 | <a id="c4"></a>4 | [record-the-execution-profile](changes/record-the-execution-profile/proposal.md) | G11, G22, G24 | 3, for the save format | Exact resume is a central promise and rests on an undefined phrase |
 | <a id="c5"></a>5 | [keep-the-last-good-result](changes/keep-the-last-good-result/proposal.md) | G7, G8, G9, G17, G18 | None | Small tool faults, one sitting |
 | <a id="c6"></a>6 | [explain-lesson-consequences](changes/explain-lesson-consequences/proposal.md) | G6, G15, G27, K1 | None | Practice is new in 0.3.0, so authors will meet these first |
-| <a id="c7"></a>7 | [tick-effects-in-creation-order](changes/tick-effects-in-creation-order/proposal.md) | G20, K4 | None | It changes results, so it is cheaper before the milestone than after |
+| <a id="c7"></a>7 | `tick-effects-in-creation-order` | G20, K4 | None | **Built.** The order is in [command-delivery-order](specs/command-delivery-order/spec.md) |
 | <a id="c8"></a>8 | [compare-any-saved-policy](changes/compare-any-saved-policy/proposal.md) | G14 | None | Needed to judge learning against a baseline |
 | <a id="c9"></a>9 | [transfer-across-curiosity-changes](changes/transfer-across-curiosity-changes/proposal.md) | K2 | None | One rule in one place |
 | <a id="c10"></a>10 | [refuse-unused-layer-settings](changes/refuse-unused-layer-settings/proposal.md) | K5 | None | Already approved. It breaks brain identities, so batch it with 7 |
