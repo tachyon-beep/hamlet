@@ -204,6 +204,45 @@ describe('sources and recordings', () => {
     expect(store.lastError).toBeNull()
   })
 
+  it('shows a save that cannot be served until a newer one loads, whatever else happens', async () => {
+    const app = mount(App)
+    try {
+      const { store, socket } = open()
+      expect(app.find('[data-refused-save]').exists()).toBe(false)
+      socket.receive(message('save_refused', { model: 'checkpoint_save00002_next00005', episode: 5, reason: 'digest mismatch' }))
+      store.refreshCheckpoint()
+      socket.receive(message('refused', { command: 'pause', reason: 'Nothing to pause' }))
+      store.dismissError()
+      socket.receive(source({ ...CHECKPOINT, source_id: 'other' }))
+      await nextTick()
+      const note = app.get('[data-refused-save]')
+      expect(note.text()).toContain('checkpoint_save00002_next00005')
+      expect(note.text()).toContain('digest mismatch')
+      expect(note.attributes('role')).toBe('status')
+
+      socket.receive(message('model_loaded', { model: 'checkpoint_save00003_next00006', episode: 6 }))
+      await nextTick()
+      expect(app.find('[data-refused-save]').exists()).toBe(false)
+
+      // A new connection is told again if it still stands.
+      socket.receive(message('save_refused', { model: null, episode: null, reason: 'unknown file' }))
+      await nextTick()
+      expect(app.get('[data-refused-save]').text()).toContain('The latest save cannot be served')
+      socket.onopen()
+      await nextTick()
+      expect(app.find('[data-refused-save]').exists()).toBe(false)
+
+      // A restricted view gets neither the file's name nor the reason.
+      socket.receive(message('save_refused', { episode: 5, reason: null }))
+      await nextTick()
+      expect(app.get('[data-refused-save]').text()).toContain('The save after 5 episodes cannot be served')
+      expect(app.get('[data-refused-save]').text()).toContain('withheld')
+      expect(app.get('[data-refused-save]').text()).not.toMatch(/null|undefined/)
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('sends no command the protocol does not name', () => {
     const { store } = open()
     for (const name of ['loadModel', 'startTraining', 'play', 'reset']) expect(store[name]).toBeUndefined()

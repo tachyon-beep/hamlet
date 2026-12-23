@@ -536,7 +536,7 @@ collects learner, brain, replay, drive and curiosity statistics on
 device for batch publication. [TensorBoard tags](../manual/TENSORBOARD_INTEGRATION.md)
 are one consumer. The rest of the step still performs host transfers.
 
-**Read `policy_entropy` carefully.** The [population](../../src/townlet/population/vectorized.py)
+**Read the normalised score entropy carefully.** The [population](../../src/townlet/population/vectorized.py)
 takes the last eligible step for each lane, applies softmax to **all**
 Q-values and divides the resulting entropy by the log of the full
 action count. A singleton vocabulary gives zero. Neither legality nor

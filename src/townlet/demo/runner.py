@@ -1825,7 +1825,7 @@ class DemoRunner:
         for event in prefix.native_outcomes:
             agent_id = self.population.agent_ids[event.outcome.agent_idx]
             # The softmax entropy of the policy's Q at the lane's last eligible predecessor.
-            scalars.by_episode[f"{agent_id}/Episode/Policy_Entropy"] = event.policy_entropy
+            scalars.by_episode[f"{agent_id}/Episode/Normalised_Score_Entropy"] = event.policy_entropy
         self._last_offer_counts = prefix.interactions.read()
         for agent_id, offers in zip(self.population.agent_ids, self._last_offer_counts, strict=True):
             for offer, counts in offers.items():

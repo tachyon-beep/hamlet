@@ -127,3 +127,15 @@ class CommandNode:
         object.__setattr__(self, "cases", tuple((when, tuple(body)) for when, body in self.cases))
         if self.case_asts is not None:
             object.__setattr__(self, "case_asts", tuple((when, tuple(body)) for when, body in self.case_asts))
+
+    def nested_lists(self) -> tuple[Sequence[CommandNode], ...]:
+        """Each command list nested directly in this compiled command."""
+        return (
+            self.then_commands,
+            self.else_commands,
+            self.body,
+            self.default_commands,
+            self.parallel_commands,
+            self.delay_commands,
+            *(body for _, body in self.case_asts or ()),
+        )

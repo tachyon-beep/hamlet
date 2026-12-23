@@ -81,12 +81,26 @@ def test_missing_config_dir_is_a_coded_refusal(tmp_path: Path, capsys: pytest.Ca
     _refused(capsys, ["compile", str(tmp_path / "absent")], "CONFIG_PATH_INVALID")
 
 
-def test_inspect_pack_dir_with_two_artifacts_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_inspect_pack_dir_reads_the_artifact_that_matches_the_pack(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     pack = _pack(tmp_path)
     UniverseCompiler().compile(pack, use_cache=True)
-    shutil.copyfile(_artifact(pack), pack / ".compiled" / "universe-0000000000000000.msgpack")
+    current = _artifact(pack)
+    for name in ("universe-0000000000000000.msgpack", "universe-zzzz.msgpack"):
+        (pack / ".compiled" / name).write_bytes(b"left over")
+    capsys.readouterr()
+    assert cli.main(["inspect", str(pack), "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["artifact"] == str(current) and report["freshness"]["status"] == "fresh"
+
+    # Nothing says which of the old ones an edited pack means.
+    rules = pack / "levels" / LEVEL / "rules.yaml"
+    rules.write_text(rules.read_text() + "\n# edited after compile\n")
     err = _refused(capsys, ["inspect", str(pack)], "ARTIFACT_LOAD_REFUSED")
-    assert "Expected one compiled artifact, found 2" in err
+    assert "None of the 3 compiled artifacts" in err and "compile" in err
+
+    # A pack that cannot be read has no matching artifact either. The refusal says what is wrong with it.
+    (pack / "addition.YAML").write_text("notes: pending\n")
+    assert "addition.YAML" in _refused(capsys, ["inspect", str(pack)], "DECLARATION_SCOPE")
 
 
 def test_inspect_missing_artifact(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

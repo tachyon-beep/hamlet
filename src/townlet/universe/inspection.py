@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from townlet.config.functions_config import CallStatement, ReturnStatement
+from townlet.config.items_config import ItemAppearanceRuleConfig, NormalSchedule, PoissonSchedule, RandomItemPlacement
 from townlet.config.measures_config import FinalVariable
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiled import CompiledUniverse
@@ -366,6 +367,51 @@ def _functions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata
     }
 
 
+def _places_at_random(commands: Iterable[CommandNode]) -> bool:
+    return any(command.position == "random" or any(map(_places_at_random, command.nested_lists())) for command in commands)
+
+
+def _item_sequence(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
+    """What can draw from the one random sequence that a world's items share. None if the level has neither rule nor command for it.
+
+    As in ``possible_writers``, conditions are not evaluated, so a listed command may never run.
+    """
+    # A place in a world without space has no coordinate to draw.
+    spatial = compiled.metadata.position_dim > 0
+    found: list[tuple[str, str, list[str], str]] = []
+    rules: list[ItemAppearanceRuleConfig] = []
+    if level.spawn_program is not None:
+        rules = level.spawn_program.items
+    for i, rule in enumerate(rules):
+        draws = []
+        if spatial and isinstance(rule.placement, RandomItemPlacement) and (rule.spawn_count or rule.schedule is not None):
+            draws.append("places")
+        if isinstance(rule.schedule, NormalSchedule):
+            draws.append("replacement delays")
+        elif isinstance(rule.schedule, PoissonSchedule):
+            draws.append("replacement chances")
+        if draws:
+            found.append(("rule", rule.item_type, draws, f"levels/{level.level_name}/items_appearance:items[{i}]"))
+
+    programs: list[tuple[str, str, Iterable[Iterable[CommandNode]], str]] = []
+    # The compiler refuses a random place in an action or an affordance, which name nothing to place it from.
+    if level.interactions.items is not None:
+        for i, item in enumerate(level.interactions.items.item_types):
+            programs.append(("item", item.id, item.programs.values(), f"items:item_types[{i}]"))
+    if (catalog := compiled.compiled_effect_catalog) is not None:
+        for i, effect in enumerate(catalog.effects.values()):
+            hooks = [effect.on_spawn, effect.on_tick, effect.on_despawn, effect.on_interrupt]
+            programs.append(("effect", effect.id, hooks, f"effects:effect_definitions[{i}]"))
+    if spatial:
+        found.extend((kind, name, ["places"], key) for kind, name, lists, key in programs if any(map(_places_at_random, lists)))
+    if not rules and not found:
+        return None
+    return {
+        "scope": "world",
+        "draws": [{"kind": kind, "name": name, "draws": draws, "origin": _origin(sources, key)} for kind, name, draws, key in found],
+    }
+
+
 def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
     """Use the same resolved bindings for artifact inspection and trainer preflight."""
     level = compiled.get_level(name)
@@ -423,6 +469,7 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
         "enabled_actions_origin": _origin(sources, f"{prefix}level:enabled_actions.custom"),
         "phase_order": list(level.transition_schedule.phase_graph.ordered_phases),
         "sampled_variables": list(_sampled_variables(compiled)),
+        "item_sequence": _item_sequence(compiled, level, sources),
         "rule_writes": list(_rule_writes(level, sources)),
         "affordance_order": [
             {
@@ -596,6 +643,14 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
         yield "Named samples reused by readers"
         for sample in summary["sampled_variables"]:
             yield f"  {sample['site']} ({sample['scope']})"
+    if (sequence := summary["item_sequence"]) is not None:
+        shared = f"Item placement and timing share one random sequence in each {sequence['scope']}"
+        if sequence["draws"]:
+            yield f"{shared}, so one more draw changes the later ones"
+        else:
+            yield f"{shared}. Nothing in this level draws from it."
+        for row in sequence["draws"]:
+            yield f"  {row['kind']} {row['name']} draws {' and '.join(row['draws'])} at {_location(row['origin'])}"
     yield "Phases in order: " + " → ".join(summary["phase_order"])
     for write in summary["rule_writes"]:
         condition = ""

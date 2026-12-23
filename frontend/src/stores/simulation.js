@@ -82,6 +82,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   // Checkpoint progress (for checkpoint play)
   const checkpointEpisode = ref(null)
   const checkpointTotalEpisodes = ref(null)
+  // The save the server could not serve: { model, episode, reason }. Null while the policy in use is the latest.
+  const refusedSave = ref(null)
   const autoCheckpointMode = ref(false)  // Auto-update to latest checkpoint after each episode
 
   // Grid state
@@ -191,6 +193,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
       // A new connection starts with no source. The server names one first.
       source.value = null
+      refusedSave.value = null
       clearHistory()
     }
 
@@ -341,7 +344,12 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.source_id === source.value?.source_id) handleEpisodeEnd(message)
         break
 
+      case 'save_refused':
+        refusedSave.value = { model: message.model ?? null, episode: message.episode, reason: message.reason }
+        break
+
       case 'model_loaded':
+        refusedSave.value = null
         if (message.episode !== undefined) checkpointEpisode.value = message.episode
         if (message.total_episodes !== undefined) checkpointTotalEpisodes.value = message.total_episodes
         break
@@ -578,6 +586,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     checkpointTotalEpisodes,
     viewerProgress,
     autoCheckpointMode,
+    refusedSave,
     refreshCheckpoint,
     toggleAutoCheckpoint,
     recordings,

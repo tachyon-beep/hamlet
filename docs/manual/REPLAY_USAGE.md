@@ -93,9 +93,9 @@ launch receives. No command can widen it.
   observation shows one of its rows. Wall regions are named only under global vision. If an offer refused the agent
   before another one resolved, only the operator learns of it.
 
-## WebSocket Protocol 7.0.0
+## WebSocket Protocol 7.1.0
 
-Every server message has a `type` and `"protocol": "7.0.0"`. The viewer refuses any other version.
+Every server message has a `type` and `"protocol": "7.1.0"`. The viewer refuses any other version.
 Each connection has its own source, place, speed and pause. A slow client delays only itself.
 
 ### Sources
@@ -105,7 +105,7 @@ places, the pause or the speed changes, and when the source ends.
 
 ```javascript
 {
-  "type": "source", "protocol": "7.0.0",
+  "type": "source", "protocol": "7.1.0",
   "source_id": "4be1…",
   "kind": "training",            // training, checkpoint, fresh_policy or recording
   "run_id": "run-…", "level": "L0_0_minimal", "world_id": "w0", "lane": 0,
@@ -147,7 +147,7 @@ of this takes at most two seconds. A client that does not read is cut off.
 | `{"command": "seek", "cursor": 25}` | Go to a decision that the source still holds. |
 | `{"command": "speed", "value": 2.0}` | Multiply the launch's pace, for this connection. |
 | `{"command": "list_recordings", "filters": {…}}` | List the run's recordings. |
-| `{"command": "refresh_checkpoint"}` | Load a newer save if there is one, and leave a recording. |
+| `{"command": "refresh_checkpoint"}` | Load a newer save if there is one, and leave a recording. The save is checked before the open episode ends. |
 | `{"command": "toggle_auto_checkpoint"}` | Look for a newer save before each episode of policy play. |
 
 Following the present source again answers with `source` and keeps the place, the pause and the speed. Use `seek` to go to
@@ -162,7 +162,7 @@ Each decision is one `state_update`. This one comes from a recording and is shor
 
 ```javascript
 {
-  "type": "state_update", "protocol": "7.0.0",
+  "type": "state_update", "protocol": "7.1.0",
   "source_id": "recording-…", "cursor": 25, "latest_cursor": 49,
   "decision": {
     "run_id": "run-…", "level": "L1_full_observability", "world_id": "w0", "world_episode": 101, "actor": 0, "tick": 25,
@@ -247,6 +247,10 @@ fills one in.
   simulated worlds, their episode sequences and the
   [seeds used for simulation and policy draws](../config-schemas/evaluation.md#pairing-and-isolation).
 - `model_loaded` and `auto_checkpoint_mode` report the two shared commands.
+- `save_refused` says that the latest save cannot be served, so policy play keeps the policy it has. `model` is the
+  file's name without its extension, `episode` counts the episodes before the save and `reason` says what is wrong.
+  The first two are `null` when the store holds a file whose name does not say. A participant gets `episode`, and
+  `reason: null`. The message is sent once for each such save, and to every new connection, until a `model_loaded`.
 
 ### List Available Recordings
 
@@ -268,7 +272,7 @@ The list covers every world the served run recorded, newest episode first. A run
 
 // Response
 {
-  "type": "recordings_list", "protocol": "7.0.0",
+  "type": "recordings_list", "protocol": "7.1.0",
   "recordings": [
     {
       "run_id": "run-…", "world_id": "w0", "lane": 0, "episode_id": 100,

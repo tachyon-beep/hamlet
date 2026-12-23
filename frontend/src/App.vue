@@ -128,6 +128,7 @@
         <!-- ✅ Semantic HTML: aside for right panel (stats and visualizations) -->
         <aside class="right-panel" aria-label="Episode statistics and visualizations">
           <RefusalNote v-if="store.lastError" :error="store.lastError" @dismiss="store.dismissError" />
+          <RefusedSaveNote v-if="showing && store.refusedSave" :save="store.refusedSave" />
           <SourcePanel
             v-if="showing"
             :source="store.source"
@@ -209,6 +210,7 @@ import SourcePanel from './components/SourcePanel.vue'
 import CriticalEventLog from './components/CriticalEventLog.vue'
 import ZoomControl from './components/ZoomControl.vue'
 import RefusalNote from './components/RefusalNote.vue'
+import RefusedSaveNote from './components/RefusedSaveNote.vue'
 import ReplayPanel from './components/ReplayPanel.vue'
 
 const store = useSimulationStore()

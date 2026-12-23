@@ -353,7 +353,7 @@ the rest of its declaration. A wording edit there appears in `meaning_changes`.
 [Training telemetry](../../src/townlet/training/telemetry.py) reports
 loss, TD error, Q values, gradient and weight norms, clipping, learning
 rate, target copies, replay, curiosity and drive contributions.
-[`policy_entropy`](RUNTIME.md#9-telemetry-metrics-and-recording) describes
+[Normalised score entropy](RUNTIME.md#9-telemetry-metrics-and-recording) describes
 the spread of softmax scores across the full Q vocabulary. It ignores
 legality and exploration, so it can be high with just one legal action.
 Slot diagnostics include dueling streams, set encoders and LSTM

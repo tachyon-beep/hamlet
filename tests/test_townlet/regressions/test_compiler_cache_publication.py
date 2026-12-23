@@ -2,6 +2,8 @@
 
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,3 +70,46 @@ def test_failed_cache_refresh_preserves_previous_artifact(tmp_path, monkeypatch)
     assert list(artifact.parent.iterdir()) == [refreshed]
     assert refreshed.stat().st_mode & 0o777 == 0o640
     assert CompiledUniverse.load_from_cache(refreshed).get_level(LEVEL).settings.episode.time_limit == 200
+
+
+def edit(pack):
+    """Any change gives the pack a new address, so its artifact is out of date."""
+    settings = pack / "levels" / LEVEL / "level.yaml"
+    settings.write_text(settings.read_text() + "\n# edited\n")
+
+
+def test_a_compile_succeeds_when_another_process_removed_the_old_artifact_first(tmp_path, monkeypatch, caplog):
+    pack, artifact = cached_pack(tmp_path)
+    edit(pack)
+    unlink = Path.unlink
+
+    def beaten(path, *args, **kwargs):
+        if path == artifact:
+            unlink(path)
+        unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", beaten)
+    assert cli.main(["compile", str(pack)]) == 0
+    assert not artifact.exists() and len(list(artifact.parent.iterdir())) == 1
+    assert not [record for record in caplog.records if record.levelname == "WARNING"]
+
+
+def test_an_old_artifact_that_cannot_be_removed_is_a_warning(tmp_path):
+    pack, artifact = cached_pack(tmp_path)
+    edit(pack)
+    # A folder stands in for a protected file. The system refuses to unlink either.
+    artifact.unlink()
+    artifact.mkdir()
+
+    def run(*arguments):
+        command = [sys.executable, "-m", "townlet.universe", *arguments]
+        return subprocess.run(command, capture_output=True, text=True, timeout=120, check=False)
+
+    compiled = run("compile", str(pack))
+    assert compiled.returncode == 0, compiled.stderr
+    assert "Compilation succeeded" in compiled.stdout
+    assert compiled.stderr.count(str(artifact)) == 1 and "Traceback" not in compiled.stderr
+    inspected = run("inspect", str(pack), "--format", "json")
+    assert inspected.returncode == 0, inspected.stderr
+    report = json.loads(inspected.stdout)
+    assert report["freshness"]["status"] == "fresh" and report["artifact"] in compiled.stdout

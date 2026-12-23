@@ -336,8 +336,9 @@ async def test_manual_refresh_waits_for_the_decision_being_played(live_server):
         folder = run_directory(live_server.checkpoint_dir, live_server.source_run_id)
         folder.mkdir()
         (folder / "checkpoint_saveinvalid.pt").touch()
-    with pytest.raises(ValueError, match="invalid checkpoint filename"):
-        await asyncio.wait_for(refresh, timeout=5)
+        assert live_server._refused_save is None
+    await asyncio.wait_for(refresh, timeout=5)
+    assert live_server._refused_save is not None and "invalid checkpoint filename" in live_server._refused_save.reason
 
 
 def test_build_agent_telemetry_payload_uses_episode_index(live_server: LiveInferenceServer):

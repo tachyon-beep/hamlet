@@ -362,7 +362,9 @@ the [compiled roster](../config-schemas/run.md) of ordered IDs `w0` through
 
 Each pack has one artifact at `<pack>/.compiled/universe-<provenance_id[:16]>.msgpack`.
 The compiler checks the full provenance ID before serving a cache hit and removes superseded
-`universe-*.msgpack` files after a successful write.
+`universe-*.msgpack` files after a successful write. An old file that cannot be removed is a warning
+that names it, and the compile still succeeds. `inspect PACK` then reads the artifact that matches the
+pack. If none does, it asks for a compile.
 
 **Pack fingerprint.** `DeclarationStore.config_hash` computes SHA-256 over the source captured
 during discovery. For each file in discovery order it hashes the pack-relative POSIX path

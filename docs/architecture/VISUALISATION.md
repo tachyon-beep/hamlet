@@ -1,7 +1,7 @@
 # Visualisation
 
 The training feed, server and viewer described below use viewer
-protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
+protocol 7.1.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
 The wider design rests on
 [six commitments](../design/visualisation.md#decisions-from-this-review).
 Parts marked as later work are not built. The [roadmap](../roadmap.md) covers what comes next.
@@ -32,7 +32,17 @@ automatic checks between episodes. With fresh curiosity it can also play
 before any save exists. A newer save is a new source, so results stay
 with the model that produced them. A checkpoint progress bar reports training work
 at a publication. It says nothing about whether the actions on screen
-trained that model. Pending and failed loads are not shown yet.
+trained that model.
+
+A save is checked before it replaces the policy on screen. It can be damaged,
+still arriving, in another format or from another experiment. The viewer then
+says which save cannot be served and why, and goes on with the policy and the
+episode it has. It says so once for each such save, and leaves the message up
+until a newer save loads. It reads that file again only when the file changes.
+A file still being copied therefore loads when it is complete. A viewer that is
+only starting has nothing to go on with, so it reports the fault and stops. An
+error in the engine itself still stops the command or the policy play.
+A save on its way is not shown yet.
 
 ### The training feed
 
@@ -217,7 +227,7 @@ The protocol calls steps divided by the evaluation episode cap
 Keep authored age and training progress separate.
 
 The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
-`7.0.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
+`7.1.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
 is a separate contract. Training, policy play and recordings are described by
 [one frame builder](../../src/townlet/demo/viewer_frames.py). Null marks a reading
 that the source does not hold. Playback of a recording sends its entire recorded

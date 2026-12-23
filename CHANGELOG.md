@@ -8,7 +8,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
 write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
-were created. Opening a save no longer runs code from it.
+were created. Opening a save no longer runs code from it, and the viewer keeps playing the policy it has when a new
+save cannot be served.
 
 ### Breaking changes
 
@@ -35,13 +36,18 @@ the file and line of each.
   is not finite. A `rate` of 0 used to become 0.00000001.
 - A valid `sample` command keeps its place in the random sequence. A `uniform` draw can differ in its last digits.
 - The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
-  `1.105`. Compile your packs again. Checkpoint format `43` replaces `42`. Recording format `11`, metrics database `12`
-  and viewer protocol `7.0.0` stay.
+  `1.105`. Compile your packs again. Checkpoint format `43` replaces `42`, and viewer protocol `7.1.0` replaces `7.0.0`.
+  Recording format `11` and metrics database `12` stay.
 - **Start new training runs.** Checkpoints from 0.3.0 are refused, and the message names both formats. To evaluate, serve
   or transfer one, use 0.3.0.
 - Every command now [reads a checkpoint as data](SECURITY.md#trust-boundaries) and runs no code from it. Checkpoints that
   hold anything else are refused, and the message names the content. In Python, `safe_torch_load` and its
   `allow_unsafe_pickle` argument are gone. Use `read_checkpoint`.
+- The viewer protocol adds the message [`save_refused`](docs/manual/REPLAY_USAGE.md#websocket-protocol-710). Update the
+  server and the page together.
+- The TensorBoard tag `<agent>/Episode/Policy_Entropy` is now
+  [`<agent>/Episode/Normalised_Score_Entropy`](docs/manual/TENSORBOARD_INTEGRATION.md#per-lane-per-batch-episode), which
+  is what it measures. The values stay.
 - [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
   targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
   change only where the order of two effects matters. No shipped pack gives a different result.
@@ -61,6 +67,8 @@ the file and line of each.
   reward, the curiosity weight or movement. The warning shows the path and says that examples already in replay keep
   their original payments.
 - They also warn about a practice transition whose condition can never hold, such as ten samples from a window of five.
+- `inspect --level` says that [item placement and timing share one random sequence](docs/config-schemas/items.md#placement-and-substrates)
+  in each world, and lists the rules, item programs and effects that draw from it.
 
 ### Fixed
 
@@ -69,6 +77,12 @@ the file and line of each.
 - A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.
 - `inspect` lists every reader of a practice setting. Rewards, the curiosity weight, movement functions and measures
   that name a variable used to be missing.
+- A new save that is damaged, incomplete, in another format or from another experiment no longer stops policy play. The
+  viewer says once which save it is and why, and loads the next good one. A manual refresh checks the save before it
+  ends the open episode.
+- A compile no longer fails because an old artifact could not be removed. It warns and names the file, and `inspect PACK`
+  reads the artifact that matches the pack.
+- The dashboard of a world without space colours a meter as the side panel does. It used another rule.
 
 ## [0.3.0] - 2026-12-23
 
@@ -127,7 +141,7 @@ The tool does not check expressions. `validate` does, and each refusal names the
 - Hashes move. `effects_hash` covers the execution limits, `items_appearance_hash` the spawn attempt
   rules, and action and transition identities the source of each read.
 - Update `frontend/` together with the engine. The viewer refuses a server that speaks another
-  [protocol version](docs/manual/REPLAY_USAGE.md#websocket-protocol-700).
+  [protocol version](docs/manual/REPLAY_USAGE.md).
 - [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
   and failure rates with the measures you declare.
 

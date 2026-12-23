@@ -2035,10 +2035,11 @@ declared horizon is a separate issue from a short launch.
 evaluated. [Visualisation](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching)
 and [Replay](../manual/REPLAY_USAGE.md#sources) distinguish live
 refresh from recordings. A newer save is [a new source](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching),
-so results stay with the model that produced them. Pending and failed loads
-are not shown yet. If a report names save 5 and training has reached save 9,
-can the viewer revisit the policy and worlds behind that result? What should
-remain visible if refresh fails? Both questions are open.
+so results stay with the model that produced them. If a save cannot be
+served, the earlier policy plays on and the viewer says why. A pending load
+is not shown yet. If a report names save 5 and training has reached save 9,
+can the viewer revisit the policy and worlds behind that result? That question
+is open.
 The earlier viewing protocol was dropped (`6530a73502d:docs/remediation/bac/findings.md:37,157`).
 
 ### What survives a retry? · TR1, EX3

@@ -9,12 +9,11 @@
         v-for="row in meterRows"
         :key="row.name"
         class="large-meter"
-        :class="row.stateClass"
         :data-meter="row.name"
       >
         <div class="meter-header">
           <span class="meter-name">{{ row.label }}</span>
-          <span class="meter-value">{{ row.display }}</span>
+          <span class="meter-value"><span v-if="row.critical" aria-hidden="true">⚠ </span>{{ row.display }}</span>
         </div>
         <div class="meter-bar-container">
           <div
@@ -23,7 +22,7 @@
             :aria-valuenow="row.percentage"
             aria-valuemin="0"
             aria-valuemax="100"
-            :style="row.color ? { width: `${row.percentage}%`, background: row.color } : { width: `${row.percentage}%` }"
+            :style="{ width: `${row.percentage}%`, background: row.color }"
           ></div>
         </div>
       </div>
@@ -33,7 +32,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatMeterValue, getMeterPercentage, isMeterCritical, meterLabel } from '../utils/formatting'
+import { formatMeterValue, getMeterPercentage, isMeterCritical, meterColor, meterLabel } from '../utils/formatting'
 
 const props = defineProps({
   meters: {
@@ -59,7 +58,8 @@ function presentationEntry(name) {
 
 // One row per declared meter present in the payload, in compiled order. Everything shown is
 // a declared fact: label, formatted value, percentage of declared range, and criticality
-// from the presentation's declared thresholds. No metadata → no rows.
+// from the presentation's declared thresholds. The colour is the side panel's (`meterColor`).
+// No metadata → no rows.
 const meterRows = computed(() => {
   const values = props.meters && props.meters.agent_0 ? props.meters.agent_0.meters : null
   if (!values) return []
@@ -68,16 +68,13 @@ const meterRows = computed(() => {
     const value = values[meta.name]
     if (value === undefined) continue
     const entry = presentationEntry(meta.name)
-    const percentage = getMeterPercentage(value, meta.bounds)
     rows.push({
       name: meta.name,
       label: meterLabel(meta.name, entry),
       display: formatMeterValue(value, meta.bounds, entry),
-      percentage,
-      color: entry ? entry.color : null,
-      stateClass: isMeterCritical(value, meta.bounds, entry)
-        ? 'meter-critical'
-        : (percentage < 50 ? 'meter-warning' : 'meter-healthy')
+      percentage: getMeterPercentage(value, meta.bounds),
+      color: meterColor(value, meta.bounds, entry),
+      critical: isMeterCritical(value, meta.bounds, entry)
     })
   }
   return rows
@@ -139,18 +136,6 @@ const meterRows = computed(() => {
 .meter-bar-fill {
   height: 100%;
   transition: width var(--transition-base), background-color var(--transition-base);
-}
-
-.meter-healthy .meter-bar-fill {
-  background: var(--color-success);
-}
-
-.meter-warning .meter-bar-fill {
-  background: var(--color-warning);
-}
-
-.meter-critical .meter-bar-fill {
-  background: var(--color-error);
 }
 
 </style>

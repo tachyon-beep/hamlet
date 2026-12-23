@@ -172,7 +172,7 @@ async def test_a_displayed_payment_moves_between_totals_and_is_never_in_two(offe
             accepted = (await client.until("status"))[-1]
             assert accepted == {
                 "type": "status",
-                "protocol": "7.0.0",
+                "protocol": "7.1.0",
                 "source_id": source["source_id"],
                 "attempt": paid["decision"]["attempt"],
                 "status": "accepted",
@@ -397,6 +397,10 @@ async def test_a_field_nobody_allowed_reaches_no_participant(tmp_path: Path, req
             await client.until("episode_end")
             client.command("refresh_checkpoint")
             await client.until("model_loaded")
+            assert server.current_checkpoint_path is not None
+            (server.current_checkpoint_path.parent / "checkpoint_ep00100.pt").touch()
+            client.command("refresh_checkpoint")
+            await client.until("save_refused")
             client.command("toggle_auto_checkpoint")
             await client.until("auto_checkpoint_mode")
             await client.close()

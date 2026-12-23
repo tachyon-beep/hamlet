@@ -203,22 +203,6 @@ def _item_draws(level: CompiledUniverse.LevelMetadata, play: _Play, sites: list[
             unverified.append(f"items:{rule.item_type}:replacement draws once an item has gone, and play can decide when")
 
 
-def _nested_lists(command: CommandNode) -> Iterator[tuple[CommandNode, ...]]:
-    """Each command list nested directly in a compiled command."""
-    yield from map(
-        tuple,
-        (
-            command.then_commands,
-            command.else_commands,
-            command.body,
-            command.default_commands,
-            command.parallel_commands,
-            command.delay_commands,
-            *(body for _, body in command.case_asts or ()),
-        ),
-    )
-
-
 def _command_draws(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, enabled: set[str]) -> Iterator[str]:
     """Each draw a command list can make. A command runs only because of an action, so play decides all of them."""
     interactions = level.interactions
@@ -237,7 +221,7 @@ def _command_draws(compiled: CompiledUniverse, level: CompiledUniverse.LevelMeta
             if command.draw_sites or command.position == "random":
                 named = [f" for {name}" for name in (command.path, command.sample_store_path, command.effect_id, command.item_type) if name]
                 yield f"{owner} draws in a {command.type.value} command{''.join(named)}, which runs only through play"
-            pending.extend((owner, nested) for nested in _nested_lists(command))
+            pending.extend((owner, nested) for nested in command.nested_lists())
             if command.type is CommandType.SPAWN_EFFECT and command.effect_id is not None and command.effect_id not in spawned:
                 spawned.add(command.effect_id)
                 assert compiled.compiled_effect_catalog is not None

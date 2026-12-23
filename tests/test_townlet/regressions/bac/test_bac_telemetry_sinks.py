@@ -65,11 +65,11 @@ def test_every_family_lands_on_its_axis_and_no_deleted_tag_remains(tmp_path, mon
     assert set(_points(events, "Curiosity/Predictor_Updates_Count")) <= set(predictor)
     # Drive/* on the batch episode.
     assert set(_points(events, "Drive/Extrinsic/alive")) == set(range(EPISODES))
-    # Policy entropy per lane equals the native outcome it came from.
+    # The normalised score entropy per lane equals the native outcome it came from.
     for episode, (_, outcomes) in enumerate(native):
         for event in outcomes:
             agent = runner.population.agent_ids[event.outcome.agent_idx]
-            assert _points(events, f"{agent}/Episode/Policy_Entropy")[episode] == event.policy_entropy
+            assert _points(events, f"{agent}/Episode/Normalised_Score_Entropy")[episode] == event.policy_entropy
 
 
 def test_drive_term_sums_reconcile_with_the_episode_reward_components(tmp_path, monkeypatch):

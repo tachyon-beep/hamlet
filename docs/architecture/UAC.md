@@ -670,7 +670,8 @@ successful count, retry conditions and response to refusal. The runtime
 wakes due requests efficiently. Bind draws to declared sites, subjects
 and occurrences. Today's item placement and timing share a random
 stream within one world, so an extra placement draw can change a later
-delay there. Other worlds retain independent streams.
+delay there. `inspect --level` names what draws from it. Other worlds
+retain independent streams.
 
 ---
 
