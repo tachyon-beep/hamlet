@@ -99,6 +99,7 @@ _DIGEST_LIMIT = "A digest shows whether the file is intact. It does not show who
 # 41: the position in the practice plan and the selected candidates with their weights. A save and its candidate cannot disagree.
 # 42: each level stamps `movement_hash`, null without space, and resume compares it.
 # 43: a save holds only plain values, tensors and uint32 vectors, and flat prioritised replay saves tensors.
+#     A brain with no hidden layers in its `q` head or flat encoder also has another `brain_hash`.
 CHECKPOINT_FORMAT_VERSION = 43
 
 

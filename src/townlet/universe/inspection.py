@@ -442,9 +442,6 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
                 "declaration": brain.model_dump(mode="json"),
                 "origin": _origin(sources, f"{prefix}brain"),
             },
-            "identity_only": (
-                ["head.activation", "head.layer_norm", "head.dropout"] if brain.head.type == "q" and not brain.head.hidden else []
-            ),
         },
         "run": {
             "seed": run.seed,
@@ -588,8 +585,6 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
                 model += f" {encoder['hidden']}"
             slots = f"{model}, {data['memory']['type']}, {data['head']['type']}"
             yield f"{label} {config['hash'][:16]} ({slots}) at {_location(config['origin'])}"
-    if brain["identity_only"]:
-        yield f"No hidden Q layers. Identity only: {', '.join(brain['identity_only'])}."
     run = summary["run"]
     yield (
         f"Declared seed {run['seed']}, {_count(run['worlds'], 'world')}, {_count(run['episodes'], 'episode')}, "

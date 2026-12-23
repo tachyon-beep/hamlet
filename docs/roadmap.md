@@ -122,8 +122,6 @@ that reach low energy.
 - **Units and types.** Carry [units, shapes and access](architecture/COMPILER.md#preserve-types-and-effects-through-lowering)
   through every compiler step, so that a wrong assignment is refused at its expression.
 - **Normalisation.** Build or remove the [kinds that parse and are refused](architecture/VFS.md#52-normalisation) at exposure.
-- **Direct Q heads.** At the next head format, [refuse the three settings](architecture/DECISIONS.md#later-learning-choices)
-  that a `q` head with no hidden layers never uses.
 - **Failure policy.** Let an author [declare what follows](https://github.com/tachyon-beep/hamlet/issues/110)
   a failure in their own rules. Engine faults always stop the run.
 - **Runtime plans.** [Group repeated work](design/compiler-directed-batching.md) at compile time.

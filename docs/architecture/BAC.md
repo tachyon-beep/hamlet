@@ -115,19 +115,15 @@ The `dueling_q` streams have individual activations, a shared layer
 normalisation setting and no dropout.
 
 **Direct Q projection.** With `hidden: []` the [network](../../src/townlet/agent/networks.py)
-applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py)
-labels the three hidden-layer settings `identity_only`. Changing dropout
-can therefore block resume or transfer without changing a single score.
-The current schema requires all three settings.
-
-**[Next head schema](DECISIONS.md#later-learning-choices), approved
-21 December 2026.** With `type: q` and `hidden: []`, reject
-`activation`, `layer_norm` and `dropout` at the head, even when
-their values would have no effect. With hidden layers, require them
-independently of the encoder (q57). Apply [q25](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
-after resolving any VFS constants used to define the head. Version
-the declaration and identity change together. Keep the direct linear
-projection available.
+applies only a linear projection in the head. An empty `flat_mlp`
+encoder passes the observation on unchanged. In both,
+[no layer would use](DECISIONS.md#later-learning-choices) `activation`,
+`layer_norm` and `dropout`, so the schema refuses them even when they are
+zero or false. With hidden layers it requires all three, for the head
+independently of the encoder (q57). The [schema](../../src/townlet/config/brain_config.py)
+holds the two forms as separate shapes, so one network without hidden
+layers has one `brain_hash`. The `dueling_q` streams keep their settings
+when they are empty.
 
 ### 2.3 Network inputs and parameter identity
 

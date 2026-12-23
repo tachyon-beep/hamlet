@@ -204,7 +204,7 @@ def test_parameter_count_is_the_network_that_is_built(pack, name, change):
         stream = {"hidden": hidden, "activation": "relu"}
         data["head"] = {"type": "dueling_q", "value_stream": stream, "advantage_stream": stream, "layer_norm": True}
         if change == "linear" and data["encoder"]["type"] == "flat_mlp":
-            data["encoder"]["hidden"] = []
+            data["encoder"] = {"type": "flat_mlp", "hidden": []}
     brain = BrainConfig.model_validate(data)
     actions = len(level.runtime_action_space.actions)
     network = QNetwork(brain, obs_dim=level.token_spec.total_dims, action_dim=actions, token_spec=level.token_spec)

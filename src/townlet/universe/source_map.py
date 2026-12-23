@@ -52,6 +52,9 @@ def validation_pointer(payload: Any, segments: tuple[str | int, ...], issue: Err
             ):
                 tagged_node = node
                 continue
+            # A second tag chooses a shape of that type. Nothing can lie below a key that the author did not write.
+            if node is tagged_node and segment not in node and index + 1 < len(segments):
+                continue
             node = node.get(segment)
         elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
             node = node[segment]

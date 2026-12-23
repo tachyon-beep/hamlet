@@ -50,6 +50,8 @@ def test_inspect_explains_effective_brain_limits_and_execution_order(tmp_path, c
     assert brain["pack"]["declaration"]["encoder"]["hidden"] == [256, 128]
     assert brain["selected"]["hash"] == selected.brain_hash
     assert brain["selected"]["declaration"]["encoder"]["hidden"] == ([64, 64] if replacement else [256, 128])
+    assert brain["selected"]["declaration"]["head"] == {"type": "q", "hidden": []}
+    assert set(brain) == {"selection", "pack", "selected"}
     chosen_file = root / "choice.yaml" if replacement else pack / "brain.yaml"
     assert brain["selected"]["origin"]["location"] == f"{chosen_file}:1"
     assert payload["run"]["seed"] == 42 and payload["run"]["episodes"] == 10000
@@ -89,6 +91,7 @@ def test_inspect_explains_effective_brain_limits_and_execution_order(tmp_path, c
         "rule index + write index",
     ):
         assert visible in table
+    assert "Identity only" not in table
     if replacement:
         assert "[256, 128]" in table and "[64, 64]" in table
 

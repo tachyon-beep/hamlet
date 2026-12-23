@@ -168,7 +168,7 @@ def simple_brain_config():
             reward="reward",
             encoder=dict(type="flat_mlp", hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=False),
             memory=dict(type="none"),
-            head=dict(type="q", hidden=[], activation="relu", layer_norm=True, dropout=0.0),
+            head=dict(type="q", hidden=[]),
         )
     )
 

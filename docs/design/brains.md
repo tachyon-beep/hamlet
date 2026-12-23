@@ -1897,17 +1897,14 @@ before launching, comparing or taking it into a game. The change can be valid.
 3. [Checkpoint admission](../../src/townlet/training/checkpoint_utils.py)
    (`surface_brain_lineage`) logs a warning when the saved brain differs
    from the pack brain. Use the [selected level](../architecture/BAC.md#212-provenance)
-   to decide compatibility. Even an [identity-only setting](../architecture/BAC.md#22-brain-slots)
-   can change admission without changing the forward calculation.
+   to decide compatibility.
 
-**Next head schema (not built), [approved 21 December](../architecture/DECISIONS.md#later-learning-choices).**
-For a direct `q` projection with `hidden: []`, reject `head.activation`,
-`head.layer_norm` and `head.dropout` at their source. Preserve the
-projection without these fields. Require all three when hidden layers
-exist, independently of settings in the encoder. For a head supplied by
-a library, show the use and definition responsible for any invalid field.
-Version the declaration and identity change. Do not discard old fields
-silently or reinterpret earlier hashes.
+**[Layer settings need a layer](../architecture/BAC.md#22-brain-slots) (built).**
+A `q` head or `flat_mlp` encoder with `hidden: []` refuses `activation`,
+`layer_norm` and `dropout` at their source. All three are required when
+hidden layers exist, for the head independently of the encoder. When a
+library supplies a head, show the use and definition responsible for any
+invalid field.
 
 ### Keep distinct ways of sharing · AG1, BR2, BR4–6, EX3
 

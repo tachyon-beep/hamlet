@@ -6,23 +6,28 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
+Hamlet now refuses six kinds of setting that compiled and then did nothing, or did something else. It also refuses a
 write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
 were created. Opening a save no longer runs code from it, and the viewer keeps playing the policy it has when a new
 save cannot be served.
 
 ### Breaking changes
 
-**Every 0.3.0 pack needs one edit.** Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name`
-names the pack. The [migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) does it in a copy.
+**Every 0.3.0 pack needs an edit, and many need two.** The
+[migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) makes both in a copy.
+
+- Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
+- Remove `activation`, `layer_norm` and `dropout` from a `q` [head](docs/config-schemas/brain.md#head) or `flat_mlp`
+  encoder with `hidden: []`. No layer used them. They stay required when there are hidden layers, and on a `dueling_q`
+  head.
 
 ```bash
 uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
 uv run python -m townlet.universe validate path/to/new-pack
 ```
 
-No pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate` names
-the file and line of each.
+No 0.3.0 pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate`
+names the file and line of each.
 
 | Refused | Write instead |
 | --- | --- |
@@ -55,7 +60,11 @@ the file and line of each.
 - `compare_runs.py` refuses two sides that play the same policy, even from two runs. It used to look for a copied save,
   or one learner saved twice, and reported a difference of 0 for two runs that ended with the same model. Reports are
   now `run-comparison-v6` and `policy-evaluation-v16`.
-- `experiment_hash` moves in every pack, and `effects_hash` in packs that define effects.
+- `experiment_hash` moves in every pack, and `effects_hash` in packs that define effects. `brain_hash` moves in packs
+  with a `q` head or `flat_mlp` encoder that has no hidden layers. The network, its first weights and its random draws
+  stay the same.
+- `inspect --level` no longer prints `Identity only` settings, and its JSON has no `brain.identity_only`. Every layer
+  setting that a `q` head or `flat_mlp` encoder still accepts is used.
 
 ### Added
 

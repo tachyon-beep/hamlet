@@ -79,7 +79,7 @@ def test_raw_transfer_refuses_flat_source_with_matching_lstm(tmp_path):
             "description": "Raw transfer encoder mismatch",
             "encoder": encoder,
             "memory": memory,
-            "head": {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0},
+            "head": {"type": "q", "hidden": []},
         }
         (pack / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}))
         level = pack / "levels/L0_test"

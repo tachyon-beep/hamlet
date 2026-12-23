@@ -10,7 +10,7 @@ brain:
   description: Flat Q-network
   encoder: {type: flat_mlp, hidden: [256, 128], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
-  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
+  head: {type: q, hidden: []}
 ```
 
 ## Bind a reward
@@ -31,11 +31,16 @@ Changing a reward leaves event predicates, stopping rules and reported
 ## Encoder
 
 `flat_mlp` reads the compact observation in compiled slot order. `hidden` is a
-list of positive widths. With `[]` the memory or head reads the observation
-itself. Each hidden layer uses the declared
+list of positive widths. Each hidden layer uses the declared
 `activation` (`relu`, `gelu`, `swish`, `tanh` or `elu`), `dropout` in
 `[0, 1)` and boolean `layer_norm`. Normalization precedes activation and
 dropout follows it.
+
+With `hidden: []` the memory or head reads the observation itself. Write
+`encoder: {type: flat_mlp, hidden: []}`. The compiler refuses `activation`,
+`dropout` and `layer_norm` here, even when they are `0.0` or `false`,
+because no layer would use them. It requires all three when there are
+hidden layers. The [`q` head](#head) follows the same rule.
 
 With an [item selector catalog](groups.md#choose-what-the-brain-can-distinguish),
 the flat network replaces each item row's index with one lane per catalog
@@ -276,11 +281,19 @@ every hidden layer. Each layer applies a linear projection, then LayerNorm if
 encoder. Dropout runs during training and `mc_dropout` evaluation.
 
 The final linear projection emits one value per compiled action. With
-`hidden: []`, it is the only layer. All three settings are still required and
-contribute to `brain_hash`. To preserve the behaviour of a pre-0.2.1 pack,
-declare `activation: relu`, `layer_norm: true` and `dropout: 0.0`. Retrain
-after migration. Resume and transfer check the declared brain even when the
-weight shapes match.
+`hidden: []`, it is the only layer:
+
+```yaml
+head: {type: q, hidden: []}
+```
+
+The compiler then refuses the three settings, each at its own line, because
+no layer would use them. With hidden layers it requires all three. To preserve
+the behaviour of a pre-0.2.1 head with hidden layers, declare
+`activation: relu`, `layer_norm: true` and `dropout: 0.0`. The
+[migration tool](../../scripts/migration_0_2_1/README.md) removes the settings
+from an older direct head. Retrain after migration. Resume and transfer check
+the declared brain even when the weight shapes match.
 
 ```yaml
 head:
@@ -293,15 +306,13 @@ head:
 `dueling_q` combines a scalar value and per-action advantages as
 `Q = V + (A - mean(A))`. Each stream declares a list of positive
 `hidden` widths and its own activation. With `[]` the stream is linear. The head's `layer_norm` applies to
-both streams' hidden layers independently of the encoder.
+both streams' hidden layers independently of the encoder. Both settings are always required here.
 
 All eight encoder, memory and head combinations are supported. A level's
 `brain.yaml` replaces the entire pack brain. `brain_hash` tracks the selected
 declaration without its description, and `pack_brain_hash` retains the pack
 brain's identity. Use `inspect <pack> --level <level>` after compilation to see
-the two hashes, encoder widths and source files together. For a `q` head
-with `hidden: []`, inspection labels the three unused hidden-layer settings
-as identity only.
+the two hashes, encoder widths and source files together.
 
 ## Transfer a trainable policy inside Hamlet
 

@@ -938,8 +938,8 @@ Decided 12 December 2026. The `q` head declares `activation`, `layer_norm` and
 - **Amended:** 13 December 2026, [it shares one schema
   change](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) with
   q30, the item slot field and the remaining hidden defaults. 21 December 2026,
-  [direct Q projection](#later-learning-choices): the next head schema refuses
-  the three fields when the head has no hidden layers.
+  [direct Q projection](#later-learning-choices): the schema refuses the three
+  fields when the head has no hidden layers.
 
 <a id="q58"></a>
 
@@ -1511,13 +1511,16 @@ eligibility, timing, weights and freezes. [Update ownership](BAC.md#43-binding-a
 must remain unambiguous. Independent writers to the same live weights
 are outside this first design.
 
-**6. Direct Q projection · next head schema revision.** Reject
+**6. Layer settings need a layer.** Reject
 `activation`, `layer_norm` and `dropout` on a `q` head with `hidden: []`.
 Require them independently of the encoder when the head has hidden
-layers (q57). [Today](BAC.md#22-brain-slots) the direct variant requires
-and hashes all three. [Version the change](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
-and reject obsolete declarations. VFS inputs remain subject to the
-same applicability rules as literals.
+layers (q57). [Reject obsolete declarations](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built).
+VFS inputs remain subject to the same applicability rules as literals.
+
+- **Widened:** 23 December 2026. The rule also covers a `flat_mlp` encoder
+  with `hidden: []`, which had the same fault.
+- **Status:** [built](BAC.md#22-brain-slots) with configuration schema 9.0.0.
+  The `dueling_q` contract is unchanged.
 
 #### Later product scope
 

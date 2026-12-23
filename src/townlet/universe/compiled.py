@@ -297,7 +297,8 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.105 types agent_id as an agent_ref. An expression that did arithmetic on it no longer compiles.
 # 1.106 drops the experiment_name from the experiment declaration, so experiment_hash moves. An older artifact can
 # also hold a `sample` parameter, a claim `clamp` or an active clock that a compile now refuses. It also binds the
-# effect semantics into effects_hash in a pack that defines effects.
+# effect semantics into effects_hash in a pack that defines effects. A `q` head or `flat_mlp` encoder with no hidden
+# layers stores no layer settings, so its brain_hash moves. Brains with layers and dueling heads keep theirs.
 COMPILED_SCHEMA_VERSION = "1.106"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (

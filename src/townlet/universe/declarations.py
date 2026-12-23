@@ -15,6 +15,7 @@ from typing import Any, Final
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from townlet.config import brain_config
 from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.groups_config import GroupTraitError
 from townlet.config.world_roster import same_value
@@ -775,6 +776,8 @@ class DeclarationStore:
                             message += ". Remove scope. Use variables.declarations for the world and groups.groups[].members for a group"
                         case ("variables" | "groups" | "items", *_, "item_profiles" | "item_profile" | "profile" | "vfs_profile"):
                             message += ". Replace profiles with kind: item groups named by the item type id and declare their members there"
+                        case ("brain", _, _, brain_config.NO_LAYERS, setting) if setting in brain_config.LAYER_SETTINGS:
+                            message += f". Remove {setting}. No layer would use it, because hidden is []"
                         case ("items", "max_items_per_agent"):
                             message += ". Declare collection members on groups and set arena_capacity, projection and actions in items"
                 if issue["type"] == "missing" and (family.key, segments[-1]) == ("movement", "after_move"):

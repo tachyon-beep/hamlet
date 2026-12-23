@@ -296,7 +296,7 @@ def test_held_out_dropout_independent_of_an_extra_tick_and_row_order(tmp_path, m
     brain["encoder"]["dropout"] = 0.5
     if recurrent:
         brain["memory"] = {"type": "lstm", "hidden_size": 32, "num_layers": 3, "dropout": 0.5}
-        brain["head"].update(hidden=[32], dropout=0.5)
+        brain["head"].update(hidden=[32], activation="relu", layer_norm=True, dropout=0.5)
         path = pack / "levels/L0_goal/learner.yaml"
         learner = yaml.safe_load(path.read_text())["learner"]
         learner["replay"].update(

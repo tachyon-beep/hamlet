@@ -1,8 +1,9 @@
 """Required reward binding, encoder, memory and Q-head declarations for a brain."""
 
-from typing import Annotated, Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, StrictFloat, StrictInt, Tag, model_validator
 
 from townlet.config.drive_config import TERM_ID_PATTERN
 
@@ -14,12 +15,48 @@ class _BrainDeclaration(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
+# Pydantic puts the chosen shape in an error's path. The spaces keep it apart from an authored key.
+LAYERS = "hidden layers"
+NO_LAYERS = "no hidden layers"
+LAYER_SETTINGS = frozenset({"activation", "dropout", "layer_norm"})
+
+
+def _stack_shape(value: Any) -> str:
+    """Choose the shape to check a stack against, so that an author sees the refusals of one shape only.
+
+    A list decides by itself. When ``hidden`` is missing or no list, a layer setting shows that layers were meant.
+    """
+    fields = value
+    if not isinstance(value, Mapping):
+        fields = vars(value)
+    hidden = fields.get("hidden")
+    if isinstance(hidden, list):
+        layers = bool(hidden)
+    else:
+        layers = not LAYER_SETTINGS.isdisjoint(fields)
+    return LAYERS if layers else NO_LAYERS
+
+
 class FlatMLPConfig(_BrainDeclaration):
+    """A flat encoder with hidden layers. Every layer uses the three settings."""
+
     type: Literal["flat_mlp"]
-    hidden: list[Width]
+    hidden: list[Width] = Field(min_length=1)
     activation: Activation
     dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
+
+
+class DirectFlatMLPConfig(_BrainDeclaration):
+    """A flat encoder without hidden layers. The memory or head reads the observation itself."""
+
+    type: Literal["flat_mlp"]
+    hidden: list[Width] = Field(max_length=0)
+
+
+FlatEncoderConfig = Annotated[
+    Annotated[FlatMLPConfig, Tag(LAYERS)] | Annotated[DirectFlatMLPConfig, Tag(NO_LAYERS)], Discriminator(_stack_shape)
+]
 
 
 class MeanAggregatorConfig(_BrainDeclaration):
@@ -101,11 +138,25 @@ class LSTMConfig(_BrainDeclaration):
 
 
 class QHeadConfig(_BrainDeclaration):
+    """A Q head with hidden layers. Every hidden layer uses the three settings."""
+
     type: Literal["q"]
-    hidden: list[Width]
+    hidden: list[Width] = Field(min_length=1)
     activation: Activation
     dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
+
+
+class DirectQHeadConfig(_BrainDeclaration):
+    """A Q head without hidden layers. One linear projection gives each action its value."""
+
+    type: Literal["q"]
+    hidden: list[Width] = Field(max_length=0)
+
+
+SingleQHeadConfig = Annotated[
+    Annotated[QHeadConfig, Tag(LAYERS)] | Annotated[DirectQHeadConfig, Tag(NO_LAYERS)], Discriminator(_stack_shape)
+]
 
 
 class DuelingStreamConfig(_BrainDeclaration):
@@ -125,6 +176,6 @@ class BrainConfig(_BrainDeclaration):
 
     reward: str = Field(pattern=TERM_ID_PATTERN)
     description: str = Field(json_schema_extra={"identity": False})
-    encoder: Annotated[FlatMLPConfig | TokenSetConfig, Field(discriminator="type")]
+    encoder: Annotated[FlatEncoderConfig | TokenSetConfig, Field(discriminator="type")]
     memory: Annotated[NoMemoryConfig | LSTMConfig, Field(discriminator="type")]
-    head: Annotated[QHeadConfig | DuelingQHeadConfig, Field(discriminator="type")]
+    head: Annotated[SingleQHeadConfig | DuelingQHeadConfig, Field(discriminator="type")]

@@ -50,7 +50,7 @@ def compile_probe(scratch: Path, *, members: int, brain: str, identity: str, ite
         )
         brain_file = pack / "brain.yaml"
         doc = yaml.safe_load(brain_file.read_text())
-        doc["brain"]["head"]["hidden"] = [64]
+        doc["brain"]["head"] = {"type": "q", "hidden": [64], "activation": "relu", "layer_norm": True, "dropout": 0.0}
         brain_file.write_text(yaml.safe_dump(doc, sort_keys=False))
         effects = {
             "version": "1.0",

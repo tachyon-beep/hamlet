@@ -666,25 +666,18 @@ belong in requirements and commands. The former `opening_hours` key is
 replaced by an availability predicate.
 
 Five [normalisation kinds](VFS.md#52-normalisation) reach the parser
-but fail at exposure, their only permitted use. A [direct Q head](BAC.md#22-brain-slots)
-is a different case. It compiles with three required settings which
-[inspection](../../src/townlet/universe/inspection.py) reports as
-`identity_only`. Keep their effect on compatibility visible for this
-revision.
+but fail at exposure, their only permitted use.
 
-**[Approved for the next head schema](DECISIONS.md#later-learning-choices).**
-Resolve the effective `q` head before checking its fields. With
-`hidden: []`, reject `activation`, `layer_norm` and `dropout` at their
-source even for a zero or false value. With hidden layers, require
-all three independently of the encoder under q57. The same checks
-apply after constant resolution and library expansion. Preserve the
-separate `dueling_q` contract.
-
-Version the declaration and affected persisted formats with the change.
-Update packs and references together. Recompute the effective brain
-and any pack baseline hashes and check dependent resume and transfer
-identities. An old direct head must receive a diagnostic identifying
-the fields to remove. Never silently drop them on load.
+**[Layer settings need a layer](DECISIONS.md#later-learning-choices) (built).**
+A `q` head or `flat_mlp` encoder with `hidden: []` and one with hidden
+layers are [two shapes in the schema](../../src/townlet/config/brain_config.py).
+The empty one refuses `activation`, `layer_norm` and `dropout` at their
+source, even for a zero or false value, and the message names the field to
+remove. The filled one requires all three, for the head independently of the
+encoder under q57. [`family_schema("brain")`](../config-schemas/authoring.md)
+returns both. Loading an artifact applies the same schema and never drops a
+field. The `dueling_q` contract stays separate. Constants and libraries are
+not built. Check a declaration that uses them after they are resolved.
 
 **Effect capacity.** The old ceiling of 64 per scope is gone.
 [`max_active_effects`](../config-schemas/effects.md#max_active_effects-mapping-required-for-a-nonempty-catalog)
