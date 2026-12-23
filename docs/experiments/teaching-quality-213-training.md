@@ -361,7 +361,7 @@ stopped to change how the processes were launched.
 **Wiring test.** `train_experiment.py --design smoke` runs every stage on two seeds with
 6,000 transitions per run and four evaluation episodes. It ran here on CPU to the end,
 with a training run killed and continued. That it ran is recorded in
-[`training_smoke.txt`](../../scripts/teaching_quality_213/results/training_smoke.txt).
+[`training_smoke.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training_smoke.txt).
 Its numbers are not results and are not reported.
 
 ### How the runs are managed
@@ -387,7 +387,7 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   did not reproduce the study.
 - Checkpoints, databases, recordings and pack copies stay outside the repository. The
   results recorded under
-  [`scripts/teaching_quality_213/results/`](../../scripts/teaching_quality_213/results/)
+  [`scripts/teaching_quality_213/results/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results)
   carry no absolute paths.
 
 ### The study's own training records
@@ -575,7 +575,7 @@ conclusion to this comparison on L0_5.
 
 ### Evidence
 
-The [full report](../../scripts/teaching_quality_213/results/training__report.md)
+The [full report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training__report.md)
 contains both cohorts, per-seed outcomes, controls and training behaviour by
 tenth. The [summary](../../scripts/teaching_quality_213/results/training__summary.json)
 records the rule, software, source and checkpoint digests. The
@@ -607,12 +607,12 @@ excludes eight world episodes cut short by the budget.
 
 | Earlier run | Completed | With a SLEEP | SLEEPs | Longer than 99 | Ended on health |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [L0_5, 42](../../scripts/teaching_quality_213/results/study__L0_5__seed42__behaviour.md) | 6,616 | 417 | 5,712 | 160 | 32 |
-| [L0_5, 43](../../scripts/teaching_quality_213/results/study__L0_5__seed43__behaviour.md) | 6,632 | 345 | 2,806 | 104 | 15 |
-| [L0_5, 44](../../scripts/teaching_quality_213/results/study__L0_5__seed44__behaviour.md) | 6,648 | 481 | 6,102 | 149 | 31 |
-| [L1, 42](../../scripts/teaching_quality_213/results/study__L1__seed42__behaviour.md) | 6,800 | 110 | 149 | 33 | 1 |
-| [L1, 43](../../scripts/teaching_quality_213/results/study__L1__seed43__behaviour.md) | 6,784 | 133 | 167 | 26 | 0 |
-| [L1, 44](../../scripts/teaching_quality_213/results/study__L1__seed44__behaviour.md) | 6,776 | 151 | 278 | 32 | 0 |
+| [L0_5, 42](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed42__behaviour.md) | 6,616 | 417 | 5,712 | 160 | 32 |
+| [L0_5, 43](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed43__behaviour.md) | 6,632 | 345 | 2,806 | 104 | 15 |
+| [L0_5, 44](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L0_5__seed44__behaviour.md) | 6,648 | 481 | 6,102 | 149 | 31 |
+| [L1, 42](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed42__behaviour.md) | 6,800 | 110 | 149 | 33 | 1 |
+| [L1, 43](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed43__behaviour.md) | 6,784 | 133 | 167 | 26 | 0 |
+| [L1, 44](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/study__L1__seed44__behaviour.md) | 6,776 | 151 | 278 | 32 | 0 |
 
 On L0_5 the agents slept in 1,243 of 19,896 completed world episodes and
 sometimes slept repeatedly. In the last tenth of training across the three

@@ -89,6 +89,14 @@ The provider output is multiplied by runtime scale, `base_weight` and
 `weight`. Final `drive.delivery` consumes that realised payment once. The
 [brain](brain.md#bind-a-reward) names the effective drive by ID.
 
+### Curiosity under partial vision
+
+Providers read the whole observation, including which rows are present. Under partial vision, an object
+entering or leaving view changes many inputs at once and can look novel. A worker might earn curiosity by
+stepping back and forth across the edge of its sight. This has not been measured.
+`Brain/Token/Presence_Flips_Mean` counts these changes for token-set brains, but nothing yet relates them to
+the bonus.
+
 ### Annealing
 
 For an adaptive learner, select a [progress measure](measures.md#measure-progress)

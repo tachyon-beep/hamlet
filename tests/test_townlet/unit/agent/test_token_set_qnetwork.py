@@ -1,4 +1,4 @@
-"""QNetwork — the token-native Q-network (token-obs spec §4).
+"""QNetwork — the token-native Q-network.
 
 Pins the load-bearing contracts:
 - per-type projection encoders in an ``nn.ModuleDict`` keyed by token type NAME;
@@ -345,7 +345,7 @@ class TestReviewRound1Pins:
         assert torch.allclose(pooled, expected, atol=1e-6)
 
     def test_attention_runs_under_the_pinned_math_backend(self, monkeypatch):
-        """Spec §6 byte-exact replay: the SDPA call runs under the MATH backend
+        """Byte-exact replay: the SDPA call runs under the MATH backend
         (task-9 review I2).
 
         The MECHANISM is pinned, not the outcome: on this platform default dispatch

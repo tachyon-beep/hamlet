@@ -1,6 +1,6 @@
 """TokenSpec — the compiled token artifact and its pure derivations.
 
-Spec: docs/design/2026-08-22-token-observation-representation-design.md §§1–2.
+Design: docs/architecture/VFS.md §5.
 Most inputs are synthetic declarations; the presence-layout proof also reads a shipped level's
 reset observation, because "an absent row reads 0" is a property of the live publishers.
 """

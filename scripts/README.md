@@ -164,10 +164,13 @@ and result files cite their paths.
 | Folder | Supports |
 | --- | --- |
 | [`a44_encoder_join/`](a44_encoder_join/README.md) | [Binding a scalar to its item](../docs/experiments/a44-encoder-join.md) and [Groups and capacity](../docs/design/a44-groups-and-capacity.md) |
-| [`item_identity_135/`](item_identity_135/README.md) | [Item identity review](../docs/design/item-identity-review.md) and [selector design](../docs/design/item-identity-selector.md) |
+| [`item_identity_135/`](item_identity_135/README.md) | [Item identity selector design](../docs/design/item-identity-selector.md) |
 | [`teaching_quality_213/`](teaching_quality_213/README.md) | [Scripted policies](../docs/experiments/teaching-quality-213.md), [representation](../docs/experiments/teaching-quality-213-representation.md) and [training](../docs/experiments/teaching-quality-213-training.md) |
 
-**The files under each `results/` are recorded evidence. Do not edit or overwrite them.** If you run a
-study again, write the output outside the checkout, then add its reports and summaries under new file names.
-Raw per-episode tables stay out of the repository. Git ignores `*.csv`. The held-out table
-of `teaching_quality_213/` is the exception, because tests read it. Its other tables are [at an earlier revision](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
+**The recorded outputs of all three studies are kept at an earlier revision:**
+[a44_encoder_join](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/a44_encoder_join/results),
+[item_identity_135](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/item_identity_135/results) and
+[teaching_quality_213](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
+The five files still under `results/` stay because tests read them. Do not edit or overwrite them.
+If you run a study again, write the output outside the checkout and put the findings in its page under
+`docs/experiments/`. Git ignores `*.csv`, except the held-out table that a test reads.

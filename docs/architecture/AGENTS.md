@@ -380,7 +380,7 @@ The target keeps each rule in one place as the population grows.
 | Brain | One brain per level | Bind the level brain to all active workers with `per_agent: shared`. |
 
 See [VFS §0](VFS.md#0-what-vfs-is) for the student group and
-[the audit of 11 December 2026](../experiments/reference-experiments-audit-2026-12-11.md#the-honest-count) for the
+[the audit of 11 December 2026](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#the-honest-count) for the
 original authoring cost estimate.
 
 <a id="7-original-questions-and-rulings"></a>

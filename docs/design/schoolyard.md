@@ -19,7 +19,7 @@ what it requires.
 
 ## What runs today
 
-The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard)
+The [reference sketch](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard)
 supplies the numbers below. They remain uncalibrated. The earlier
 [one-worker declaration](../architecture/AGENTS.md#6-what-an-author-writes)
 and the reference's later multi-agent aim describe successive steps here.

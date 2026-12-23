@@ -139,6 +139,9 @@ fails with `ITEM_ARENA_CATALOG_EMPTY`.
 | `programs` | A mapping from program identifiers to [command lists](effects.md#command-pipeline-language). Use `{}` for none. |
 | `description` | Optional human-readable metadata. |
 
+Changing `name` or `icon` changes `items_hash`, so a saved run made before the change cannot resume.
+Changing `description` does not.
+
 ## Actions
 
 An item action runs one program on **one matching instance**. List it
@@ -616,6 +619,7 @@ publish no token or identity key of their own.
   Set `item_join: coordinates` to keep the slot coordinates alone, or
   `item_join: members` to also combine exposed member values with their
   item's representation before pooling. Both settings retain the coordinates.
+  A set brain can therefore learn spawn order too, even for interchangeable groups.
 
 The [encoder study](../experiments/a44-encoder-join.md) measured a supervised
 readout. The join improved binding on slots seen during training. Errors

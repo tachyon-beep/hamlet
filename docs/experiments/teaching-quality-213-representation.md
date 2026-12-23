@@ -289,7 +289,7 @@ reported in full either way.
 Everything in this section is **measured** on CPU unless it is marked **read** or
 **inferred**. Nothing was run on CUDA. Per-seed values are written seed 1 / seed 2 /
 seed 3. The tables per seed, world and episode are in `representation__<level>.md` in
-[`scripts/teaching_quality_213/results/`](../../scripts/teaching_quality_213/results/).
+[`scripts/teaching_quality_213/results/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
 The three CSV files for each level are among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
 
 ### Result in brief
@@ -676,7 +676,7 @@ controls were not changed.
   `money_div100_big`, which mostly reaches the cap, took 134 to 244 s.
 - **Total.** 58,966 s summed over all processes, with up to four at once on a 4-core
   machine that other jobs also used. One torch thread per process. The seconds per
-  process are in `results/representation_timings.txt`.
+  process are in [`representation_timings.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/representation_timings.txt).
 
 ### Suggested next step
 

@@ -54,7 +54,7 @@ These were chosen after seeing the held-out results. No policy above changed.
 | `run.py` | Runs every policy for one level and cohort and writes one JSON file. |
 | `describe.py` | Prints the files, actions, observation layout, reward terms and first legal actions of each level. |
 | `report.py` | Tabulates the run files and checks WAIT and the uniform baseline against the study. |
-| `results/` | The recorded reports and summaries. |
+| `results/` | Three recorded files that tests read. The [other reports and summaries](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results) are kept at an earlier revision. |
 
 ## Reproduce
 
@@ -77,14 +77,14 @@ uv run python scripts/teaching_quality_213/report.py --results $OUT/runs --out $
 ```
 
 `report.py` exits non-zero if WAIT or the uniform baseline disagrees with
-`docs/experiments/learning-0.2.1.json`. `results/` holds its reports and summaries and the two
+`docs/experiments/learning-0.2.1.json`. The [recorded results](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results) hold its reports and summaries and the two
 `declarations__*.txt` files. The per-episode tables are among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results).
 The run files themselves are 0.4 to 2.3 MB each and are not committed.
 
 ## Runtimes
 
 Measured on a 4-core machine that another job kept busy, with one torch thread.
-`results/timings.txt` has the seconds per policy.
+[`timings.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/timings.txt) has the seconds per policy.
 
 | Command | Wall time |
 | --- | ---: |
@@ -213,14 +213,14 @@ done
 $PY/clone_report.py --data $OUT/data --fits $OUT/fits --out $OUT/report
 ```
 
-`clone_report.py` writes the `representation` files. `results/` holds all but the CSV tables. Fits are
+`clone_report.py` writes the `representation` files, which are among the [recorded results](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results). Fits are
 deterministic for a seed on one machine; a different CPU or torch build can change the
 last digits of a fit and, through them, single episodes.
 
 ### Runtimes
 
 Measured on a 4-core machine that other jobs also used, one torch thread per process, up
-to four processes at once. `results/representation_timings.txt` has the seconds per
+to four processes at once. [`representation_timings.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/representation_timings.txt) has the seconds per
 process.
 
 | Command | Wall time |
@@ -257,10 +257,10 @@ in a pack copy. The declaration is in
 The [six CPU runs](../../docs/experiments/teaching-quality-213-training.md#results)
 finished on 19 December 2026 UTC at source
 `ec708a1c7aec92bac2f81a57487bf253aea9d222`, before schema 5.
-The [report](results/training__report.md) gives rule C. All six greedy
+The [report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training__report.md) gives rule C. All six greedy
 policies waited throughout the fresh evaluation. For treatment seeds 42, 43 and 44, the
 recorded world slept at low energy in 28, 32 and 16 episodes respectively.
-The threshold was 20 per seed. The earlier `results/training_smoke.txt` covers
+The threshold was 20 per seed. The earlier [`training_smoke.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training_smoke.txt) covers
 the wiring test only.
 
 | File | Role |
@@ -330,8 +330,8 @@ The [19 December experiment](../../docs/experiments/teaching-quality-213-trainin
 ran at integration revision `ec708a1c7aec92bac2f81a57487bf253aea9d222`,
 before the schema 5 migration. The revision identifies the archived experiment
 source. The release combines the integration history into one commit.
-The [published report](results/training__report.md) and its held-out table are in
-`results/`. The six training tables are among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results). Running the command on the release starts a new experiment
+The [published report](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training__report.md) is kept at an earlier revision.
+Its held-out table is in `results/`. The six training tables are among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results). Running the command on the release starts a new experiment
 with the migrated pack. Its checkpoints, run IDs and source identity will differ.
 Keep the checkout unchanged until reporting finishes.
 
@@ -395,7 +395,7 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 
 Two seeds, 6,000 transitions per run, four evaluation episodes. It took under five
 minutes on four cores. Every file it writes is named `smoke__*` and says that it is not
-a result. `results/training_smoke.txt` records that it ran here, with a run killed in
+a result. [`training_smoke.txt`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/teaching_quality_213/results/training_smoke.txt) records that it ran here, with a run killed in
 training and continued.
 
 ### The study's existing training runs
@@ -452,6 +452,6 @@ from copies, with their checksums verified again after analysis.
 To reproduce all six reports, use the command above with seeds 42, 43 and 44
 on both levels. Set `$RUN` to each original run directory. Change the label
 to `study__L0_5__seed<N>` or `study__L1__seed<N>`. Each label in
-[`results/`](results/) has a Markdown table and a JSON summary. Its CSV, with
+[`results/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results) has a Markdown table and a JSON summary. Its CSV, with
 one row per batch episode and world, is among the [raw tables](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/teaching_quality_213/results). The last row for each world is a
 budget cut. The summary excludes those eight cuts from completed episodes.

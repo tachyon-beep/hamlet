@@ -537,7 +537,7 @@ class UniverseCompiler:
 
         # The token observation artifact IS the compiler's observation product
         # (unit-3 Task-10 cut). It is built BEFORE `observation_schema_hash`, which
-        # is now computed over it (token-obs spec §5) and enters slot 2 of the
+        # is now computed over it and enters slot 2 of the
         # VFS identity alongside the action, state and dynamics products.
         # Token-spec refusals (exposure, capacity, identity) leave the observation
         # compiler as located LEVELS-stage CompilationErrors with their error code.

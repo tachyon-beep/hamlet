@@ -8,7 +8,8 @@ These scripts ask whether a token-set brain can bind an item's changing value to
 - [Groups and capacity](../../docs/design/a44-groups-and-capacity.md#62-pre-measurement-run-for-this-plan) has the
   earlier runs on reset observations and the commands for the other scripts.
 
-This is a study record. The files in `results/` are recorded evidence, so do not edit or overwrite them. If you
+This is a study record. Its recorded outputs are kept [at an earlier revision](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/a44_encoder_join/results).
+`results/` holds the two files that `measure.py` and a test read, so do not edit or overwrite them. If you
 run a study again, write the output to an unused directory outside the checkout.
 
 All recorded results are **CPU-only**. Every fit is supervised regression on observations. Nothing here trains a policy.

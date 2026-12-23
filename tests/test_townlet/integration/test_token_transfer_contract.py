@@ -1,4 +1,4 @@
-"""The token-net transfer contract (token-obs spec §5).
+"""The token-net transfer contract.
 
 Three committed fixture packs under `configs/test/` with disjoint token vocabularies
 (beyond the always-live core — `self`/`affordance`/`variable_element` are present in any
@@ -166,7 +166,7 @@ class TestTransferContract:
             assert_checkpoint_layout_hash(checkpoint, universes["b"], LEVEL)
 
     def test_flat_view_forward_feedforward_and_dueling(self, universes) -> None:
-        """The flat view is a supported second, universe-bound ABI (spec §4): the same
+        """The flat view is a supported second, universe-bound ABI: the same
         serialization reads as a flat vector for the vector networks, guarded by the
         layout-hash gate (tested above/in the unit gates), not by the type schema."""
 
@@ -205,7 +205,7 @@ class TestTransferContract:
 
     def test_payload_schema_mismatch_on_pack_c_refuses_loudly(self, universes) -> None:
         """Pack C's checkpoint, doctored to a different variable payload width, must
-        REFUSE on load — payload widths are engine constants (spec §1), so a width
+        REFUSE on load — payload widths are engine constants, so a width
         difference means a foreign engine's checkpoint, never a pack difference."""
         net_c = build_net("c", universes)
         doctored = dict(net_c.state_dict())

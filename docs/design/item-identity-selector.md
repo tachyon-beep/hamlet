@@ -10,7 +10,7 @@ checkpoint format 36, encoding `token-2.1`). Paths are under `src/townlet/`.
 Labels: **[read]** read in the source at the basis; **[measured]** run for this design on CPU;
 **[inferred]** reasoned, not run; **[judgement]**. Nothing here was run on CUDA.
 
-The [item identity review](item-identity-review.md) motivated this design.
+The [item identity review](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/item-identity-review.md) of 16 December 2026 motivated this design. It is kept in the Git history.
 Section 9 anticipates the group implementation that A44 adopted.
 
 ## 0. The original proposal of 17 December
@@ -307,6 +307,8 @@ tests:
 | Slots never occupied in training (`interaction_mlp`) | 0.67 | 2.96 | 0.62 | 0.62 |
 | Trained and tested on all 13 slots (`interaction_mlp`) | 0.258 | 0.213 | 0.118 | 0.111 |
 
+- More width and more training did not reliably fix today's coordinate. A 256-wide network scored
+  0.348 on one seed. Three runs of 15,000 steps ended at 0.271, 0.284 and 0.335.
 - A fixed-width code makes the join learnable where the slots were seen in training.
 - **No code generalises to unseen slots.** The attention brain trained on four slots and tested
   across the arena is worse than the null with the Fourier code (1.59).
@@ -393,6 +395,13 @@ follow from a rule the release already works under.
   join, assume set brains do not bind item state to its item.
 - Question 7: report trait-membership changes on transfer, for effects too. They are silent
   today.
+
+The review settled two more points.
+
+- Facts such as duration and cooldown stay out of the item payload. Adding them would stop token
+  transfer on every pack and still could not separate two types with equal values.
+- The aliased-types finding is a report, not a refusal, because a pack may be partially observed on
+  purpose.
 
 **Left to A44.**
 

@@ -280,7 +280,7 @@ also covers the experiments still under discussion.
 In the hypothetical Stellaris example, a studio models the choice between investing
 minerals in industry and retaining them for defence. A rival might exploit that choice.
 The author will be able to omit most of the game while preserving the threat, information, costs
-and timing that make a reserve valuable. The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#3-stellaris-like)
+and timing that make a reserve valuable. The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#competing-empires)
 describes the competing empires.
 
 ## What the design asks of every capability
@@ -585,9 +585,9 @@ The sketches preserve intent, even where their configuration syntax has since ch
 
 | Starting point | Question to follow through the design |
 | --- | --- |
-| [Schoolyard](../architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard) · AU2, WO1–4, AG1–3, OB2 | Build the job and bed from general rules. [Add a second worker](schoolyard.md#one-worker-then-two) by changing configuration. What, if anything, forces the author to rewrite those rules? |
-| [Zyjkl](../architecture/REFERENCE_EXPERIMENTS.md#2-zyjkl) · WO1–2, EX1, OB3 | Can a mapless experiment succeed by bringing a counter to ten? With only one action it can illustrate scoring, but offers no choice from which to infer strategy. |
-| [Competing empires](../architecture/REFERENCE_EXPERIMENTS.md#3-stellaris-like) · AG1–5, BR4, OB3, TR3–4 | Can an empire's rival change the value of its next choice? Can the studio preserve that choice when moving the trained brain into the game? The latter question extends the reference sketch. |
+| [Schoolyard](../../examples/schoolyard/README.md) · AU2, WO1–4, AG1–3, OB2 | Build the job and bed from general rules. [Add a second worker](schoolyard.md#one-worker-then-two) by changing configuration. What, if anything, forces the author to rewrite those rules? |
+| [Zyjkl](../../configs/reference/zyjkl/) · WO1–2, EX1, OB3 | Can a mapless experiment succeed by bringing a counter to ten? With only one action it can illustrate scoring, but offers no choice from which to infer strategy. |
+| [Competing empires](../architecture/REFERENCE_EXPERIMENTS.md#competing-empires) · AG1–5, BR4, OB3, TR3–4 | Can an empire's rival change the value of its next choice? Can the studio preserve that choice when moving the trained brain into the game? The latter question extends the reference sketch. |
 | [Dispatch A and B](../architecture/EXPERIMENTS.md#4-comparing-experiments) · EX2, OB3–5 | Keep the parcel problem fixed. Does changing the reward for sorting improve the fraction of episodes ending in shipment? An unchanged or worse result is informative. |
 
 ### Ideas from earlier designs

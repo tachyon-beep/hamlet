@@ -1,7 +1,7 @@
 """Observation-domain compiler boundary — the TokenSpec is the compiler's product.
 
 Unit-3 Task-10 cut: the old ``ObservationSpec``/``ObservationActivity``/VFS-mirror
-pipeline is DELETED (token-obs spec §2 "what dies"); this compiler now emits exactly one
+pipeline is DELETED; this compiler now emits exactly one
 observation artifact per level — the :class:`~townlet.universe.dto.token_spec.TokenSpec`
 — from declarations alone. Every token-spec refusal (exposure rules, capacity, identity)
 leaves this compiler as a located ``CompilationError`` carrying its error code.
@@ -950,9 +950,9 @@ class ObservationCompiler:
         level_name: str,
         source_map: SourceMap | None,
     ) -> tuple[TokenSpec, tuple[str, ...], tuple[BindingDegradation, ...]]:
-        """Compile the TokenSpec for one level (token-obs spec §§1–2).
+        """Compile the TokenSpec for one level.
 
-        Capacities follow the spec §2 table through ``token_spec.py``'s derivations, which read
+        Capacities come from ``token_spec.py``'s derivations, which read
         the level's compiled group table:
 
         - ``effect``: Σ per-scope declared budget × denominator; the budget is required
@@ -972,7 +972,7 @@ class ObservationCompiler:
 
         Every refusal is raised as a ``CompilationError`` for the LEVELS stage with its
         error code and the subject declaration's ``file:line``. Returns (spec, advisories,
-        degradations): the only advisory is the ``{type: mean}`` census advisory (spec §2);
+        degradations): the only advisory is the ``{type: mean}`` census advisory;
         the degradations are what a run on this level is stamped with.
         """
         try:

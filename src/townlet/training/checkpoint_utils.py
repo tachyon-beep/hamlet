@@ -506,7 +506,7 @@ def _short(value: object) -> str:
 
 
 def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
-    """The TOKEN-NET checkpoint gate (token-obs spec §4): compare the TokenSpec
+    """The TOKEN-NET checkpoint gate: compare the TokenSpec
     type-schema hash — payload-schema CONTENTS (closed-vocabulary members,
     spatial coordinate width, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
     so an engine vocabulary bump produces this banner, not a shape error deep in
@@ -530,7 +530,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
 
 
 def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
-    """The FLAT-NET checkpoint gate capability (token-obs spec §5): compare the
+    """The FLAT-NET checkpoint gate capability: compare the
     TokenSpec serialization-layout hash — type order, capacities, slot-binding
     identity, ``total_dims``. A flat reader's dims are positional, so a re-bound
     slot changes what a dim MEANS even at equal width; this hash is the contract

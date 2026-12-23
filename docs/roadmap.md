@@ -167,7 +167,7 @@ These follow the shared world unless one agent is enough to use them.
   within capacity, [changes by hand](architecture/CAC.md#7-changing-a-run-by-hand), plans as user settings
   and [scheduled reward weights](architecture/CAC.md#scheduled-reward-changes) with replay rescored per term.
 - **A20 Reference packs** (q22). [Schoolyard](../examples/schoolyard/README.md) becomes a reference pack
-  checked in CI once two workers can share its world. The [competing empires](experiments/reference-experiments-audit-2026-12-11.md#3-stellaris-like)
+  checked in CI once two workers can share its world. The [competing empires](architecture/REFERENCE_EXPERIMENTS.md#competing-empires)
   reference still needs a real rival.
 - **Runs.** [Saves after a completed tick](design/execution-and-training.md#save-the-turn-you-just-finished),
   [continuing worlds](design/execution-and-training.md#learn-without-resetting-the-world) and

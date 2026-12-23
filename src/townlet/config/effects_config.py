@@ -413,7 +413,7 @@ class EffectsConfig(BaseModel):
     )
     # Named roles, each listing the effects that play it. Required: `{}` when the pack names none.
     traits: TraitRoles = Field(description="Trait roles, each listing the effects that play it")
-    # Per-scope budget of concurrently active effects (token-obs spec §2 capacity table):
+    # Per-scope budget of concurrently active effects:
     # the instances ONE scope entity (a world's agent, an item row, a
     # world's affordance, the world itself) may carry at once. REQUIRED (No-Defaults)
     # whenever any effect is declared — `effect` token capacity is Σ scope budget × scope
@@ -467,7 +467,7 @@ class EffectsConfig(BaseModel):
                     f"effects.yaml declares {len(self.effect_definitions)} effect(s) but no `max_active_effects` budget.\n"
                     "  Rule: effect token capacity derives from a per-scope declared budget "
                     f"(max_active_effects: {{{', '.join(f'{s}: N' for s in scope_values)}}}), "
-                    "required if any effects are declared (token-obs spec §2 capacity table, No-Defaults)."
+                    "required if any effects are declared (No-Defaults)."
                 )
             missing = [s for s in scope_values if s not in self.max_active_effects]
             unknown = [s for s in self.max_active_effects if s not in scope_values]

@@ -209,8 +209,8 @@ python -m scripts.a44_encoder_join.confirm_flat --jobs 5 --out "$FLAT"
 ## P3 confirmation on the integrated compiler and networks
 
 Both confirmations used revision `35710a913b4` on top of the B2 and B3
-integration at `651850f4f9f`. The [rollout results](../../scripts/a44_encoder_join/results/p3-production.json)
-and [four-group results](../../scripts/a44_encoder_join/results/p3-flat.json) record
+integration at `651850f4f9f`. The [rollout results](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/a44_encoder_join/results/p3-production.json)
+and [four-group results](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/scripts/a44_encoder_join/results/p3-flat.json) record
 the unrounded per-seed measurements, settings and digests.
 
 **The production join passes all eight comparisons.** All 40 member fits clear

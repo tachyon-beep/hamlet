@@ -104,7 +104,7 @@ and explicit brain bindings (§7).
 
 A high-school student's experiment is the yardstick: declare an agent with health, money and
 tiredness, then give it a job and a bed. A student who can write that, train it and see what the
-agent learned, without Python, is the user UAC is built for. [The original audit](../experiments/reference-experiments-audit-2026-12-11.md) sketches it beside a
+agent learned, without Python, is the user UAC is built for. [The original audit](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md) sketches it beside a
 Stellaris-like experiment and the `zyjkl` experiment.
 
 How the example maps onto today's surfaces:
@@ -126,7 +126,7 @@ with an increase to `run.identity.worlds`. Only the latter is currently
 supported. Independent worlds cannot compete for the same job.
 
 The budget for this (set 11 December 2026) is 20 minutes to write out a config and send it, with zero
-setup. The [original sketch](../experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard) took 16 files and about 159 lines,
+setup. The [original sketch](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard) took 16 files and about 159 lines,
 most of them brain, learner, evaluation and run rather than world. Templates (`PRIMITIVES.md` §4)
 and starters (`EXPERIMENTS.md` §5.3) are the proposed way down to that budget.
 The estimate describes a historical sketch. For a timed trial record

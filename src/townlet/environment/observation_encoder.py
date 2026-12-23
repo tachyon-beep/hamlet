@@ -85,7 +85,7 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
 
     element_type = spec.get_type("variable_element")
     if element_type is not None and element_type.capacity > 0:
-        # `variable_element` slots are filled by up to three publishers (token-obs spec §3):
+        # `variable_element` slots are filled by up to three publishers:
         # the registry half (global/agent-scope exposed variables), the affordance half
         # (affordance-scope variables, one row per affordance slot) and the item-arena
         # half (item-profile state, one slot per compiled `item` token slot). The
@@ -256,7 +256,7 @@ class TokenObservationEncoder:
     def encode(self, batch_size: int, ctx: TokenPublishContext) -> torch.Tensor:
         """Build one tick's token observation, `[batch_size, total_dims]` float32.
 
-        The output tensor is allocated PER TICK (spec §6: stored observations are
+        The output tensor is allocated PER TICK (stored observations are
         cloned or per-tick allocated — nothing here can alias a previous tick, pinned
         by the replay-aliasing test). Each type's rows are addressed through a
         `.view()` of the flat slice — raises on copy, never `.reshape()`.

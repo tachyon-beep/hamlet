@@ -1115,6 +1115,9 @@ first steps.
   The mean-pooled brain is stamped `sums_only` for each token type with two or
   more slots that carry a value, under either setting. Under `learned`, a level
   where the identity could have no effect is refused.
+- **Typed tokens** (August 2026). Observations are typed tokens. Row width is
+  fixed by type, a payload carries declared parameters and never a name, and a
+  flat network reads the same rows by position.
 - **Stamps enter no hash.** They are written to the run's records, checkpoint
   and evaluation report.
 - **Items and agents.** An item token carries no profile, so instances are
@@ -1216,7 +1219,7 @@ The question came from [issue
 #135](https://github.com/tachyon-beep/hamlet/issues/135). Under the [earlier
 observation rule](VFS.md#earlier-decisions), a slot links an instance to its
 exposed state and does not identify the authored type. The
-[review](../design/item-identity-review.md) considered what a policy can
+[review](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/item-identity-review.md) considered what a policy can
 distinguish and what survives transfer to a pack with different types or
 capacity. It also measured that set brains did not learn the join from item to
 state with the slot coordinate of that time, so A44 decides that encoding again.
@@ -1570,6 +1573,7 @@ them is required.
 | --- | --- |
 | [q4](#q4) | Require the discount γ on each brain, with no default. |
 | [q5](#q5) | Keep "agent", "item" and "affordance" as the author's words, through templates over the one group mechanism. |
+| [q15](#q15) | Treat `learner`, `brain`, `evaluation` and `run.envelope` as operator config, and `run.identity` (seed, worlds and episodes) as user settings. |
 | [q18](#q18) | Bring in compiler enforcement together with starters, so beginners are not shut out. |
 | [q19](#q19) | Refuse, at compile, any annealing that names no measure. The compiler already refuses `adaptive_rnd` without a progress measure. |
 | [q22](#q22) | Add a reference experiment for items and effects. |
@@ -1607,7 +1611,7 @@ appearance of a switch, the loss of design text and changes in execution.
 | --- | --- |
 | October and November 2025 | [An optional 24-tick day](https://github.com/tachyon-beep/hamlet/commit/3d44683f34c7acea91b4200e74032b3c2060d309) added two observation fields. The [7 November VFS guide](https://github.com/tachyon-beep/hamlet/blob/48c1ee2c4ca41cb39bc8faa760a5a1058e8ecda8/docs/vfs-integration-guide.md#L493-L497) already showed global time and weekday. The [15 November design](https://github.com/tachyon-beep/hamlet/commit/7c049b1345b9c2bbd29be9611799cb6695c73800) kept observation width constant for transfer. Stratum support reserved time fields, and the [curriculum switch](https://github.com/tachyon-beep/hamlet/commit/fcf039ee34313c65b3309d14edb050d6ee29fd37) let L0–L2 mask them and [L3 use them](https://github.com/tachyon-beep/hamlet/commit/65dd3b53b3c4a4cc0da4c3c175afabeaaafd7325). |
 | 15 May 2026 | The [VFS design](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L117-L130) placed time of day, operating hours and multi-tick progress in scoped VFS variables. Its [progress example](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L1136-L1144) illustrated an author-defined transition. |
-| August 2026 | The [observation decision](../design/2026-08-22-token-observation-representation-design.md) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
+| August 2026 | The [observation decision](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/2026-08-22-token-observation-representation-design.md#decisions-this-design-is-built-on-22-august-2026) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
 | 31 October 2026 | The [progress example was removed](https://github.com/tachyon-beep/hamlet/blob/dcf09db1d96c612d11da3a6fb1c6640659536797/docs/architecture/VFS.md#L1490-L1493) because packs lacked its inputs. The implementation generated the program. The design requirement itself remained. |
 | 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No decision retiring the broader authoring requirement was found. |
 | 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [A later change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |

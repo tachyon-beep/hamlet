@@ -43,6 +43,17 @@ Compiling a reference in CI establishes a narrower result.
   [several brains](../roadmap.md#brains). The full rivalry stays in scope
   ([q22](DECISIONS.md#q22)). Orbital Foundry covers one empire alone.
 
+### Competing empires
+
+A small 4X-style economy. Four empires, each a group of resource variables, are run by
+competing brains and judged by group measures. No pack exists yet.
+
+- **Measure** each empire's minerals and alloys over time, the mean wealth of the empires each
+  brain drives, and the average minerals of every empire still in the game. The author writes
+  what "still in the game" means.
+- **End** when an empire reaches a dominance threshold, which is success for that empire, or when
+  the galaxy's total alloys reach zero, which is failure for everyone.
+
 The [roadmap](../roadmap.md) also covers what an ally may read, relations
 between instances and evolution. The competing-empires example needs these
 capabilities too. None is built.
@@ -59,12 +70,8 @@ capabilities too. None is built.
 
 ## The audit behind these examples
 
-The [audit of 11 December 2026](../experiments/reference-experiments-audit-2026-12-11.md) holds the
-original sketches, verdicts and gaps, and preserves the demands that motivated
-these examples. Its pack syntax no longer parses.
-
-- <a id="1-schoolyard"></a>[Schoolyard](../experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard)
-- <a id="2-zyjkl"></a>[Zyjkl](../experiments/reference-experiments-audit-2026-12-11.md#2-zyjkl)
-- <a id="3-stellaris-like"></a>[Stellaris-like, the competing empires](../experiments/reference-experiments-audit-2026-12-11.md#3-stellaris-like)
-- [What the three say about the gaps](../experiments/reference-experiments-audit-2026-12-11.md#what-the-three-say-about-the-gaps)
-- [Decisions on what the audit asked](../experiments/reference-experiments-audit-2026-12-11.md#decisions-on-what-the-audit-asked)
+An [audit on 11 December 2026](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md) sketched
+[Schoolyard](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#1-schoolyard),
+[Zyjkl](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#2-zyjkl) and
+[competing empires](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/experiments/reference-experiments-audit-2026-12-11.md#3-stellaris-like)
+against the code of that day. It is kept in the Git history. Its pack syntax no longer parses.

@@ -499,7 +499,9 @@ bindings. The types are `self`, `affordance`, `agent`, `item`, `effect`,
 `variable_element`. A `structure` describes a [whole region or local fragment](STRATA.md#74-walls-and-the-structure-token).
 Publishers write presence and payload together. Read `total_dims` for
 compact serialisation and `fixed_total_dims` for capacity times fixed
-row widths summed across types.
+row widths summed across types. A publisher given more live rows than its
+compiled capacity raises an error that names the type and capacity. It never
+drops a row.
 
 An exposed registry variable publishes as `variable_element` tokens: global and agent state
 through the registry arena, affordance state one row per affordance slot, item-profile state
@@ -601,6 +603,11 @@ applies them. The declared kind and every parameter enter `variable_schema_hash`
 | `none`, `zscore`, `masked_value` | Parses, refused at exposure | unbounded |
 | `one_hot` | Parses, refused at exposure | widens one value to C lanes, which the two-lane value block cannot hold |
 | `rank_scaled` | Parses, refused at exposure | ranks across the batch, which under S1 is across independent worlds |
+
+Exposed values must be bounded because a large input can swamp a normalised
+layer, and curiosity can keep paying for a number that only drifts. A cyclical
+value puts its sine and cosine in one row, so the brain need not match two rows
+to read a clock.
 
 A range narrower than the declared bounds can saturate several
 readings at the same value. The compiler reports that as an advisory.

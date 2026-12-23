@@ -161,7 +161,9 @@ episodes or contribute to a reward. It has no observation token or clock period.
   per row ([random draws](#random-draws)). An agent reduction (`sum_over`) returns
   one row per world from a per-agent argument. Every other function joins its arguments' axes. A constant belongs in initialization.
 - **Exposure:** an empty list means hidden. Exposed variables require a supported bounded
-  `normalization`; normalization on a hidden variable is refused. Exposure does not confer
+  `normalization`; normalization on a hidden variable is refused. An exposed vector or tensor
+  publishes one token row per element, with the element's coordinates in the row. A 9 × 27 grid of
+  flags adds 243 rows to every observation. An exposed tensor can have at most eight axes. Exposure does not confer
   new privacy guarantees. **Exposure composes through expressions, and that is the author's
   responsibility:** `readable_by` gates who reads a variable by name, not what its
   information reaches. An exposed expression over `readable_by: [engine]` inputs

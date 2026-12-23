@@ -43,7 +43,9 @@ An independent review of this plan on 17 December checked its claims against the
 part of the measurement and added probes of its own. This section records what it found, what
 changed here, and what it checked and found correct. The probes this plan now relies on are in
 `scripts/a44_encoder_join/`, re-run for this correction, with their output in
-`scripts/a44_encoder_join/results/`.
+[`scripts/a44_encoder_join/results/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/a44_encoder_join/results). The `results/` text files cited on
+this page, and those of [`scripts/item_identity_135/`](https://github.com/tachyon-beep/hamlet/tree/23f0de1a4b6/scripts/item_identity_135/results), are kept at that
+revision.
 
 **What the review found.**
 
@@ -1342,9 +1344,20 @@ and nothing waits for it.
 ### 6.5 The slot-order channel
 
 Review decision 5 of the item-identity review leaves it to A44
-([review §6](item-identity-review.md#6-decisions)). A spawn takes the lowest free row
+([review §6](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/item-identity-review.md#6-decisions)). A spawn takes the lowest free row
 (`items/manager.py:431`), so row order records spawn order. The review measured that a brain can
-read a type from that order when one type's rule always spawns first.
+read a type from that order when one type's rule always spawns first. No variable was exposed, and
+errors are relative, over five seeds of supervised training [measured, toy].
+
+| Brain | Rule order as trained | Rule order reversed |
+| --- | ---: | ---: |
+| `flat_mlp` | 0.844 | 1.63 |
+| `interaction_mlp` + mean | 0.838 | 1.59 |
+| Ideal reader of slot order | 0.827 | 1.52 |
+
+An error of 1 is no better than predicting the mean. The set brain has no row index, so it presumably
+reads `item_slot` [inferred, no ablation]. `flat_mlp` also learns a marker variable by row. Its error is
+0.001 on slots seen in training and 1.23 on slots that were not. These runs predate A44.
 
 The first version of this plan closed the channel by a seeded random row choice (its step B4) and
 said it "costs one stream". It has a cost that was not stated.

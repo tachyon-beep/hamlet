@@ -50,8 +50,7 @@ class CompiledVariable:
     dims: int | None = None
     # Only exposed variables carry a semantic type in their observation descriptor.
     semantic_type: str | None = None
-    # The declared normalization — REQUIRED at exposure, absent when unexposed
-    # (token-obs spec §2, normalization authority).
+    # The declared normalization — REQUIRED at exposure, absent when unexposed.
     normalization: NormalizationSpec | None = None
     # The declared inclusive (low, high) bounds of a numeric scalar, or None: the engine
     # clamps a bounded variable to them and ``fraction()`` scales by them.

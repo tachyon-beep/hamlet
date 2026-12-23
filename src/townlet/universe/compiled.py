@@ -147,7 +147,7 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.22: THE CUT. The `observation_spec`, `observation_activity`,
 # `vfs_observation_fields`, `vfs_observation_spec` and `effect_observation_slots` blocks are
 # DELETED and the `token_spec` block is the artifact's only observation product;
-# `observation_schema_hash` is REDEFINED over the TokenSpec (token-obs spec §5) and therefore
+# `observation_schema_hash` is REDEFINED over the TokenSpec and therefore
 # `vfs_hash` moves on every pack. A 1.21 cache describes an entirely
 # different observation ABI whose stored hashes would silently mis-gate a checkpoint; the bump
 # makes it the "recompile the config pack" error.
@@ -1424,7 +1424,7 @@ def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
     """Serialize a TokenSpec to a msgpack-safe dict.
 
     `payload_features` are serialized with their derived coordinate widths: the artifact
-    is self-describing (token-obs spec §2), and `TokenTypeSchema.__post_init__` compares
+    is self-describing, and `TokenTypeSchema.__post_init__` compares
     them against the running engine's schema on load — a cache whose payload schema
     disagrees with the engine refuses loudly instead of deserializing a lie.
     """

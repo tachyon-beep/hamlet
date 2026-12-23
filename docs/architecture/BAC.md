@@ -136,6 +136,13 @@ reads the compiled `TokenSpec`, applies the declared row encoder to each
 type's rows and pools with the declared aggregator. With an LSTM, the
 network encodes a batch of frames and makes one LSTM call over the sequence.
 
+Rows of every type join one set before pooling, so attention can relate rows of
+different types. Attention compares every slot with every other, including empty
+ones, so its cost grows with the square of the slot count. The cost of mean pooling grows in
+proportion to it. Attention uses PyTorch's math backend to keep training
+replay bitwise repeatable. Pooling through a few learned queries would avoid
+the square. Consider it if large rosters make attention too slow.
+
 When any item group is observed, the
 [compact item selector](VFS.md#92-identity-and-state) identifies a catalog
 entry. The [flat encoder](../../src/townlet/agent/token_input.py) expands that

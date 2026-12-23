@@ -538,7 +538,7 @@ printed with the existing reports. None changes the exit code.
 - **R8** (any) `Trait carried by one thing: vital (energy). A trait on one thing is a name, not a
   role; slot_identity: learned does that without a declaration.` and `Trait nothing published
   carries: spendable.`
-- **R9** (any; added in 0.2.1 by the [item identity review](item-identity-review.md) §5, not
+- **R9** (any; added in 0.2.1 by the [item identity review](https://github.com/tachyon-beep/hamlet/blob/8158d9ce3/docs/design/item-identity-review.md#5-recommendation-judgement), not
   part of the original v3 work) `Aliased item types: apple, coin differ in what they do (on_pickup,
   on_use), and this brain's observation cannot tell them apart: an item token carries no type,
   and neither item profile (food, currency) exposes a variable. Custom-verb action names are
@@ -561,7 +561,8 @@ printed with the existing reports. None changes the exit code.
     parameter and trait". On a set brain the last sentence is `On a set brain, an exposed
     variable separates them by row presence only: set brains did not learn to bind such a row
     to its item with today's slot coordinate (measured in
-    docs/design/item-identity-review.md, sections 2.3 and 2.4).`
+    docs/design/item-identity-review.md, sections 2.3 and 2.4).` This was the original wording. See
+    [tokens](../architecture/VFS.md#51-tokens) for the finding as it is now.
 
 ## 7. Refusal texts
 
