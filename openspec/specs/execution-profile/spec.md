@@ -1,8 +1,10 @@
+# execution-profile Specification
+
 ## Purpose
 
 Tell an operator when identical results are promised, and when a machine or library has changed enough that they are not.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The profile is recorded
 
