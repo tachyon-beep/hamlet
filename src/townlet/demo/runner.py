@@ -57,7 +57,6 @@ from townlet.demo.run_lock import run_writer_lock
 from townlet.demo.training_feed import FeedRequest, TrainingFeed, discard_feed
 from townlet.determinism import seed_all
 from townlet.device import process_device
-from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.interaction import interaction_record
 from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition, reward_inputs_for_lane
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
@@ -362,6 +361,7 @@ class DemoRunner:
         self.db_path = Path(db_path)
         self.checkpoint_dir = Path(checkpoint_dir)
         self._resume_checkpoint: CheckpointRef | None = None
+        self._resume_selected = False
         self._published_checkpoint: CheckpointRef | None = None
         self._starting = ClockLedger()
         self._published = self._captured = WorkBoundary(self._starting, 0, 0, None)
@@ -1598,6 +1598,25 @@ class DemoRunner:
         )
         require_storage(self.compiled, self.level_name, needs, device)
 
+    def _note_failure(self, error: BaseException) -> None:
+        """Add the run, the batch and the save that a resume would use to an error that stops this launch."""
+        batch, ref = self.current_episode, self._published_checkpoint
+        transitions = f" transitions={self._published.clocks.eligible_transitions}"
+        if ref is None and self._resume_checkpoint is not None:
+            # The selected save was not restored, so this launch has no counters of its own yet.
+            ref, transitions = self._resume_checkpoint, ""
+            batch = ref.next_episode
+        if ref is not None:
+            save = f"{ref.path} sequence={ref.sequence}{transitions}"
+        elif self._resume_selected:
+            save = f"none{transitions}"
+        else:
+            save = "not selected (the saves of this run could not be read or did not match it)"
+        error.add_note(
+            f"run={self.training_run.run_id} experiment={self.compiled.metadata.config_hash} level={self.level_name} "
+            f"batch={batch} safe save={save}"
+        )
+
     def run(self):
         """Own the training outputs until the run has a durable termination outcome."""
         with self._lifecycle_lock:
@@ -1612,6 +1631,7 @@ class DemoRunner:
                     self._run_lock_held = True
                     try:
                         self._resume_checkpoint = self._select_resume_checkpoint()
+                        self._resume_selected = True
                         self._run_training()
                         verdict = self._declared_horizon_verdict
                         if verdict["status"] == "failed":
@@ -1624,16 +1644,7 @@ class DemoRunner:
                                 episodes_reached=self.current_episode >= self.max_episodes,
                             )
                     except BaseException as error:
-                        if isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError, NoLegalActionError)):
-                            ref = self._published_checkpoint
-                            location = "none"
-                            if ref is not None:
-                                location = f"{ref.path} sequence={ref.sequence}"
-                            error.add_note(
-                                f"run={self.training_run.run_id} experiment={self.compiled.metadata.config_hash} level={self.level_name} "
-                                f"batch={self.current_episode} safe save={location} "
-                                f"transitions={self._published.clocks.eligible_transitions}"
-                            )
+                        self._note_failure(error)
                         if isinstance(error, KeyboardInterrupt):
                             self._terminal_status = "interrupted"
                         else:
@@ -1641,7 +1652,12 @@ class DemoRunner:
                         self._cleanup_after_error(error)
                         raise
                     else:
-                        self._cleanup()
+                        try:
+                            self._cleanup()
+                        except BaseException as error:
+                            # A failed recording can surface here, after training itself finished.
+                            self._note_failure(error)
+                            raise
             finally:
                 self._run_lock_held = False
                 self._restore_signal_handlers()

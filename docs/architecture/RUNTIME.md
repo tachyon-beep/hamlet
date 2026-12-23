@@ -437,7 +437,7 @@ each world's next episode sequence and process random state. An open
 trajectory or an active effect partway through an episode cannot be
 resumed in place.
 
-Checkpoint format 42 records the command draw domain, verified work
+Checkpoint format 43 records the command draw domain, verified work
 counters, transfer report digest where applicable, replay payment evidence,
 practice position and selected candidates. Keep older saves with the
 version that wrote them. The loader checks the episode binding, counters and generator state before installation. A
@@ -473,6 +473,14 @@ envelope. `--rewind-to-sequence` deliberately selects an older verified
 save and removes newer work.
 
 ### 8.4 Restore and its refusals
+
+One [restricted reader](../../src/townlet/training/save_reader.py) opens every save as data
+and runs no code from it. See
+[what that protects against](../../SECURITY.md#trust-boundaries).
+It names the content that it refuses, and the version of an older save.
+Publication applies the same check, so a run never writes a save that it
+could not read. The file digest detects damage. It does not show who
+made the file.
 
 [Admission](../../src/townlet/training/checkpoint_utils.py) prepares
 all components before installing them under one restore attempt. Refuse

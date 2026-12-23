@@ -1639,7 +1639,36 @@ Interrupts, delayed work and collections already used creation order.
 later change to this order needs a new version of the effect semantics, so that an
 older save is refused instead of continuing under other rules.
 
+### Saves are read as data
+
+**23 December 2026.** Hamlet always opens a save with the restricted reader. No
+option, setting or argument loads one in a way that can run code.
+
+- **Why:** a save is a file that people copy and pass on, and nothing in it needs
+  code. If some state does not fit the reader, the state is stored in another way.
+  The reader is not widened.
+- **Limits:** the file's digest shows damage and not who made it. PyTorch's
+  restricted loading can have faults. [SECURITY.md](../../SECURITY.md#trust-boundaries)
+  therefore still says to open only files you trust.
+- **Later:** the [dangerous mode](#proposals-not-decided) is still only a proposal.
+
+**Status:** built. See [restore and its refusals](RUNTIME.md#84-restore-and-its-refusals).
+
 ## 24 Dec 2026
+
+### A failed recording stops training
+
+**24 December 2026.** A recording that cannot be kept stops the run, as before. The
+error says that recording failed, and names the cause, the setting and the last safe
+save.
+
+- **Why:** a run that asked for recordings should not finish without them and say
+  nothing.
+- **Cost:** a full disk or a queue that is too small can end a training run. It
+  continues from the last safe save.
+- **Not included:** the live view never stops training.
+
+**Status:** built. See [recording settings](../config-schemas/run.md#recording-settings).
 
 ### Feature complete and full scope
 
@@ -1696,6 +1725,8 @@ them is required.
   says that they know the risk.
   The setting would live on the operator's machine and never in a pack, so that
   a downloaded pack cannot turn it on.
+  [Saves are read as data](#saves-are-read-as-data) and no unsafe loading is left, so
+  this mode would have to add it back and amend that decision.
 
 **Described in a chapter**
 

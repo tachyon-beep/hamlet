@@ -106,8 +106,8 @@ leaves them to you. `validate` names the file and line of each one.
 - A write to `item.<member>` in a loop or an item effect, when a group it can reach has `writable_by: []`.
 
 The [changelog](../../CHANGELOG.md) says what to write instead. It also explains the new
-[order of effects](../../docs/config-schemas/effects.md#tick-order), which needs no edit but stops an old run of a pack
-with effects from resuming.
+[order of effects](../../docs/config-schemas/effects.md#tick-order), which needs no edit. Start a new training run,
+because checkpoints from 0.3.0 are refused.
 
 ## What changes in a 0.2.0 pack
 

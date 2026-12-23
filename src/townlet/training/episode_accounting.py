@@ -17,7 +17,7 @@ from tensorboard.plugins.scalar.metadata import PLUGIN_NAME as SCALAR_PLUGIN_NAM
 
 from townlet.demo.database import read_existing_demo_snapshot, require_episode_completion_reason, require_owned_completion_reasons
 from townlet.demo.run_identity import TrainingRun, read_training_run, training_event_directory
-from townlet.training.checkpoint_utils import load_checkpoint_for_mode
+from townlet.training.checkpoint_utils import _DIGEST_LIMIT, load_checkpoint_for_mode
 from townlet.training.load_modes import publications, run_directory
 from townlet.training.tensorboard_segments import event_segment
 
@@ -154,7 +154,7 @@ def verified_checkpoint_counters(
     paths = tuple(found.values())
     checksums = tuple(path.with_suffix(".pt.sha256") for path in paths)
     if missing := next((path for path in checksums if not path.is_file()), None):
-        raise FileNotFoundError(f"missing checkpoint checksum: {missing}")
+        raise FileNotFoundError(f"missing checkpoint checksum: {missing}. {_DIGEST_LIMIT}")
     members = {path: _file_signature(path) for path in (*paths, *checksums)}
     counters: list[tuple[int, int]] = []
     candidates = []

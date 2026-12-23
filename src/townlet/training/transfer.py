@@ -9,7 +9,7 @@ import io
 import json
 import subprocess
 import sys
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from itertools import zip_longest
@@ -17,7 +17,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
-import numpy as np
 import torch
 
 from townlet.config.groups_config import GroupIdentity, GroupKind
@@ -25,6 +24,7 @@ from townlet.config.world_roster import canonical_hash, world_execution_identity
 from townlet.demo.run_identity import read_training_run
 from townlet.identity import identity, resolve_values
 from townlet.training.checkpoint_utils import (
+    _DIGEST_LIMIT,
     TokenRosterReport,
     _demo_checkpoint_lock,
     _digest_path,
@@ -33,6 +33,7 @@ from townlet.training.checkpoint_utils import (
     attach_universe_metadata,
     follow_checkpoint_seed,
     load_token_network_state_by_type_with_policy,
+    read_checkpoint,
 )
 from townlet.training.load_modes import checkpoint_path, digest_identity, filename_boundary
 from townlet.training.reward_identity import learner_reward_parameters
@@ -370,56 +371,12 @@ def parameter_digest(state: Mapping[str, torch.Tensor]) -> str:
     return canonical_hash(entries)
 
 
-def _validate_native_tree(checkpoint: Any) -> None:
-    """Validate every mapping entry, sequence item and state-dict metadata value."""
-    pending = [checkpoint]
-    seen: set[int] = set()
-    while pending:
-        value = pending.pop()
-        if id(value) in seen:
-            continue
-        seen.add(id(value))
-        kind = type(value)
-        if kind in (dict, OrderedDict):
-            pending.extend(value.keys())
-            pending.extend(value.values())
-            if kind is OrderedDict:
-                attrs = vars(value)
-                if attrs.keys() - {"_metadata"}:
-                    raise ValueError("unsupported native state-dict attributes")
-                pending.extend(attrs.values())
-        elif kind in (tuple, list):
-            pending.extend(value)
-        elif kind in (type(None), str, bytes, bool, int, float, np.float32):
-            continue
-        elif kind is torch.Tensor:
-            if vars(value) or value.layout != torch.strided or value.is_nested or value.is_quantized or value.device.type != "cpu":
-                raise ValueError("unsupported native tensor representation")
-        elif kind is not np.ndarray or value.dtype != np.uint32 or value.dtype.metadata is not None or value.ndim != 1:
-            raise ValueError(f"unsupported native checkpoint value: {kind.__qualname__}")
-
-
 def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
     """Decode one authenticated input in an isolated interpreter with a private torch registry."""
-    from numpy._core.multiarray import _reconstruct, scalar
-
     snapshot = io.BytesIO(sys.stdin.buffer.read())
     if hashlib.sha256(snapshot.getbuffer()).hexdigest() != expected_digest:
         raise ValueError("worker received different bytes from the selected publication")
-    torch.serialization.clear_safe_globals()
-    native = {f"{x.__module__}.{x.__name__}": x for x in (np.dtype, np.ndarray, scalar, _reconstruct)}
-    needed = set(torch.serialization.get_unsafe_globals_in_checkpoint(snapshot))
-    if needed - native.keys():
-        raise ValueError(f"unsupported native checkpoint globals: {sorted(needed - native.keys())}")
-    allow: list[Any] = [native[name] for name in needed]
-    if scalar in allow:
-        allow.append(type(np.dtype(np.float32)))
-    if _reconstruct in allow:
-        allow.append(type(np.dtype(np.uint32)))
-    snapshot.seek(0)
-    with torch.serialization.safe_globals(allow):
-        checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
-    _validate_native_tree(checkpoint)
+    checkpoint = read_checkpoint(snapshot, device=torch.device("cpu"))
     boundary = _validate_source(checkpoint, run_id=run_id)
     # The parent checks the full execution contract against the compiled donor.
     fields = {"level_name", "action_dim", "agent_state_names", "run_identity", "command_draw_domain", "expression_semantics"}
@@ -463,7 +420,7 @@ class TransferArtifact:
             publication_digest = digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
             snapshot = path.read_bytes()
             if hashlib.sha256(snapshot).hexdigest() != publication_digest:
-                raise ValueError(f"transfer publication digest disagrees with checkpoint bytes: {path}")
+                raise ValueError(f"transfer publication digest disagrees with checkpoint bytes: {path}. {_DIGEST_LIMIT}")
         package_root = str(Path(__file__).resolve().parents[2])
         entry = "import runpy,sys\nsys.path.insert(0,sys.argv.pop(1))\nrunpy.run_module('townlet.training.transfer', run_name='__main__')"
         command = [sys.executable, "-I", "-c", entry, package_root, run.run_id, publication_digest]
@@ -697,4 +654,8 @@ def transfer_artifact(
 
 
 if __name__ == "__main__":
-    _emit_transfer_projection(sys.argv[1], sys.argv[2])
+    try:
+        _emit_transfer_projection(sys.argv[1], sys.argv[2])
+    except ValueError as refusal:
+        # The parent shows this text. A refused file needs its reason, not this process's traceback.
+        sys.exit(str(refusal))

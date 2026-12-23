@@ -125,7 +125,8 @@ A checkpoint filename records a positive save sequence and the next zero-based
 batch episode. For example, `checkpoint_save00001_next05000.pt` is save 1
 after 5,000 completed episodes. The runner selects the greatest numeric save
 sequence in the run and verifies the digest, source and both numbers against
-the payload. A periodic save and a final save can share an episode boundary.
+the payload. The digest shows that the file is intact, not who made it. The runner
+[reads it as data](../../SECURITY.md#trust-boundaries). A periodic save and a final save can share an episode boundary.
 
 **Rewinding deletes data.** `--rewind-to-sequence N` resumes from save N and permanently removes
 every later checkpoint, metrics row, recording and TensorBoard event. It does not create a

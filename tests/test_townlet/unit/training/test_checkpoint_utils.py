@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -19,7 +18,6 @@ from townlet.training.checkpoint_utils import (
     assert_checkpoint_vfs_hash,
     attach_universe_metadata,
     persist_checkpoint_digest,
-    safe_torch_load,
     validate_demo_checkpoint_payload,
     validate_demo_checkpoint_runtime_fields,
     verify_checkpoint_digest,
@@ -295,44 +293,6 @@ def test_assert_checkpoint_vfs_hash_rejects_missing_and_mismatch(compiled_univer
     mismatched["vfs_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="vfs_hash mismatch"):
         assert_checkpoint_vfs_hash(mismatched, compiled_universe, LEVEL)
-
-
-def test_safe_torch_load_rejects_custom_objects_by_default(tmp_path: Path) -> None:
-    """The default safe path must refuse to unpickle a checkpoint that carries
-    custom Python objects. Demo / inference paths only get past this gate by
-    passing allow_unsafe_pickle=True explicitly."""
-    checkpoint_path = tmp_path / "legacy.pt"
-    legacy_checkpoint = Fraction(0, 1)
-    torch.save(legacy_checkpoint, checkpoint_path)
-
-    with pytest.raises(RuntimeError) as excinfo:
-        safe_torch_load(checkpoint_path)
-    assert "weights-only load failed" in str(excinfo.value).lower()
-    assert "allow_unsafe_pickle=True" in str(excinfo.value)
-
-
-def test_safe_torch_load_unsafe_opt_in_loads_custom_objects(tmp_path: Path, caplog) -> None:
-    """When the caller explicitly opts in, the unsafe pickle path loads and
-    emits a loud WARN."""
-    checkpoint_path = tmp_path / "legacy.pt"
-    legacy_checkpoint = Fraction(1, 3)
-    torch.save(legacy_checkpoint, checkpoint_path)
-
-    with caplog.at_level("WARNING", logger="townlet.training.checkpoint_utils"):
-        loaded = safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
-    assert loaded == Fraction(1, 3)
-    assert any("allow_unsafe_pickle=True" in record.message for record in caplog.records)
-
-
-def test_safe_torch_load_roundtrip(tmp_path: Path) -> None:
-    """The safe default path round-trips a plain weights payload."""
-    checkpoint_path = tmp_path / "safe.pt"
-    payload = {"weights": torch.ones(2), "metadata": {"episode": 5}}
-    torch.save(payload, checkpoint_path)
-
-    loaded = safe_torch_load(checkpoint_path)
-    assert torch.equal(loaded["weights"], payload["weights"])
-    assert loaded["metadata"]["episode"] == 5
 
 
 def test_verify_checkpoint_digest_required_by_default(tmp_path: Path) -> None:

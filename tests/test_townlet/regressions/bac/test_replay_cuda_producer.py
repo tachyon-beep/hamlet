@@ -11,7 +11,7 @@ import multiprocessing
 import os
 import random
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -1299,13 +1299,21 @@ def _metadata_plan(owner: ReplayBuffer | PrioritizedReplayBuffer, route: str, ar
     return result
 
 
+def _rows_on_cuda(state: Mapping[str, Any]) -> dict[str, Any]:
+    """The saved rows on a simulated device. Priorities and unit IDs belong to the sampler, which is always on the CPU."""
+    return {
+        name: _CUDAData(value, 2) if isinstance(value, torch.Tensor) and name not in ("priorities", "unit_ids") else value
+        for name, value in state.items()
+    }
+
+
 @pytest.mark.parametrize("family", ["flat", "per"])
 @pytest.mark.parametrize("prepare", [False, True])
 def test_mapping_view_inventory_preserves_accepted_transport(family: str, prepare: bool, simulated_cuda: _SimCUDA) -> None:
     owner = _owner(family, torch.device("cpu"))
     _push(owner, _rows(), recorded=True)
     before = owner.serialize()
-    mapping = MappingProxyType({name: _CUDAData(value, 2) if isinstance(value, torch.Tensor) else value for name, value in before.items()})
+    mapping = MappingProxyType(_rows_on_cuda(before))
     simulated_cuda.events.clear()
     if prepare:
         result = owner.prepare_serialized(mapping, expected_obs_dim=2, lineage=None)
@@ -1610,7 +1618,7 @@ def test_raw_prefix_matrix(
         original = incoming[field]
         replacements = {
             "rank": torch.ones(4),
-            "dtype": original.double() if isinstance(original, torch.Tensor) else original.astype(np.float64),
+            "dtype": original.double(),
             "shape": original[:3],
             "type": _CUDAData(torch.ones(4), 3),
         }
@@ -1774,7 +1782,7 @@ def test_prefix_first_effect_inventory_controls(family: str, route: str, simulat
     assert torch.equal(state["observations"], rows["observations"])
     assert torch.equal(owner.validate_serialized(state, expected_obs_dim=2).rewards, rows["rewards"])
     if route.endswith("serialized"):
-        arguments = ({name: _CUDAData(value, 2) if isinstance(value, torch.Tensor) else value for name, value in state.items()},)
+        arguments = (_rows_on_cuda(state),)
     else:
         if route != "known":
             owner.clear()

@@ -93,7 +93,7 @@ def _assert_live_rows_unchanged(owner: ReplayBuffer | PrioritizedReplayBuffer | 
             _assert_same_transport(live["observations"], recorded["observations"])
     elif isinstance(owner, PrioritizedReplayBuffer):
         assert owner.size_current == saved["size_current"]
-        _assert_same_transport(owner.priorities, saved["priorities"])
+        _assert_same_transport(owner.priorities, saved["priorities"].numpy())
         _assert_same_transport(owner.observations[: owner.size_current], saved["observations"])
     else:
         assert owner.size == saved["size"]
@@ -919,8 +919,8 @@ def test_installed_replay_owns_bytes_independent_of_input_and_retained_candidate
     material = owner._retained_material
     incoming["observations"].fill_(900.0)
     if isinstance(owner, PrioritizedReplayBuffer):
-        incoming["priorities"].fill(70.0)
-        incoming["unit_ids"].fill(999)
+        incoming["priorities"].fill_(70.0)
+        incoming["unit_ids"].fill_(999)
     owner.load_prepared(candidate, lineage=None)
     _assert_same_transport(expected, owner.serialize())
     installed = _live_replay_state(owner)

@@ -1,5 +1,6 @@
-"""Immutable results for accepted recording work and durable drain failures."""
+"""Immutable results for accepted recording work, and the errors of a recording that failed."""
 
+import queue
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -14,7 +15,7 @@ class RecordingPublicationError(RuntimeError):
         self._phase, self._cause = phase, cause
         self._path, self._index_id = path, index_id
         self._canonical_state, self._index_state = canonical_state, index_state
-        super().__init__(f"Recording publication failed during {phase}: {cause}; artifact={path}")
+        super().__init__(f"Recording publication failed during {phase}: {type(cause).__name__}: {cause}; artifact={path}")
 
     @property
     def phase(self):
@@ -41,6 +42,23 @@ class RecordingPublicationError(RuntimeError):
         return self._index_state
 
 
+class RecordingQueueFullError(queue.Full):
+    """The bounded queue cannot accept the next frame or the end of an episode."""
+
+    def __init__(self, *, episode: int, max_queue_size: int):
+        super().__init__(
+            f"Recording failed in episode {episode}: the queue already holds recording.max_queue_size={max_queue_size} entries "
+            "that are not written yet. Raise max_queue_size, or write to a faster disk."
+        )
+
+
+class RecordingWriteError(RuntimeError):
+    """An earlier episode was not recorded, so the recorder accepts no more work."""
+
+    def __init__(self, *, error: Exception, output_dir: str):
+        super().__init__(f"Recording failed (recording.output_dir={output_dir!r}): {error}")
+
+
 @dataclass(frozen=True)
 class RecordingTicket:
     sequence: int
@@ -61,12 +79,13 @@ class RecordingReceipt:
 class RecordingDrainError(RuntimeError):
     """Retain the failed tickets and the actual failures of one closed admission set."""
 
-    def __init__(self, run_id, receipts, errors):
+    def __init__(self, run_id, receipts, errors, *, output_dir: str):
         self._run_id = run_id
         self._receipts = tuple(receipt for receipt in receipts if receipt.status == "failed")
         self._errors = tuple(errors)
         identities = "; ".join(f"{receipt.ticket}: {receipt.path}: {receipt.error}" for receipt in self._receipts)
-        super().__init__(f"Recording drain failed for run {run_id!r}; {identities}; {self._errors}")
+        causes = "; ".join(str(error) for error in self._errors)
+        super().__init__(f"Recording failed for run {run_id!r} (recording.output_dir={output_dir!r}): {causes}. Failed work: {identities}")
 
     @property
     def run_id(self):

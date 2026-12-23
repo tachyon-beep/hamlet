@@ -97,7 +97,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 23  # Replay records collection stages and a running reward scale records its origin.
+POPULATION_CHECKPOINT_FORMAT_VERSION = 24  # Flat prioritized replay holds its priorities and unit IDs as tensors.
 # 1.1.0: reward telemetry carries the composition component.
 TELEMETRY_SCHEMA_VERSION = "2.0.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(

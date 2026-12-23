@@ -40,10 +40,15 @@ not a package.
 
 | Operation | Current boundary |
 | --- | --- |
-| Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
+| Resume training in Hamlet | [Checkpoint admission](RUNTIME.md#84-restore-and-its-refusals) verifies the run, effective level, learner, replay and accepted boundary. |
 | Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
 | Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
 | Continue training in another engine | [Later design](../roadmap.md). The portable package and guide remain to build. |
+
+Hamlet [reads a checkpoint as data](../../SECURITY.md#trust-boundaries)
+in each of these operations. A checkpoint is still no format for
+sharing. It holds the whole run, and its digest does not show who made
+it.
 
 A model trained on a small prototype may learn useful features. How much
 survives a change in fidelity, population or timing is an empirical

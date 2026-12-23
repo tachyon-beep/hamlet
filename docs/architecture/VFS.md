@@ -9,7 +9,7 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices.
 
 The current formats are declaration contract 9.0.0, compiled artifact 1.106,
-token 2.2 and native checkpoint 42. The contract includes declared
+token 2.2 and native checkpoint 43. The contract includes declared
 [execution limits](../config-schemas/effects.md#execution-limits),
 [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md).
 Named formulas read their [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).

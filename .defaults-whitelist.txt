@@ -270,7 +270,6 @@ src/townlet/population/vectorized.py::VectorizedPopulation::build_telemetry_snap
 src/townlet/population/vectorized.py::VectorizedPopulation::_validate_optimizer_checkpoint_state:DEF001
 src/townlet/training/checkpoint_utils.py::::_require_family_matches::description:ASG002
 src/townlet/training/checkpoint_utils.py::::verify_checkpoint_digest:DEF001
-src/townlet/training/checkpoint_utils.py::::safe_torch_load:DEF001
 # Standalone tensor buffers have no compiled reward program. A population
 # always binds one and refuses a missing layout or evidence on push/load.
 src/townlet/training/replay_buffer.py::ReplayBuffer::__init__:DEF001

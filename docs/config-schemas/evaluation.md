@@ -44,6 +44,10 @@ evaluate=(uv run scripts/evaluate_policy.py --config configs/default_curriculum
 "${evaluate[@]}" --baseline wait --output wait.json
 ```
 
+The command [reads the checkpoint as data](../../SECURITY.md#trust-boundaries) and runs
+no code from it. The checkpoint digest in a report identifies the file. It does
+not show who made it.
+
 The CLI can replace an existing report. It refuses checkpoint or digest paths
 and aliases of any publication in the source checkpoint directory. In that
 directory it also protects `writer.lock` and the `.checkpoint-*` staging

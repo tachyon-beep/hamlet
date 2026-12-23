@@ -8,7 +8,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
 write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
-were created.
+were created. Opening a save no longer runs code from it.
 
 ### Breaking changes
 
@@ -35,18 +35,26 @@ the file and line of each.
   is not finite. A `rate` of 0 used to become 0.00000001.
 - A valid `sample` command keeps its place in the random sequence. A `uniform` draw can differ in its last digits.
 - The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
-  `1.105`. Compile your packs again. Checkpoint format `42`, recording format `11`, metrics database `12` and viewer
-  protocol `7.0.0` stay.
+  `1.105`. Compile your packs again. Checkpoint format `43` replaces `42`. Recording format `11`, metrics database `12`
+  and viewer protocol `7.0.0` stay.
+- **Start new training runs.** Checkpoints from 0.3.0 are refused, and the message names both formats. To evaluate, serve
+  or transfer one, use 0.3.0.
+- Every command now [reads a checkpoint as data](SECURITY.md#trust-boundaries) and runs no code from it. Checkpoints that
+  hold anything else are refused, and the message names the content. In Python, `safe_torch_load` and its
+  `allow_unsafe_pickle` argument are gone. Use `read_checkpoint`.
 - [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
   targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
   change only where the order of two effects matters. No shipped pack gives a different result.
-- A 0.3.0 run of a pack that defines effects cannot resume, because its effects would continue under other rules. Start
-  a new run. `effects_hash` moves in those packs.
-- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run of a pack without effects continues
-  after you remove `experiment_name`. Any other edit above changes the experiment, and may need a new run.
+- `experiment_hash` moves in every pack, and `effects_hash` in packs that define effects.
 
 ### Added
 
+- [Policy transfer](docs/config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet) accepts a donor with any replay
+  type. It used to refuse flat `prioritized` replay.
+- Every error that stops training ends with the run, the level, the batch and the
+  [last safe save](docs/config-schemas/run.md#find-where-a-run-stopped). Only four kinds of error did before.
+- A [recording that fails](docs/config-schemas/run.md#recording-settings) says so. The error names the cause and the setting,
+  such as `max_queue_size` when the queue is full, even when training has already finished.
 - The compiler warns about a claim on a numeric slot that can never be empty. A slot is empty only while its value is
   below zero, so start it at `-1`.
 - The compiler and the launch warn when a change of [practice](docs/config-schemas/practice.md) stage can change a

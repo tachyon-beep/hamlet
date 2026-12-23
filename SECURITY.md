@@ -17,14 +17,18 @@ issue will be disclosed in a GitHub security advisory, with credit if you want i
 
 Townlet is research software meant to run on your own machine. Keep these limits in mind:
 
-- **Checkpoints.** Training resume, the live inference server, policy evaluation
-  (`scripts/evaluate_policy.py`) and run comparison (`scripts/compare_runs.py`) load checkpoints
-  with `weights_only=False`, because checkpoints carry curriculum and replay state as Python
-  objects. Loading a checkpoint can therefore run arbitrary code. Each checkpoint has a `.sha256`
-  sidecar, which detects corruption but is not a signature. Only load checkpoints you produced
-  or fully trust. Policy transfer (`--transfer-checkpoint`) reads its source checkpoint with
-  `weights_only=True` in a separate process. That limits what the file can do, but still use
-  only trusted checkpoints.
+- **Checkpoints.** Every command that opens a checkpoint reads it as data: training resume,
+  `--rewind-to-sequence`, the live inference server, policy evaluation (`scripts/evaluate_policy.py`),
+  run comparison (`scripts/compare_runs.py`) and policy transfer (`--transfer-checkpoint`). The
+  reader accepts plain values, tensors and one kind of NumPy array. It refuses anything else by
+  name and runs no code from the file. There is no unsafe mode. Policy transfer also reads its
+  source checkpoint in a separate process.
+
+  Three limits remain. The reader relies on PyTorch's restricted loading (`weights_only=True`),
+  which can have faults of its own. A checkpoint from someone else can still hold weights that make
+  a policy behave badly, or be large enough to exhaust memory. The `.sha256` file beside each
+  checkpoint shows that the bytes are intact. It does not show who made them. So open only
+  checkpoints that you made or that come from someone you trust.
 - **Config packs.** YAML is parsed with PyYAML's safe loader and validated against strict schemas.
   A config pack can still make training consume a lot of memory or compute, so review packs from
   others before running them.

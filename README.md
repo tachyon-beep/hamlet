@@ -204,7 +204,7 @@ future step.
 
 Start with unused `runs/transfer-source` and `runs/transfer-target` directories.
 Run these commands in order from the repository root, letting the first finish
-before starting the second. Use only trusted local checkpoints.
+before starting the second. Use only [checkpoints that you trust](SECURITY.md#trust-boundaries).
 
 ```bash
 uv run scripts/run_demo.py --config configs/test/token_transfer_a --level L0_transfer \

@@ -265,7 +265,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
 
     from tests.test_townlet.regressions.bac.test_local_service import _equal
     from townlet.demo.runner import DemoRunner
-    from townlet.training.checkpoint_utils import persist_checkpoint_digest, safe_torch_load
+    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, persist_checkpoint_digest
 
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
@@ -298,7 +298,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
         artifact = episode_publication(directory, episode)
         digest = artifact.with_suffix(".pt.sha256")
         assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
-        payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+        payload = load_verified_demo_checkpoint(artifact)
         assert payload["episode"] == episode
         return payload
 

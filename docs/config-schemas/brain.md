@@ -306,9 +306,14 @@ as identity only.
 ## Transfer a trainable policy inside Hamlet
 
 A transfer uses a published donor to start a new learner in another
-metrics database. Keep the trusted local checkpoint, SHA-256 sidecar, donor
-experiment, metrics database and its run declaration together. If you
-already have a recipient, use its own [resume path](run.md#checkpoints-and-recordings).
+metrics database. Keep the checkpoint, SHA-256 sidecar, donor experiment,
+metrics database and its run declaration together. If you already have a
+recipient, use its own [resume path](run.md#checkpoints-and-recordings).
+
+The donor can use any of the four replay types. Its replay stays behind and
+its file does not change. A separate process
+[reads the file as data](../../SECURITY.md#trust-boundaries). The digest does
+not show who made it.
 
 For example, run this Bash sequence at the repository root to train the
 [token example](../../configs/test/token_transfer_a/) for 16 decisions on

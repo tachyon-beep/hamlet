@@ -223,7 +223,7 @@ comparison report name the run that was measured.
 
 The seed is trusted only after the checkpoint has been verified:
 
-- the SHA-256 sidecar matches the file;
+- the SHA-256 sidecar matches the file, which shows that it is intact but not who made it;
 - `run_hash` is the hash of the checkpoint's `run_identity`;
 - the saved world's `training_seed` equals `run_identity.seed`;
 - the saved world's execution identity is the one computed from the
@@ -250,12 +250,15 @@ episodes. Resume starts at episode 14. Episodes are numbered from zero, so
 the last completed episode was 13. An initial save has `next00000`.
 Several saves can capture the same boundary. For `--rewind-to-sequence`,
 use the save number. Keep the matching `.pt.sha256` digest with each file.
+Every command [reads a save as data](../../SECURITY.md#trust-boundaries) and
+runs no code from it. The digest shows that the file is intact. It does not
+show who made it.
 The loader checks both numbers against the saved state. If a save stops
 after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 42 saves at the initial boundary or after a completed
+Checkpoint format 43 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.
@@ -265,6 +268,23 @@ the rules by which commands read state, and names both versions if they differ. 
 are local to the episode. A clean shutdown during an episode discards that
 open episode. Resume replays it from the accepted boundary. Use the matching
 software version to inspect earlier saves.
+
+### Find where a run stopped
+
+Every error that stops training ends with a line that names the run, the
+experiment, the level, the batch and the last safe save:
+
+```text
+run=run-6f0c experiment=9a41 level=L0_0_minimal batch=1 safe save=/runs/demo/checkpoints/run-51de/checkpoint_save00001_next00001.pt sequence=1 transitions=32
+```
+
+`batch` counts from zero. Start the run again to continue from that save.
+
+| `safe save` | Meaning |
+| --- | --- |
+| A path | A resume starts here. `transitions` is the experience that the save holds. It is missing when the save itself could not be restored. |
+| `none` | The run stopped before its first save |
+| `not selected` | The launch could not accept a save of this run. The error says why. |
 
 ### Diagnosing a failed decision
 
@@ -285,7 +305,6 @@ points to the publication after 32 transitions. Inspect its matching
 digest and the failed launch's receipt. The latter includes the 30
 additional completed decisions as attempted work. The incomplete batch
 contributes no episode score, replay in the save or public recording.
-If the diagnostic says `safe save=none`, no recovery point was published.
 
 Keep diagnostic traces private. They can include engine-only inputs and
 paths. Keep the original pack snapshot, metrics database, checkpoint root,
@@ -320,6 +339,26 @@ The recorder selects episodes whose ID is a multiple of the positive integer
 for `compression`. The old `recording.enabled` field is rejected. The
 [pack migration](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 removes a true switch and replaces a disabled block with `recording: null`.
+
+`max_queue_size` is the number of frames and episode ends that can wait for
+the writer. A separate thread writes the files, so that training does not wait
+for the disk. The next episode's frames collect in the queue while an episode
+is written. Allow for at least one whole episode. A larger queue uses more memory
+and changes nothing else.
+
+**A recording that fails stops training.** The error starts with `Recording
+failed` and names the cause and the setting involved. It also names the
+[last safe save](#find-where-a-run-stopped).
+
+| Cause | Setting | What to do |
+| --- | --- | --- |
+| The queue is full | `max_queue_size` | Raise it, or write to a faster disk |
+| A file could not be written or indexed | `output_dir` | Free some space or repair the folder |
+
+A write can fail after the last episode, so a run can finish training and still
+end with this error. Correct the setting and start the run again. It continues
+from the last safe save. The [live view](../manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows)
+never stops training.
 
 `lane` is required. It selects one world by index in the run's roster
 (`0 <= lane < identity.worlds`). The recording index and files under

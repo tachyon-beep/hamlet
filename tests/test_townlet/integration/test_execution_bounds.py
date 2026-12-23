@@ -220,7 +220,7 @@ def test_an_exhausted_tick_reaches_no_replay_row_recording_frame_or_checkpoint(t
     with (
         patch.object(VectorizedPopulation, "step_population", selected_step),
         DemoRunner(pack, tmp_path / "run.db", tmp_path / "saves", level_name=LEVEL_NAME) as runner,
-        pytest.raises(RuntimeError, match="work limit exceeded in world 1 at tick 7"),
+        pytest.raises(RuntimeError, match="work limit exceeded in world 1 at tick 7") as caught,
     ):
         runner.run()
 
@@ -232,6 +232,9 @@ def test_an_exhausted_tick_reaches_no_replay_row_recording_frame_or_checkpoint(t
     receipt = runner.result
     assert receipt.status == "failed" and receipt.lifetime.completed_batch_episodes == 1
     assert receipt.lifetime.eligible_transitions == 2 * horizon and receipt.lifetime.optimizer_updates > 0
+    (note,) = caught.value.__notes__
+    for fact in (f"run={receipt.run_id} ", f"level={LEVEL_NAME} ", "batch=1 ", f"safe save={receipt.checkpoint['path']} "):
+        assert fact in note
     _, saved = load_checkpoint_publication(Path(receipt.checkpoint["path"]), source_run_id=receipt.run_id, requested_mode="inference")
     assert saved["population_state"]["replay_buffer"]["size"] == 2 * horizon
     with closing(DemoDatabase(runner.db_path)) as database:

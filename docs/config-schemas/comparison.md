@@ -50,8 +50,9 @@ of how much the result varies across training seeds.
 ## Use your own runs
 
 Each of `--a` and `--b` takes a pack directory, a level name and a
-[checkpoint file](run.md#checkpoints-and-recordings). Use trusted local
-publications and keep each digest beside its checkpoint. Each side must
+[checkpoint file](run.md#checkpoints-and-recordings). Keep each digest
+beside its checkpoint. The command [reads both files as data](../../SECURITY.md#trust-boundaries).
+A digest does not show who made a file. Each side must
 pass admission against its own experiment and information rights.
 Comparing runs grants no serving, resume or transfer permission. Two
 copies of the same checkpoint are refused.

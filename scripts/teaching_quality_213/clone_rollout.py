@@ -79,7 +79,7 @@ def main() -> int:
     world = harness.build_world(a.level, a.cohort)
     static = world.static
     network = clone.build_network(world, a.seed)
-    network.load_state_dict(torch.load(a.out / f"{fit_name}.pt"))
+    network.load_state_dict(torch.load(a.out / f"{fit_name}.pt", weights_only=True))
     actor = clone.NetworkPolicy(fit_name, network, clone.money_index(static), fitted["money_factor"])
     recorder = clone.Recorder(fit_name, actor, clone.Traced(static, fitted["teacher"]), a.first_episode)
     policy: harness.Policy | harness.Explore = recorder if a.epsilon == 0.0 else harness.Explore(fit_name, recorder, a.epsilon)

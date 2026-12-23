@@ -523,7 +523,7 @@ def test_qualified_replacement_readiness_mode_and_stable_mapping():
     batch = buffer.sample_batch(_request(5, INDEPENDENT), lineage=None)
     _check_receipt(batch.sampling, 2, INDEPENDENT)
     assert len(batch.unit_ids) == 5 and len(set(batch.unit_ids.tolist())) <= 2
-    np.testing.assert_array_equal(batch.unit_ids.numpy(), before["unit_ids"][batch.sampling.indices])
+    np.testing.assert_array_equal(batch.unit_ids.numpy(), before["unit_ids"].numpy()[batch.sampling.indices])
     torch.testing.assert_close(batch.observations, buffer.observations[batch.sampling.indices.copy()])
     torch.testing.assert_close(batch.weights, torch.from_numpy(batch.sampling.weights.copy()), rtol=0, atol=0)
     assert batch.weights.dtype == torch.float64 and not batch.weights.requires_grad
@@ -554,7 +554,7 @@ def test_duplicate_stable_ids_reduce_max_abs_and_preserve_rows(permutation):
     _push(buffer, [0, 1, 2])
     _configure(buffer)
     state = buffer.serialize()
-    ids = state["unit_ids"][[0, 0, 1]]
+    ids = state["unit_ids"].numpy()[[0, 0, 1]]
     errors = torch.tensor([8.0, -2.0, 3.0])
     buffer.update_unit_priorities(ids[list(permutation)], errors[list(permutation)])
     after = buffer.serialize()
@@ -568,7 +568,7 @@ def test_stable_update_validates_entire_request_atomically(case):
     buffer = _buffer(3)
     _push(buffer, [0, 1, 2])
     state = buffer.serialize()
-    ids, errors = state["unit_ids"][:2].copy(), torch.tensor([4.0, 6.0])
+    ids, errors = state["unit_ids"][:2].numpy().copy(), torch.tensor([4.0, 6.0])
     if case == "length":
         errors = errors[:1]
     elif case == "dtype":
@@ -596,7 +596,7 @@ def test_stale_ids_after_overwrite_and_clear_never_address_a_new_occupant():
     wrapped = buffer.serialize()
     assert wrapped["unit_ids"][0] > original["unit_ids"].max()
     with pytest.raises(ValueError):
-        buffer.update_unit_priorities(original["unit_ids"], torch.tensor([4.0, 5.0]))
+        buffer.update_unit_priorities(original["unit_ids"].numpy(), torch.tensor([4.0, 5.0]))
     _same(buffer.serialize(), wrapped)
     buffer.update_priorities(np.array([0]), torch.tensor([6.0]))
     assert float(buffer.priorities[0]) == float(np.float32(6 + 1e-6))
@@ -607,7 +607,7 @@ def test_stale_ids_after_overwrite_and_clear_never_address_a_new_occupant():
     cleared = buffer.serialize()
     assert cleared["unit_ids"][0] >= counter
     with pytest.raises(ValueError):
-        buffer.update_unit_priorities(wrapped["unit_ids"], torch.tensor([4.0, 5.0]))
+        buffer.update_unit_priorities(wrapped["unit_ids"].numpy(), torch.tensor([4.0, 5.0]))
     _same(buffer.serialize(), cleared)
 
 
@@ -687,7 +687,7 @@ def test_direct_persistence_captures_generator_without_touching_global_state():
     _push(buffer, [0, 1])
     state = buffer.serialize()
     assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION and set(state) == CAPTURED_KEYS | NEW_KEYS
-    assert state["unit_ids"].dtype == np.int64 and state["unit_ids"].shape == (3,)
+    assert state["unit_ids"].dtype == torch.int64 and state["unit_ids"].shape == (3,)
     np.testing.assert_array_equal(state["unit_ids"], [0, 1, -1])
     assert state["next_unit_id"] == 2
     assert state["sampling_mode"] == SUCCESSIVE and state["sampling_origin"] == "authored"
@@ -716,7 +716,7 @@ def _bad7(state, case):
     elif case == "ids_duplicate":
         state["unit_ids"][1] = state["unit_ids"][0]
     elif case == "ids_dtype":
-        state["unit_ids"] = state["unit_ids"].astype(np.int32)
+        state["unit_ids"] = state["unit_ids"].int()
     elif case == "ids_shape":
         state["unit_ids"] = state["unit_ids"][:-1]
     elif case == "ids_negative":
@@ -990,7 +990,7 @@ def test_max_invariant_ordinary_round_up_preserves_restore_then_serves_and_reloa
     torch.testing.assert_close(torch.get_rng_state(), torch_before, rtol=0, atol=0)
     _push(buffer, [9])
     after = buffer.serialize()
-    active = after["priorities"][: after["size_current"]]
+    active = after["priorities"][: after["size_current"]].numpy()
     assert np.isfinite(active).all() and np.all(active > 0)
     assert after["max_priority"] >= float(active.max()), "insertion rounded an active priority above its cached maximum"
     continuation = _buffer(3)

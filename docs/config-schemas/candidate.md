@@ -65,7 +65,9 @@ uv run scripts/evaluate_policy.py --config configs/test/practice_counters --leve
 
 With `compare_within: run` that is the only held model, whatever stage you play. With `stage` it
 is the model of the played stage. The command refuses when the checkpoint holds none, or when the
-pack now declares another rule or measure than the one that chose it.
+pack now declares another rule or measure than the one that chose it. Both models come from one
+file, which Hamlet [reads as data](../../SECURITY.md#trust-boundaries). Its digest does not
+show who made it.
 
 ## After a restart
 
