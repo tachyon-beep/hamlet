@@ -18,6 +18,24 @@ The game needs a checkable description of its side of the interface.
 It need not load Hamlet YAML. The [first supported profile](#which-combinations-can-travel)
 is agreed. The packaging and guide remain design work.
 
+### One export, three uses
+
+[One package](DECISIONS.md#sharing-a-run-or-a-brain) holds the weights in a
+format that cannot carry code, the config, and a description of what the brain
+reads and can do.
+
+| Use | What happens | What Hamlet promises |
+| --- | --- | --- |
+| Play it | The brain acts and does not learn | It plays as exported |
+| Train it further in Hamlet | A new run starts from its weights | The new run follows its own contract. Nothing about what it learns |
+| Train it further in another game | The developer's plugin updates the weights | The package describes the interface. The rest belongs to the plugin |
+
+Weights alone do not continue the old run. They leave out the replay buffer, the
+optimiser's state, how far exploration had wound down and the random state.
+Inside Hamlet, [transfer](BAC.md#210-transfer) already starts a run from existing
+weights. It accepts only `token_set` brains and reads the original run's files,
+not a package.
+
 ## Status
 
 | Operation | Current boundary |

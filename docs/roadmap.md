@@ -208,6 +208,9 @@ game (q36). The [first profile](architecture/EXPORT.md#which-combinations-can-tr
 token-set encoder, a Q head and one-step DQN. It counts as working when the developer's plugin updates
 the inherited parameters from new play. Neither the package nor the guide exists.
 
+The [same package](architecture/EXPORT.md#one-export-three-uses) lets anyone play a finished brain, or start a
+new Hamlet run from it. It holds the weights in a format that cannot carry code.
+
 ## Known limits
 
 - One agent per world. An affordance group holds one instance.

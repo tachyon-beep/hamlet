@@ -616,7 +616,9 @@ for `transfer_artifact` can wait.
 - **Status:** [policy transfer](BAC.md#210-transfer) has had a command since
   0.2.1. [Export](EXPORT.md) is planned.
 - **Amended:** 20–21 December 2026, [execution](#later-amendments): a developer
-  must be able to continue training through their own plugin.
+  must be able to continue training through their own plugin. 23 December 2026,
+  [sharing a run or a brain](#sharing-a-run-or-a-brain): one export serves play
+  and further training.
 - **See also:** [the first external training profile](#later-product-scope).
 
 <a id="q37"></a>
@@ -1587,6 +1589,26 @@ families](../config-schemas/declarations.md#closed-declaration-families) shows
 what must stay the same to resume. Two ways to [loosen the
 rule](#proposals-not-decided) are proposed and not decided.
 
+### Sharing a run or a brain
+
+**23 December 2026 · extends q36.** There are two ways to share a result.
+
+- **The recipe.** Share the config and the seed, and let the other person train
+  their own. A recipe also names the Hamlet version, the device and the number
+  of episodes, because identical results are promised only on the [same execution
+  profile](RUNTIME.md#81-what-is-promised).
+- **The finished brain.** One [export](EXPORT.md#one-export-three-uses) holds the
+  weights in a format that cannot carry code, the config, and a description of
+  what the brain reads and can do. Hamlet supports playing it as exported.
+
+Anyone may train an exported brain further, including one that was only partly
+trained. That is a new run under a [new
+contract](#the-compiled-config-governs-its-run), and Hamlet makes no promise
+about the result. A studio's own plugin starts from the same export.
+
+**Status:** the recipe works today, but nothing packages it. The export is not
+built.
+
 ## Proposals not decided
 
 These ideas are recorded so that nobody mistakes them for decisions. None of
@@ -1612,6 +1634,13 @@ them is required.
   change without a refusal. The rule stays the same. An author who marks a field
   volatile gives up the contract's protection for it, and says so in the pack.
 - A second path for changing a pack partway through an A/B test.
+
+**Raised beside [sharing a run or a brain](#sharing-a-run-or-a-brain)**
+
+- A dangerous mode, after the first release that has export. It would allow the
+  import and export of full checkpoints, which can run code when they are opened. The
+  operator would have to edit a setting that is deliberately hard to reach and
+  says that they know the risk.
 
 **Described in a chapter**
 
