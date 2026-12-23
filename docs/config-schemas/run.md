@@ -269,6 +269,39 @@ are local to the episode. A clean shutdown during an episode discards that
 open episode. Resume replays it from the accepted boundary. Use the matching
 software version to inspect earlier saves.
 
+### What saves cost
+
+Hamlet keeps every save. No setting limits their number, and only
+[`--rewind-to-sequence`](../manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
+removes any: those after the save it returns to. A run publishes a save every
+`checkpoint_interval` batch episodes, and usually another each time it stops
+between two of them. Plan the disk space for all of them.
+
+The replay buffer makes a save grow. Each save holds every transition in the
+buffer, up to `learner.replay.capacity`. Each transition holds two compact
+observations, the legal actions, the evidence for its reward and a few small
+fields. The rest of the save is mainly the networks and their optimisers. It stays
+about the same size once learning has started.
+
+| `L0_0_minimal` of the default curriculum | Transitions held | Size of one save |
+| --- | --- | --- |
+| Before the first | 0 | 5.8 MB, measured |
+| After 10 batch episodes | 4,538 | 18.2 MB, measured |
+| After 20 | 9,592 | 23.2 MB, measured |
+| After 30 | 15,019 | 28.2 MB, measured |
+| After 43 | 22,829 | 35.4 MB, measured |
+| Full buffer | 100,000 | About 107 MB, computed |
+
+The measured saves come from one run on a CPU, stopped and resumed at each size, with
+the declared seed 42 and eight worlds.
+The computed size is 14.3 MB for the rest of the save plus 928 bytes for each
+transition. This level declares 10,000 batch episodes with a save every 1,000. If the buffer
+is full at each of those ten saves, a whole run needs about 1.1 GB. A megabyte
+here is 1,000,000 bytes. A level with wider observations or a larger buffer needs more.
+
+Publishing a save also reads the previous one in full to check it, so larger
+saves take longer to write.
+
 ### Find where a run stopped
 
 Every error that stops training ends with a line that names the run, the

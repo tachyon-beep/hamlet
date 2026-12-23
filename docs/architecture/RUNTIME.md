@@ -94,14 +94,17 @@ empty area need not require one random priority per cell.
 DemoRunner (demo/runner.py)            owns the loop, sinks, checkpoints, the boundary authority
   ├─ VectorizedHamletEnv (environment/) N worlds: registry, positions, affordances,
   │    ├─ ActionExecutor, AffordanceEngine    action executor, effects, items, terminals,
-  │    ├─ EffectManager (effects/)            reward program, token encoder
-  │    ├─ ItemManager (items/)
-  │    └─ RewardCalculator, TerminalProgram (compiled)
+  │    ├─ EffectManager, Scheduler (effects/) reward program, token encoder,
+  │    ├─ ItemManager (items/)                delayed commands
+  │    └─ RewardCalculator, CompiledTerminals (compiled)
   ├─ VectorizedPopulation (population/) one brain: online/target net, optimizer, replay,
   │                                     DQNLearner, ClockLedger, lane outcomes
   ├─ ExplorationRuntime (config/exploration_policy.py) epsilon selector + CuriosityBank
   │    └─ CuriosityBank (exploration/scoped_curiosity.py) shared or per-world providers
   ├─ StaticCurriculum (curriculum/)     the completion clock
+  ├─ PracticeState (curriculum/)        the active practice stage, if a plan is declared
+  ├─ CandidateState (training/candidate.py) the best models kept, if a rule is declared
+  ├─ TrainingFeed (demo/training_feed.py) one world's decisions for viewers, with --watch-world
   └─ sinks: metrics DB (demo/database.py), TensorBoard (training/tensorboard_logger.py),
             event files, EpisodeRecorder (recording/)
 ```
@@ -330,6 +333,17 @@ specifies the reason, limits and counters. `attempted` and `retained`
 measure this launch. `lifetime` describes the identified checkpoint.
 Use that checkpoint's evidence when comparing runs, including earlier saves.
 
+**Memory check.** Before it opens any output or allocates tensors, a launch
+adds up the [declared storage](../config-schemas/declarations.md#resource-estimates)
+of the selected level: its worlds and what training holds beside them. It
+compares the total with the memory free on the device.
+[`require_storage`](../../src/townlet/universe/storage.py) refuses the launch
+if the total is larger. The message gives the total, the free memory and the
+largest tensors, each with the declaration that sets its size. Building an
+environment checks the worlds' part again. Temporary results, training
+batches and device overhead are not counted, so a launch that passes can
+still run out of memory.
+
 **The learner.** [DQN and Double DQN](../../src/townlet/training/dqn_learner.py)
 compute targets from the stored successor legality mask. The learner
 waits for both enough retained transitions and enough sampleable units.
@@ -532,8 +546,9 @@ finished.
 ## 9. Telemetry, metrics and recording
 
 **Telemetry.** The [accumulator](../../src/townlet/training/telemetry.py)
-collects learner, brain, replay, drive and curiosity statistics on
-device for batch publication. [TensorBoard tags](../manual/TENSORBOARD_INTEGRATION.md)
+collects learner, brain, replay, drive and curiosity statistics for
+batch publication. Learner, brain and drive statistics stay on the device
+until then. Replay and curiosity readings are host values. [TensorBoard tags](../manual/TENSORBOARD_INTEGRATION.md)
 are one consumer. The rest of the step still performs host transfers.
 
 **Read the normalised score entropy carefully.** The [population](../../src/townlet/population/vectorized.py)
@@ -677,8 +692,10 @@ training seeds. Replaying the same model adds no training seed.
 
 **Serving.** The [unified server](../../src/townlet/demo/unified_server.py)
 isolates checkpoint play in a child process. The [viewer](VISUALISATION.md#1-know-which-run-you-are-watching)
-follows its first lane and can refresh manually or opt into checks
-between episodes. It can also play recorded training frames. A launch with
+starts on the first world, or on the one that `--watch-world` names. Each
+connection can [follow another](VISUALISATION.md#3-one-observer-contract-across-transports),
+unless the server runs the participant view. The viewer can refresh manually
+or opt into checks between episodes. It can also play recorded training frames. A launch with
 `--watch-world` lets it follow [one training world](VISUALISATION.md#the-training-feed)
 as the learner trains.
 

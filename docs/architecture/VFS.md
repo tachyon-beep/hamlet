@@ -144,6 +144,13 @@ can defeat an otherwise adequate expression language.
 | Replacement | Which model and learning state each successor inherits | Resolve each source, component and recipient. Reject incompatible state or an unauthorised transfer. |
 | Measurement, learning or presentation | An overtime count, teaching weight or viewer reading | Bind only the permitted evidence and population at that instant. A cross-world report never becomes an input to a worker. |
 
+**Built from this table.** A [practice plan](../config-schemas/practice.md) writes
+its lesson changes, replay eligibility, replay priorities and reward scale as
+VFS rules over training records. The [candidate rule](../config-schemas/candidate.md)
+works the same way. A final [measure](../config-schemas/measures.md) and the predicates
+and amounts of a transition are VFS expressions too. Permitted successor choices
+and the weights of a shared update are not built.
+
 These [authoring decisions](DECISIONS.md#decisions-from-the-three-audits)
 apply to behaviour as well as values. Bind typed facts at the point of
 use. For instance a learner can compare an example's collection task
@@ -452,6 +459,8 @@ applies its authorised writes.
 | Authored action, rule, interaction, item or effect write | [Static validation](../../src/townlet/universe/validation/static_access.py) checks the target even behind a condition. |
 | Write to `item.<member>` in a collection loop | The same validation checks every group the collection holds. |
 | Write to `item.<member>` in an item effect | The same validation checks every group on which a command can spawn the effect. |
+| Write in a [move or after-move function](../config-schemas/movement.md) | The compiler checks the function's list of writes, and that each target is a stored agent member with engine write permission. |
+| Setting of a [practice stage](../config-schemas/practice.md#stages-and-settings) | The engine writes it at the start of each episode. An authored write to it is refused (`PRACTICE-SETTING-WRITE`). |
 | Loading a compiled pack | Repeat the static validation. |
 | Runtime reads and writes | [Registry](../../src/townlet/vfs/registry.py) checks the actor, including on `set_engine_value` and attempted writes of an unchanged value. |
 | Item state | Check the live row, owning group and member permission again when the command runs. |
@@ -519,8 +528,10 @@ identical declarations from a single frame. The compiler applies the following
 per-brain rules, which also cover observed item groups (§9.2).
 
 **Learned identity follows the entity** ([12 December 2026](DECISIONS.md#token-identity)). Learned slot identity is
-keyed by the entity it binds (variable id, affordance name, effect id) instead of by static
-slot. Measured on that date: zero-shot transfer error 0.020 against 0.187 with static-slot keys, as
+keyed by the entity it binds (variable id, affordance name, effect id, observed item group or
+whole blocked region) instead of by static slot. Local wall fragments are the exception. Their key
+is the fragment's place in the visible order, so [the same embedding can refer to a different
+wall](../config-schemas/brain.md#slot-identity) on the next step. Measured on that date: zero-shot transfer error 0.020 against 0.187 with static-slot keys, as
 good as designer-declared traits, and it tells effect twins apart. Designer-declared traits come with
 it and were reported to add no schema or hash cost.
 Items join through the numeric slot fields described in §9.2 (q53a).
@@ -535,6 +546,8 @@ twins this brain still refuses, follows.
 
 **The twin rule depends on the kind of brain** (12 December 2026). It is set out in the
 [v3 design](../design/token-identity-v3.md), §4.1, with decisions A and B made after it.
+R1 to R9 are the labels of its [list of reports](../design/token-identity-v3.md#6-check-reports).
+The tools print a report's text without its label.
 
 - **Flat MLP:** compiles with no check, warning or stamp; it reads slots by position. Declared
   traits are never read (report R7).
@@ -559,6 +572,8 @@ A stamp is a `degraded:` line carried by the compiled level, its artifact, the r
 the checkpoint and the evaluation report. It enters no hash and gates no resume.
 Not yet measured: the evidence is supervised learning on one toy dynamic; real RL training with
 sequence replay hasn't been tried.
+With [`item_join: members`](../config-schemas/brain.md#slot-identity) a member's value
+weights its descriptor and owner slot before pooling.
 This can preserve distinctions lost with `coordinates` even under
 linear mean pooling. Positions and group roles still enter separately.
 The compiler derives binding findings per level, including `sums_only`
@@ -653,7 +668,7 @@ The name is VTC throughout; "BAC" is reserved for Brain as Code.
 ### 6.1 What compiles into the schedule
 
 Each [compiled transition schedule](../../src/townlet/vfs/transition_schedule.py)
-contains four typed programs and the phase graph.
+contains five typed programs and the phase graph.
 
 | Program | Source |
 | --- | --- |
@@ -661,12 +676,13 @@ contains four typed programs and the phase graph.
 | Interaction progress | Effective affordance types and durations |
 | Transition rules | Effective `rules` declaration |
 | Bounds clamps | Bounded, engine-writable variables |
+| Movement | The [`movement`](../config-schemas/movement.md) declaration's `move` and `after_move` functions. `null` where there is no space. |
 
-[Runtime](RUNTIME.md) inserts movement, custom commands, object
-actions, interaction resolution and scheduled work between phases.
+[Runtime](RUNTIME.md) runs the movement program between the first two phases. It
+also inserts custom commands, object actions, interaction resolution and scheduled work between phases.
 A price uses a rule or a predicate and a command. The compiled
 [BAC drive](BAC.md) uses the committed transition and recorded
-facts for payment. It is separate from the four VTC programs.
+facts for payment. It is separate from the five VTC programs.
 
 ### 6.2 The phase graph and the order of a step
 
@@ -678,7 +694,7 @@ defines the following order.
 
 ```text
  0 before_movement
- 1 after_movement                          <- engine moves agents first (movement, velocity, item actions, custom-action command lists)
+ 1 after_movement                          <- engine moves agents first (move function, movement, velocity, after-move function, item actions, custom-action command lists)
  2 resolve_affordance_access_and_occupancy <- engine resolves this step's interactions first
  3 after_access
  4 advance_interaction_progress
@@ -704,7 +720,9 @@ from decision tick `k` to successor tick `k + 1`.
 | Reader | State available to it |
 | --- | --- |
 | Entry mask and selection | Entry geometry and `available_when`. Preserve availability across the tick reset. |
-| Custom and item commands | The phase 0 commit. Commands run in movement and commit before phase 1. |
+| Move function | The phase 0 commit and the position before the move. Its writes commit once the space has resolved the move. |
+| After-move function | The move function's writes and the new position. Its own writes commit next. |
+| Custom and item commands | Both functions' commits. Commands run in movement and commit before phase 1. |
 | Interaction | After phase 1, check reach and `requires` with the saved availability. Run the [applicable hooks](UAC.md#46-affordances) in order and commit once before phase 2. A phase 2 claim cannot undo them. |
 | Due commands, effects and zero-delay work | Phase 8 has committed. Earlier mutations are visible within the command work. [Commit](../../src/townlet/vfs/registry.py) bounds registry **and item** rows for the affected worlds before phase 9. A final item clamp follows phase 10. |
 | Profiles, history and events | Advance to `k + 1`. Expiry clears live memberships. Evaluate global then agent profiles and commit history. Match all events and select the stop before scheduled replacements. |
@@ -1069,8 +1087,10 @@ The separate `modulations` list was removed.
 
 One closed, typed language serves variable expressions, action writes,
 rules, effect and interaction commands, item spawn predicates, terminals
-and drives. The [resolver](../../src/townlet/vfs/namespace.py) checks
-names in each context. Use the variable's bare id, `item.<x>` for bound
+and drives. It also serves action legality, move functions, final
+measures, practice and replay rules and the candidate rule. The
+[resolver](../../src/townlet/vfs/namespace.py) checks
+names in each context. See [what each expression can read](../config-schemas/expressions.md#what-each-expression-can-read). Use the variable's bare id, `item.<x>` for bound
 item state and `tick` for decision time. Some consumers still check
 shapes at execution (§2). Domain errors are marked per row so `where`,
 `and` and `or` can exclude them. Using a marked value in a live world
@@ -1153,7 +1173,7 @@ normalisation, observation bindings or transition rules.
 | `expression_schema_hash` | expression semantics version and the global and agent dependency graphs, independent of evaluation order | `compute_expression_schema_hash` |
 | `action_schema_hash` | action ids, enabled masks, checked writes and custom legality, in action-id order | `compute_action_schema_hash` |
 | `transition_graph_hash` | the whole lowered transition schedule, phase graph included | [`identity(transition_schedule)`](../../src/townlet/universe/compiler.py) |
-| `observation_schema_hash` | Token schema, binding and observation content | `compute_observation_schema_hash` |
+| `observation_schema_hash` | compact layout, slot bindings, fixed payloads and published traits. `token_type_schema_hash` covers the payload schemas. | `compute_observation_schema_hash` |
 | `token_type_schema_hash` | token payload schemas and vocabularies (required for token-network transfer) | `compute_token_type_schema_hash` |
 | `layout_hash` | capacities, slot bindings and compact layout (the flat-network contract) | `compute_token_layout_hash` |
 | `vfs_hash` | the five terms variable, observation, action, transition graph, expression | `compute_vfs_hash` |
@@ -1308,7 +1328,7 @@ unseen slots can be large. This is supervised evidence on rollout frames.
 
 The [v3 constraints](../design/token-identity-v3.md#24-items-and-agents) still
 apply. Dynamic slots get no per-slot embedding. No identity key includes a slot
-index. Presence and table construction use binding metadata. An agent member
+index, except that of a [local wall fragment](STRATA.md#74-walls-and-the-structure-token). Presence and table construction use binding metadata. An agent member
 can have a group owner in the key model. Today the observer's own members have
 `owner_kind: none`. Multiple agents in one world, their lifecycle and their
 exposure to one another are not built.
@@ -1553,6 +1573,8 @@ decisions behind these points.
 | Derived variables | `vfs/profiles.py`, `vfs/evaluator.py`, `vfs/history.py`, `vfs/random_draws.py` | |
 | Transition compile and run | `vfs/vtc.py`, `vfs/vtc_kernels.py`, `vfs/transition_graph.py`, `vfs/transition_schedule.py` | [rules.md](../config-schemas/rules.md), [terminals.md](../config-schemas/terminals.md) (`bars.md` went with the family, #121) |
 | Static write authorisation | `universe/validation/static_access.py` | |
+| Authored functions and movement | `vfs/functions.py`, `vfs/movement.py` | [functions.md](../config-schemas/functions.md), [movement.md](../config-schemas/movement.md) |
+| Collections | `vfs/collections.py`, `vfs/collection_reads.py` | [groups.md](../config-schemas/groups.md) |
 | Token spec and publishers | `universe/dto/token_spec.py`, `universe/token_hashes.py`, `environment/token_publishers.py`, `environment/observation_encoder.py` | |
 | Identity | `vfs/schema_hashes.py`, `universe/compiler.py`, `training/checkpoint_utils.py` | |
 | Where the engine calls VFS | `environment/vectorized_env.py` (`_run_vtc_transition_phases`, `_commit_vtc_transition_state`, `_evaluate_vfs_profiles`) | [RUNTIME](RUNTIME.md) |

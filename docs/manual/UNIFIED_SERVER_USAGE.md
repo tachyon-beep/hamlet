@@ -165,6 +165,13 @@ Each writer lock sits at its normal path when its directory already exists. Othe
 - **It reports no checkpoints.** Check the selected metrics database and checkpoint root, and
   confirm that training has published a file with its sidecar.
 
+## Log what happens to items
+
+Set `HAMLET_DEBUG_ITEMS=1` and pass `--debug` to print a line in the terminal each time an item
+of the training worlds spawns or is removed, or a replacement is refused. The line gives the time and the
+event, `spawn_item`, `despawn_item` or `replacement_refused`. It does not name the item or the
+world. These lines do not go to `training.log`.
+
 ## Stop training
 
 Press Ctrl+C once in the supervisor terminal and wait for it to save.
@@ -172,6 +179,16 @@ Press Ctrl+C once in the supervisor terminal and wait for it to save.
 The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
 what is already known, within two seconds. To watch checkpoints or recordings afterwards, start
 `uv run python -m townlet.demo.live_inference` with the same database and checkpoint directory.
+
+### Options of the standalone viewer
+
+Only the standalone viewer has these options.
+
+| Option | Effect |
+| --- | --- |
+| `--port N` | Listen on another port, 8766 by default. The supplied frontend connects only to 8766. |
+| `--step-delay SECONDS` | Set the time between decisions at speed 1, 0.2 by default. It must be above 0. Each connection's speed setting divides it. |
+| `--viewer-seed N` | Replace the seed in the level's [`evaluation`](../config-schemas/evaluation.md) declaration for this viewer. It seeds `mc_dropout` and fresh curiosity. It does not change the worlds, and a `greedy_eval` policy makes the same choices with any value. To name the seed the run trained on, use `--run-seed`. |
 
 ## Security
 

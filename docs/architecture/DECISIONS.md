@@ -389,12 +389,16 @@ in CI, as the project's yardstick. An A-against-B pair is added.
 
 - **Why:** they define what "done" means, so they set what is worked on first.
 - **Status:** Zyjkl and the Dispatch pair are [reference
-  packs](../../configs/reference/README.md). Schoolyard and the competing
+  packs](../../configs/reference/README.md). So are
+  [Lunchbox](../../configs/reference/lunchbox/) and
+  [Workshop](../../configs/reference/workshop/), which exercise items,
+  collections and effects. CI compiles all of them. Schoolyard and the competing
   empires are planned in A20.
 - **Amended:** 20–21 December 2026, [scope and timing](#later-amendments): keep
   the full rivalry example in scope.
 - **Proposed, not decided:** [an items-and-effects reference
-  experiment](#proposals-not-decided).
+  experiment](#proposals-not-decided). Lunchbox and Workshop cover those
+  mechanics.
 
 <a id="q23"></a>
 
@@ -503,6 +507,9 @@ vary presence, not exposure.
   stays at experiment scope, with a labelled comparison across experiments. 21
   December 2026, [level overrides](#experiment-values-and-level-overrides) do
   not change this.
+- **Note:** what a level shows of its walls
+  ([`arena.structure_disclosure`](STRATA.md#74-walls-and-the-structure-token))
+  stays a level setting. It follows [q62](#q62), as vision does.
 
 ### Space and time
 
@@ -515,7 +522,10 @@ region (a wall run), up to a declared cap. Walls for continuous arenas come
 later.
 
 - **Status:** built for grids in 0.2.1. Continuous walls are [later
-  work](../roadmap.md#space).
+  work](../roadmap.md#space). A grid level chooses one of [two
+  modes](STRATA.md#74-walls-and-the-structure-token). `whole_region` gives one
+  token per blocked region, as decided here. `local` gives one token per
+  connected group of visible wall cells, up to the declared cap.
 - **Amended:** 13 December 2026, [the decision
   stands](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) over a
   merged version with one token per cell and no cap. 20–21 December 2026,
@@ -880,7 +890,10 @@ declared CAC step, with four guards:
   judge progress.
 - **Status:** the declared schedule is [planned](CAC.md#scheduled-reward-changes)
   in A49. A weight cannot be scheduled today. It can read a practice setting, as
-  the amendment of 23–24 December allows.
+  the amendment of 23–24 December allows. The evidence for guard 1 is stored:
+  each replay row keeps every term's [condition result, value, weight and
+  payment](../../src/townlet/training/reward_evidence.py), novelty and the
+  delivered reward. Rescoring and the ramp are not built.
 - **Amended:** 20–21 December 2026, [execution](#later-amendments): a continuing
   world can advance the ramp by ticks or VFS-defined events. The fixed terms,
   rescoring evidence and independent measure stay.
@@ -1453,6 +1466,11 @@ Define in VFS what happens to applicable priorities and scaling history.
 Permission to retain an example and permission to sample it are distinct. Recheck
 rights, lifetime and compatibility when using it.
 
+**Status:** the rule is [built](../config-schemas/practice.md#replay-after-a-change).
+It reads two numbers, the stage that collected the example (`collected_stage`)
+and the stage in progress (`active_stage`). It cannot yet read other evidence,
+such as a payment, an ending or an example's age.
+
 In the [fixed-reward example](CAC.md#two-tasks-in-one-run), keep
 compatible, permitted examples from both tasks with their priorities
 and scale. An author can instead select only examples from the active
@@ -1705,7 +1723,7 @@ them is required.
 | [q15](#q15) | Treat `learner`, `brain`, `evaluation` and `run.envelope` as operator config, and `run.identity` (seed, worlds and episodes) as user settings. |
 | [q18](#q18) | Bring in compiler enforcement together with starters, so beginners are not shut out. |
 | [q19](#q19) | Refuse, at compile, any annealing that names no measure. The compiler already refuses `adaptive_rnd` without a progress measure. |
-| [q22](#q22) | Add a reference experiment for items and effects. |
+| [q22](#q22) | Add a reference experiment for items and effects. [Lunchbox and Workshop](REFERENCE_EXPERIMENTS.md#what-can-i-run) now exercise both. Whether they are that experiment is not decided. |
 | [q25](#q25) | Build `rank_scaled` normalisation once several agents share a world. The [roadmap](../roadmap.md#brains) lists it. |
 | [q61](#q61) | Where shared libraries live and who may publish one. |
 | [Templates](#templates-are-made-only-of-primitives) | Call a primitive an "atom" and a template a "molecule". The documents keep "primitive" and "template". |

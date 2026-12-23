@@ -250,8 +250,9 @@ reading holds up only itself. `follow` changes the source, `pause`, `resume`, `s
 When the server itself changes the source, for example after a change of world, the
 connection starts at the new one's first decision. Whatever it will not receive is a gap. A step is exactly one decision in every kind of source.
 Policy play takes a decision only when somebody asks for one that has not been shown,
-and everyone who follows the same world shares it. `list_recordings`,
-`refresh_checkpoint` and `toggle_auto_checkpoint` concern the whole server. A command that
+and everyone who follows the same world shares it. `refresh_checkpoint` and
+`toggle_auto_checkpoint` concern the whole server. `list_recordings` answers only the
+connection that asks. A command that
 cannot be carried out is answered with a reason.
 
 When training completes, each connection is told what is already known, with the
@@ -275,12 +276,12 @@ Select eligible capture rows and intervals before preparing optional display dat
 Bound preparation work, bytes per frame, queued frames and retained
 history separately. Preserve the numerical inference batch.
 
-Live totals and [replay seeks](../../src/townlet/recording/replay.py)
-sum a prefix through the current frame. One seek costs work linear
-in that prefix. Watching T frames in order visits
-T × (T + 1) / 2 contributions per accumulated channel. A faster path must
-match [ledger arithmetic](../../src/townlet/environment/reward_ledger.py)
-on random seeks and cancellation as well as forward playback. Include
+Live totals grow by one decision at a time. Opening a recording adds up its
+decisions [once, in order](../../src/townlet/demo/viewer_sessions.py), and a seek
+reads the total stored for its frame. `RunningTotal` in the
+[ledger](../../src/townlet/environment/reward_ledger.py) equals a fresh sum
+over the same decisions to the bit, on random seeks and cancellation as well as
+forward playback. Include
 capture and storage in estimates before enabling richer traces.
 
 **Editing comes later.** The [authoring design](../design/visualisation.md#make-an-edit-and-check-it)

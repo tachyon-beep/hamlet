@@ -396,7 +396,8 @@ each value in its declared type, so `not item.flag` reads a boolean and
 evaluation, vectors, tensors or alternate lifetimes.
 
 Global/agent registry observation supports float32-backed scalar, floating vector and tensor
-state. Registry booleans, integer scalars, integer vectors and references cannot be
+state, and an `int` scalar with [`cyclical_sin_cos`](#integer-indices). Registry booleans,
+integer vectors and references cannot be
 exposed by the current publisher and fail compilation. Item booleans/references use its
 float-backed arena and remain supported. An observed reference is its number within its own
 world, or -1 for none: 0 for the world's agent, the arena slot for an item. It reads the same
@@ -433,7 +434,7 @@ The following consumers accept different inputs.
 
 | Consumer | Accepted variable input |
 | --- | --- |
-| Registry observation | Global/agent float32-backed state with bounded normalization |
+| Registry observation | Global/agent float32-backed state with bounded normalization, or an `int` with `cyclical_sin_cos` |
 | Item observation | Item group member with scalar, boolean or reference state |
 | Action write values and conditions | Agent and global variables, `agent_id` and members of the declared `source_affordance` by bare id. |
 | Commands in effects, actions and interactions | Global and agent variables by bare id, the bound item's state as `item.<x>` and an affordance's own row in its interaction. |
