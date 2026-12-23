@@ -74,6 +74,14 @@ class CommandStreams:
         ordinal = self.next_ordinal(world, tick, site, subject)
         return generator.manual_seed(self._seed(world, (tick, site, subject, ordinal)))
 
+    def withdraw(self, world: int, *, site: str, subject: tuple[object, ...]) -> None:
+        """Give back the latest ordinal of a draw whose command failed and stored nothing."""
+        counts = self.cursors[world].counts
+        key = (site, subject)
+        counts[key] -= 1
+        if not counts[key]:
+            del counts[key]
+
     def reset(self, world_context: VFSWorldContext) -> None:
         """Bind the incoming episode's sequences; every world's stream restarts on first use."""
         if world_context.training_seed != self.run_seed or world_context.world_ids != self.world_ids:

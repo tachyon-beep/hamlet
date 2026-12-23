@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
+from townlet.world.distributions import uniform_between
 from townlet.world.expression.ast_nodes import (
     ASTNode,
     Constant,
@@ -1370,11 +1371,7 @@ def _eval_uniform(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     if len(args) == 1:
         return _draw("uniform", "uniform", like, context)
     high = cast(torch.Tensor, args[1]).to(device=low.device, dtype=torch.float32)
-    draw = _draw("uniform", "uniform", like, context)
-    # Float32 endpoints can span more than float32 can represent as a difference.
-    sample = torch.lerp(low.double(), high.double(), draw.double()).float()
-    # Narrowing can round an interior sample onto the exclusive endpoint.
-    return torch.where(sample == high, torch.nextafter(high, low), sample)
+    return uniform_between(low, high, _draw("uniform", "uniform", like, context))
 
 
 def _eval_perlin_noise(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:

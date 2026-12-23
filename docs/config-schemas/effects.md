@@ -887,7 +887,7 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | `for_each` | Visit this world's agents, the agent a reference names or the items in a named collection. |
 | `parallel` | [Read one entry snapshot](#independent-branches) and write disjoint state. |
 | `delay` | Schedule a command list for a later point in the same episode. |
-| `sample` | Draw from a distribution and store the result. |
+| [`sample`](#sample-command) | Draw from a distribution and store the result. |
 
 ### Independent branches
 
@@ -929,7 +929,7 @@ join behind the ready jobs. An invalidated owner cancels its work.
 
 ### Command draws
 
-Use `sample` to store a result or `let` to bind one result for the rest
+Use [`sample`](#sample-command) to store a result or `let` to bind one result for the rest
 of the command list. These two writes receive the same value.
 
 ```yaml
@@ -1137,6 +1137,80 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - modify: energy
   value: "energy - 0.3"
 ```
+
+---
+
+### `sample` Command
+
+**Purpose**: Draw from a distribution and store the result.
+
+**Schema**:
+```text
+- sample: <distribution>
+  params: {<name>: <expression>, ...}
+  store_in: <path>
+```
+
+**Fields**:
+- `sample` (string, REQUIRED): a distribution from the table
+- `params` (map, REQUIRED): exactly the parameters that distribution reads. Each value is
+  a number or an [expression](expressions.md)
+- `store_in` (string, REQUIRED): the variable that takes the result, written like a
+  [`modify` path](#modify-command)
+
+| Distribution | Parameters | Draws | `store_in` type |
+| --- | --- | --- | --- |
+| `uniform` | `min` and `max`: any finite number, with `min` no more than `max` | A number from `min` up to, but not including, `max`. Equal bounds give that number. | `scalar` |
+| `normal` | `mean`: any finite number. `std`: 0 or more | A number around `mean` with standard deviation `std` | `scalar` |
+| `lognormal` | `mean`: any finite number. `std`: 0 or more | *e* raised to a `normal` draw with the same parameters | `scalar` |
+| `exponential` | `rate`: above 0 | A waiting time whose average is 1 / `rate` | `scalar` |
+| `bernoulli` | `p`: from 0 to 1 | True with probability `p`. A `scalar` stores 1 or 0. | `bool`, `scalar` |
+| `categorical` | `probs`: a list of weights, each 0 or more, with a finite sum above 0 | The position of one weight, counted from 0. The weights need not add up to 1. | `int`, `scalar` |
+
+```yaml
+- sample: uniform
+  params: {min: 0.0, max: 1.0}
+  store_in: roll
+- sample: normal
+  params: {mean: skill, std: 0.1}
+  store_in: score
+- sample: lognormal
+  params: {mean: 0.0, std: 0.5}
+  store_in: price
+- sample: exponential
+  params: {rate: 0.25}
+  store_in: wait
+- sample: bernoulli
+  params: {p: "clamp(skill, 0.0, 1.0)"}
+  store_in: caught
+- sample: categorical
+  params: {probs: [5, 3, 2]}
+  store_in: weather
+```
+
+A `normal`, `lognormal` or `exponential` draw has no limits of its own. Clamp the result
+in a following command:
+
+```yaml
+- sample: normal
+  params: {mean: 0.0, std: 1.0}
+  store_in: score
+- modify: score
+  value: "clamp(score, -1.0, 1.0)"
+```
+
+**Refusals**:
+- A missing parameter, or one the distribution does not read, fails at compile.
+- A number outside its range fails at compile, at that parameter.
+- A calculated parameter is checked when its world draws. A value outside the range stops
+  the step with an `ExpressionDomainError` that gives the command, world, tick, value and source line.
+  The engine never replaces the value.
+- A draw that is infinite or not a number stops the step in the same way. This check comes
+  before the target's bounds apply, so a bounded variable cannot hide it.
+- A refused draw stores nothing and uses up no random draw. A world that is not live is
+  never refused.
+
+[Command draws](#command-draws) explains which draws repeat and which stay independent.
 
 ---
 

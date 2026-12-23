@@ -233,8 +233,15 @@ PRODUCERS = {
     "vfs/vtc.py VTCActionWriteProgram._compute_phase_effects": {"action write", "action write condition"},
     "vfs/vtc.py VTCTransitionRuleProgram._compute_phase_effects": {"rule expression", "rule condition", "rule write condition"},
 }
-#: The streams themselves, the substrates' own position draw and the check command's search.
-MACHINERY = {"vfs/random_draws.py", "effects/streams.py", "world/expression/functions.py", "universe/behavior_check.py"}
+#: The streams themselves, the formulas that draw from one they are given, the substrates' own position draw and the
+#: check command's search.
+MACHINERY = {
+    "vfs/random_draws.py",
+    "effects/streams.py",
+    "world/distributions.py",
+    "world/expression/functions.py",
+    "universe/behavior_check.py",
+}
 #: These hold the policy's own chances, the learner's sampling and saved generator states.
 OUTSIDE = {"demo", "exploration", "substrate", "training"}
 SOURCES = {"rand", "randn", "randint", "randperm", "normal", "multinomial", "bernoulli", "stream", "stream_with_shared_prefix"}

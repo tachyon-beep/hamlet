@@ -437,7 +437,7 @@ It includes `modify`/`value`, `spawn_effect`,
 [`interrupt_effect`](../config-schemas/effects.md#interrupt_effect-command),
 `spawn_item`, `remove_item`,
 `if`/`then`/`else`, `switch`/`cases`/`default`, `for_each`/`do`, `parallel`, `delay`/`do` and
-`sample`. The [compiler](../../src/townlet/effects/compiler.py) checks
+[`sample`](../config-schemas/effects.md#sample-command). The [compiler](../../src/townlet/effects/compiler.py) checks
 the expression operands (§4.3) and lowers the command lists. The [runtime](RUNTIME.md)
 executes due delayed work and effects after `after_tick`, drains zero-delay
 work and commits before `after_effects`. Scheduled commands use the

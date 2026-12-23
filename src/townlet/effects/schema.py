@@ -115,6 +115,8 @@ class CommandNode:
     draw_sites: Mapping[str, str] = field(default_factory=dict, metadata={"identity": False})
     # Where a delay was authored, so a failed chain can name it. Also rebuilt on cache load.
     delay_site: str | None = field(default=None, metadata={"identity": False, "runtime": True})
+    # Where each sample parameter was authored, so a refused draw can name it. Also rebuilt on cache load.
+    sample_sources: Mapping[str, str] = field(default_factory=dict, metadata={"identity": False, "runtime": True})
     # For each parallel branch, the VFS paths it reads that a sibling can write.
     # Reconstructed with the linked hook graph, never trusted from a saved artifact.
     parallel_reads: tuple[tuple[str, ...], ...] = field(default=(), metadata={"identity": False})
