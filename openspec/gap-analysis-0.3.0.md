@@ -209,7 +209,7 @@ defect. Doing them first gives the milestone a base whose refusals and reports c
 | <a id="c6"></a>6 | `explain-lesson-consequences` | G6, G15, G27, K1 | None | **Built.** The rules are in [practice-progression](specs/practice-progression/spec.md) |
 | <a id="c7"></a>7 | `tick-effects-in-creation-order` | G20, K4 | None | **Built.** The order is in [command-delivery-order](specs/command-delivery-order/spec.md) |
 | <a id="c8"></a>8 | `compare-any-saved-policy` | G14 | None | **Built.** The rules are in [paired-evaluation](specs/paired-evaluation/spec.md) |
-| <a id="c9"></a>9 | [transfer-across-curiosity-changes](changes/transfer-across-curiosity-changes/proposal.md) | K2 | None | One rule in one place |
+| <a id="c9"></a>9 | `transfer-across-curiosity-changes` | K2 | None | **Built.** The rules are in [policy-transfer](specs/policy-transfer/spec.md) |
 | <a id="c10"></a>10 | `refuse-unused-layer-settings` | K5 | None | **Built.** The rule is in [author-diagnostics](specs/author-diagnostics/spec.md) |
 | <a id="c11"></a>11 | `correct-architecture-pages` | All stale pages, G16, G26, K6 | None | **Done.** It changed pages only |
 
