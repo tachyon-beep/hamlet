@@ -440,7 +440,10 @@ It includes `modify`/`value`, `spawn_effect`,
 [`sample`](../config-schemas/effects.md#sample-command). The [compiler](../../src/townlet/effects/compiler.py) checks
 the expression operands (§4.3) and lowers the command lists. The [runtime](RUNTIME.md)
 executes due delayed work and effects after `after_tick`, drains zero-delay
-work and commits before `after_effects`. Scheduled commands use the
+work and commits before `after_effects`. Effects tick by scope, in the order
+`global`, `agent`, `item`, `affordance`. Within a scope, a world's effects
+tick [oldest first](../config-schemas/effects.md#tick-order), whether they
+share a target or not. Scheduled commands use the
 [delay permission](STRATA.md#9-time) independently of a level period.
 A spawn needing an extra slot on a full target is refused in that world
 and reported in the step. A denied admission rolls back its changes and

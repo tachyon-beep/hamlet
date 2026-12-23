@@ -7,7 +7,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
 ## [Unreleased]
 
 Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
-write to a protected object member that used to stop the run when it was reached.
+write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
+were created.
 
 ### Breaking changes
 
@@ -36,8 +37,13 @@ the file and line of each.
 - The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
   `1.105`. Compile your packs again. Checkpoint format `42`, recording format `11`, metrics database `12` and viewer
   protocol `7.0.0` stay.
-- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run continues after you remove
-  `experiment_name`. Any other edit above changes the experiment, and may need a new run.
+- [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
+  targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
+  change only where the order of two effects matters. No shipped pack gives a different result.
+- A 0.3.0 run of a pack that defines effects cannot resume, because its effects would continue under other rules. Start
+  a new run. `effects_hash` moves in those packs.
+- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run of a pack without effects continues
+  after you remove `experiment_name`. Any other edit above changes the experiment, and may need a new run.
 
 ### Added
 

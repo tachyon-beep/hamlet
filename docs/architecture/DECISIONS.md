@@ -1609,6 +1609,26 @@ about the result. A studio's own plugin starts from the same export.
 **Status:** the recipe works today, but nothing packages it. The export is not
 built.
 
+### The order of effects
+
+**23 December 2026.** Active effects tick in the order they were created, oldest
+first. The order holds within each scope of a world, across all its targets.
+Interrupts, delayed work and collections already used creation order.
+
+- **Why:** two effects that change one value can give different results in a
+  different order, so an author has to know it. An order that depended on the
+  target would favour one worker once a world has several, which
+  [q38](#q38) rejects for simultaneous actions.
+- **Place:** a renewal or a merge keeps the effect's place. A replacement is a new
+  effect and takes a new one.
+- **Scopes:** `global` effects tick first, then those on agents, items and
+  affordances.
+- **Not included:** authored priorities between effects.
+
+**Status:** built. See [tick order](../config-schemas/effects.md#tick-order). A
+later change to this order needs a new version of the effect semantics, so that an
+older save is refused instead of continuing under other rules.
+
 ## 24 Dec 2026
 
 ### Feature complete and full scope

@@ -781,7 +781,7 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 
 **Execution Order**:
 1. `effect_manager.tick()` called (in `env.step()` after action execution)
-2. For each active effect: execute `on_tick` commands
+2. For each active effect, in [tick order](#tick-order): execute `on_tick` commands
 3. Decrement `duration_remaining`
 4. If `duration_remaining == 0`, execute `on_despawn` and remove
 
@@ -796,6 +796,64 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 **Empty List**: Valid for instant-only effects (all logic in `on_spawn`)
 
 **Important**: Effects tick AFTER action execution, so they can react to current state.
+
+##### Tick order
+
+Within each scope, a world's effects tick from oldest to newest, whether they share a target or
+not. The scopes tick in this order: `global`, `agent`, `item`, `affordance`.
+
+In this example, both effects change the agent's `score`, which starts at 0:
+
+```yaml
+effect_definitions:
+  - id: bonus
+    scope: agent
+    duration: 5
+    reapply_policy: renew
+    observable: false
+    subject_disclosure: null
+    on_spawn: []
+    on_tick:
+      - modify: score
+        value: "score + 10.0"
+    on_despawn: []
+    on_interrupt: []
+  - id: doubled
+    scope: agent
+    duration: 5
+    reapply_policy: renew
+    observable: false
+    subject_disclosure: null
+    on_spawn: []
+    on_tick:
+      - modify: score
+        value: "(score + 1.0) * 2.0"
+    on_despawn: []
+    on_interrupt: []
+```
+
+An action starts them in this order:
+
+```yaml
+- spawn_effect: bonus
+  target: target
+  intensity: 1.0
+- spawn_effect: doubled
+  target: target
+  intensity: 1.0
+```
+
+After one tick `score` is 22: first 0 + 10, then (10 + 1) × 2. Started the other way round, they
+give 12. The order of the definitions makes no difference.
+
+- A renewal or a merge keeps the effect's place. A replacement is a new effect, so it goes last.
+- An effect that is interrupted or replaced before its turn does not tick. Nor does one whose item
+  has left.
+- An effect that starts while its own scope is ticking first ticks on the next tick. One that
+  starts in a later scope ticks in the same tick. For example, an `agent` effect started by a
+  `global` effect's `on_tick` ticks at once.
+
+The [decision on effect order](../architecture/DECISIONS.md#the-order-of-effects) gives the reasons.
 
 ---
 

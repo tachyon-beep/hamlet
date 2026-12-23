@@ -59,6 +59,10 @@ Against 76dec224520, artifact 1.106 and declaration 9.0.0 drop ``experiment_name
 read. ``experiment_hash`` and ``compiled_schema_version`` move in all 59 packs. No other stamp
 moves. ``experiment_hash`` is recorded and never compared, so ``resume_gate_hash`` stays.
 
+On top of that, effect semantics ``creation-order-v1`` move ``effects_hash`` and
+``resume_gate_hash`` in the nine packs that define effects. An empty catalog keeps its hash, so the
+other 50 packs keep every other stamp.
+
 The field digests cover pack names as well as values. Renaming ``test/bac_remediation`` to
 ``test/brain_variants`` records all 36 again. No pack digest moved, and the old name reproduces
 every earlier field digest.
@@ -87,8 +91,8 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "default_curriculum": "d3927692de44cc54063f974bef1304f1b81b513802984abb2303b42d6316feff",
     "reference/dispatch_a": "a6fe10d6c8d79094b060916d364e3c132a633d8c562f22f6c47a8b99893d368c",
     "reference/dispatch_b": "24b4fa3239588e721c01265f1f866df873afce320000717c4038da369988968a",
-    "reference/lunchbox": "ee0b6c2c8a8bd7b97f4c9c6a20bfcdeb7d141b495057c5725e03708c6882f9f2",
-    "reference/model_pack": "3731c7a49b413a355f3b935ff3f24a1e29831aa2873e70877d23ff6ac451b860",
+    "reference/lunchbox": "caf09116c5311ef5a4572341780c1c4ca0219247df93981ef284d3fc68ae338c",
+    "reference/model_pack": "88512617a69db417ec117c1e65bf4b1e19893ab55a22a393ae470000f91c5766",
     "reference/orbital_foundry": "1233229967dc1bd75316b671341cb0ab140f109de0f32ae19429b1b25781c16f",
     "reference/workshop": "0b7e43908301b0de3c135c8a6d0dae9daee03327794cb0fc173dd86fc4470cdb",
     "reference/zyjkl": "3175a8b2e23e5ce71218d57a4a139eb0a8db8fdc739068f7067a4fc8893c490c",
@@ -106,12 +110,12 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "test/check_wait": "16fede8ac6f4057de7e3585d66c221e72f8498dcbccf8abe7a04a3682f30bec0",
     "test/drive_recipes": "6e456e669d55bd0d84a5ba655df6adcb637a4141a54ddb94c70310848193be40",
     "test/drive_vfs_variable": "077d2d7542d3b43a04120dc6bc9f85321a1a54553c93e6717a30985e6ffabb15",
-    "test/effect_twins": "17623f997bc0ea3c47dc5374b0c0b2cb90877975b6f836a25bef6742aa48f067",
-    "test/effects_smoke": "4e3f3c2457a91bf62f5ab671658f6e0b4bbc654a62d61b09be5175605bf81619",
+    "test/effect_twins": "ead534518077bb0d1c01622c529a0d2069e157be81e40e751054cebbf2feb057",
+    "test/effects_smoke": "70149e3e97de75c4c889f3f1dffeb97d158fbf1ff6f5d12fd04ee47889039081",
     "test/episode_lanes": "30c8ea647c907126ddaf16fe0f88203447f098523db2e981989a84b0d260445c",
     "test/gridnd_4d_pack": "83cf9cabd9f0f76fdee2ee344bacea6780ca4cf32ea21ce9f23c0551049f9965",
     "test/item_profile_rows": "3a84c70d5221394b39266c47d44e2e50cacf76729ef3512eb7e7fe2a4a440e04",
-    "test/items_smoke": "1dc765b3a4f34c7017911021e6baa97b63ebe7a9a3231d1ea14a485e73dae4a2",
+    "test/items_smoke": "2341b2aae7ea81a60ad1bbf98012482138a5d55b1539dcd1437b0db51cc2d266",
     "test/legality_trade": "7cd350fd1549ed52ed53f5c089b15cee9b725b982e1d08621edc496b33ee7bc6",
     "test/meters_fixtures/colocated_gate": "89f12010b6a9c88da8e04c569b8e3fa00f9b8b90987777ac8d054157a8ec7eb2",
     "test/meters_fixtures/hours_exposed": "8d192fa2c67467a266c70d2301f7ce44b710572dbf39187dd7c937bc836a4547",
@@ -133,14 +137,14 @@ EXPECTED_PACK_DIGESTS: dict[str, str] = {
     "test/token_transfer_a": "e956df763ad5496c3086989a31c53e059cd9c15fc30190041c468beafa4f68e0",
     "test/token_transfer_b": "8b5b48fc6e74a7ac7b50baa4c1efacbb86e824dcf234f36e4f304cadeee21756",
     "test/token_transfer_c": "ad54ed8d2714e61a56e82024a552a97b825b3aa0101b050aee96e5e8c01fb8c9",
-    "test/trait_roles_a": "8ff257e8f29d146840374af72785a1cc5be5672fa2c858f04e4e947078959b72",
-    "test/trait_roles_b": "1d10ea2780d6f2cf9b9a7527350e2ce1f9d97d52d0a9c5d44de65058030e1812",
+    "test/trait_roles_a": "0ff67206530ae83d57e33c78f3a5aaa39b8e00d2e27613945c058fa214198bf9",
+    "test/trait_roles_b": "ea033683f9a7a49c651f8f07209d8138364c9e8d7f571f84b3e5ad6b041e91a6",
     "test/two_rooms": "b5042b7a5a0ee03b3fe40d3d22e92f170b68593efd6bd49bc55429e8a07c5efa",
     "test/two_zones": "82aab92151a5c030487eea819f44efbff767483a0e522e42b7e36b641add7fcb",
     "test/vfs_bar_access": "18ee4200fc51ea172ccb8d4899d55576a081732743517d75b3e724be82511290",
     "test/vfs_dependency_chain": "da0a328d7b7ff91d93fb29c9f82894bae07358471656718531efa4a18eaeb2e2",
-    "trial002_money_log_gdp": "6355c252bd53d154a0847c472c3ebd25733170df40fea846363c19d2bd673cf4",
-    "trial_k_cold": "635b6c332328468be8fdb4b1d001fbc5a1ec35b84788d1c4211866b4784d5557",
+    "trial002_money_log_gdp": "4a9ad56d6a55604bf72c799c9667db7bf212cfc8abffe2ddb0275cca048d9371",
+    "trial_k_cold": "58c3afdfff8ec031df503ca309af90d84bdc2793956b17ccf2a567ab1e0d6936",
 }
 
 #: One digest per stamp field, over every pack and level that carries the field.
@@ -153,7 +157,7 @@ EXPECTED_STAMP_DIGESTS: dict[str, str] = {
     "candidate_hash": "6ffca2211de3655615089a1d96bcbae16e4c6d3db5ffdba3104de6675aa6123d",
     "compiled_schema_version": "7d5977044637f737ddfa39812aaf57a24cdbb85a5a1d27bf706e414c25f1a522",
     "drive_hash": "2b0b39206269aced25b55e0a8bf146af64a1f0ffd94da9656cce4016e38efbf2",
-    "effects_hash": "2f6542aec3d55f89f93c884900ea54384f616c7f4c1bae9954c5b365c67747fb",
+    "effects_hash": "7b9da43ca57e50c7a7028717b0e6efb4e12518abf7904f34657647113ae191ba",
     "encoding_version": "89fb0566836fc0c4d46c421dd49b47a6d5cad8a9a8d799c4274b476fe6a9c950",
     "evaluation_hash": "2588d01fc2da4f459612043216c4f564fd5307293e5c83445578532589a1a85a",
     "evaluation_worlds_hash": "2bdff8808174b55972afd94f4079b3d575d2ac7d0ebcd21df79d1f289fa9544d",
@@ -169,7 +173,7 @@ EXPECTED_STAMP_DIGESTS: dict[str, str] = {
     "observation_schema_hash": "6aba34014933fa9f8751f88878f84c78d1fc191edf523537d9c4a05bd420b372",
     "pack_brain_hash": "d73644f29a4ba829386cc83f96edd92d65754bf0f4da71a03ba70429e8118302",
     "practice_hash": "b2a04a540f55903a4a08da49798b37dad9ed267ae6fb3fa12a0a4589b1383785",
-    "resume_gate_hash": "4bdc4f435f569f64bc943de4a1d8ed51425f0fe36e9d8cdf0fcc4ed24e6b1459",
+    "resume_gate_hash": "3d46e61b129d167f5d9426dcfb44217d9143b1b6fb49357abd2c539b51eb9555",
     "rules_hash": "e625b631268facb2d74438855f0abfe47ea05ebe855290587e490e900ee4faff",
     "run_hash": "708c483ebb9ddf6671dae092c6caf86fd2109654a8ddf9dd1c690a0174abb439",
     "stratum_hash": "fb53daf28402cb0df54a1689e73c5f5a56d444e8da7e9a323c934df772d9a00a",

@@ -736,7 +736,7 @@ class CommandExecutor:
             if context.effect_ending:
                 return
             assert context.effect_manager is not None
-            if not context.effect_manager.is_active(context.effect, index=None):
+            if not context.effect_manager.is_active(context.effect):
                 return
         if command.delay_ticks_ast is None:
             raise ValueError("delay command missing compiled ticks AST")

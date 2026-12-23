@@ -693,6 +693,15 @@ membership separate.
   limits still apply. At runtime, a full target refuses an additional
   instance, including a stack, in `info["effect_spawn_refusals"]`.
   Renew, merge and replace on an existing instance need no extra slot.
+- **Order.** Scopes tick in the order `global`, `agent`, `item`, `affordance`.
+  Within a scope, a world's effects tick oldest first by their instance
+  number, across all its targets. A renewal or merge keeps the number. A
+  replacement takes a new one. The walk covers the effects present when it
+  starts and skips any that has gone before its turn. An effect started
+  during the walk of its own scope waits for the next tick. One started for
+  a later scope ticks in this one. The runtime keeps the effects in this
+  order as they start and end, so no tick sorts them. See the
+  [example](../config-schemas/effects.md#tick-order).
 - **Admission and bounds.** A denied immediate cascade rolls back
   [registry, scheduling, items, collections and command draws](../../src/townlet/effects/admission.py),
   including invocation counts. Ordinary execution commits delayed and

@@ -51,6 +51,32 @@ def test_branch_rebuilds_its_own_pending_capacity(tmp_path: Path) -> None:
     assert list(origin.pending) == [2] and list(replica.pending) == [3]
 
 
+def test_branch_ticks_its_own_effects_in_the_same_order(tmp_path: Path) -> None:
+    pack = copy_config_pack(Path("configs/test/items_smoke"), tmp_path)
+    path = pack / "effects.yaml"
+    document = yaml.safe_load(path.read_text())
+    effects = {effect["id"]: effect for effect in document["effects"]["effect_definitions"]}
+    effects["wear_and_tear"]["on_tick"] = [{"modify": "money", "value": "money + 10.0"}]
+    effects["food_decay"]["on_tick"] = [{"modify": "money", "value": "(money + 1.0) * 2.0"}]
+    path.write_text(yaml.safe_dump(document))
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    source, branch = _viewer(universe), _viewer(universe)
+
+    def tick(env: ViewerWorld) -> float:
+        env.effect_manager.tick(vfs_registry=env.vfs_registry, current_step=1, item_manager=env.item_manager)
+        return env.vfs_registry.get("money", reader="engine").item()
+
+    first, second = source.item_manager.items_in_world(0)[:2]
+    for effect, item in (("item_break", first), ("wear_and_tear", second), ("food_decay", first)):
+        assert source.effect_manager.spawn_effect(
+            effect, item.vfs_index, 1.0, 0, vfs_registry=source.vfs_registry, item_manager=source.item_manager
+        )
+    _restore_branch(source, branch)
+    assert tick(branch) == 22.0
+    assert [effect.elapsed_ticks for effect in source.effect_manager.effects_in_world(0)] == [0, 0, 0]
+    assert tick(source) == 22.0
+
+
 def test_branch_restores_references_to_its_own_instances_after_row_reuse(tmp_path: Path) -> None:
     pack = copy_config_pack(Path("configs/test/items_smoke"), tmp_path)
     path = pack / "groups.yaml"

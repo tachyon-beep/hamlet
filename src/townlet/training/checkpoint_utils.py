@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import torch
 
+from townlet.config.effects_config import EFFECT_SEMANTICS_VERSION
 from townlet.config.exploration_policy import EXPLORATION_RUNTIME_SCHEMA, ExplorationRuntime, PreparedExplorationRestore
 from townlet.config.items_config import SPAWN_SEMANTICS_VERSION
 from townlet.config.run_config import RecordingConfig, RunIdentityConfig
@@ -242,6 +243,7 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
             "`elapsed_ticks` and `duration_remaining` as exact ints, and `agent_id` is a reference and not a number. "
             f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
             "and one random replacement tries one position. "
+            f"Effects now follow {EFFECT_SEMANTICS_VERSION!r}: within each scope a world's effects tick oldest first. "
             "Use the matching version to inspect the original run. Please retrain from scratch."
         )
 

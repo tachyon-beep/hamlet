@@ -28,6 +28,7 @@ from townlet.world.distributions import named_distribution
 from townlet.world.expression.references import is_identifier
 
 __all__ = [
+    "EFFECT_SEMANTICS_VERSION",
     "EXECUTION_LIMITS_REFERENCE",
     "MAX_EXECUTION_LIMIT",
     "CommandConfig",
@@ -38,6 +39,9 @@ __all__ = [
     "ReapplyPolicy",
 ]
 
+#: How the engine ticks the same effect definitions. v1 ticks a world's effects oldest first within
+#: each scope. It is part of `effects_hash` in a pack that defines effects, so a change here gates resume.
+EFFECT_SEMANTICS_VERSION: Final = "creation-order-v1"
 #: Where the starting values live. Diagnostics point here and never supply a value.
 EXECUTION_LIMITS_REFERENCE: Final = "docs/config-schemas/effects.md#execution-limits"
 #: The widest integer a compiled artifact can carry: MessagePack stores at most 64 unsigned bits.

@@ -394,6 +394,7 @@ def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
         copied.agent_effects = deepcopy(effects.agent_effects, memo)
         copied.item_effects = deepcopy(effects.item_effects, memo)
         copied.affordance_effects = deepcopy(effects.affordance_effects, memo)
+        copied.rebuild_age_order(effects.world_order())
         copied.spawn_refusals = effects.spawn_refusals.copy()
         copied.next_instance_ids = effects.next_instance_ids.copy()
         copied.current_step = effects.current_step
