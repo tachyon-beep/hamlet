@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: transaction_alerts
   metadata: {name: Transaction alerts, description: "When is a synthetic bank transaction worth an immediate alert?"}
 
 stratum:

@@ -115,6 +115,17 @@ active_vision: global
 vision_range: null
 ```
 
+## Clock
+
+`CLOCK_INCOMPATIBLE` means that a level sets `active_temporal: true` on a stratum with
+`temporal_support: disabled`, so it would have no clock. Set `temporal_support: enabled` under
+`stratum`, or set both fields under `level` together.
+
+```yaml
+active_temporal: false
+day_length: null
+```
+
 ## Affordances
 
 Check spelling and case against the [groups](config-schemas/groups.md) of kind `affordance`. A custom action’s
@@ -122,6 +133,14 @@ Check spelling and case against the [groups](config-schemas/groups.md) of kind `
 must declare the same affordance names. For spatial levels, `arena.placement.affordances`
 must contain exactly the names in `level.enabled_affordances`. Correct a misspelled entry before
 adding a missing one.
+
+## Occupancy claims
+
+`CLAIM_NEVER_EMPTY` warns that an action claims a numeric slot that can never be empty, so the
+claim always fails. A numeric slot is empty only below zero. Start an empty slot at -1 and write
+-1 to release it. If the member has bounds, they must include -1. The compiler stays silent
+when a write might take the slot below zero. See
+[occupancy writes](config-schemas/enabled_actions.md#occupancy-writes-affordance-contention).
 
 ## Items
 
@@ -153,6 +172,20 @@ holds its settings for the whole episode. Write another variable.
 A field such as `vision_range` takes a literal value. When it holds a name or a formula, the
 schema refusal shows the path from a practice setting to that field. Change what the world
 offers instead, for example an `available_when` condition.
+
+## Practice changes
+
+`PRACTICE_CHANGES_OUTCOME` warns that a change of [practice stage](config-schemas/practice.md) can change what a
+reward term pays, the curiosity weight or what a movement function does. The message shows the path from the
+setting. Examples already in replay keep their original payments and results. The message also says whether the
+replay rule can put both in one batch. See
+[pay, curiosity and movement](config-schemas/practice.md#pay-curiosity-and-movement-after-a-change).
+
+`PRACTICE_CONDITION_NEVER_HOLDS` warns that a transition can never happen. Its condition is false for every count
+that the window size, the worlds and the episodes allow, or the run is too short to reach the stage it leaves.
+The message gives the largest value of each count that the condition reads. Change the condition,
+`window.size` or `run.identity.episodes`. The compiler stays silent when there are too many
+combinations to check or when a count leaves the condition without a value.
 
 ## Functions
 

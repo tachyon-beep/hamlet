@@ -1,8 +1,6 @@
 experiment:
   version: "1.0"
 
-  experiment_name: "items_smoke"
-
   metadata:
     name: "Items Smoke Test"
     description: "Minimal smoke test for Items & VFS Profiles feature (Phase 1-3)"

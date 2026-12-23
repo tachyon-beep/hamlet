@@ -13,18 +13,22 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     StrictFloat,
     StrictInt,
+    ValidationError,
     ValidationInfo,
     field_validator,
     model_serializer,
     model_validator,
 )
+from pydantic_core import InitErrorDetails
 
 from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.trait_roles import TraitRoles
 from townlet.numeric import require_float32
+from townlet.world.distributions import named_distribution
 from townlet.world.expression.references import is_identifier
 
 __all__ = [
+    "EFFECT_SEMANTICS_VERSION",
     "EXECUTION_LIMITS_REFERENCE",
     "MAX_EXECUTION_LIMIT",
     "CommandConfig",
@@ -35,6 +39,9 @@ __all__ = [
     "ReapplyPolicy",
 ]
 
+#: How the engine ticks the same effect definitions. v1 ticks a world's effects oldest first within
+#: each scope. It is part of `effects_hash` in a pack that defines effects, so a change here gates resume.
+EFFECT_SEMANTICS_VERSION: Final = "creation-order-v1"
 #: Where the starting values live. Diagnostics point here and never supply a value.
 EXECUTION_LIMITS_REFERENCE: Final = "docs/config-schemas/effects.md#execution-limits"
 #: The widest integer a compiled artifact can carry: MessagePack stores at most 64 unsigned bits.
@@ -271,21 +278,19 @@ class CommandConfig(BaseModel):
             raise ValueError("delay command requires a non-empty 'do' block")
 
         if self.sample is not None:
-            assert self.params is not None
-            dist = self.sample.lower()
-            required_params: dict[str, tuple[str, ...]] = {
-                "uniform": ("min", "max"),
-                "normal": ("mean", "std"),
-                "lognormal": ("mean", "std"),
-                "exponential": ("rate",),
-                "bernoulli": ("p",),
-                "categorical": ("probs",),
-            }
-            if dist not in required_params:
-                raise ValueError(f"Unsupported sample distribution '{self.sample}'")
-            missing_params = [k for k in required_params[dist] if k not in self.params]
-            if missing_params:
-                raise ValueError(f"sample '{dist}' missing params: {missing_params}")
+            assert self.params is not None and self.store_in is not None
+            try:
+                refusals = named_distribution(self.sample).refusals(self.params, self.store_in)
+            except ValueError as exc:
+                refusals = [(("sample",), str(exc))]
+            if refusals:
+                raise ValidationError.from_exception_data(
+                    type(self).__name__,
+                    [
+                        InitErrorDetails(type="value_error", loc=path, input=None, ctx={"error": ValueError(message)})
+                        for path, message in refusals
+                    ],
+                )
 
         return self
 
@@ -352,14 +357,6 @@ class EffectDefinitionConfig(BaseModel):
         elif self.subject_disclosure is not None:
             raise ValueError("An unobservable, agent or global effect requires subject_disclosure: null")
         return self
-
-    @field_validator("on_spawn", "on_tick", "on_despawn", "on_interrupt", mode="before")
-    @classmethod
-    def parse_command_dicts(cls, v: list[dict[str, Any]] | list[CommandConfig]) -> list[CommandConfig]:
-        """Convert list of dicts to list of CommandConfig."""
-        if isinstance(v, list):
-            return [CommandConfig(**cmd) if isinstance(cmd, dict) else cmd for cmd in v]
-        return v
 
 
 class ExecutionLimitsConfig(BaseModel):

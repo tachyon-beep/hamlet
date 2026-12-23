@@ -38,8 +38,8 @@ historical commits named at the top of this document.
 A pack declares its [groups](../config-schemas/groups.md) once. `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
 are projections of the authored families (§3). Current packs use
-[declaration 8.0.0](#81-the-artifact). The [migration tool](../../scripts/migration_0_2_1/README.md)
-converts 0.2.0 and 0.2.1 packs, and the [changelog](../../CHANGELOG.md) lists the format changes.
+[declaration 9.0.0](#81-the-artifact). The [migration tool](../../scripts/migration_0_2_1/README.md)
+converts 0.2.0, 0.2.1 and 0.3.0 packs, and the [changelog](../../CHANGELOG.md) lists the format changes.
 Compiler and artifact versions have separate numbers.
 
 ## Status at a glance
@@ -340,8 +340,8 @@ selected level. Editing a nested setting or binding in that view leaves the
 compiled product and future workers unchanged. Edit the declaration and
 recompile to change play. `family_hashes_for_level(name)` reads just the
 level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
-The current versions are declaration schema 8.0.0, compiler
-0.3.1 and artifact 1.105. A pack that runs commands must declare its
+The current versions are declaration schema 9.0.0, compiler
+0.3.1 and artifact 1.106. A pack that runs commands must declare its
 [execution limits](../config-schemas/effects.md#execution-limits). Recompile from declarations that specify
 [world events and stops](../config-schemas/terminals.md),
 [brain reward and delivery](../config-schemas/drive.md) and

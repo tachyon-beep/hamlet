@@ -18,6 +18,7 @@ from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
+from townlet.config.effects_config import EFFECT_SEMANTICS_VERSION
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
@@ -294,7 +295,10 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.104 stores each level's movement attachments and binds the programs they name into the transition
 # schedule and a movement_hash, both null without space. The resume gate covers them.
 # 1.105 types agent_id as an agent_ref. An expression that did arithmetic on it no longer compiles.
-COMPILED_SCHEMA_VERSION = "1.105"
+# 1.106 drops the experiment_name from the experiment declaration, so experiment_hash moves. An older artifact can
+# also hold a `sample` parameter, a claim `clamp` or an active clock that a compile now refuses. It also binds the
+# effect semantics into effects_hash in a pack that defines effects.
+COMPILED_SCHEMA_VERSION = "1.106"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -1288,6 +1292,7 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
             "as exact ints, and `agent_id` is a reference and not a number. "
             f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
             "and one random replacement tries one position. "
+            f"Effects now follow {EFFECT_SEMANTICS_VERSION!r}: within each scope a world's effects tick oldest first. "
             "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
             "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."

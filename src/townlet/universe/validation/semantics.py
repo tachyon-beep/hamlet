@@ -675,6 +675,21 @@ def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: S
                     )
                 )
 
+    if raw.stratum.stratum.temporal_support == "disabled":
+        for level_name, level in raw.levels.items():
+            if level.settings.active_temporal:
+                errors.add(
+                    CompilationMessage(
+                        ErrorCode.CLOCK_INCOMPATIBLE,
+                        "level.active_temporal is true, but stratum.temporal_support is 'disabled', so the level has no clock to activate. "
+                        "Declare active_temporal: false with day_length: null, or set stratum.temporal_support to 'enabled'.",
+                        locate(
+                            source_map, f"levels/{level_name}/level:active_temporal", str(experiment_dir / "levels" / level_name / "level")
+                        ),
+                        suggested_edit="active_temporal: false\nday_length: null",
+                    )
+                )
+
     groups_location = locate(source_map, "groups", str(experiment_dir / "groups"))
     env_affordance_names = {a.name for a in raw.groups.affordances}
 

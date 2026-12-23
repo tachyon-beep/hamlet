@@ -6,6 +6,62 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
+Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
+write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
+were created.
+
+### Breaking changes
+
+**Every 0.3.0 pack needs one edit.** Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name`
+names the pack. The [migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) does it in a copy.
+
+```bash
+uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
+uv run python -m townlet.universe validate path/to/new-pack
+```
+
+No pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate` names
+the file and line of each.
+
+| Refused | Write instead |
+| --- | --- |
+| A [`sample`](docs/config-schemas/effects.md#sample-command) parameter that its distribution does not read, such as `min` and `max` on `normal` | Remove it. To limit a `normal` draw, clamp the stored value in the next command. |
+| A `sample` parameter with an impossible value, such as a `rate` of 0, a negative `std`, a `p` of 3 or a `min` above `max` | A value that the distribution allows |
+| A `clamp` on [`claim_if_free`](docs/config-schemas/enabled_actions.md#occupancy-writes-affordance-contention), which was ignored | `clamp: null`. Limit the value in the write's `expression` if you need to. |
+| [`active_temporal: true`](docs/config-schemas/declarations.md#level-settings) on a stratum with `temporal_support: disabled` | `temporal_support: enabled` for a clock, or `active_temporal: false` and `day_length: null` for none |
+| A write to `item.<member>` in a `for_each` loop or an item effect, when a group it can reach has [`writable_by: []`](docs/config-schemas/effects.md#modify-command) | A collection without that group, or `writable_by: [engine]` in the group |
+
+- A `sample` parameter that is calculated during play stops the run when it leaves its range, and so does a draw that
+  is not finite. A `rate` of 0 used to become 0.00000001.
+- A valid `sample` command keeps its place in the random sequence. A `uniform` draw can differ in its last digits.
+- The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
+  `1.105`. Compile your packs again. Checkpoint format `42`, recording format `11`, metrics database `12` and viewer
+  protocol `7.0.0` stay.
+- [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
+  targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
+  change only where the order of two effects matters. No shipped pack gives a different result.
+- A 0.3.0 run of a pack that defines effects cannot resume, because its effects would continue under other rules. Start
+  a new run. `effects_hash` moves in those packs.
+- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run of a pack without effects continues
+  after you remove `experiment_name`. Any other edit above changes the experiment, and may need a new run.
+
+### Added
+
+- The compiler warns about a claim on a numeric slot that can never be empty. A slot is empty only while its value is
+  below zero, so start it at `-1`.
+- The compiler and the launch warn when a change of [practice](docs/config-schemas/practice.md) stage can change a
+  reward, the curiosity weight or movement. The warning shows the path and says that examples already in replay keep
+  their original payments.
+- They also warn about a practice transition whose condition can never hold, such as ten samples from a window of five.
+
+### Fixed
+
+- A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
+  in the function. It used to be an unclassified error at the pack folder.
+- A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.
+- `inspect` lists every reader of a practice setting. Rewards, the curiosity weight, movement functions and measures
+  that name a variable used to be missing.
+
 ## [0.3.0] - 2026-12-23
 
 You can now decide what every move does, move one learner between lessons, keep its best model

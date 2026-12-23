@@ -123,6 +123,11 @@ class CompiledRewards:
             exprs = list(self._exprs())
         return any(REQUIRES_POSITIONS in _requirements(expr.ast) for expr in exprs)
 
+    @property
+    def world_expressions(self) -> tuple[Expr, ...]:
+        """Each expression that can read the world, with its declaration's pointer as its origin. Delivery reads payments alone."""
+        return tuple(self._exprs())
+
     def _exprs(self) -> Iterator[Expr]:
         for term in self.terms:
             if term.when is not None:

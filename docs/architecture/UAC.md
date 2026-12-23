@@ -146,7 +146,7 @@ compiled in CI ([q22](DECISIONS.md#q22)).
 
 ## 3. Pack anatomy and declaration discovery (built)
 
-[Declaration contract 8.0.0](../config-schemas/declarations.md#scope-and-discovery)
+[Declaration contract 9.0.0](../config-schemas/declarations.md#scope-and-discovery)
 uses wrapper keys to select schemas and `levels/<id>/` to select a
 level. Discovery reads lower-case `.yaml` and `.yml` files recursively
 outside dot paths. One file can carry several documents or wrappers.
@@ -437,10 +437,13 @@ It includes `modify`/`value`, `spawn_effect`,
 [`interrupt_effect`](../config-schemas/effects.md#interrupt_effect-command),
 `spawn_item`, `remove_item`,
 `if`/`then`/`else`, `switch`/`cases`/`default`, `for_each`/`do`, `parallel`, `delay`/`do` and
-`sample`. The [compiler](../../src/townlet/effects/compiler.py) checks
+[`sample`](../config-schemas/effects.md#sample-command). The [compiler](../../src/townlet/effects/compiler.py) checks
 the expression operands (§4.3) and lowers the command lists. The [runtime](RUNTIME.md)
 executes due delayed work and effects after `after_tick`, drains zero-delay
-work and commits before `after_effects`. Scheduled commands use the
+work and commits before `after_effects`. Effects tick by scope, in the order
+`global`, `agent`, `item`, `affordance`. Within a scope, a world's effects
+tick [oldest first](../config-schemas/effects.md#tick-order), whether they
+share a target or not. Scheduled commands use the
 [delay permission](STRATA.md#9-time) independently of a level period.
 A spawn needing an extra slot on a full target is refused in that world
 and reported in the step. A denied admission rolls back its changes and

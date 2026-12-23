@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "vfs_circular_dependency"
   metadata:
     name: "VFS Circular Dependency Test"
     description: "Tests circular dependency detection (should fail at compile time)"

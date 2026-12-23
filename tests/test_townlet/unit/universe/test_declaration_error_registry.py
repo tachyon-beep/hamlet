@@ -110,7 +110,7 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
             level / "level.yaml", lambda doc: doc["level"].update(active_temporal=True, day_length={"period_of": "missing_clock"})
         )
     elif case == "invalid_experiment":
-        change_document(root / "experiment.yaml", lambda doc: doc["experiment"].pop("experiment_name"))
+        change_document(root / "experiment.yaml", lambda doc: doc["experiment"].pop("metadata"))
     elif case == "invalid_level":
         change_document(level / "level.yaml", lambda doc: doc["level"].update(active_vision="unknown_mode"))
     elif case == "unknown_trait_entity":

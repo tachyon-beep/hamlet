@@ -769,6 +769,8 @@ class DeclarationStore:
                 message = issue["msg"]
                 if issue["type"] == "extra_forbidden":
                     match (family.key, *segments):
+                        case ("experiment", "experiment_name"):
+                            message += ". Remove experiment_name. Nothing read it, and metadata.name names the universe"
                         case ("variables" | "groups", *_, "scope"):
                             message += ". Remove scope. Use variables.declarations for the world and groups.groups[].members for a group"
                         case ("variables" | "groups" | "items", *_, "item_profiles" | "item_profile" | "profile" | "vfs_profile"):

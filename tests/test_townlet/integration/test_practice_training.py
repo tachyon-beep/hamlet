@@ -11,12 +11,14 @@ from typing import Any
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.helpers.command_pack import edit_yaml
 from tests.test_townlet.helpers.practice import LEVEL, LEVEL_FILES, copy_counters
 from tests.test_townlet.integration.test_interaction_reporting import OWNED_BATCHES
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.replay_buffer import ReplayBuffer
 
 LIMIT = 12
 LEARNED = (
@@ -409,6 +411,60 @@ def test_each_change_installs_the_rules_of_the_stage_it_enters(pack: Path, tmp_p
     # During far, only the examples collected in that batch count.
     (first, admitted), (second, fresh) = eligible
     assert admitted == first < second and fresh == second - first
+
+
+def test_a_change_of_stage_moves_neither_curiosity_nor_epsilon_nor_an_old_payment(
+    pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pay doubles on far. Curiosity annealed on near stays annealed, and replay holds both payments."""
+    adaptive = declare_intrinsic("adaptive_rnd", scope="shared", initial_weight=1.0, decay_rate=0.5, target=-1.0, measure_window=2)
+    _set(pack, "learner", lambda learner: learner.update(intrinsic=adaptive.model_dump()))
+    _set(pack, "learner", lambda learner: learner["replay"].update(capacity=1000))
+    _set(pack, "drive", lambda drive: drive.update(delivery="extrinsic"))
+    _set(pack, "drive", lambda drive: drive["extrinsic"][0].update(weight="where(open_counter == 1, 2.0, 1.0)"))
+    _play(monkeypatch, 8, 5)
+    advance, seen, drawn = DemoRunner._advance_practice, [], []
+
+    def reading(runner: DemoRunner) -> tuple[Any, ...]:
+        def read(backend: Any) -> tuple[Any, ...]:
+            predictor = [value.tolist() for value in backend.rnd.predictor_network.state_dict().values()]
+            return list(backend.measure_history), backend.current_intrinsic_weight, predictor
+
+        history, weight, predictor = runner.curiosity_bank._call("w0", read)
+        replay = runner.population.replay_buffer
+        payments = {
+            stage: set(replay.rewards[: replay.size][replay.collected_stage[: replay.size] == stage].tolist())
+            for stage in range(runner.population.practice_stage + 1)
+        }
+        return runner.population.exploration.epsilon, history, weight, payments, predictor
+
+    def observe(runner: DemoRunner, work: dict[str, Any]) -> None:
+        before = reading(runner)
+        advance(runner, work)
+        seen.append((runner.population.practice_stage, before, reading(runner)))
+
+    sample = ReplayBuffer.sample_batch
+
+    def draw(buffer: ReplayBuffer, *args: Any, **options: Any) -> Any:
+        batch = sample(buffer, *args, **options)
+        drawn.append(set(batch.rewards.reshape(-1).tolist()))
+        return batch
+
+    monkeypatch.setattr(DemoRunner, "_advance_practice", observe)
+    monkeypatch.setattr(ReplayBuffer, "sample_batch", draw)
+    _run(pack, tmp_path / "run", max_episodes=2)
+    (first, before, after), (second, later, _) = seen
+    assert first == second == 1
+    # The change itself moves nothing here.
+    assert after[:3] == before[:3] and after[3][0] == before[3][0] and after[4] == before[4]
+    # Ten samples of near took the weight down. The samples of far join the same window and cannot raise it.
+    assert before[2] == max(0.5**9, 0.01) and later[2] <= before[2]
+    assert before[1] == [0.0, 0.0] and len(later[1]) == 2
+    assert before[0] == pytest.approx(0.95) and later[0] == pytest.approx(0.95**2)
+    single, double = torch.tensor([-0.05, -0.1]).tolist()
+    near, far = later[3][0], later[3][1]
+    assert near == before[3][0] == {single, 1.0} and far == {double, 1.0}
+    assert any({single, double} <= batch for batch in drawn)
 
 
 def test_a_learner_without_its_restored_stage_refuses_to_step(pack: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

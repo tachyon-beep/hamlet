@@ -458,17 +458,6 @@ class VectorizedHamletEnv:
             domain=getattr(level_action_metadata, "label_domain", ""),
         )
 
-        # Metadata and observation activity
-        # Experiment-level label for batching/logging, derived from experiment.yaml.
-        # Reject a missing or empty experiment_name.
-        experiment_root = self.universe.experiment.experiment
-        experiment_label = getattr(experiment_root, "experiment_name", None)
-        if not experiment_label:
-            raise ValueError(
-                "Missing mandatory experiment_name in experiment.yaml. "
-                "Set experiment.experiment_name in your experiment config and recompile."
-            )
-        self.experiment_batch_label = experiment_label
         # The compiled token artifact IS the observation ABI (unit-3 Task-10 cut).
         # Layout is stable across levels, while level-authored meter and
         # affordance parameters can change compiled static identity. The encoder must

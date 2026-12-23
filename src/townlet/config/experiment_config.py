@@ -24,13 +24,6 @@ class ExperimentConfigRoot(BaseModel):
     """Root structure for experiment.yaml file."""
 
     version: Literal["1.0"] = Field(..., description="Config schema version")
-    experiment_name: str = Field(
-        ...,
-        min_length=1,
-        description=(
-            "Canonical experiment name used for runtime batch labeling and telemetry. " "Must be explicitly set in experiment.yaml."
-        ),
-    )
     metadata: ExperimentMetadata = Field(..., description="Experiment metadata")
 
     model_config = ConfigDict(extra="forbid")

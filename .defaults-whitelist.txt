@@ -32,8 +32,6 @@ src/townlet/effects/catalog.py::EffectCatalog::get_effect_index:CALL001
 # shape a sample and route delayed work by scope. An isolated expression
 # context without a registry uses the CPU.
 src/townlet/effects/context.py::ExecutionContext::set_path::write_value:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_delay::scope:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_bind_eval_context::device:ASG002
@@ -53,9 +51,10 @@ src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
 
 # Lowering fills addresses for stochastic operands. Each unsampled command
 # starts with its own empty table, rebuilt on load from the checked program.
-# Only a delay has an authored site to report, rebuilt the same way.
+# Only a delay and a sample have authored sites to report, rebuilt the same way.
 src/townlet/effects/schema.py::CommandNode::::draw_sites:CALL003
 src/townlet/effects/schema.py::CommandNode::::delay_site:CALL003
+src/townlet/effects/schema.py::CommandNode::::sample_sources:CALL003
 # Derived sibling snapshot paths use no storage on commands outside a parallel group.
 src/townlet/effects/schema.py::CommandNode::::parallel_reads:CALL003
 

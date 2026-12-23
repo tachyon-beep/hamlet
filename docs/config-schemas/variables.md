@@ -531,7 +531,8 @@ Two further write rules hold for action writes and transition rules alike, refus
   the signed 64-bit range is invalid for those vectors. [Integer scalars](#integer-indices)
   require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
-  would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
+  would rewrite into another row) is refused; write `clamp: null`. A `claim_if_free` stores its value as written and also
+  requires `clamp: null`. A `capacity_claim`'s clamp
   declares its slot count. The compiler requires a target with a slot axis and
   an integral high endpoint from zero through the width of that axis. A zero
   count selects nothing. A numeric vector stores numbers without the
@@ -1007,7 +1008,8 @@ Agent-readable unexposed state and engine-only hidden state are valid.
 `writable_by: []` makes a literal runtime-immutable. Private allocation and the declared
 reset lifecycle still initialize it. Expressions and known action/social/effect/item-hook
 write targets require engine write permission during compilation, including conditional
-writes. Runtime APIs also check attempted writes, even if the value is unchanged.
+writes. A write to `item.<name>` needs it in [every group the item can be
+from](effects.md#modify-command). Runtime APIs also check attempted writes, even if the value is unchanged.
 Item `initial_state` is not an authored command/appearance field; constructed runtime
 spawn overrides are checked as writes before allocation.
 

@@ -196,7 +196,7 @@ def test_experiment_rename_is_stamped_without_gating_resume_or_world_identity(tm
     renamed_pack = _pack(tmp_path, SIMPLE, "renamed")
     experiment = renamed_pack / "experiment.yaml"
     before = experiment.read_text()
-    after = before.replace('experiment_name: "Simple"', 'experiment_name: "Simple (renamed)"')
+    after = before.replace('name: "Simple Example', 'name: "Renamed Example')
     assert after != before
     experiment.write_text(after)
     level = "L0_simple"

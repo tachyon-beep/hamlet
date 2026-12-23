@@ -8,7 +8,7 @@ the world, the observation contract and the transition schedule. This
 chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices.
 
-The current formats are declaration contract 8.0.0, compiled artifact 1.105,
+The current formats are declaration contract 9.0.0, compiled artifact 1.106,
 token 2.2 and native checkpoint 42. The contract includes declared
 [execution limits](../config-schemas/effects.md#execution-limits),
 [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md).
@@ -450,8 +450,11 @@ applies its authorised writes.
 | Operation | Check |
 | --- | --- |
 | Authored action, rule, interaction, item or effect write | [Static validation](../../src/townlet/universe/validation/static_access.py) checks the target even behind a condition. |
+| Write to `item.<member>` in a collection loop | The same validation checks every group the collection holds. |
+| Write to `item.<member>` in an item effect | The same validation checks every group on which a command can spawn the effect. |
+| Loading a compiled pack | Repeat the static validation. |
 | Runtime reads and writes | [Registry](../../src/townlet/vfs/registry.py) checks the actor, including on `set_engine_value` and attempted writes of an unchanged value. |
-| Item state | Check the live row, owning group and member permission. |
+| Item state | Check the live row, owning group and member permission again when the command runs. |
 | Token publication | Require exposure and agent read permission before publishing a present row. |
 | Refused admission | [Rollback](../../src/townlet/effects/admission.py) restores protected state and draw positions. This restores a previous value without granting a new writer role. |
 
@@ -762,7 +765,7 @@ phase and 0.25 when the rule moves to the next phase.
 | `additive_delta` | current + value | the expression is a delta |
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
-| `claim_if_free` | writes the claimant only where the row is free | action writes with `source_affordance` only |
+| `claim_if_free` | writes the claimant only where the row is [empty](#64-occupancy-claims) | action writes with `source_affordance` only. `clamp` must be `null`. |
 | `capacity_claim` | operation takes the first free slot of N | action writes only. `clamp` high declares N. See [declaration limits](#64-occupancy-claims). |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
@@ -790,12 +793,25 @@ scope, or in a rule, is refused.
 covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py) (`_claim_payload_refusal`)
 expects a slot axis after world and affordance. It uses the upper
 `clamp` endpoint as a nonnegative integer count within that width.
-The lower endpoint does not set a minimum. The count and payload must
+The lower endpoint does not set a minimum. A `claim_if_free` has one place
+and stores its value as written, so a `clamp` on it is refused
+(`VTC-WRITE-TYPE`). The count and payload must
 fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py)
 has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py) (`REFERENCE_WRITE_COMPOSITIONS`)
 does not admit this composition. A numeric vector alone cannot guarantee
 world-local owners. Numeric values also retain their old numbers under
 a world permutation where typed references would be remapped.
+
+**An empty slot.** A numeric slot is empty only while its value is below
+zero. Zero counts as taken. Write −1 for an empty slot, in `initial_value`
+and in any write that releases it. A slot with several elements is empty
+while every element is below zero. A reference is empty while it is null,
+and a Boolean while it is false.
+
+The compiler warns (`CLAIM_NEVER_EMPTY`) when it can prove that every slot
+a claim looks at stays at zero or above. It checks the initial value, the
+bounds, and each rule and action write that can reach those slots. It proves
+only constant values, so a release worked out from state gives no warning.
 
 **Typed places.** Use [general typed storage and selection](../design/variables.md#east-and-west).
 An action's transition expressions and conditions can read its declared
@@ -1417,7 +1433,7 @@ come first. #117's narrow `sum_agents`, a sum over the agents of one world with 
 built separately.
 
 The original unfiltered functions in #123 have been removed. The
-[migrator](../../scripts/README.md#migrate-020-or-021-packs) supplies
+[migrator](../../scripts/README.md#migrate-020-021-or-030-packs) supplies
 `where: true` to preserve their behavior under S1.
 
 

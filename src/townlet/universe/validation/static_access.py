@@ -2,20 +2,32 @@
 
 from __future__ import annotations
 
+from collections import defaultdict, deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from townlet.config.effects_config import CommandConfig, EffectScope
+from townlet.config.effects_config import CommandConfig, EffectDefinitionConfig, EffectScope
 from townlet.config.variables_config import VariableDeclaration
+from townlet.effects.command_context import bind_loop_source, loop_body_context
+from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.validation.practice import practice_setting_sites
+from townlet.vfs.namespace import (
+    AFFORDANCE_PIPELINE,
+    ANY_ITEM,
+    EFFECT_PIPELINE,
+    INTERACTION_PIPELINE,
+    ItemBinding,
+    Namespace,
+    ReadContext,
+)
 from townlet.vfs.schema import VariableScope
-from townlet.world.expression.references import ENTITY_SELF, ENTITY_TARGET, ReferenceKind, parse_reference, split_collection_path
+from townlet.world.expression.references import ENTITY_SELF, ENTITY_TARGET, ReferenceKind, parse_reference
 
 EntityKind = Literal["agent", "item"]
 
@@ -34,7 +46,9 @@ class EntityBindings:
     """What ``self`` and ``target`` name in one pipeline, mirroring the runtime's ``ExecutionContext``.
 
     A kind of None means the name binds no entity there. The description is how a refusal
-    names the entity to the author.
+    names the entity to the author. ``context`` carries the item groups that ``item`` and
+    ``self`` can be, as the expression checks read them. ``ANY_ITEM`` is the item that
+    ``effect`` is on. ``loop`` is the source of the collection loop that bound ``item``.
     """
 
     pipeline: str
@@ -43,6 +57,9 @@ class EntityBindings:
     target_kind: EntityKind | None
     target_is: str
     item_is_self: bool
+    context: ReadContext
+    effect: str | None
+    loop: str | None
 
     def kind(self, name: str) -> EntityKind | None:
         return self.self_kind if name == ENTITY_SELF else self.target_kind
@@ -64,27 +81,98 @@ class EntityBindings:
                 return name
         return None
 
-    def in_loop(self, *, item: bool) -> EntityBindings:
-        """A loop rebinds target to the declared element type."""
-        if item:
-            return replace(self, target_kind="item", target_is="the loop's item", item_is_self=False)
+    def item_named(self, name: str) -> ItemBinding | None:
+        """The item an entity name binds, if it binds one."""
+        if self.kind(name) != "item":
+            return None
+        return self.context.self_item if name == ENTITY_SELF else self.context.item
+
+    def with_item(self, context: ReadContext, *, loop: str | None) -> EntityBindings:
+        """A collection loop or a ``spawn_item`` body rebinds target and ``item`` to its own item."""
+        return replace(self, target_kind="item", target_is="the loop's item", item_is_self=False, context=context, loop=loop)
+
+    def with_agent(self) -> EntityBindings:
+        """An agent loop rebinds target. ``item`` stays the enclosing item."""
         return replace(self, target_kind="agent", target_is="the loop's agent")
 
 
 _NO_ENTITY = "bound to no entity"
 
 
-def _effect_bindings(scope: EffectScope) -> EntityBindings:
+def _effect_bindings(effect: EffectDefinitionConfig) -> EntityBindings:
+    scope = effect.scope
     kind = _SCOPE_KIND.get(scope)
     pipeline = f"{'an' if scope.value[0] in 'aeiou' else 'a'} {scope.value}-scoped effect"
     if kind is None:
-        return EntityBindings(pipeline, None, _NO_ENTITY, None, _NO_ENTITY, item_is_self=False)
-    return EntityBindings(pipeline, kind, f"the effect's {kind}", kind, f"the effect's {kind}", item_is_self=kind == "item")
+        return EntityBindings(
+            pipeline, None, _NO_ENTITY, None, _NO_ENTITY, item_is_self=False, context=EFFECT_PIPELINE, effect=None, loop=None
+        )
+    named = f"the effect's {kind}"
+    bindings = EntityBindings(pipeline, kind, named, kind, named, item_is_self=False, context=EFFECT_PIPELINE, effect=None, loop=None)
+    if kind == "item":
+        return replace(bindings, item_is_self=True, context=EFFECT_PIPELINE.with_item(ANY_ITEM), effect=effect.id)
+    return bindings
 
 
-AFFORDANCE_BINDINGS = EntityBindings("an affordance interaction", None, _NO_ENTITY, "agent", "the interacting agent", item_is_self=False)
-ITEM_BINDINGS = EntityBindings("an item interaction", "item", "the item", "agent", "the acting agent", item_is_self=True)
-CUSTOM_ACTION_BINDINGS = EntityBindings("a custom action", None, _NO_ENTITY, "agent", "the acting agent", item_is_self=False)
+def _item_bindings(group: str) -> EntityBindings:
+    context = INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(group))
+    return EntityBindings(
+        "an item interaction", "item", "the item", "agent", "the acting agent", item_is_self=True, context=context, effect=None, loop=None
+    )
+
+
+AFFORDANCE_BINDINGS = EntityBindings(
+    "an affordance interaction",
+    None,
+    _NO_ENTITY,
+    "agent",
+    "the interacting agent",
+    item_is_self=False,
+    context=AFFORDANCE_PIPELINE,
+    effect=None,
+    loop=None,
+)
+CUSTOM_ACTION_BINDINGS = EntityBindings(
+    "a custom action",
+    None,
+    _NO_ENTITY,
+    "agent",
+    "the acting agent",
+    item_is_self=False,
+    context=INTERACTION_PIPELINE,
+    effect=None,
+    loop=None,
+)
+
+
+@dataclass(frozen=True)
+class _ItemSpawn:
+    """One command that puts an item effect on an item. ``by_name`` means its target is self or target."""
+
+    effect: str
+    origin: str
+    by_name: bool
+
+
+def _groups_reached(
+    spawns: Iterable[tuple[_ItemSpawn, frozenset[str]]], passed_on: Mapping[str, Iterable[str]]
+) -> dict[str, dict[str, _ItemSpawn]]:
+    """Every item group each item effect can be on, with a command that brings the group in.
+
+    ``spawns`` pairs a command with the groups its target can be. ``passed_on`` maps an effect to the
+    effects its hooks spawn on its own item, which reach every group it reaches. Every authored
+    command is assumed to run. An effect that no command spawns is missing: it is on no item.
+    """
+    reached: defaultdict[str, dict[str, _ItemSpawn]] = defaultdict(dict)
+    pending = deque((spawn.effect, group, spawn) for spawn, groups in spawns for group in sorted(groups))
+    while pending:
+        effect, group, spawn = pending.popleft()
+        if group in reached[effect]:
+            continue
+        reached[effect][group] = spawn
+        if effect in passed_on:
+            pending.extend((successor, group, spawn) for successor in passed_on[effect])
+    return dict(reached)
 
 
 def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None, target_types: Mapping[str, str]) -> None:
@@ -103,13 +191,15 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
     that binds the right entity. ``target_types`` is the checked type of every expression spawn
     target by its authored key; an ``agent_ref`` or ``item_ref`` target is held to the same rule.
 
-    An item hook's ``item.<x>`` targets have a known qualified profile. An item-scoped
-    effect's or a collection loop's ``item.<x>`` is authorized by the runtime, because
-    its item is selected dynamically.
+    A write to ``item.<x>`` is checked against every group the item can be: the program's own
+    group, every group a loop's collection holds, or every group the item effect is spawned
+    on (``_groups_reached``). The runtime checks the actual item again.
     """
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
     registry = {v.id: v for v in raw.variables.declarations if v.scope != VariableScope.ITEM}
-    collection_paths = {member.path for member in raw.groups.collections}
+    item_groups = tuple(group.name for group in raw.groups.of_kind("item"))
+    # Expression checking has resolved every collection path against this table.
+    collections = Namespace(variables=(), item_profiles={}).with_collections(collections=raw.groups.collections, item_groups=item_groups)
     items = {(v.item_profile, v.id): v for v in raw.variables.declarations if v.scope == VariableScope.ITEM}
     effect_scopes: dict[str, EffectScope] = {}
     zero_capacity: set[str] = set()
@@ -121,10 +211,15 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
     def identity(variable: VariableDeclaration) -> str:
         return f"{variable.item_profile}:{variable.id}" if variable.item_profile is not None else variable.id
 
-    def check(variable: VariableDeclaration | None, origin: str) -> None:
+    item_spawns: list[tuple[_ItemSpawn, frozenset[str]]] = []
+    passed_on: defaultdict[str, list[str]] = defaultdict(list)
+    effect_writes: list[tuple[str, str, str]] = []
+
+    def check(variable: VariableDeclaration | None, origin: str, advice: str) -> None:
+        """``advice`` ends the refusal with how the write reaches the variable and what to change."""
         if variable is not None and "engine" not in variable.writable_by:
             errors.add(
-                f"Variable '{identity(variable)}' denies engine write required by {origin}",
+                f"Variable '{identity(variable)}' denies engine write required by {origin}{advice}",
                 code=ErrorCode.UAC_STATIC_WRITE,
                 location=locate(source_map, origin),
             )
@@ -132,9 +227,9 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
     pack_settings = practice_setting_sites(raw, None)
     level_settings = {name: practice_setting_sites(raw, name) for name in raw.levels}
 
-    def check_authored(variable: VariableDeclaration | None, origin: str) -> None:
+    def check_authored(variable: VariableDeclaration | None, origin: str, advice: str) -> None:
         """An authored write (action, transition rule, command pipeline): authorized, and owned by no expression or practice plan."""
-        check(variable, origin)
+        check(variable, origin, advice)
         settings = pack_settings
         if origin.startswith("levels/"):
             settings = level_settings[origin.split("/", 2)[1]]
@@ -156,15 +251,68 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
                 location=locate(source_map, origin),
             )
 
-    def check_path(path: str, origin: str, item_profile: str | None, bindings: EntityBindings) -> None:
+    def check_path(path: str, origin: str, bindings: EntityBindings) -> None:
         reference = parse_reference(path)
         if reference is None:
             return  # A non-spelling refuses when the pipeline compiles.
         if reference.kind == ReferenceKind.NAME:
-            check_authored(registry.get(reference.name), origin)
-        elif item_profile is not None:
-            check_authored(items.get((item_profile, reference.name)), origin)
-        # Otherwise the bound item (an item-scoped effect's, a collection loop's) is selected dynamically.
+            check_authored(registry.get(reference.name), origin, "")
+            return
+        binding = bindings.context.item
+        if binding is None:
+            return  # So does an item member where no item is bound.
+        if binding.profiles is None:
+            # The other pipelines can still spawn this effect, so its groups are not known yet.
+            assert bindings.effect is not None
+            effect_writes.append((bindings.effect, reference.name, origin))
+            return
+        for group in sorted(binding.profiles):
+            advice = ""
+            if bindings.loop is not None:
+                advice = (
+                    f". Here item can be from group '{group}', because the loop over '{bindings.loop}' visits every group that "
+                    f"collection holds. Take '{group}' out of its holds, use a second collection without '{group}', or let the group "
+                    "allow the write."
+                )
+            check_authored(items.get((group, reference.name)), origin, advice)
+
+    def note_item_spawn(node: CommandConfig, origin: str, bindings: EntityBindings) -> None:
+        """Record which items this command can put an item effect on."""
+        if node.spawn_effect is None or node.target is None or effect_scopes.get(node.spawn_effect) is not EffectScope.ITEM:
+            return
+        by_name = node.target in (ENTITY_SELF, ENTITY_TARGET)
+        spawn = _ItemSpawn(node.spawn_effect, origin, by_name)
+        if not by_name:
+            # An int or an item_ref can hold the row of any item in the world.
+            item_spawns.append((spawn, frozenset(item_groups)))
+            return
+        binding = bindings.item_named(node.target)
+        if binding is None:
+            return  # check_effect_target refuses a target of another kind.
+        if binding.profiles is None:
+            assert bindings.effect is not None
+            passed_on[bindings.effect].append(node.spawn_effect)
+        else:
+            item_spawns.append((spawn, binding.profiles))
+
+    def check_effect_writes() -> None:
+        reached = _groups_reached(item_spawns, passed_on)
+        for effect_id, name, origin in effect_writes:
+            if effect_id not in reached:
+                continue  # Nothing spawns it, so it is on no item.
+            for group, spawn in sorted(reached[effect_id].items()):
+                advice = (
+                    f". Effect '{effect_id}' can be on an item from group '{group}', because of the spawn_effect '{spawn.effect}' at "
+                    f"{locate(source_map, f'{spawn.origin}.spawn_effect')}. "
+                )
+                if spawn.by_name:
+                    advice += f"Spawn it only on groups that allow the write. In a loop, use a collection that does not hold '{group}'."
+                else:
+                    advice += (
+                        "Its target is an expression, which can name an item from any group. Use self or target, for example in a loop "
+                        f"over a collection that does not hold '{group}'."
+                    )
+                check_authored(items.get((group, name)), origin, f"{advice} Or let the group allow the write.")
 
     def refuse(origin: str, field: str, code: ErrorCode, message: str) -> None:
         errors.add(f"{origin}: {message}", code=code, location=locate(source_map, f"{origin}.{field}"))
@@ -237,7 +385,7 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
             f"which names no entity in {bindings.pipeline}. {remedy}",
         )
 
-    def commands(nodes: Iterable[CommandConfig], origin: str, item_profile: str | None, bindings: EntityBindings) -> None:
+    def commands(nodes: Iterable[CommandConfig], origin: str, bindings: EntityBindings) -> None:
         for index, node in enumerate(nodes):
             command_origin = f"{origin}[{index}]"
             if node.spawn_effect is not None or node.interrupt_effect is not None:
@@ -260,6 +408,7 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
                         location=locate(source_map, f"effects:max_active_effects.{scope}"),
                     )
                 check_effect_target(node, command_origin, bindings, operation, effect_id)
+                note_item_spawn(node, command_origin, bindings)
             if node.attach is not None and node.to is not None:
                 anchor = bindings.kind(node.to)
                 if anchor is None:
@@ -274,46 +423,49 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
             check_spawn_position(node, command_origin, bindings)
             for path in (node.modify, node.store_in):
                 if path is not None:
-                    check_path(path, command_origin, item_profile, bindings)
+                    check_path(path, command_origin, bindings)
             for field, alias in (("then", "then"), ("else_", "else"), ("default", "default"), ("parallel", "parallel")):
                 children = getattr(node, field)
                 if children:
-                    commands(children, f"{command_origin}.{alias}", item_profile, bindings)
+                    commands(children, f"{command_origin}.{alias}", bindings)
             if node.spawn_item is not None:
-                commands(node.do, f"{command_origin}.do", node.spawn_item, bindings.in_loop(item=True))
+                created = replace(bindings.context, item=ItemBinding.of_profile(node.spawn_item))
+                commands(node.do, f"{command_origin}.do", bindings.with_item(created, loop=None))
             if node.for_each is not None:
-                # A member loop rebinds target to the selected object.
-                _, path = split_collection_path(node.for_each)
-                member = path in collection_paths
-                commands(node.do, f"{command_origin}.do", None if member else item_profile, bindings.in_loop(item=member))
+                loop = bind_loop_source(CommandNode(CommandType.FOR_EACH, collection_expr=node.for_each), collections)
+                body = bindings.with_agent()
+                if loop.collection is not None:
+                    body = bindings.with_item(loop_body_context(loop, bindings.context, collections), loop=node.for_each)
+                commands(node.do, f"{command_origin}.do", body)
             if node.delay is not None:
-                commands(node.delay_do, f"{command_origin}.do", item_profile, bindings)
+                commands(node.delay_do, f"{command_origin}.do", bindings)
             for case_index, case in enumerate(node.cases):
-                commands(case.do, f"{command_origin}.cases[{case_index}].do", item_profile, bindings)
+                commands(case.do, f"{command_origin}.cases[{case_index}].do", bindings)
 
     for variable in raw.variables.declarations:
         if variable.expression is not None:
-            check(variable, f"{variable_location_key(variable.item_profile, variable.id)}:expression")
+            check(variable, f"{variable_location_key(variable.item_profile, variable.id)}:expression", "")
     for action_index, action in enumerate(raw.actions.actions.custom_actions):
         for write_index, write in enumerate(action.writes):
-            check_authored(registry.get(write.variable_id), f"actions:{action.name}:writes[{write_index}]")
-        commands(action.commands, f"actions:custom_actions[{action_index}].commands", None, CUSTOM_ACTION_BINDINGS)
+            check_authored(registry.get(write.variable_id), f"actions:{action.name}:writes[{write_index}]", "")
+        commands(action.commands, f"actions:custom_actions[{action_index}].commands", CUSTOM_ACTION_BINDINGS)
     for level in raw.levels.values():
         if level.rules is None:
             continue
         for rule in level.rules.rules:
             for write_index, rule_write in enumerate(rule.writes):
-                check_authored(registry.get(rule_write.variable_id), f"levels/{level.name}/rules:{rule.id}:writes[{write_index}]")
+                check_authored(registry.get(rule_write.variable_id), f"levels/{level.name}/rules:{rule.id}:writes[{write_index}]", "")
     for level in raw.levels.values():
         for index, affordance in enumerate(level.affordances.affordances):
             for stage, pipeline in affordance.interactions.items():
-                commands(pipeline, f"levels/{level.name}/affordances:affordances[{index}].interactions.{stage}", None, AFFORDANCE_BINDINGS)
+                commands(pipeline, f"levels/{level.name}/affordances:affordances[{index}].interactions.{stage}", AFFORDANCE_BINDINGS)
     if raw.effects is not None:
         for index, effect in enumerate(raw.effects.effect_definitions):
             for stage in ("on_spawn", "on_tick", "on_despawn", "on_interrupt"):
-                commands(getattr(effect, stage), f"effects:effect_definitions[{index}].{stage}", None, _effect_bindings(effect.scope))
+                commands(getattr(effect, stage), f"effects:effect_definitions[{index}].{stage}", _effect_bindings(effect))
     if raw.items is not None:
         for index, item in enumerate(raw.items.item_types):
             for program_name, nodes in item.programs.items():
-                commands(nodes, f"items:item_types[{index}].programs.{program_name}", item.item_profile, ITEM_BINDINGS)
+                commands(nodes, f"items:item_types[{index}].programs.{program_name}", _item_bindings(item.item_profile))
+    check_effect_writes()
     errors.check_and_raise()

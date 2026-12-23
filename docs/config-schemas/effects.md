@@ -781,7 +781,7 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 
 **Execution Order**:
 1. `effect_manager.tick()` called (in `env.step()` after action execution)
-2. For each active effect: execute `on_tick` commands
+2. For each active effect, in [tick order](#tick-order): execute `on_tick` commands
 3. Decrement `duration_remaining`
 4. If `duration_remaining == 0`, execute `on_despawn` and remove
 
@@ -796,6 +796,64 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 **Empty List**: Valid for instant-only effects (all logic in `on_spawn`)
 
 **Important**: Effects tick AFTER action execution, so they can react to current state.
+
+##### Tick order
+
+Within each scope, a world's effects tick from oldest to newest, whether they share a target or
+not. The scopes tick in this order: `global`, `agent`, `item`, `affordance`.
+
+In this example, both effects change the agent's `score`, which starts at 0:
+
+```yaml
+effect_definitions:
+  - id: bonus
+    scope: agent
+    duration: 5
+    reapply_policy: renew
+    observable: false
+    subject_disclosure: null
+    on_spawn: []
+    on_tick:
+      - modify: score
+        value: "score + 10.0"
+    on_despawn: []
+    on_interrupt: []
+  - id: doubled
+    scope: agent
+    duration: 5
+    reapply_policy: renew
+    observable: false
+    subject_disclosure: null
+    on_spawn: []
+    on_tick:
+      - modify: score
+        value: "(score + 1.0) * 2.0"
+    on_despawn: []
+    on_interrupt: []
+```
+
+An action starts them in this order:
+
+```yaml
+- spawn_effect: bonus
+  target: target
+  intensity: 1.0
+- spawn_effect: doubled
+  target: target
+  intensity: 1.0
+```
+
+After one tick `score` is 22: first 0 + 10, then (10 + 1) × 2. Started the other way round, they
+give 12. The order of the definitions makes no difference.
+
+- A renewal or a merge keeps the effect's place. A replacement is a new effect, so it goes last.
+- An effect that is interrupted or replaced before its turn does not tick. Nor does one whose item
+  has left.
+- An effect that starts while its own scope is ticking first ticks on the next tick. One that
+  starts in a later scope ticks in the same tick. For example, an `agent` effect started by a
+  `global` effect's `on_tick` ticks at once.
+
+The [decision on effect order](../architecture/DECISIONS.md#the-order-of-effects) gives the reasons.
 
 ---
 
@@ -887,7 +945,7 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | `for_each` | Visit this world's agents, the agent a reference names or the items in a named collection. |
 | `parallel` | [Read one entry snapshot](#independent-branches) and write disjoint state. |
 | `delay` | Schedule a command list for a later point in the same episode. |
-| `sample` | Draw from a distribution and store the result. |
+| [`sample`](#sample-command) | Draw from a distribution and store the result. |
 
 ### Independent branches
 
@@ -929,7 +987,7 @@ join behind the ready jobs. An invalidated owner cancels its work.
 
 ### Command draws
 
-Use `sample` to store a result or `let` to bind one result for the rest
+Use [`sample`](#sample-command) to store a result or `let` to bind one result for the rest
 of the command list. These two writes receive the same value.
 
 ```yaml
@@ -1041,6 +1099,31 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
   interaction has no active effect, so they refuse there)
 - Variables (meters included) by bare id, the bound item's state as `item.<name>`
 
+**Protected item members**:
+
+A member with `writable_by: []` accepts no write. The compiler checks a write
+to `item.<name>` against every group the item can be from. One group that
+denies the write is enough to refuse the pack, even behind a condition.
+The same check covers the `store_in` of a [`sample`](#sample-command).
+
+| Where the write is | Groups checked |
+| --- | --- |
+| An item program | Its own group |
+| A loop over a collection | Every group in the collection's `holds` |
+| The `do` body of `spawn_item` | The new item's group |
+| An item-scoped effect | Every group on which some command can spawn the effect |
+
+For an effect, `target: self` and `target: target` stand for the items that
+name can be in that place. A target written as an expression can be an
+item from any group. An effect that another effect spawns on its own item
+can be on the same groups as that effect. Every authored command counts,
+even in an action no level enables. An effect that no command spawns is on
+no item, so its own writes to `item.<name>` pass.
+
+To fix a refusal, take the group out of the collection's `holds` or loop over
+a second collection without it. Spawn an effect only on groups that allow its
+writes.
+
 **Type Safety**:
 - Expressions type-checked at compile-time
 - Path must exist in VFS schema (validated by CommandCompiler)
@@ -1137,6 +1220,80 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - modify: energy
   value: "energy - 0.3"
 ```
+
+---
+
+### `sample` Command
+
+**Purpose**: Draw from a distribution and store the result.
+
+**Schema**:
+```text
+- sample: <distribution>
+  params: {<name>: <expression>, ...}
+  store_in: <path>
+```
+
+**Fields**:
+- `sample` (string, REQUIRED): a distribution from the table
+- `params` (map, REQUIRED): exactly the parameters that distribution reads. Each value is
+  a number or an [expression](expressions.md)
+- `store_in` (string, REQUIRED): the variable that takes the result, written like a
+  [`modify` path](#modify-command)
+
+| Distribution | Parameters | Draws | `store_in` type |
+| --- | --- | --- | --- |
+| `uniform` | `min` and `max`: any finite number, with `min` no more than `max` | A number from `min` up to, but not including, `max`. Equal bounds give that number. | `scalar` |
+| `normal` | `mean`: any finite number. `std`: 0 or more | A number around `mean` with standard deviation `std` | `scalar` |
+| `lognormal` | `mean`: any finite number. `std`: 0 or more | *e* raised to a `normal` draw with the same parameters | `scalar` |
+| `exponential` | `rate`: above 0 | A waiting time whose average is 1 / `rate` | `scalar` |
+| `bernoulli` | `p`: from 0 to 1 | True with probability `p`. A `scalar` stores 1 or 0. | `bool`, `scalar` |
+| `categorical` | `probs`: a list of weights, each 0 or more, with a finite sum above 0 | The position of one weight, counted from 0. The weights need not add up to 1. | `int`, `scalar` |
+
+```yaml
+- sample: uniform
+  params: {min: 0.0, max: 1.0}
+  store_in: roll
+- sample: normal
+  params: {mean: skill, std: 0.1}
+  store_in: score
+- sample: lognormal
+  params: {mean: 0.0, std: 0.5}
+  store_in: price
+- sample: exponential
+  params: {rate: 0.25}
+  store_in: wait
+- sample: bernoulli
+  params: {p: "clamp(skill, 0.0, 1.0)"}
+  store_in: caught
+- sample: categorical
+  params: {probs: [5, 3, 2]}
+  store_in: weather
+```
+
+A `normal`, `lognormal` or `exponential` draw has no limits of its own. Clamp the result
+in a following command:
+
+```yaml
+- sample: normal
+  params: {mean: 0.0, std: 1.0}
+  store_in: score
+- modify: score
+  value: "clamp(score, -1.0, 1.0)"
+```
+
+**Refusals**:
+- A missing parameter, or one the distribution does not read, fails at compile.
+- A number outside its range fails at compile, at that parameter.
+- A calculated parameter is checked when its world draws. A value outside the range stops
+  the step with an `ExpressionDomainError` that gives the command, world, tick, value and source line.
+  The engine never replaces the value.
+- A draw that is infinite or not a number stops the step in the same way. This check comes
+  before the target's bounds apply, so a bounded variable cannot hide it.
+- A refused draw stores nothing and uses up no random draw. A world that is not live is
+  never refused.
+
+[Command draws](#command-draws) explains which draws repeat and which stay independent.
 
 ---
 
@@ -2028,6 +2185,7 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 **Path Validation** (CommandCompiler):
 - `modify` paths exist in VFS schema
 - Paths accessible from effect scope
+- Every group an item can be from [allows the write](#modify-command)
 - Path types match expression return types
 
 **Expression Validation** (ExpressionParser + TypeChecker):

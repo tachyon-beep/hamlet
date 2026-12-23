@@ -1,8 +1,10 @@
+# command-sampling Specification
+
 ## Purpose
 
 Let an author draw a random value in a command and trust that the declared distribution is the one used.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Each distribution has an exact parameter list
 

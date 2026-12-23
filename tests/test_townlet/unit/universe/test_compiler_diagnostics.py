@@ -420,6 +420,35 @@ def test_vision_points_to_the_selected_mode(tmp_path: Path) -> None:
     UniverseCompiler().compile(pack, use_cache=False)
 
 
+def test_a_level_clock_needs_a_stratum_that_keeps_time(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pack = _pack(tmp_path, "test/action_space/aspatial")
+    assert yaml.safe_load((pack / "stratum.yaml").read_text())["stratum"]["temporal_support"] == "disabled"
+    path = pack / "levels/L0/level.yaml"
+    location = _change(path, "active_temporal: false", "active_temporal: true")
+    _change(path, "day_length: null", "day_length: 24")
+    failure = _refusal(pack)
+    assert failure.stage == CompilationStage.SEMANTICS.label
+    (issue,) = failure.issues
+    assert (issue.code, issue.location, issue.severity) == (ErrorCode.CLOCK_INCOMPATIBLE, location, "error")
+    assert "level.active_temporal" in issue.message and "stratum.temporal_support" in issue.message
+    assert issue.help_ref == "docs/compiler-diagnostics.md#clock"
+    # A pack that is refused leaves no artifact, so nothing can report its ticks per day.
+    assert main(["compile", str(pack)]) == 1
+    output = capsys.readouterr()
+    assert issue.format() in output.err and "per day" not in output.out + output.err
+    assert not list(pack.rglob("*.msgpack"))
+    # Either setting can give way: the suggested edit, or a stratum that keeps time.
+    authored = path.read_text()
+    assert issue.suggested_edit is not None
+    data = yaml.safe_load(authored)
+    data["level"].update(yaml.safe_load(issue.suggested_edit))
+    path.write_text(yaml.safe_dump(data))
+    UniverseCompiler().compile(pack, use_cache=False)
+    path.write_text(authored)
+    _change(pack / "stratum.yaml", "temporal_support: disabled", "temporal_support: enabled")
+    UniverseCompiler().compile(pack, use_cache=False)
+
+
 def test_shared_appearance_points_to_the_unknown_item_once(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "test/items_smoke")
     level = pack / "levels/L0_smoke"

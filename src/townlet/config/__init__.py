@@ -20,7 +20,9 @@ from townlet.config.stratum_config import StratumConfig
 
 # 7.0.0 requires `effects.execution_limits` in every pack with a command program.
 # 8.0.0 requires `movement` in every pack with space.
-CONFIG_SCHEMA_VERSION = "8.0.0"
+# 9.0.0 drops `experiment.experiment_name` and refuses settings that had no effect: extra `sample` parameters,
+# a `clamp` on `claim_if_free` and an active clock on a stratum that keeps no time.
+CONFIG_SCHEMA_VERSION = "9.0.0"
 
 __all__ = [
     "CONFIG_SCHEMA_VERSION",

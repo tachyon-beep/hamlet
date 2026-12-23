@@ -616,11 +616,15 @@ def _agent_target_reduction_refusal(
 
 
 def _claim_payload_refusal(write: WriteSpec, target: VTCWriteTarget, expression_ast: ASTNode, prefix: str) -> str | None:
-    """Prove the slot and claimant shapes before any world or action mask exists."""
+    """Prove the slot, clamp and claimant shapes before any world or action mask exists."""
     if write.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
         return None
     payload = target.shape
     site = f"{prefix} uses {write.composition} on '{write.variable_id}'"
+    if write.composition == "claim_if_free" and write.clamp is not None:
+        return (
+            f"{site} with clamp {list(write.clamp)}. A single claim stores its value as written, so no clamp applies. Write 'clamp: null'."
+        )
     if write.composition == "capacity_claim":
         if not payload:
             return f"{site}, a {target.type} with no slot axis. Declare a slot width or use claim_if_free for a single holder."

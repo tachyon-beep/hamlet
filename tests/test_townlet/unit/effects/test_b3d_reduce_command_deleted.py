@@ -75,7 +75,7 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
         UniverseCompiler().compile(pack, use_cache=False)
     message = str(refusal.value)
     assert "Stage 1: Parse" in message
-    assert "on_spawn.reduce" in message
+    assert "on_spawn[0].reduce" in message
     assert re.search(r"effects\.yaml:\d+", message), message
 
 

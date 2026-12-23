@@ -1,8 +1,6 @@
 experiment:
   version: "1.0"
 
-  experiment_name: "L5_multi_agent"
-
   metadata:
     name: "L5 Multi-Agent VFS Scenario"
     description: "Small survival level run as N independent single-agent worlds; not multi-agent until agents-per-world is declarable."

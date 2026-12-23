@@ -231,8 +231,8 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
 @pytest.mark.parametrize(
     "effect_scope,collection,path,denied",
     [
-        # A bare name is the registry variable wherever it is written; `item.<x>` in an
-        # collection loop names a dynamically selected item, authorized at runtime.
+        # A bare name is the registry variable wherever it is written; `item.<x>` in a
+        # collection loop names a member of the groups it holds, which allow this write.
         ("agent", "tools", "secret", True),
         ("item", "all_agents", "secret", True),
         ("agent", "tools", "item.secret", False),

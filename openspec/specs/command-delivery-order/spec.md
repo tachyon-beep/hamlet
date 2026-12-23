@@ -52,3 +52,45 @@ A checkpoint SHALL be written only between episodes, where the episode reset dis
 - **GIVEN** three pending jobs, one of them cancelled, in a running world that `check` copies
 - **WHEN** the original and the copy advance
 - **THEN** both run the remaining jobs in the same order, on the same ticks and for the same charge
+
+### Requirement: Effects tick in creation order
+
+Within each scope, Hamlet SHALL tick a world's effects from oldest to newest, whether they share a target or not. A renewal or merge SHALL keep the effect's place. A replacement SHALL take a new place. One made while its own scope is ticking SHALL first tick on the following turn. One made for a scope still to come SHALL tick on the same turn.
+
+#### Scenario: Two effects that do not commute
+
+- **GIVEN** a value of 0, an older effect that adds 10 and a newer one that applies (x + 1) × 2
+- **WHEN** one tick completes
+- **THEN** the value is 22
+
+#### Scenario: Two targets in one world
+
+- **GIVEN** an effect on one item that ended, then an older effect on a second item and a newer one on the first
+- **WHEN** both write the same global value on one tick
+- **THEN** the newer effect reads the value that the older one wrote
+- **AND** the effect that ended earlier gives the first item no priority
+
+#### Scenario: An effect that ends another
+
+- **WHEN** the older effect interrupts the newer one during its tick
+- **THEN** the newer effect does not tick on that turn
+
+#### Scenario: An effect that starts another
+
+- **WHEN** an agent effect starts an effect on an agent and another on an item during its tick
+- **THEN** the item effect ticks on that turn
+- **AND** the new agent effect first ticks on the next turn
+
+#### Scenario: A renewal
+
+- **WHEN** the older effect is renewed
+- **THEN** it still ticks first on the next turn
+
+### Requirement: Scopes tick in a stated order
+
+Hamlet SHALL tick global effects first, then those on agents, items and affordances.
+
+#### Scenario: A world effect and a worker's effect
+
+- **WHEN** both write the same global value on one tick
+- **THEN** the worker's effect reads the value that the world effect wrote

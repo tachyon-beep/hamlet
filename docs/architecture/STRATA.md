@@ -636,7 +636,9 @@ and [live display](../../src/townlet/demo/live_inference.py) still use
 [level period](../config-schemas/declarations.md#clock-period-reference).
 Use a period reference for a coupled ambient clock. A literal works
 where there is no such declaration. An inactive level sets
-`day_length: null`. These switches do not gate ordinary VFS arithmetic.
+`day_length: null`. The compiler refuses `active_temporal: true` with
+`temporal_support: disabled` (`CLOCK_INCOMPATIBLE`), because that level
+would have no clock. These switches do not gate ordinary VFS arithmetic.
 The target replaces the specialised clock dependency with compiled VFS
 definitions and declared display bindings. Preserve the window semantics
 and the ability to show the author’s clock.

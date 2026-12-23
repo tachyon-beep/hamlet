@@ -113,7 +113,11 @@ def compilation_advisories(compiled: CompiledUniverse, source_map: SourceMap | N
 
     if source_map is None:
         source_map = compiled.source_map
-    return tuple(issue for level in compiled.all_levels.values() for issue in level_advisories(compiled, level, source_map))
+    return tuple(
+        issue
+        for level in compiled.all_levels.values()
+        for issue in level_advisories(compiled, level, source_map, episodes=level.run.identity.episodes)
+    )
 
 
 @dataclass

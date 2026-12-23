@@ -573,6 +573,9 @@ determines its scope.
 | The `do` body of `spawn_item: medkit` | `medkit` |
 | An item-scoped effect outside a loop | Every group the effect could target |
 
+A write also needs `writable_by: [engine]` in each group it can reach. See
+[protected item members](effects.md#modify-command).
+
 ### Item observations
 
 An item needs a spatial origin to publish its token and exposed member

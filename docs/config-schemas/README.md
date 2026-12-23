@@ -282,7 +282,6 @@ seed to see more.
 | Field | Meaning |
 | --- | --- |
 | `version` | `"1.0"` |
-| `experiment_name` | A name for this pack's runs, not empty |
 | `metadata.name` | The title that `compile` and `inspect` print as `Universe` |
 | `metadata.description` | What the experiment is for |
 
@@ -293,7 +292,7 @@ in each level's [`arena`](declarations.md#level-arenas).
 
 | Field | Meaning |
 | --- | --- |
-| `temporal_support` | `enabled` or `disabled`. A pack needs `enabled` to use a [`delay`](effects.md#delayed-work) or a calendar function such as `time_in_window`. For the calendar, a level also sets `active_temporal: true` and a `day_length`. |
+| `temporal_support` | `enabled` or `disabled`. A pack needs `enabled` to use a [`delay`](effects.md#delayed-work) or a calendar function such as `time_in_window`. For the calendar, a level also sets `active_temporal: true` and a `day_length`. With `disabled`, a level that sets `active_temporal: true` is refused. |
 | `substrate.type` | `aspatial`, `grid`, `gridnd`, `continuous` or `continuousnd` |
 | `substrate.<block>` | The one settings block for that type, listed below |
 

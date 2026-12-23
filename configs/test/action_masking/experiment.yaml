@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "action_masking_tests"
 
   metadata:
     name: "Action Masking Test Pack"

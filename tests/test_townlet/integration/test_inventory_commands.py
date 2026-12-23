@@ -295,8 +295,9 @@ def test_removing_an_item_during_its_effect_tick_cancels_sibling_ticks_and_expir
     env = _environment(tmp_path, use=[])
     item = _carry(env, 1, "coin")
     effects = env.effect_manager
-    sibling = effects.spawn_effect("wear_and_tear", item.vfs_index, 1.0, 0, vfs_registry=env.vfs_registry, item_manager=env.item_manager)
+    # The older effect ticks first, so the sibling has not ticked when the item goes.
     removal = effects.spawn_effect("food_decay", item.vfs_index, 1.0, 0, vfs_registry=env.vfs_registry, item_manager=env.item_manager)
+    sibling = effects.spawn_effect("wear_and_tear", item.vfs_index, 1.0, 0, vfs_registry=env.vfs_registry, item_manager=env.item_manager)
     definition = effects.catalog.effects["food_decay"]
     monkeypatch.setattr(definition, "on_despawn", definition.on_tick)
     monkeypatch.setattr(definition, "on_tick", [CommandNode(type=CommandType.REMOVE_ITEM)])

@@ -47,6 +47,7 @@ class ErrorCode(StrEnum):
     # --- Stage 3: cross-validate semantics ---
     ARENA_INVALID = "ARENA_INVALID"
     VISION_INCOMPATIBLE = "VISION_INCOMPATIBLE"
+    CLOCK_INCOMPATIBLE = "CLOCK_INCOMPATIBLE"
     EVALUATION_WORLD_OVERLAP = "EVALUATION_WORLD_OVERLAP"
     EVALUATION_TRAINING_SEED_COLLISION = "EVALUATION_TRAINING_SEED_COLLISION"
     REPLAY_KIND_INCOMPATIBLE = "REPLAY_KIND_INCOMPATIBLE"
@@ -76,6 +77,7 @@ class ErrorCode(StrEnum):
     EXPRESSION_INDEX_RANGE = "EXPRESSION-INDEX-RANGE"
     EXPRESSION_AFFORDANCE_UNQUOTED = "EXPRESSION-AFFORDANCE-UNQUOTED"
     EXPRESSION_DRAW_RANGE = "EXPRESSION-DRAW-RANGE"
+    EXPRESSION_FRACTION_UNBOUNDED = "EXPRESSION-FRACTION-UNBOUNDED"
     ENABLED_AFFORDANCES_INVALID = "ENABLED_AFFORDANCES_INVALID"
     ENABLED_ACTIONS_INVALID = "ENABLED_ACTIONS_INVALID"
     VARIABLE_AFFORDANCE_INITIAL = "VARIABLE-AFFORDANCE-INITIAL"
@@ -150,6 +152,9 @@ class ErrorCode(StrEnum):
     GRID_TRAVEL = "GRID_TRAVEL"
     STEP_OVER_TARGET = "STEP_OVER_TARGET"
     SPATIAL_DISCLOSURE = "SPATIAL_DISCLOSURE"
+    CLAIM_NEVER_EMPTY = "CLAIM_NEVER_EMPTY"
+    PRACTICE_CHANGES_OUTCOME = "PRACTICE_CHANGES_OUTCOME"
+    PRACTICE_CONDITION_NEVER_HOLDS = "PRACTICE_CONDITION_NEVER_HOLDS"
     RESOURCE_ESTIMATE = "RESOURCE_ESTIMATE"
     RESOURCE_WARNING = "RESOURCE_WARNING"
 
@@ -167,6 +172,9 @@ class ErrorCode(StrEnum):
             self.GRID_TRAVEL,
             self.STEP_OVER_TARGET,
             self.SPATIAL_DISCLOSURE,
+            self.CLAIM_NEVER_EMPTY,
+            self.PRACTICE_CHANGES_OUTCOME,
+            self.PRACTICE_CONDITION_NEVER_HOLDS,
             self.RESOURCE_WARNING,
         }:
             return DiagnosticSeverity.WARNING
@@ -187,6 +195,7 @@ _HELP = {
     ErrorCode.DECLARATION_UNRESOLVED: "declarations",
     ErrorCode.DECLARATION_COLLISION: "declarations",
     ErrorCode.VISION_INCOMPATIBLE: "vision",
+    ErrorCode.CLOCK_INCOMPATIBLE: "clock",
     ErrorCode.UAC_RES_ITEM: "items",
     ErrorCode.UAC_RES_AFFORDANCE: "affordances",
     ErrorCode.ARENA_PLACEMENT_ROSTER: "affordances",
@@ -204,6 +213,8 @@ _HELP = {
     ErrorCode.PRACTICE: "practice-and-candidates",
     ErrorCode.PRACTICE_SETTING_WRITE: "practice-and-candidates",
     ErrorCode.CANDIDATE: "practice-and-candidates",
+    ErrorCode.PRACTICE_CHANGES_OUTCOME: "practice-changes",
+    ErrorCode.PRACTICE_CONDITION_NEVER_HOLDS: "practice-changes",
     ErrorCode.TOKEN_CENSUS: "token-encoding",
     ErrorCode.TOKEN_BINDING_DEGRADED: "token-encoding",
     ErrorCode.OBSERVATION_CLIPPED: "observation-clipping",
@@ -211,6 +222,7 @@ _HELP = {
     ErrorCode.GRID_TRAVEL: "grid-travel",
     ErrorCode.STEP_OVER_TARGET: "step-over-target",
     ErrorCode.SPATIAL_DISCLOSURE: "spatial-disclosure",
+    ErrorCode.CLAIM_NEVER_EMPTY: "occupancy-claims",
     ErrorCode.RESOURCE_ESTIMATE: "resource-estimates",
     ErrorCode.RESOURCE_WARNING: "resource-estimates",
 }

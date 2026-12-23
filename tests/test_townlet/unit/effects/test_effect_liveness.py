@@ -95,8 +95,8 @@ def test_due_batch_checks_the_original_effect_after_a_sibling_reapplies_it(tmp_p
 
 
 def test_tick_skips_an_effect_replaced_by_an_earlier_hook(tmp_path: Path) -> None:
-    # Effects on one entity tick in reverse order. The replacement joins the next tick.
-    env, act = _episode(tmp_path, owner={"on_tick": [_INCREMENT]}, peer={"on_tick": [_OWNER]}, start=[_OWNER, _PEER])
+    # Effects tick oldest first. The replacement joins the next tick.
+    env, act = _episode(tmp_path, owner={"on_tick": [_INCREMENT]}, peer={"on_tick": [_OWNER]}, start=[_PEER, _OWNER])
     act("START", "OWNER")
     assert env.vfs_registry.get("day_count", reader="engine").tolist() == [0.0, 1.0]
 

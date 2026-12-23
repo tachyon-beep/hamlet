@@ -34,6 +34,9 @@ __all__ = [
 MAX_ELAPSED_TICKS = (1 << 63) - 1
 """The highest count an int64 expression operand can hold."""
 
+TICK_ORDER = (EffectScope.GLOBAL, EffectScope.AGENT, EffectScope.ITEM, EffectScope.AFFORDANCE)
+"""The order in which scopes tick. It is part of what an author can rely on."""
+
 
 class NullItemManager:
     """Fallback ItemManager to satisfy ExecutionContext when items are disabled."""
@@ -181,6 +184,10 @@ class EffectManager:
         self.agent_effects: dict[int, list[ActiveEffect]] = {}  # agent row -> effects
         self.item_effects: dict[int, list[ActiveEffect]] = {}  # item-arena row -> effects
         self.affordance_effects: dict[tuple[int, int], list[ActiveEffect]] = {}  # (world, entity) -> effects
+        # The same live effects by world, oldest first, for ticking. Instance numbers only grow
+        # and a dict keeps insertion order, so no tick has to sort. A world keeps its place here
+        # after its effects end.
+        self._by_age: dict[EffectScope, dict[int, dict[EffectInstanceId, ActiveEffect]]] = {scope: {} for scope in TICK_ORDER}
 
     def spawn_effect(
         self,
@@ -457,6 +464,8 @@ class EffectManager:
             assert occupants is not None
             instances = frozenset(effect.instance_id for effect in selected)
             occupants[:] = [effect for effect in occupants if effect.instance_id not in instances]
+            for effect in selected:
+                del self._by_age[scope][world][effect.instance_id]
             self.scheduler.cancel_effect_instances(instances)
             for hook in contexts:
                 assert self.command_executor is not None
@@ -681,6 +690,10 @@ class EffectManager:
         if key not in store:
             store[key] = []
         store[key].append(effect)
+        by_world = self._by_age[effect.scope]
+        if effect.world not in by_world:
+            by_world[effect.world] = {}
+        by_world[effect.world][effect.instance_id] = effect
 
     def _find_existing(self, effect_id: str, key: Any, scope: EffectScope) -> ActiveEffect | None:
         """The live instance of `effect_id` under scope-store `key`, if any."""
@@ -698,6 +711,20 @@ class EffectManager:
         collection = self._store(effect.scope).get(key)
         if collection is not None and effect in collection:
             collection.remove(effect)
+            del self._by_age[effect.scope][effect.world][effect.instance_id]
+
+    def world_order(self) -> dict[EffectScope, tuple[int, ...]]:
+        """The order in which each scope visits its worlds. Pass it to ``rebuild_age_order``."""
+        return {scope: tuple(worlds) for scope, worlds in self._by_age.items()}
+
+    def rebuild_age_order(self, world_order: dict[EffectScope, tuple[int, ...]]) -> None:
+        """Follow the scope stores again after a rollback or a copy has replaced their contents."""
+        for scope, worlds in world_order.items():
+            by_world: dict[int, dict[EffectInstanceId, ActiveEffect]] = {world: {} for world in worlds}
+            attached = (effect for effects in self._store(scope).values() for effect in effects)
+            for effect in sorted(attached, key=lambda effect: effect.instance_id[1]):
+                by_world[effect.world][effect.instance_id] = effect
+            self._by_age[scope] = by_world
 
     @classmethod
     def schedule_key(cls, effect: ActiveEffect) -> tuple[str, Any]:
@@ -723,6 +750,7 @@ class EffectManager:
         same hard-clear rule as an episode reset, scoped to one item.
         """
         for effect in self.item_effects.pop(item_row, []):
+            del self._by_age[effect.scope][effect.world][effect.instance_id]
             self._cancel_scheduled_for_effect(effect)
 
     def reset(self, world_context: VFSWorldContext) -> None:
@@ -756,6 +784,8 @@ class EffectManager:
         self.agent_effects.clear()
         self.item_effects.clear()
         self.affordance_effects.clear()
+        for by_world in self._by_age.values():
+            by_world.clear()
         self.next_instance_ids = [0] * len(self.world_ids)
         self.current_step = 0
         self._admission_transaction_active = False
@@ -777,6 +807,10 @@ class EffectManager:
         removes expired effects. Executes on_tick and on_despawn commands
         if command_executor is configured.
 
+        Scopes tick in ``TICK_ORDER``. Within a scope, a world's effects tick oldest first,
+        whichever subjects they are attached to. An effect created while its own scope ticks
+        waits for the next tick. One created for a scope still to come ticks in this one.
+
         Args:
             vfs_registry: VFS registry
             current_step: Current environment step
@@ -794,38 +828,38 @@ class EffectManager:
         evaluate inside effects. Without it those reads refuse at runtime.
         """
 
+        self.current_step = current_step
+        if not any(self._by_age.values()):
+            return
         item_manager = item_manager or NullItemManager()
         spatial = _Spatial(agent_positions, affordance_layout, substrate)
-        self.current_step = current_step
-
-        stores = (self.global_effects, self.agent_effects, self.item_effects, self.affordance_effects)
         live_rows = None
-        if live is not None and any(stores):
+        if live is not None:
             live_rows = live.tolist()
-        for store in stores:
-            for effects in list(store.values()):
-                # A scope key belongs to exactly one world. Skip its hooks,
-                # timers and random draws together when that world has ended.
-                if not effects or (live_rows is not None and not live_rows[effects[0].world]):
+        for scope in TICK_ORDER:
+            for world, effects in list(self._by_age[scope].items()):
+                # Skip hooks, timers and random draws together when the world has ended.
+                if not effects or (live_rows is not None and not live_rows[world]):
                     continue
-                self._tick_scope_collection(effects, vfs_registry, item_manager, spatial, live)
+                self._tick_world(effects, vfs_registry, item_manager, spatial, live)
 
-    def _tick_scope_collection(
+    def _tick_world(
         self,
-        effects: list[ActiveEffect],
+        effects: dict[EffectInstanceId, ActiveEffect],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spatial: _Spatial,
         live: torch.Tensor | None,
     ) -> None:
-        """Tick and naturally despawn one scope collection in reverse removal order."""
-        scheduled = effects.copy()
-        for index in reversed(range(len(scheduled))):
-            effect = scheduled[index]
-            if not self.is_active(effect, index=index):
+        """Tick and naturally despawn one world's effects of one scope, oldest first.
+
+        The walk covers the instances present at its start. A hook can end any of them.
+        """
+        for effect in list(effects.values()):
+            if not self.is_active(effect):
                 continue
             self._run_tick_hook(effect, vfs_registry, item_manager, spatial, live)
-            if not self.is_active(effect, index=index):
+            if not self.is_active(effect):
                 # A hook can replace its own instance. It cannot expire twice.
                 continue
             if effect.elapsed_ticks >= MAX_ELAPSED_TICKS:
@@ -839,15 +873,10 @@ class EffectManager:
             if effect.duration_remaining <= 0:
                 self._despawn_effect(effect, vfs_registry, item_manager, spatial, interrupt_reason=None, write_mask=live)
 
-    def is_active(self, effect: ActiveEffect, *, index: int | None) -> bool:
+    def is_active(self, effect: ActiveEffect) -> bool:
         """Check the exact instance after a sibling may have replaced it or removed its item."""
-        key = self._scope_key(effect.scope, effect.target_entity_id, effect.world)
-        occupants = self._store(effect.scope).get(key)
-        # Ticking an unchanged stack is linear. Search only when an earlier
-        # hook shifted the slot, or when delayed work has no slot hint.
-        if index is not None and occupants is not None and index < len(occupants) and occupants[index] is effect:
-            return True
-        return occupants is not None and any(active is effect for active in occupants)
+        by_world = self._by_age[effect.scope].get(effect.world)
+        return by_world is not None and by_world.get(effect.instance_id) is effect
 
     def _run_tick_hook(
         self,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +15,7 @@ from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.parsed_pack import ParsedLevel
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
+from townlet.vfs.namespace import SymbolKind
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode, BinaryOp, Constant, OperatorType, UnaryOp, Variable, read_paths, rewrite
 from townlet.world.expression.checked import Expr
@@ -113,20 +114,43 @@ def lower_candidate(level: ParsedLevel, checked: Mapping[str, Expr]) -> Candidat
 
 
 @dataclass(frozen=True)
+class ReadingSite:
+    """One calculation outside the named formulas, with the world variables it names."""
+
+    #: What finds the calculation in the table or declaration that holds it.
+    key: str
+    reader: str
+    reads: frozenset[str]
+    location: str
+    #: The attached movement function that this line runs for. None anywhere else.
+    movement: str | None
+
+    @classmethod
+    def of_expression(cls, key: str, expr: Expr, location: str) -> ReadingSite:
+        """A name that belongs to the rule itself, such as a practice rule's own ``stage``, reads no variable."""
+        family, _, field = key.partition(":")
+        reads = frozenset(read.name for read in expr.reads if read.kind == SymbolKind.VARIABLE)
+        return cls(key, f"{family.rpartition('/')[2]}:{field}", reads, location, None)
+
+
+@dataclass(frozen=True)
 class SettingReader:
-    """One use of a practice setting: a formula that reads it, or its publication to the agent."""
+    """One use of a practice setting: a calculation that reads it, or its publication to the agent."""
 
     setting: str
     #: The named formulas between the setting and this reader, nearest the setting first.
     via: tuple[str, ...]
     reader: str
     location: str
+    #: None for a named formula and for an observation.
+    site: ReadingSite | None
 
 
 def setting_readers(
-    program: PracticeProgram, variables: VariablesConfig, formulas: Mapping[str, ASTNode], sites: Mapping[str, Expr], sources: SourceMap
+    program: PracticeProgram, variables: VariablesConfig, formulas: Mapping[str, ASTNode], sites: Iterable[ReadingSite], sources: SourceMap
 ) -> Iterator[SettingReader]:
-    """Every reader of a setting, directly or through named formulas. ``sites`` holds every checked expression of the level's worlds."""
+    """Every reader of a setting, directly or through named formulas. ``sites`` holds every other calculation of the level."""
+    ordered = sorted(sites, key=lambda site: (site.key, site.reader))
     published = {variable.id for variable in variables.declarations if variable.exposed_to and variable.item_profile is None}
     for setting in program.settings:
         paths: dict[str, tuple[str, ...]] = {setting.variable: ()}
@@ -138,16 +162,15 @@ def setting_readers(
                     paths[formula] = (*paths[name], formula)
                     pending.append(formula)
                     location = locate(sources, f"{variable_location_key(None, formula)}:expression")
-                    yield SettingReader(setting.variable, paths[name], f"variable {formula}", location)
+                    yield SettingReader(setting.variable, paths[name], f"variable {formula}", location, None)
         for name in sorted(paths.keys() & published):
-            yield SettingReader(setting.variable, paths[name], "agent observation", locate(sources, variable_location_key(None, name)))
-        for key in sorted(sites):
-            expr = sites[key]
+            location = locate(sources, variable_location_key(None, name))
+            yield SettingReader(setting.variable, paths[name], "agent observation", location, None)
+        for site in ordered:
             # A site can read the setting directly and through a formula. Report the shortest way in.
-            found = sorted((paths[name] for name in read_paths(expr.ast) if name in paths), key=lambda path: (len(path), path))
+            found = sorted((paths[name] for name in site.reads if name in paths), key=lambda path: (len(path), path))
             if found:
-                family, _, field = key.partition(":")
-                yield SettingReader(setting.variable, found[0], f"{family.rpartition('/')[2]}:{field}", expr.origin.location)
+                yield SettingReader(setting.variable, found[0], site.reader, site.location, site)
 
 
 def _decided(root: ASTNode, values: Mapping[str, bool | int | float], formulas: Mapping[str, ASTNode]) -> ASTNode:

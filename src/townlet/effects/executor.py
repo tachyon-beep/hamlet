@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -31,11 +31,13 @@ from townlet.vfs.namespace import (
 from townlet.vfs.schema import VariableScope
 from townlet.vfs.storage_dtype import storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.distributions import Distribution, describe, named_distribution
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError, Typed
 from townlet.world.expression.evaluator import Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
+from townlet.world.expression.functions import number_literal
 
 # NOTE: No ExpressionParser import - ASTs are pre-compiled by CommandCompiler!
 
@@ -77,7 +79,34 @@ def _check_operand(evaluator: Evaluator, result: Typed, context: ExecutionContex
     except ExpressionDomainError as error:
         if context.effect is None:
             raise
-        raise ExpressionDomainError(f"effect {context.effect.effect_id!r} {site}", error.worlds, *error.details) from None
+        raise ExpressionDomainError(_command_site(context, site), error.worlds, *error.details) from None
+
+
+def _command_site(context: ExecutionContext, site: str) -> str:
+    """Name the effect whose hook, or delayed work, runs this command."""
+    if context.effect is None:
+        return site
+    return f"effect {context.effect.effect_id!r} {site}"
+
+
+def _sample_problem(
+    distribution: Distribution, sources: Mapping[str, str], params: Sequence[torch.Tensor], result: torch.Tensor | None
+) -> str | None:
+    """Read the parameters, and an unbounded draw with them, in one host sync. Say what is wrong and where it was written."""
+    first, *_ = sources.values()
+    tensors = list(params)
+    if result is not None:
+        tensors.append(result)
+    readings = torch.stack(tensors).tolist()
+    values = dict(zip(sources, readings[: len(params)], strict=True))
+    if (fault := distribution.fault(values)) is not None:
+        name, reason = fault
+        if name in sources:
+            return f"{reason}. Written{sources[name]}"
+        return f"{reason}. Written{first}"
+    if result is None or math.isfinite(readings[-1]):
+        return None
+    return f"drew {readings[-1]}, which is not finite, where {describe(values)}. Written{first}"
 
 
 def _row_operand(evaluator: Evaluator, node: ASTNode, context: ExecutionContext, site: str) -> Any:
@@ -509,88 +538,64 @@ class CommandExecutor:
         """Sample from a distribution and store the result."""
         if command.sample_store_path is None:
             raise ValueError("sample command missing store path")
-        dist = (command.sample_distribution or "").lower()
-        if not dist:
+        if command.sample_distribution is None:
             raise ValueError("sample command missing distribution")
-        param_asts = command.sample_param_asts
-        if not param_asts:
+        if not command.sample_param_asts:
             raise ValueError("sample command requires compiled sample parameters")
+        distribution = named_distribution(command.sample_distribution)
+        operands = distribution.operands(command.sample_param_asts)
 
         eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=None)
         evaluator = _evaluator(context, eval_ctx)
+        target = context.get_path(command.sample_store_path)
+        entry_state = None
+        if context.rng is not None:
+            entry_state = context.rng.get_state()
+        drawn_sites: list[str] = []
 
-        def result_stream() -> torch.Generator:
-            # Each parameter can draw independently. Bind the distribution only after
-            # they finish, as all these operands reuse the world's scratch generator.
-            generator = self._random_stream(context, eval_ctx.device, command.draw_sites.get("result"))
-            if generator is None:
-                raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
+        def stream(name: str) -> torch.Generator | None:
+            """One operand's sequence. Use it before asking for the next, as they share the world's scratch generator."""
+            site = command.draw_sites.get(name)
+            generator = self._random_stream(context, eval_ctx.device, site)
+            if generator is not None and site is not None:
+                drawn_sites.append(site)
             return generator
 
-        def _eval_param(value: Any) -> torch.Tensor:
-            if isinstance(value, torch.Tensor):
-                return value.to(eval_ctx.device)
-            if isinstance(value, (int, float, bool)):
-                return torch.tensor(value, device=eval_ctx.device)
-            raise ValueError(f"Unsupported param value type: {type(value).__name__}")
+        def draw() -> torch.Tensor:
+            generator = stream("result")
+            if generator is None:
+                raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
+            return distribution.draw(params, generator)
 
-        def _eval_ast(name: str, ast: Any) -> torch.Tensor:
-            eval_ctx.rng = self._random_stream(context, eval_ctx.device, command.draw_sites.get(name))
-            val = _row_operand(evaluator, ast, context, "sample parameter")
-            return _eval_param(val)
+        params: list[torch.Tensor] = []
+        try:
+            for name, ast in operands:
+                eval_ctx.rng = stream(name)
+                params.append(_row_operand(evaluator, ast, context, "sample parameter").to(torch.float32))
+            result = None
+            if not distribution.bounded:
+                result = draw()
+            # One host read per draw, and none for a bounded draw from literals: the compiler checked those.
+            if result is not None or any(number_literal(ast) is None for _, ast in operands):
+                problem = _sample_problem(distribution, command.sample_sources, params, result)
+                if problem is not None:
+                    world = context.world_row()
+                    if not context.row_is_live(world):
+                        return  # It stores nothing.
+                    site = _command_site(context, f"sample {distribution.name} into {command.sample_store_path}")
+                    raise ExpressionDomainError(site, (world,), f"world {world} tick {context.current_tick} {problem}")
+            if result is None:
+                result = draw()
+        except ExpressionDomainError:
+            if context.rng is not None and entry_state is not None:
+                context.rng.set_state(entry_state)
+            elif context.streams is not None:
+                for drawn in drawn_sites:
+                    context.streams.withdraw(context.world_row(), site=drawn, subject=context.draw_subject())
+            raise
 
-        target_tensor = context.get_path(command.sample_store_path)
-        shape = tuple(target_tensor.shape)
-
-        if dist == "uniform":
-            min_val = _eval_ast("min", param_asts["min"])
-            max_val = _eval_ast("max", param_asts["max"])
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
-            result = min_val + rand * (max_val - min_val)
-        elif dist == "normal":
-            mean = _eval_ast("mean", param_asts["mean"])
-            std = _eval_ast("std", param_asts["std"])
-            noise = torch.randn(shape or (), device=eval_ctx.device, generator=result_stream())
-            result = mean + std * noise
-        elif dist == "lognormal":
-            mean = _eval_ast("mean", param_asts["mean"])
-            std = _eval_ast("std", param_asts["std"])
-            noise = torch.randn(shape or (), device=eval_ctx.device, generator=result_stream())
-            result = torch.exp(mean + std * noise)
-        elif dist == "exponential":
-            rate = _eval_ast("rate", param_asts["rate"])
-            # Clamp rate to avoid divide-by-zero
-            rate = torch.clamp(rate, min=1e-8)
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
-            result = -torch.log(torch.clamp(rand, min=1e-8)) / rate
-        elif dist == "bernoulli":
-            p_val = _eval_ast("p", param_asts["p"])
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
-            result = (rand < p_val).to(dtype=target_tensor.dtype if target_tensor.is_floating_point() else torch.bool)
-        elif dist == "categorical":
-            ast_list = param_asts.get("probs")
-            if ast_list is None:
-                raise ValueError("categorical sample requires 'probs'")
-            prob_tensors = [_eval_ast(f"probs[{index}]", ast) for index, ast in enumerate(ast_list)]
-            probs_tensor = torch.stack(prob_tensors).to(eval_ctx.device)
-            probs_sum = probs_tensor.sum()
-            if probs_sum <= 0:
-                raise ValueError("categorical probs must sum to > 0")
-            probs_tensor = probs_tensor / probs_sum
-            sample_count = int(torch.tensor(shape).prod().item()) if shape else 1
-            sampled = torch.multinomial(probs_tensor, num_samples=sample_count, replacement=True, generator=result_stream())
-            result = sampled.reshape(shape) if shape else sampled[0]
-            result = result.to(dtype=target_tensor.dtype, device=eval_ctx.device)
-        else:
-            raise ValueError(f"Unsupported sample distribution '{dist}'")
-
-        # Broadcast scalar results to target shape if needed
-        if not shape and target_tensor.dim() > 0:
-            result = result.expand_as(target_tensor)
-
-        remember_before_write(context, command.sample_store_path, target_tensor)
-        context.set_path(command.sample_store_path, result)
-        return
+        remember_before_write(context, command.sample_store_path, target)
+        context.set_path(command.sample_store_path, result.to(target.dtype))
 
     def _execute_if(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute if command.
@@ -731,7 +736,7 @@ class CommandExecutor:
             if context.effect_ending:
                 return
             assert context.effect_manager is not None
-            if not context.effect_manager.is_active(context.effect, index=None):
+            if not context.effect_manager.is_active(context.effect):
                 return
         if command.delay_ticks_ast is None:
             raise ValueError("delay command missing compiled ticks AST")

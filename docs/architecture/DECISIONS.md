@@ -878,11 +878,21 @@ declared CAC step, with four guards:
 
 - **Why:** the meaning of the return changes with the weights, so it cannot
   judge progress.
-- **Status:** [planned](CAC.md#scheduled-reward-changes) in A49. A weight cannot
-  be scheduled today.
+- **Status:** the declared schedule is [planned](CAC.md#scheduled-reward-changes)
+  in A49. A weight cannot be scheduled today. It can read a practice setting, as
+  the amendment of 23–24 December allows.
 - **Amended:** 20–21 December 2026, [execution](#later-amendments): a continuing
   world can advance the ramp by ticks or VFS-defined events. The fixed terms,
   rescoring evidence and independent measure stay.
+- **Amended:** 23–24 December 2026: a reward term may also read a
+  [practice setting](../config-schemas/practice.md#pay-curiosity-and-movement-after-a-change),
+  so its worth can change between stages. The curiosity weight and movement
+  functions may too. The compiler warns and the experiment runs. This route has
+  no ramp and no rescoring, so guards 1 and 2 do not apply to it, and retained
+  examples keep their original payments. Guard 3 still holds. The list of terms
+  stays fixed, as guard 4 asks, but a term's condition and value may read the
+  setting as well as its weight. All four guards still bind a declared schedule
+  once it is built.
 
 <a id="q56"></a>
 
@@ -1608,6 +1618,26 @@ about the result. A studio's own plugin starts from the same export.
 
 **Status:** the recipe works today, but nothing packages it. The export is not
 built.
+
+### The order of effects
+
+**23 December 2026.** Active effects tick in the order they were created, oldest
+first. The order holds within each scope of a world, across all its targets.
+Interrupts, delayed work and collections already used creation order.
+
+- **Why:** two effects that change one value can give different results in a
+  different order, so an author has to know it. An order that depended on the
+  target would favour one worker once a world has several, which
+  [q38](#q38) rejects for simultaneous actions.
+- **Place:** a renewal or a merge keeps the effect's place. A replacement is a new
+  effect and takes a new one.
+- **Scopes:** `global` effects tick first, then those on agents, items and
+  affordances.
+- **Not included:** authored priorities between effects.
+
+**Status:** built. See [tick order](../config-schemas/effects.md#tick-order). A
+later change to this order needs a new version of the effect semantics, so that an
+older save is refused instead of continuing under other rules.
 
 ## 24 Dec 2026
 

@@ -157,7 +157,7 @@ class DelayedCommands:
                 continue
             if item.effect_instance is not None:
                 assert effect_manager is not None and ctx.effect is not None
-                if not effect_manager.is_active(ctx.effect, index=None):
+                if not effect_manager.is_active(ctx.effect):
                     continue
             # A previous job can remove the owner of a delay that addressed
             # a different, still-live item inside a collection loop.

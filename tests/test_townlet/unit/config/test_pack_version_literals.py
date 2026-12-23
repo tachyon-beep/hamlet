@@ -27,7 +27,7 @@ _PACK_DTOS: list[tuple[str, type[BaseModel], dict[str, Any]]] = [
             "member_traits": {},
         },
     ),
-    ("experiment", ExperimentConfigRoot, {"experiment_name": "pack", "metadata": {"name": "Pack", "description": "A pack"}}),
+    ("experiment", ExperimentConfigRoot, {"metadata": {"name": "Pack", "description": "A pack"}}),
 ]
 
 

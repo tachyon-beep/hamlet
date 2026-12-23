@@ -355,6 +355,22 @@ for a slot taken. `agent_id` names an agent and is not a number. Writing it into
 member is refused, because the number would depend on where the world sits in the batch. To
 record who holds each of several places, declare one `agent_ref` for each place, as above.
 
+A numeric slot is empty only while its value is below zero. Zero counts as taken. Start each
+empty slot at -1, and write -1 to empty it again. An ordinary write to a vector fills every element,
+so it empties all of its slots at once.
+
+```yaml
+- id: "slots"
+  type: "vecNf"
+  dims: 2
+  initial_value: [-1.0, -1.0]   # two empty slots
+```
+
+With `expression: "1"` and `clamp: [0, 2]`, one `capacity_claim` leaves `[1, -1]`. If the slots start
+at `[0, 0]` and nothing sets them below zero, no claim can ever succeed, and the compiler warns
+with `CLAIM_NEVER_EMPTY`. The `clamp` high endpoint is the number of slots to use. `claim_if_free`
+has a single slot and takes `clamp: null`.
+
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.

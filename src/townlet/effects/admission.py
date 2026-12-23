@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 if TYPE_CHECKING:
+    from townlet.config.effects_config import EffectScope
     from townlet.effects.context import ExecutionContext
     from townlet.effects.manager import ActiveEffect, EffectManager
     from townlet.effects.scheduler import ScheduledItem, Scheduler
@@ -266,6 +267,7 @@ class EffectAdmissionSnapshot:
     agent_effects: _ListMappingState[int, ActiveEffect]
     item_effects: _ListMappingState[int, ActiveEffect]
     affordance_effects: _ListMappingState[tuple[int, int], ActiveEffect]
+    world_order: dict[EffectScope, tuple[int, ...]]
     effect_values: list[tuple[ActiveEffect, dict[str, Any]]]
     next_instance_ids: list[int]
     refusal_count: int
@@ -297,6 +299,7 @@ class EffectAdmissionSnapshot:
             agent_effects=_ListMappingState.capture(manager.agent_effects),
             item_effects=_ListMappingState.capture(manager.item_effects),
             affordance_effects=_ListMappingState.capture(manager.affordance_effects),
+            world_order=manager.world_order(),
             effect_values=[(effect, {field.name: getattr(effect, field.name) for field in fields(effect)}) for effect in effects],
             next_instance_ids=manager.next_instance_ids.copy(),
             refusal_count=len(manager.spawn_refusals),
@@ -332,6 +335,7 @@ class EffectAdmissionSnapshot:
         self.item_effects.restore()
         self.manager.affordance_effects = self.affordance_effects.mapping
         self.affordance_effects.restore()
+        self.manager.rebuild_age_order(self.world_order)
         self.manager.next_instance_ids[:] = self.next_instance_ids
         del self.manager.spawn_refusals[self.refusal_count :]
         self.manager.current_step = self.current_step

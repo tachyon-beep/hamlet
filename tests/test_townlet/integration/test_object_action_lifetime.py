@@ -1,5 +1,6 @@
 """Object actions select at entry. Their commands see the live objects at each operation."""
 
+from dataclasses import replace
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 
@@ -11,6 +12,7 @@ from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError
 
 LIBRARY = Path("examples/collections")
 
@@ -161,17 +163,41 @@ def test_a_spawn_body_removing_the_origin_stops_later_attempts(tmp_path: Path) -
     assert env.vfs_registry.get("energy", reader="engine").item() == 1
 
 
-def _sealed_watchlist() -> tuple[dict, dict, dict]:
+def _quiet_watchlist() -> tuple[dict, dict, dict]:
+    """The watchlist without its own write to ``servings``."""
     policy, groups = _watchlist(), _groups()
-    groups["groups"]["groups"][0]["members"][0]["writable_by"] = []
     programs = policy["items"]["item_types"][0]["programs"]
     programs["eat"] = []
     return policy, groups, programs
 
 
+def _seal_servings(env) -> None:
+    """Withdraw the write permission once play has started, which leaves only the runtime check to deny a write.
+
+    The compiler refuses a pack that declares this member sealed and writes it.
+    """
+    policies = env.vfs_registry._item_access_policies
+    key = ("lunchbox", "servings")
+    policies[key] = replace(policies[key], writable_by=())
+
+
+@pytest.mark.parametrize("route", ["loop", "effect"])
+def test_a_pack_that_writes_a_sealed_member_through_its_watchlist_is_refused(tmp_path: Path, route: str) -> None:
+    policy, groups, programs = _quiet_watchlist()
+    groups["groups"]["groups"][0]["members"][0]["writable_by"] = []
+    write = {"modify": "item.servings", "value": "0.0"}
+    if route == "loop":
+        programs["mark"].append({"for_each": "watch", "do": [write]})
+    else:
+        _item_effect(groups, "wilt", on_spawn=[], on_tick=[write])
+        programs["mark"].append({"spawn_effect": "wilt", "target": "self", "intensity": 1.0})
+    with pytest.raises(CompilationError, match="lunchbox:servings.*denies engine write.*group 'lunchbox'"):
+        _episode(tmp_path, policy, capacity=1, groups=groups)
+
+
 @pytest.mark.parametrize("refused_sibling", [False, True])
 def test_denied_effect_loop_sees_earlier_insert_and_rolls_back_admission(tmp_path: Path, refused_sibling: bool) -> None:
-    policy, groups, programs = _sealed_watchlist()
+    policy, groups, programs = _quiet_watchlist()
     programs["mark"] = [{"spawn_effect": "charge", "target": "self", "intensity": 1.0}]
     commands = [{"modify": "energy", "value": "uniform()"}]
     if refused_sibling:
@@ -186,6 +212,7 @@ def test_denied_effect_loop_sees_earlier_insert_and_rolls_back_admission(tmp_pat
     )
     _item_effect(groups, "charge", on_spawn=commands, on_tick=[])
     env, act = _episode(tmp_path, policy, capacity=1, groups=groups)
+    _seal_servings(env)
     rng = env.command_streams.world_rng(0, env.device)
     before = rng.get_state()
     with pytest.raises(PermissionError, match="lunchbox.servings"):
@@ -198,7 +225,7 @@ def test_denied_effect_loop_sees_earlier_insert_and_rolls_back_admission(tmp_pat
 
 
 def test_denied_loop_in_spawn_body_preserves_only_the_commands_before_effect_admission(tmp_path: Path) -> None:
-    policy, groups, programs = _sealed_watchlist()
+    policy, groups, programs = _quiet_watchlist()
     programs["mark"].extend([{"unplace": "item"}, {"spawn_effect": "nourished", "target": "target", "intensity": 1.0}])
     denied = {"for_each": "watch", "do": [{"modify": "item.servings", "value": "0.0"}]}
     groups["effects"]["effect_definitions"][0]["on_spawn"] = [
@@ -206,6 +233,7 @@ def test_denied_loop_in_spawn_body_preserves_only_the_commands_before_effect_adm
         {"spawn_item": "lunchbox", "position": "random", "quantity": 1, "do": [denied]},
     ]
     env, act = _episode(tmp_path, policy, capacity=2, groups=groups)
+    _seal_servings(env)
     manager = env.item_manager
     (original,) = manager.items_in_world(0)
     before = manager.world_rngs[0].get_state()
@@ -220,11 +248,12 @@ def test_denied_loop_in_spawn_body_preserves_only_the_commands_before_effect_adm
 
 
 def test_denied_dynamic_effect_target_restores_its_world_command_stream(tmp_path: Path) -> None:
-    policy, groups, programs = _sealed_watchlist()
+    policy, groups, programs = _quiet_watchlist()
     _destination(policy, 0)
     _item_effect(groups, "wilt", on_spawn=[{"modify": "item.servings", "value": "0.0"}], on_tick=[])
     programs["mark"] = [{"spawn_effect": "wilt", "target": "where(uniform() > -1.0, destination, 1)", "intensity": 1.0}]
     env, act = _episode(tmp_path, policy, capacity=2, groups=groups)
+    _seal_servings(env)
     rng = env.command_streams.world_rng(0, env.device)
     before = rng.get_state()
     with pytest.raises(PermissionError, match="lunchbox.servings"):
@@ -345,7 +374,7 @@ def test_an_already_drained_delay_keeps_its_original_generation(tmp_path):
 
 
 def test_denied_interruption_restores_instance_queue_membership_and_draws(tmp_path):
-    policy, groups, programs = _sealed_watchlist()
+    policy, groups, programs = _quiet_watchlist()
     _destination(policy, 0)
     _item_effect(groups, "work", on_spawn=[{"delay": "1", "do": [{"modify": "energy", "value": "1.0"}]}], on_tick=[])
     groups["effects"]["effect_definitions"][-1]["on_interrupt"] = [
@@ -363,6 +392,7 @@ def test_denied_interruption_restores_instance_queue_membership_and_draws(tmp_pa
         }
     ]
     env, act = _episode(tmp_path, policy, capacity=2, groups=groups, delays=True)
+    _seal_servings(env)
     act("MARK")
     (subject,) = env.effect_manager.effects_in_world(0)
     pending = env.delayed_commands.scheduler.pending[1].copy()

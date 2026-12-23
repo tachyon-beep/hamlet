@@ -87,6 +87,11 @@ A `when` reads only these names:
 The compiler refuses an unknown stage, a transition to its own stage, a stage that no
 transition can reach, a repeated name and two transitions from one stage with the same order.
 
+It warns with `PRACTICE_CONDITION_NEVER_HOLDS` when a condition is false for every count that the window size,
+the worlds and the declared episodes allow. An example is `window_count == 10` with `size: 5`. Any value of
+`window_sum` counts as possible. No warning does not prove that a transition can happen. A launch checks again
+with the episodes it will play in all, so a longer run can clear the warning.
+
 ## Replay after a change
 
 The learner keeps its earlier examples. The `replay` rules decide what a change of stage
@@ -107,6 +112,27 @@ is not, the run stops with an error at that change.
 
 Rules over training records use double precision. Functions listed as float32 in the
 [expression reference](expressions.md) keep that precision.
+
+## Pay, curiosity and movement after a change
+
+A reward term, the curiosity weight or a movement function can read a setting, directly or through a formula or
+[function](functions.md). Its value then changes at once with the stage. The compiler and the launch warn with
+`PRACTICE_CHANGES_OUTCOME`, show the path and let the experiment run. A setting that only opens targets or feeds
+an observation gets no such warning.
+
+- Examples already in replay keep their original payments and results.
+- If `replay.eligible` admits both stages, one sampled batch can mix old and new payments. Write
+  `"collected_stage == active_stage"` to keep them apart.
+- There is no ramp, and no old payment is recalculated. [Scheduled reward changes](../architecture/CAC.md#scheduled-reward-changes)
+  describes the planned form.
+
+A change of stage does not reset exploration:
+
+- Epsilon keeps its value and its decay for each completed batch.
+- [Curiosity](learner.md#curiosity) keeps its predictor and its runtime weight.
+- [Annealing](learner.md#annealing) keeps its own window, whatever `window.on_change` says. Samples from both
+  stages can fill it. The weight only falls, so curiosity that reached `min_weight` on an easy stage stays there
+  on the next. Set `min_weight` for the hardest stage.
 
 ## After a restart
 

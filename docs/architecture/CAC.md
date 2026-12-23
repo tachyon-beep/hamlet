@@ -53,6 +53,8 @@ for each world with a selected directed measure. An eligible authored
 stop or time cap can supply a reading. In a retained batch, each lane
 cut short by the budget supplies none. Shutdown discards the open batch.
 Adaptive curiosity can use accepted samples while the lesson stays fixed.
+Under a practice plan it keeps its window and weight
+[through each change of stage](../config-schemas/practice.md#pay-curiosity-and-movement-after-a-change).
 
 <a id="2-the-drift-plan-target-not-built"></a>
 ## 2. The drift plan
@@ -144,10 +146,13 @@ selected on an earlier task.
 
 **What exists.** A stage can set only declared global variables that last one episode.
 Vision, exposure, clocks, geometry and capacities take literal values, so no stage can
-reach them.
+reach them. A reward term, the curiosity weight or a movement function can read such a variable. Its
+value then changes at once with the stage, and the compiler
+[warns](../compiler-diagnostics.md#practice-changes) about retained examples.
 
-**What does not.** No stage changes the number of present instances or a drive term's
-weight. Those rows below, and plans that span levels, are the target.
+**What does not.** No stage changes the number of present instances. No plan declares a schedule
+for a drive term's weight, with a ramp and rescoring. Those rows below, and plans that span
+levels, are the target.
 
 A plan is a user setting. Q47 and q51 apply together. A control must
 stay within the compiled limits, preserve the brain's contract and
@@ -162,7 +167,8 @@ separate [progress rule](VFS.md#experiment-values).
 | Change which declared task is active | Check both endpoints and the permitted setting. Preserve the action vocabulary and what each choice means. |
 | Change exposure, vision or the world’s time rules | Exposure belongs to the experiment (q29). A stage cannot rewrite defines (q62). Use a separately compiled experiment. |
 | Add a new input type, change action meanings or move a flat input | Refuse the stage. Check token schema, action schema and positional layout where applicable. |
-| Change a drive term's weight | Only through the declared q55 schedule below. The term list stays fixed. |
+| Let a fixed reward, curiosity weight or movement function read a setting | Allowed, with a warning. The value changes at once and old payments stay as they were. |
+| Schedule a drive term's weight | Only through the declared q55 schedule below. The term list stays fixed. |
 | Edit epsilon in the pack and resume | The learner identity already covers the behaviour schedule. A schedule advancing as declared differs from editing its declaration. |
 
 **Equal hashes can still conceal a forbidden change.** In the demonstration
@@ -177,8 +183,9 @@ qualifies. The demonstration's flat encoder does not qualify.
 
 Q15 and q16 put the drive's term list in the define tier and weights in
 the user tier. A weight expression that returns different values on
-different states is already possible. **Changing the weighting rule
-during training** requires a named CAC step under q55.
+different states is already possible, and that state can be a practice
+setting. **Changing the weighting rule during training** requires a named
+CAC step under q55, with the ramp and rescoring below.
 
 - Ramp the weight over a declared number of completed batch episodes.
   Judge progress by a declared measure. The meaning of return can
@@ -231,11 +238,16 @@ declared variables and refuses any other write to them. It refuses a transition 
 unknown stage or to its own stage, a stage that no transition can reach and two
 transitions from one stage with the same order. Each condition can read only its
 training record. A name or formula in a fixed field is refused there, with the path from
-the setting through each formula. Inspection lists every reader of a setting. Loading an
-artifact repeats these checks.
+the setting through each formula. Loading an artifact repeats these checks.
+
+Inspection lists every reader of a setting, including reward terms, the curiosity weight and
+movement functions. The compiler [warns](../compiler-diagnostics.md#practice-changes) when a
+change of stage can change one of those three. It also warns when a transition's condition is
+false for every count that the window, the worlds and the episodes allow.
 
 **What does not.** Stages that span levels, capacity derived across stages, several
-controls at once, manual entry and lessons supplied later are the target described below.
+controls at once, manual entry and lessons supplied later are the target described below. No
+check covers a condition that needs an impossible `window_sum`.
 
 [Compilation](COMPILER.md) already emits one `CompiledUniverse` with all
 levels addressable by name. Separate successful level compilations give

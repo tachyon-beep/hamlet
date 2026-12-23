@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "action_space_continuous1d"
   metadata:
     name: "Action Space Continuous1D"
     description: "Continuous 1D pack for action space tests"

@@ -366,6 +366,19 @@ def test_a_functions_own_faults_are_reported_once_whoever_calls_it(tmp_path: Pat
     assert issue.location == line_of(pack, "functions.yaml", "nowhere")
 
 
+@pytest.mark.parametrize("mistake", ["fraction(0.5)", "fraction(served * 2.0)"])
+def test_a_fraction_of_something_unbounded_reads_the_same_in_a_body_as_inline(tmp_path: Path, mistake: str) -> None:
+    inline = written(tmp_path / "inline", calls=False, only="none")
+    edit(inline, f"{LEVEL_FILES}/terminals.yaml", "served >= 1.0", f"{mistake} >= 1.0")
+    (expected,) = refusals(inline)
+    pack = written(tmp_path / "body", calls=True, functions=FUNCTIONS.replace("return: x + x", f"return: {mistake}"))
+    (issue,) = refusals(pack)
+    assert issue.code == expected.code == "EXPRESSION-FRACTION-UNBOUNDED"
+    assert issue.location == line_of(pack, "functions.yaml", mistake)
+    advice = expected.message[expected.message.index("calls fraction()") :]
+    assert "Function 'double'" in issue.message and advice in issue.message
+
+
 def test_a_parameter_named_like_a_variable_names_both_declarations(tmp_path: Path) -> None:
     pack = written(tmp_path, calls=False, only="none")
     edit(pack, "functions.yaml", "{which: int}", "{served: int}")

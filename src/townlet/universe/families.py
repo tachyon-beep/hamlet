@@ -16,7 +16,7 @@ from townlet.config.arena_config import SPARSE_GRID_DOMAIN, ArenaConfig, GridAre
 from townlet.config.brain_config import BrainConfig
 from townlet.config.candidate_config import CandidateConfig
 from townlet.config.drive_config import DriveConfig
-from townlet.config.effects_config import EffectsConfig
+from townlet.config.effects_config import EFFECT_SEMANTICS_VERSION, EffectsConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.functions_config import FunctionsConfig
@@ -220,6 +220,8 @@ class Family[M: BaseModel]:
     project_identity: Callable[[M, HashContext], object | None] | None = None
     # Names how the engine carries out this declaration, when that can change while the text stays.
     semantics: str | None = None
+    # Whether a declaration has anything for ``semantics`` to act on. None: it always has.
+    semantics_apply: Callable[[M], bool] | None = None
     verify_on_export: bool = False
     validate: Callable[[Decl[M], DeclarationStore], None] | None = None
     lower: (
@@ -273,7 +275,7 @@ class Family[M: BaseModel]:
             return None
         if not isinstance(projected, ResolvedValue):
             projected = resolve_value(projected, site=scoped, operands=operands)
-        if self.semantics is not None:
+        if self.semantics is not None and (self.semantics_apply is None or self.semantics_apply(value)):
             projected = (self.semantics, projected)
         return identity(projected)
 
@@ -564,6 +566,9 @@ FAMILIES: tuple[Family[Any], ...] = (
         ),
         Role.GATES_RESUME,
         validate_input=_check_traits,
+        semantics=EFFECT_SEMANTICS_VERSION,
+        # An empty catalog is a common declaration. It has nothing to tick, so its runs continue.
+        semantics_apply=lambda effects: bool(effects.effect_definitions),
     ),
     # Each expression's identity already holds what its calls mean, so a name or a file moves no hash.
     Family(

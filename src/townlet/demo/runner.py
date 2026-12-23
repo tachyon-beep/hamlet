@@ -1587,7 +1587,7 @@ class DemoRunner:
             self._level.run_hash,
             self.compiled.resume_hash_for_level(self.level_name)[:16],
         )
-        for issue in level_advisories(self.compiled, self._level, self.compiled.source_map):
+        for issue in level_advisories(self.compiled, self._level, self.compiled.source_map, episodes=self.max_episodes):
             logger.log(logging.WARNING if issue.severity is DiagnosticSeverity.WARNING else logging.INFO, "%s", issue.format())
         # The whole launch counts together. The environment repeats its own share when it is built.
         device = process_device()

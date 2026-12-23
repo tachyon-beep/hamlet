@@ -27,9 +27,11 @@ from townlet.vfs.namespace import (
     inline_expression_reads,
 )
 from townlet.vfs.storage_dtype import admitted_write_result_types
+from townlet.world.distributions import float32_reading, named_distribution
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
-from townlet.world.expression.functions import REQUIRES_RANDOM
+from townlet.world.expression.domain import expression_source
+from townlet.world.expression.functions import REQUIRES_RANDOM, number_literal
 from townlet.world.expression.proofs import calls_requiring, world_local_at_every_level
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeCheckError
@@ -381,82 +383,55 @@ class CommandCompiler:
             return replace(node, target_expr=None)
 
         elif node.type == CommandType.SAMPLE:
-            dist = (node.sample_distribution or "").lower()
-            if not dist:
+            if node.sample_distribution is None:
                 raise TypeCheckError("SAMPLE command requires 'sample_distribution'")
             if node.sample_store_path is None:
                 raise TypeCheckError("SAMPLE command requires 'sample_store_path'")
             store_path = self._resolve_write_path(node.sample_store_path, binding, "SAMPLE store_in")
             if store_path not in schema:
                 raise TypeCheckError(f"Path '{store_path}' not found in schema. Available: {list(schema.keys())}")
-
-            required_params: dict[str, tuple[str, ...]] = {
-                "uniform": ("min", "max"),
-                "normal": ("mean", "std"),
-                "lognormal": ("mean", "std"),
-                "exponential": ("rate",),
-                "bernoulli": ("p",),
-                "categorical": ("probs",),
-            }
-            if dist not in required_params:
-                raise TypeCheckError(f"Unsupported sample distribution '{dist}'")
-
-            params = node.sample_params
-            if params is None:
-                raise TypeCheckError(f"SAMPLE '{dist}' requires sample_params")
-            missing = [p for p in required_params[dist] if p not in params]
-            if missing:
-                raise TypeCheckError(f"SAMPLE '{dist}' missing params: {missing}")
-
+            try:
+                distribution = named_distribution(node.sample_distribution)
+            except ValueError as exc:
+                raise TypeCheckError(str(exc)) from exc
+            if node.sample_params is None:
+                raise TypeCheckError(f"SAMPLE '{distribution.name}' requires sample_params")
+            if refusals := distribution.refusals(node.sample_params, store_path):
+                where, message = refusals[0]
+                raise CommandCompileError(message, where)
             target_type = schema[store_path]
-            expected_type = {
-                "uniform": "float",
-                "normal": "float",
-                "lognormal": "float",
-                "exponential": "float",
-                "bernoulli": "bool",
-                "categorical": "int",
-            }[dist]
+            if target_type not in distribution.targets:
+                stored = " or ".join(distribution.targets)
+                raise TypeCheckError(f"SAMPLE target '{store_path}' is {target_type}, but '{distribution.name}' stores {stored}")
 
-            allowed_target_types = {expected_type}
-            if dist == "bernoulli":
-                allowed_target_types.add("float")
-            if dist == "categorical":
-                allowed_target_types.add("float")
-
-            if target_type not in allowed_target_types:
-                raise TypeCheckError(f"SAMPLE target '{store_path}' expects type {target_type}, got {expected_type}")
-
-            param_asts: dict[str, Any] = {}
-            sample_site = sites.next("sample", dist, store_path)
+            sample_site = sites.next("sample", distribution.name, store_path)
             draws = {"result": sample_site}
-            for name, raw_val in params.items():
-                if dist == "categorical" and name == "probs":
-                    if not isinstance(raw_val, (list, tuple)):
-                        raise TypeCheckError("categorical probs must be a list")
-                    ast_list = []
-                    for idx, prob in enumerate(raw_val):
-                        expr = str(prob)
-                        checked_expr = self._checked(expr, binding, f"{origin}.params.{name}[{idx}]")
-                        if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
-                            draws[f"probs[{idx}]"] = f"{sample_site}/probs/{idx}"
-                        ast, prob_type = self._lower(checked_expr)
-                        if prob_type not in {"int", "float"}:
-                            raise TypeCheckError(f"categorical probs[{idx}] must be numeric, got {prob_type}")
-                        ast_list.append(ast)
-                    param_asts[name] = ast_list
-                    continue
-
-                expr = str(raw_val)
-                checked_expr = self._checked(expr, binding, f"{origin}.params.{name}")
+            asts: dict[str, ASTNode] = {}
+            sources: dict[str, str] = {}
+            for name, text in distribution.operands(node.sample_params):
+                checked_expr = self._checked(str(text), binding, f"{origin}.params.{name}")
                 if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
-                    draws[name] = f"{sample_site}/{name}"
-                ast, arg_type = self._lower(checked_expr)
-                if arg_type not in {"int", "float"}:
-                    raise TypeCheckError(f"SAMPLE param '{name}' must be numeric, got {arg_type}")
-                param_asts[name] = ast
+                    draws[name] = f"{sample_site}/{name.replace('[', '/').rstrip(']')}"
+                sources[name] = expression_source(checked_expr.ast)
+                asts[name], value_type = self._lower(checked_expr)
+                if value_type not in {"int", "float"}:
+                    raise CommandCompileError(f"SAMPLE param '{name}' must be numeric, got {value_type}", ("params", name))
+            literals = {name: number_literal(ast) for name, ast in asts.items()}
+            known = {name: None if value is None else float32_reading(value) for name, value in literals.items()}
+            if (fault := distribution.fault(known)) is not None:
+                raise CommandCompileError(f"sample parameter {fault[1]}", ("params", fault[0]))
+            param_asts: dict[str, Any] = dict(asts)
+            if distribution.listed:
+                param_asts = {name: list(asts.values()) for name in distribution.parameters}
 
-            return replace(node, sample_store_path=store_path, sample_param_asts=param_asts, sample_params=None, draw_sites=draws)
+            return replace(
+                node,
+                sample_store_path=store_path,
+                sample_param_asts=param_asts,
+                sample_params=None,
+                draw_sites=draws,
+                sample_sources=sources,
+            )
 
         elif node.type == CommandType.IF:
             # Validate required fields are present
@@ -850,10 +825,8 @@ class CommandListChecker:
         if node.type != CommandType.LET:
             operands.insert(0, ("value", node.value_expr))
         found = [(f"{origin}.{suffix}", text) for suffix, text in operands if text is not None]
-        for name, value in (node.sample_params or {}).items():
-            if (node.sample_distribution or "").lower() == "categorical" and name == "probs":
-                if isinstance(value, (list, tuple)):
-                    found.extend((f"{origin}.params.{name}[{index}]", str(probability)) for index, probability in enumerate(value))
-            else:
-                found.append((f"{origin}.params.{name}", str(value)))
+        if node.type == CommandType.SAMPLE:
+            assert node.sample_distribution is not None and node.sample_params is not None
+            parameters = named_distribution(node.sample_distribution).operands(node.sample_params)
+            found.extend((f"{origin}.params.{name}", str(value)) for name, value in parameters)
         return found

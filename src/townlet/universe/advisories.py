@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -15,14 +15,20 @@ from townlet.substrate.continuous_geometry import ContinuousGeometry
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.reward_evidence import RewardLayout
 from townlet.universe.compilers.observation import AliasedItemTypesReport, aliased_item_types, declared_traits
+from townlet.universe.compilers.practice_reach import BATCHES, SAMPLES, WINDOW, changes_before, never_holds, stage_counts
 from townlet.universe.dto.token_spec import token_identities
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationMessage
 from townlet.universe.families import WORLD_VARIABLES
+from townlet.universe.inspection import practice_readers
 from townlet.universe.storage import learner_storage, replay_row_bytes, world_storage
 from townlet.vfs.collections import CollectionLayout
 from townlet.vfs.history import walk
-from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable
+from townlet.vfs.schema import VariableDef
+from townlet.vfs.storage_dtype import NON_NUMERIC_TYPES
+from townlet.vfs.vtc import AFFORDANCE_OCCUPANCY_COMPOSITIONS, CompiledVTCActionWrite, CompiledVTCTransitionRule
+from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable, read_paths
+from townlet.world.expression.proofs import constant_number, is_constant
 
 if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
@@ -361,8 +367,181 @@ def _spatial_disclosures(universe: CompiledUniverse, level: CompiledUniverse.Lev
             )
 
 
-def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> Iterator[CompilationMessage]:
-    """Render the same facts for a recorded artifact or a freshly selected launch view."""
+def _may_start_empty(variable: VariableDef, claim: CompiledVTCActionWrite) -> bool:
+    """Whether any slot this claim looks at can start empty, which takes a value below zero in every element."""
+    if variable.initial_value_mode is not None:
+        return variable.initial_value_mode not in ("zeros", "ones", "eye")
+    initial: Any = variable.default
+    if variable.type == "scalar" and isinstance(initial, list):
+        assert claim.affordance_index is not None  # The compiler binds every claim to its source's row.
+        initial = initial[claim.affordance_index]  # One starting value per affordance.
+    slots = [initial]
+    if claim.composition == "capacity_claim":
+        assert claim.clamp is not None
+        slots = initial[: int(claim.clamp[1])]
+    return any(bool((torch.tensor(slot) < 0).all()) for slot in slots)
+
+
+def _never_lowers_below_zero(write: CompiledVTCActionWrite | CompiledVTCTransitionRule, day_length: int | None) -> bool:
+    """Prove that a write to a number at zero or above leaves it there. Only a constant value is ever proved."""
+    if write.clamp is not None:
+        low, high = write.clamp
+        if high < 0:
+            return False
+        if low >= 0:
+            return True
+    if write.composition == "max":
+        return True
+    if not is_constant(write.expression_ast):
+        return False
+    value = constant_number(write.expression_ast, day_length)
+    return value is not None and value >= 0
+
+
+def _claims_never_empty(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
+    """Numeric claims whose every slot is proved to stay at zero or above, where it counts as taken.
+
+    Only action writes and rules can write affordance-scope state. An action writes its source's row alone. A rule
+    can write every row. Other claims are no way out: while every slot is taken they write nothing. Every declared
+    action counts, enabled here or not, so a release that another level enables keeps its claim quiet in this one.
+    """
+    schedule = level.transition_schedule
+    actions = schedule.action_write_program.writes
+    custom = {action.name: index for index, action in enumerate(universe.actions.actions.custom_actions)}
+    variables = {variable.id: variable for variable in level.vfs_variables}
+    for claim in actions:
+        variable = variables[claim.variable_id]
+        if claim.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS or variable.type in NON_NUMERIC_TYPES:
+            continue
+        if claim.composition == "capacity_claim" and claim.clamp is not None and claim.clamp[1] == 0:
+            continue  # An authored count of zero claims nothing on purpose.
+        writes: list[CompiledVTCActionWrite | CompiledVTCTransitionRule] = [
+            rule for rule in schedule.transition_rule_program.rules if rule.variable_id == claim.variable_id
+        ]
+        writes += [
+            write
+            for write in actions
+            if (write.variable_id, write.affordance_index) == (claim.variable_id, claim.affordance_index)
+            and write.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS
+        ]
+        if variable.bounds is not None and variable.bounds[0] >= 0:
+            # Bounds hold when a phase commits. Until then a claim composes on what the phase's earlier writes left.
+            writes = [write for write in writes if write.phase == claim.phase]
+        if _may_start_empty(variable, claim) or not all(_never_lowers_below_zero(write, level.settings.day_length) for write in writes):
+            continue
+        advice = "Give an empty slot an initial_value of -1."
+        if variable.bounds is not None and variable.bounds[0] > -1:
+            advice = "Give an empty slot an initial_value of -1 and lower the bounds to include it."
+        yield (
+            f"actions:custom_actions[{custom[claim.action_name]}].writes[{claim.write_index}]",
+            f"Action '{claim.action_name}' can never claim '{claim.variable_id}' at {claim.source_affordance}. "
+            f"A numeric slot is empty only below zero. Every slot here starts at zero or above "
+            f"and no write takes it lower, so all of them count as taken. {advice}",
+        )
+
+
+def _payments(level: CompiledUniverse.LevelMetadata) -> dict[str, str]:
+    """By source key, each expression that can change what the drive delivers, and the payment it belongs to."""
+    rewards = level.reward_program
+    delivered = {read.name for read in rewards.delivery.reads}
+    found: dict[str, str] = {}
+    for term in rewards.terms:
+        weight = None
+        if term.weight is not None and is_constant(term.weight.ast):
+            weight = constant_number(term.weight.ast, level.settings.day_length)
+        if weight == 0 or delivered.isdisjoint({"combined", term.ledger}):
+            continue
+        for expr in (term.when, term.value, term.weight):
+            if expr is not None:
+                found[expr.origin.pointer] = f"what drive term '{term.id}' pays"
+    if rewards.weight is not None and not delivered.isdisjoint({"combined", "intrinsic"}):
+        found[rewards.weight.origin.pointer] = "the curiosity weight"
+    return found
+
+
+def _mixed_stages(names: Sequence[str], values: Sequence[Any], eligibility: Sequence[Sequence[bool]]) -> tuple[str, str] | None:
+    """Two stages with different values whose examples the replay rule admits together, or None."""
+    for row in eligibility:
+        admitted = [stage for stage, eligible in enumerate(row) if eligible]
+        for stage in admitted:
+            if values[stage] != values[admitted[0]]:
+                return names[admitted[0]], names[stage]
+    return None
+
+
+def _changed_outcomes(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
+    """Each reward, curiosity weight and movement function that a change of stage can alter, and what replay then holds."""
+    program = level.practice_program
+    if program is None:
+        return
+    payments = _payments(level)
+    movement = level.transition_schedule.movement_program
+    running: set[str | None] = set()
+    if movement is not None:
+        enabled = {index for index, action in enumerate(level.runtime_action_space.actions) if action.enabled}
+        running = {name for hook in (movement.move, movement.after_move) for action, name, _ in hook.attached() if action in enabled}
+    values = {setting.variable: setting.values for setting in program.settings}
+    reported: set[tuple[str, str]] = set()
+    for entry in practice_readers(universe, level):
+        site = entry.site
+        if site is None or len(set(values[entry.setting])) == 1:
+            continue
+        if site.movement is not None and site.movement in running:
+            changed, kept, mixed = f"what movement function '{site.movement}' does", "the results of their original moves", "results"
+        elif site.key in payments:
+            changed, kept, mixed = payments[site.key], "their original payments", "payments"
+        else:
+            continue
+        if (entry.setting, entry.reader) in reported:
+            continue  # One function can read the setting on several lines.
+        reported.add((entry.setting, entry.reader))
+        path = " → ".join((entry.setting, *entry.via, entry.reader))
+        pair = _mixed_stages(program.stage_names, values[entry.setting], program.eligibility)
+        batch = "The replay rule never puts both in one batch."
+        if pair is not None:
+            batch = f"The replay rule admits both, so a sampled batch can mix {mixed} from '{pair[0]}' and '{pair[1]}'."
+        yield site.key, f"A change of practice stage can change {changed}: {path}. Examples already in replay keep {kept}. {batch}"
+
+
+def _idle_transitions(level: CompiledUniverse.LevelMetadata, episodes: int) -> Iterator[tuple[str, str]]:
+    """Practice transitions proved impossible in a run of ``episodes``. An undecided condition is left out."""
+    plan, program = level.practice, level.practice_program
+    if plan is None or program is None or episodes < 1:
+        return
+    worlds = level.run.identity.worlds
+    run = f"{episodes} {'episode' if episodes == 1 else 'episodes'} of {worlds} {'world' if worlds == 1 else 'worlds'}"
+    authored = {(entry.source, entry.order): index for index, entry in enumerate(plan.transitions)}
+    for transition, condition in zip(program.transitions, program.conditions, strict=True):
+        source, target = program.stage_names[transition.source], program.stage_names[transition.target]
+        counts = stage_counts(program, transition.source, worlds=worlds, episodes=episodes)
+        if counts is None:
+            changes = changes_before(program, transition.source)
+            reason = f"Practice changes at most once per batch, so '{source}' starts after at least {changes}, and this run has {run}."
+        elif never_holds(condition, counts):
+            limits = {
+                "stage": f"stage is {counts.stage}",
+                WINDOW: f"window_count is at most {counts.window}, the window size",
+                BATCHES: f"batches_at_stage is at most {counts.batches}",
+                SAMPLES: f"samples_at_stage is at most {counts.samples}",
+            }
+            if counts.window < program.window_size:
+                limits[WINDOW] = f"window_count is at most {counts.window} (the window size is {program.window_size})"
+            names = read_paths(condition.ast)
+            stated = ". ".join(text for name, text in limits.items() if name in names)
+            reason = f"Its condition is false for every count that {run} can reach{f': {stated}' if stated else ''}."
+        else:
+            continue
+        key = f"levels/{level.level_name}/practice:transitions[{authored[source, transition.order]}].when"
+        yield key, f"The practice transition '{source}' → '{target}' can never happen. {reason}"
+
+
+def level_advisories(
+    universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap, *, episodes: int
+) -> Iterator[CompilationMessage]:
+    """Render the same facts for a recorded artifact or a freshly selected launch view.
+
+    ``episodes`` is how many the run plays in all. A launch can play more or fewer than the level declares.
+    """
     name = level.level_name
 
     def message(code: ErrorCode, text: str, key: str) -> CompilationMessage:
@@ -382,6 +561,12 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
         yield message(ErrorCode.STEP_OVER_TARGET, explanation, key)
     for key, explanation in _spatial_disclosures(universe, level):
         yield message(ErrorCode.SPATIAL_DISCLOSURE, explanation, key)
+    for key, explanation in _claims_never_empty(universe, level):
+        yield message(ErrorCode.CLAIM_NEVER_EMPTY, explanation, key)
+    for key, explanation in _changed_outcomes(universe, level):
+        yield message(ErrorCode.PRACTICE_CHANGES_OUTCOME, explanation, key)
+    for key, explanation in _idle_transitions(level, episodes):
+        yield message(ErrorCode.PRACTICE_CONDITION_NEVER_HOLDS, explanation, key)
     if level.reward_program.potentials and not level.reward_program.identity_delivery:
         yield message(
             ErrorCode.POTENTIAL_DELIVERY,
