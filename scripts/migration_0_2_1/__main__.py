@@ -1,4 +1,4 @@
-"""Copy 0.2.0 or 0.2.1 configuration files to a new directory and convert them for the current loader."""
+"""Copy 0.2.0, 0.2.1 or 0.3.0 configuration files to a new directory and convert them for the current loader."""
 
 import argparse
 from pathlib import Path

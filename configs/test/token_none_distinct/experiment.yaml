@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "token_none_distinct"
   metadata:
     name: "Distinct declarations under slot_identity none"
     description: >-

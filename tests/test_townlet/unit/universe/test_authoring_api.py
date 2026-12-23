@@ -178,7 +178,7 @@ def test_payload_schemas_never_add_a_second_wrapper_or_offer_compiler_products()
     assert record["scope"] == "pack" and record["catalog"] is None
     payload = record["payload"]
     root = payload["$defs"][payload["$ref"].split("/")[-1]]
-    assert "experiment_name" in root["required"]
+    assert root["required"] == ["version", "metadata"]
     assert "experiment" not in root["properties"]
     items = family_schema("items")
     assert items["catalog"]["lists"] == ["actions", "item_types"]

@@ -54,7 +54,10 @@ def _same(left: Any, right: Any) -> bool:
 
 
 def _upgrade(family: str, fields: Row) -> None:
-    if family == "variables":
+    if family == "experiment":
+        # Every version up to 0.3.0 required this name and read it nowhere.
+        fields.pop("experiment_name", None)
+    elif family == "variables":
         for variable in rows(fields, "declarations"):
             variable.setdefault("expression", None)
     elif family == "items":
@@ -169,7 +172,11 @@ def convert_fields(text: str, upgrade: Callable[[str, Row], None]) -> str:
         changes.update(_edits(node, old, new))
     for _, apply in sorted(changes.items(), reverse=True):
         text = apply(text)
-    if not _same(list(yaml.safe_load_all(text)), documents):
+    try:
+        edited = list(yaml.safe_load_all(text))
+    except yaml.composer.ComposerError as exc:
+        raise ValueError(f"An edit removed a value that an alias repeats. Expand shared YAML aliases before migration: {exc}") from exc
+    if not _same(edited, documents):
         raise ValueError("An edit affected another field. Expand shared YAML aliases before migration")
     return text
 

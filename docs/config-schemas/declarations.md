@@ -4,7 +4,7 @@ This is the reference for where declarations go and how the compiler combines th
 To write your first pack, start with [write a pack](README.md).
 
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
-one explicit wrapper key. Declaration contract 8.0.0 checks
+one explicit wrapper key. Declaration contract 9.0.0 checks
 [fragment order](#identity-fragments-and-order) before validating each combined declaration
 against its registered schema. Unknown fields fail validation. The path locates a declaration
 and its scope. A filename carries no behavioural priority.
@@ -512,7 +512,7 @@ The four vision and clock fields describe the world the agent experiences. The c
 The compiled level exposes the resolved values as `level.settings`.
 
 The [migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
-converts a copy of a 0.2.0 or 0.2.1 pack.
+converts a copy of a 0.2.0, 0.2.1 or 0.3.0 pack.
 To convert a 0.2.0 pack with a `curriculum:` declaration by hand, move each `curriculum:` mapping to `level:` in that level's
 `level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
 replacement. Remove the old declaration. Change `enabled_actions: null` to

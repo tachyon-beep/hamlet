@@ -282,7 +282,6 @@ seed to see more.
 | Field | Meaning |
 | --- | --- |
 | `version` | `"1.0"` |
-| `experiment_name` | A name for this pack's runs, not empty |
 | `metadata.name` | The title that `compile` and `inspect` print as `Universe` |
 | `metadata.description` | What the experiment is for |
 

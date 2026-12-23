@@ -1,6 +1,5 @@
 experiment:
   version: '1.0'
-  experiment_name: trait_roles_b
   metadata:
     name: A second ship, three gauges in the first ship's two roles
     description: >-

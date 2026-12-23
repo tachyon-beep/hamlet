@@ -128,6 +128,7 @@ def test_the_default_mode_converts_a_0_2_1_pack_and_lists_what_the_author_settle
 
     # The tool writes these and nothing else.
     shared, level = _read(source)
+    del shared["experiment"]["experiment_name"]
     shared["variables"]["declarations"][0].update(type="int", initial_value=0)
     shared["effects"]["effect_definitions"][0]["subject_disclosure"] = None
     level["terminals"]["stops"] = ["exhausted"]

@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: lunchbox
   metadata: {name: Lunchbox, description: Eat a single serving for three ticks of extra energy.}
 
 stratum:

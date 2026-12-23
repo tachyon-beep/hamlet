@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "vfs_dependency_chain"
   metadata:
     name: "VFS Dependency Chain Test"
     description: "Tests multi-level VFS variable dependencies (a → b → c)"

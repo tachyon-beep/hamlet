@@ -6,6 +6,47 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
+Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else.
+
+### Breaking changes
+
+**Every 0.3.0 pack needs one edit.** Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name`
+names the pack. The [migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) does it in a copy.
+
+```bash
+uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
+uv run python -m townlet.universe validate path/to/new-pack
+```
+
+No pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate` names
+the file and line of each.
+
+| Refused | Write instead |
+| --- | --- |
+| A [`sample`](docs/config-schemas/effects.md) parameter that its distribution does not read, such as `min` and `max` on `normal` | Remove it. To limit a `normal` draw, clamp the stored value in the next command. |
+| A `sample` parameter with an impossible value, such as a `rate` of 0, a negative `std`, a `p` of 3 or a `min` above `max` | A value that the distribution allows |
+| A `clamp` on [`claim_if_free`](docs/config-schemas/enabled_actions.md#occupancy-writes-affordance-contention), which was ignored | `clamp: null`. Limit the value in the write's `expression` if you need to. |
+| [`active_temporal: true`](docs/config-schemas/declarations.md#level-settings) on a stratum with `temporal_support: disabled` | `temporal_support: enabled` for a clock, or `active_temporal: false` and `day_length: null` for none |
+
+- A `sample` parameter that is calculated during play stops the run when it leaves its range, and so does a draw that
+  is not finite. A `rate` of 0 used to become 0.00000001.
+- A valid `sample` command keeps its place in the random sequence. A `uniform` draw can differ in its last digits.
+- The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
+  `1.105`. Compile your packs again. Checkpoint format `42`, recording format `11`, metrics database `12` and viewer
+  protocol `7.0.0` stay.
+- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run continues after you remove
+  `experiment_name`. Any other edit above changes the experiment, and may need a new run.
+
+### Added
+
+- The compiler warns about a claim on a numeric slot that can never be empty. A slot is empty only while its value is
+  below zero, so start it at `-1`.
+
+### Fixed
+
+- A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
+  in the function. It used to be an unclassified error at the pack folder.
+
 ## [0.3.0] - 2026-12-23
 
 You can now decide what every move does, move one learner between lessons, keep its best model

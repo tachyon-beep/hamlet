@@ -45,6 +45,7 @@ DEAD_FIELDS = {
     "experiment.curriculum_levels": DeadField(
         "experiment.yaml", "experiment:", ("  curriculum_levels:", "    - BOGUS_LEVEL"), "curriculum_levels"
     ),
+    "experiment.experiment_name": DeadField("experiment.yaml", "experiment:", ('  experiment_name: "pack"',), "experiment_name"),
     "groups.affordances.category": DeadField("groups.yaml", "    - name: EAT", ("      category: NOT_A_CATEGORY",), "groups[1].category"),
     "groups.affordances.description": DeadField(
         "groups.yaml", "    - name: EAT", ('      description: "Eat food"',), "groups[1].description"
@@ -128,3 +129,18 @@ def test_deleted_field_refuses_at_parse_with_file_and_line(pack: Path, name: str
     file_part, _, line_part = issue.location.rpartition(":")
     assert file_part == str(pack / dead.file)
     assert int(line_part) in inserted, (issue.location, list(inserted))
+
+
+def test_an_old_experiment_name_is_refused_with_the_field_to_keep(pack: Path) -> None:
+    document = pack / "experiment.yaml"
+    (line,) = _inject(pack, DEAD_FIELDS["experiment.experiment_name"])
+
+    with pytest.raises(CompilationError) as raised:
+        ParsedPack.from_experiment_dir(pack)
+
+    (issue,) = raised.value.issues
+    assert issue.location == f"{document}:{line}"
+    assert issue.message == (
+        "Invalid experiment declaration (experiment_name): Extra inputs are not permitted. "
+        "Remove experiment_name. Nothing read it, and metadata.name names the universe"
+    )

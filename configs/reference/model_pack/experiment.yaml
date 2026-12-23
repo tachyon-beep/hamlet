@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "reference_model_pack"
 
   metadata:
     name: "Reference Model Pack"

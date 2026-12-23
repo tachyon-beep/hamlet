@@ -1,6 +1,5 @@
 experiment:
   version: '1.0'
-  experiment_name: authored_episode_lanes
   metadata:
     name: Authored Episode Lanes
     description: Deterministic independent lifecycle and eligible experience witness

@@ -1,4 +1,4 @@
-"""Copy a 0.2.0 or 0.2.1 pack, or a directory of packs, and convert the copy for the current loader."""
+"""Copy a 0.2.0, 0.2.1 or 0.3.0 pack, or a directory of packs, and convert the copy for the current loader."""
 
 import shutil
 import stat
@@ -94,5 +94,5 @@ def _upgrade(stage: Path) -> None:
 
 
 def migrate(source: Path, destination: Path) -> None:
-    """Convert a 0.2.0, schema-4 or 0.2.1 pack or tree for the current loader."""
+    """Convert a 0.2.0, schema-4, 0.2.1 or 0.3.0 pack or tree for the current loader."""
     _publish(source, destination, _upgrade)

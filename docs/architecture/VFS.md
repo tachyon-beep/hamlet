@@ -8,7 +8,7 @@ the world, the observation contract and the transition schedule. This
 chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices.
 
-The current formats are declaration contract 8.0.0, compiled artifact 1.105,
+The current formats are declaration contract 9.0.0, compiled artifact 1.106,
 token 2.2 and native checkpoint 42. The contract includes declared
 [execution limits](../config-schemas/effects.md#execution-limits),
 [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md).

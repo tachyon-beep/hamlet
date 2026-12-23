@@ -78,10 +78,10 @@ decision rules. `train_worker.py` and `eval_worker.py` run one training or one e
 
 <a id="migrate-020-packs-to-the-021-integration-schema"></a>
 
-### Migrate 0.2.0 or 0.2.1 packs
+### Migrate 0.2.0, 0.2.1 or 0.3.0 packs
 
-Copies a 0.2.0 or 0.2.1 pack, or a directory of packs, to a new directory and edits the copy for the
-current loader. The output does not load in the released 0.2.1.
+Copies a 0.2.0, 0.2.1 or 0.3.0 pack, or a directory of packs, to a new directory and edits the copy for the
+current loader. The output does not load in the released 0.2.1 or 0.3.0.
 
 ```bash
 uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
@@ -89,7 +89,7 @@ uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
 uv run python -m townlet.universe validate path/to/new-pack
 ```
 
-The converted pack does not compile until you settle the listed fields. The
+A pack does not compile until you settle the fields listed for it. The
 [migration guide](migration_0_2_1/README.md) says
 [what the tool writes and what it leaves to you](migration_0_2_1/README.md#what-the-full-conversion-writes-and-what-it-leaves-to-you),
 what to check in the result and when to use `--from-schema 4`.

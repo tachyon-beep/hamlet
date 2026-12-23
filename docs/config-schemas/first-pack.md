@@ -49,7 +49,6 @@ declares them empty.
 ```yaml
 experiment:
   version: "1.0"
-  experiment_name: zyjkl
   metadata: {name: Zyjkl, description: Push the only meter to ten.}
 
 stratum:

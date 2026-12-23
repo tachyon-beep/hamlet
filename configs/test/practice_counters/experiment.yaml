@@ -1,6 +1,5 @@
 experiment:
   version: '1.0'
-  experiment_name: practice_counters
   metadata:
     name: Two counters
     description: One worker learns to reach a near counter, then a far one, and goes back when results slip

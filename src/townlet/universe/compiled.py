@@ -294,7 +294,9 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.104 stores each level's movement attachments and binds the programs they name into the transition
 # schedule and a movement_hash, both null without space. The resume gate covers them.
 # 1.105 types agent_id as an agent_ref. An expression that did arithmetic on it no longer compiles.
-COMPILED_SCHEMA_VERSION = "1.105"
+# 1.106 drops the experiment_name from the experiment declaration, so experiment_hash moves. An older artifact can
+# also hold a `sample` parameter, a claim `clamp` or an active clock that a compile now refuses.
+COMPILED_SCHEMA_VERSION = "1.106"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",

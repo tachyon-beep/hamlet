@@ -1,8 +1,6 @@
 experiment:
   version: "1.0"
 
-  experiment_name: "Simple"
-
   metadata:
     name: "Simple Example - Validating Training Setup"
     description: "Working starts a repeating business cycle in the agent's money, which the agent observes on a logarithmic scale."

@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "token_transfer_a"
   metadata:
     name: "Token Transfer Fixture A"
     description: "Minimal token-vocabulary fixture for the token-net transfer contract"

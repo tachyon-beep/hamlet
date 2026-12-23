@@ -146,7 +146,7 @@ compiled in CI ([q22](DECISIONS.md#q22)).
 
 ## 3. Pack anatomy and declaration discovery (built)
 
-[Declaration contract 8.0.0](../config-schemas/declarations.md#scope-and-discovery)
+[Declaration contract 9.0.0](../config-schemas/declarations.md#scope-and-discovery)
 uses wrapper keys to select schemas and `levels/<id>/` to select a
 level. Discovery reads lower-case `.yaml` and `.yml` files recursively
 outside dot paths. One file can carry several documents or wrappers.

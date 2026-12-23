@@ -1,7 +1,7 @@
-# Migrate 0.2.0 and 0.2.1 packs
+# Migrate 0.2.0, 0.2.1 and 0.3.0 packs
 
-This tool copies a pack written for 0.2.0 or 0.2.1 and edits the copy for the current loader.
-Its output does not load in the released 0.2.1. To move a 0.2.0 pack to 0.2.1 itself, run
+This tool copies a pack written for 0.2.0, 0.2.1 or 0.3.0 and edits the copy for the current loader.
+Its output does not load in the released 0.2.1 or 0.3.0. To move a 0.2.0 pack to 0.2.1 itself, run
 the tool from the `v0.2.1` tag.
 
 Run these commands from the repository root. The source can be a pack or a
@@ -15,9 +15,9 @@ uv run python -m townlet.universe validate path/to/new-pack
 uv run python -m townlet.universe compile path/to/new-pack
 ```
 
-A converted pack is not finished. The command ends with a list of what you
-still have to settle in each pack, by file, line and field. The pack does
-not compile until you have done so. A 0.2.1 pack keeps its files, and one with
+The command ends with a list of what you still have to settle in each pack, by file,
+line and field. A pack does not compile until you have done so. A 0.3.0 pack usually
+needs [one edit](#what-changes-in-a-030-pack), which the tool makes. A 0.2.1 pack keeps its files, and one with
 space gains a `movement.yaml`. A 0.2.0 pack also gains files such as `groups.yaml`.
 
 The migration edits a private copy and publishes it only after all stages
@@ -43,7 +43,7 @@ those packs too. Add `--from-schema 4` to run only the schema 4 to 5 stage:
 uv run python -m scripts.migration_0_2_1 --from-schema 4 old-packs new-packs
 ```
 
-Do not use this option for a 0.2.1 pack. It writes none of the values in the table below
+Do not use this option for a 0.2.1 or 0.3.0 pack. It writes none of the values in the table below
 and lists every missing field instead.
 
 The corresponding Python functions are `migrate(source, destination)` and
@@ -54,7 +54,8 @@ arguments are `pathlib.Path` objects.
 
 Some fields are new since 0.2.1, but only one value does what 0.2.0 and 0.2.1 did.
 The full conversion writes that value where you can see it and change it.
-A value you have already written stays. In a 0.2.1 pack these are the only edits.
+A value you have already written stays. In a 0.2.1 pack these and the
+[removal of `experiment_name`](#what-changes-in-a-030-pack) are the only edits.
 
 | Field | Written value | What 0.2.0 and 0.2.1 did |
 | --- | --- | --- |
@@ -92,6 +93,18 @@ expressions and how the declarations fit together. The [changelog](../../CHANGEL
 the expression rules that changed. Then review the
 [declarations](../../docs/config-schemas/declarations.md#closed-declaration-families)
 and report selections for your experiment.
+
+## What changes in a 0.3.0 pack
+
+The tool removes `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
+It changes nothing else. The settings below had no effect or a wrong one, and are now refused. The tool
+leaves them to you. `validate` names the file and line of each one.
+
+- A `sample` command with a parameter that its distribution does not read, or with an impossible value.
+- A `clamp` on `claim_if_free`.
+- `active_temporal: true` on a stratum with `temporal_support: disabled`.
+
+The [changelog](../../CHANGELOG.md) says what to write instead.
 
 ## What changes in a 0.2.0 pack
 

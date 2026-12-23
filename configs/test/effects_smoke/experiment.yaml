@@ -1,6 +1,5 @@
 experiment:
   version: "1.0"
-  experiment_name: "effects_smoke"
   metadata:
     name: "Effects System Smoke Test"
     description: "Minimal test pack for effects integration testing"

@@ -219,13 +219,6 @@ def test_green_call_r2_large_float32_bounds_still_step(tmp_path: Path) -> None:
     assert torch.isfinite(env.positions).all()
 
 
-def test_green_call_r1_empty_experiment_name_refuses_at_the_declaration(tmp_path: Path) -> None:
-    """An empty experiment_name compiled and then failed at env construction."""
-    pack = _pack(tmp_path, SEA[0])
-    _edit(pack, "experiment.yaml", "experiment_name: Static Epistemic Access", "experiment_name: ''")
-    _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "experiment.yaml")
-
-
 def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(tmp_path: Path) -> None:
     """Custom actions are classified by what they declare, regardless of their name."""
     pack = _pack(tmp_path, SEA[0])
