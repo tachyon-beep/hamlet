@@ -40,7 +40,7 @@ It also disagrees with two premises, and the owner should know that before readi
 - The original v3 §2.4 said "the row-to-item join does not need the embedding". Section 2.4 measures that
   join failing with today's coordinate.
 - The 16 December ruling says "A slot links an instance to its exposed state"
-  ([OPEN_QUESTIONS](../architecture/OPEN_QUESTIONS.md#item-identity)). The link is there in the
+  ([OPEN_QUESTIONS](../architecture/DECISIONS.md#item-identity)). The link is there in the
   tensor. The set brains did not learn to use it.
 
 ## 2. What is true today
@@ -353,7 +353,7 @@ in A44 with a measurement.
 
 ## 7. Found on the way
 
-- `docs/architecture/OPEN_QUESTIONS.md:199-202` says the item slot field is "Not built". It is
+- `docs/architecture/DECISIONS.md:199-202` says the item slot field is "Not built". It is
   built (`token-2.1`). *Fixed.*
 - [VFS §5.1](../architecture/VFS.md#51-tokens) cites `IdentityKey` at `token_spec.py:1881` and
   `DegradationKind` at `:2016`. They are at `:1934` and `:2070`. *Fixed:* the two lines were

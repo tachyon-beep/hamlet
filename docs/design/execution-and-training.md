@@ -41,7 +41,7 @@ recorded external events, selection on validation worlds and scheduled
 reward changes. The next milestone is the
 [second worker in one world](../roadmap.md#two-workers-in-one-world).
 
-**Decided 21 December 2026.** The [approved choices](../architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+**Decided 21 December 2026.** The [approved choices](../architecture/DECISIONS.md#decisions-from-the-three-audits)
 below refine the design of training, comparison and handoff. Authors
 define experiment behaviour in VFS. Execution enforces ownership,
 permissions, compatibility and evidence requirements.
@@ -106,7 +106,7 @@ the policy’s memory and the customer’s state intact.
 | A save completes | Record what can resume. | Schedules advance only on their own declared events. |
 
 If the last participant leaves without a world stop, require an
-[explicit VFS rule](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+[explicit VFS rule](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 for unattended advancement and how the world ends or admits another
 participant. A tick with no decisions supplies no invented actions.
 
@@ -225,7 +225,7 @@ wrong question.
 | Recovery | The latest safe save, or a deliberate rewind to a verified one |
 | Candidate selection | An authored validation rule applied to named candidates, including how to handle ties and missing readings |
 | Self-play | [Q43](../architecture/BAC.md#44-cooperating-and-competing-brains) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
-| Final evaluation | [Q56](../architecture/OPEN_QUESTIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
+| Final evaluation | [Q56](../architecture/DECISIONS.md#a-the-two-proposals-both-accepted-by-john-12-dec-2026) keeps one shared held-out set, separate from training and validation |
 
 For each candidate, keep the checkpoint identity, validation inputs,
 score, selection rule and outcome. A selection should never delete
@@ -248,7 +248,7 @@ reuse and obtain fresh, disjoint evidence before claiming performance
 on unseen cases. [Matching world IDs](../config-schemas/evaluation.md#pairing-and-isolation)
 alone cannot establish that the underlying examples were unseen.
 
-**[Inherited exposure](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).**
+**[Inherited exposure](../architecture/DECISIONS.md#evaluation-and-participant-decisions).**
 Suppose a policy's donor trained on the first evaluation case and an
 earlier donor has incomplete records for the second. Keep an otherwise
 valid descriptive pair. Report overlap on the first case and unknown
@@ -289,7 +289,7 @@ may still deliberately contribute experience to one learner.
    holds learning state even when momentum might still move a component
    with zero teaching weight. Preserve independent opt-ins for training
    through a weight and into another learner. Initially require [one
-   accountable updater](../architecture/OPEN_QUESTIONS.md#later-learning-choices)
+   accountable updater](../architecture/DECISIONS.md#later-learning-choices)
    per live parameter set. Record actual updates.
 5. **Explain the result.** A learner that received no examples, one
    still waiting for replay, a deliberately frozen model and a trained
@@ -355,7 +355,7 @@ compilation. Admission checks cannot authorise a live resize or an
 put evolution after per-brain learners. A curriculum can schedule a
 generation. The author supplies fitness separately from teaching reward.
 Retain seeded tournaments or selection by rank, elites and weight noise.
-Authors define the selection and [inheritance rules](../architecture/OPEN_QUESTIONS.md#later-product-scope)
+Authors define the selection and [inheritance rules](../architecture/DECISIONS.md#later-product-scope)
 in VFS. Require a decision for each applicable component, including
 online and target parameters, optimiser state, replay, memory and
 progress. Check the [replacement](../architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
@@ -375,7 +375,7 @@ the [useful candidate](../../openspec/specs/training-candidates/spec.md)
 and the [training feed](../../openspec/specs/training-observation/spec.md).
 A small form of it runs as
 [`configs/test/practice_counters`](../../configs/test/practice_counters), and the
-[evidence](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
+[evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
 
 Use one learner and ten worlds with one worker in each. Each worker
 practises at a near counter (A) or a far counter (B). Both
@@ -387,7 +387,7 @@ For this example the author explicitly ranks both tasks by the same
 completion fraction, retains the earliest tie and skips missing scores.
 Such a ranking does not establish equal difficulty.
 
-**[Approved replay rule](../architecture/OPEN_QUESTIONS.md#changing-lessons).**
+**[Approved replay rule](../architecture/DECISIONS.md#changing-lessons).**
 The author specifies eligibility in VFS and declares what happens to
 priorities and scaling history under
 [`practice.replay`](../config-schemas/practice.md#replay-after-a-change).

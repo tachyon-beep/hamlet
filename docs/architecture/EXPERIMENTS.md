@@ -14,8 +14,8 @@ it even when a learner has been paid to do something else.
 | [Held-out evaluation](../config-schemas/evaluation.md) and [comparison of two checkpoints](../config-schemas/comparison.md) | Declared sets of trials, separate validation-based selection and comparisons inside one world. |
 | Explicit pack and level settings | Full settings tiers, visible starter expansion and evolutionary operators. |
 
-See the [owner rulings](OPEN_QUESTIONS.md) and
-[later amendments](OPEN_QUESTIONS.md#later-amendments) for decisions.
+See the [owner rulings](DECISIONS.md) and
+[later amendments](DECISIONS.md#later-amendments) for decisions.
 A reference experiment illustrates a question. Its settings and predicted
 strategies need measurement before anyone treats them as evidence.
 
@@ -63,7 +63,7 @@ across both completed worlds. Never silently change the denominator.
 play continues. Q7 requires an explicit setting per group. The first
 option to implement is leaving, with presence false until the episode
 ends and capacity unchanged. Waiting and staying brainless come later.
-If the last worker leaves, [unattended play](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+If the last worker leaves, [unattended play](DECISIONS.md#evaluation-and-participant-decisions)
 requires explicit VFS rules governing advancement and how the world
 ends or admits another participant. Diagnose a missing policy when
 no world stop applies.
@@ -175,7 +175,7 @@ adding policy inputs.
 ## 4. Comparing experiments
 
 The [comparison command](../config-schemas/comparison.md) implements q20
-and the [paired evaluation contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/paired-evaluation/spec.md).
+and the [paired evaluation contract](../../openspec/specs/paired-evaluation/spec.md).
 Give each side a pack, level and published checkpoint. Select one common
 measure and a repeat count. Each publication must pass admission against
 its own experiment, identity and information rights. Duplicate copies
@@ -249,7 +249,7 @@ donor. For example, a recipient trained only on `w0` could evaluate on
 `w1` with the same seed and episode sequence used to train its donor.
 A valid pair therefore establishes matched evaluation conditions.
 
-**[Approved evidence rule](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+**[Approved evidence rule](DECISIONS.md#evaluation-and-participant-decisions)
 for inherited experience.** Preserve an otherwise valid descriptive
 comparison. For each side, trace relevant exposure through the donor
 chain, teaching examples, validation and any reuse as practice. Report
@@ -306,7 +306,7 @@ the experiment. For example, q16 fixes the terminal rules and drive
 term list, while measures and drive weights are user settings. Q55 limits
 [a scheduled weight change](CAC.md#scheduled-reward-changes).
 
-In the [target design](OPEN_QUESTIONS.md#experiment-values-and-level-overrides),
+In the [target design](DECISIONS.md#experiment-values-and-level-overrides),
 an author can derive a fixed training horizon from VFS constants. The
 compiler still validates the count and includes it in the run identity.
 A progress rule reads evidence later, when samples exist. Neither
@@ -348,7 +348,7 @@ cases are seeded tournament or truncation selection, an elite count and
 weight-noise mutation. Q50 lets CAC schedule a generation boundary.
 The selection operators remain here.
 
-**[Approved inheritance rule](OPEN_QUESTIONS.md#later-product-scope).**
+**[Approved inheritance rule](DECISIONS.md#later-product-scope).**
 For each replacement the author defines selection and inheritance in
 VFS. Specify the source and treatment of each applicable component
 separately, including learned parameters, target parameters, optimiser
@@ -360,7 +360,7 @@ the two learners have identical interfaces.
 Check the entire [replacement](../design/execution-and-training.md#change-the-lesson-or-the-population)
 for compatibility, ownership and continuing permission before installing
 it. Copying weights grants no access to private examples. Live sharing
-initially requires [one accountable updater](OPEN_QUESTIONS.md#later-learning-choices)
+initially requires [one accountable updater](DECISIONS.md#later-learning-choices)
 per mutable parameter set. Refuse an incompatible choice and identify
 the affected component. Record fitness evidence, parent and recipient
 identities, effective component choices, replacements and draws.
@@ -373,7 +373,7 @@ learner practises, using a VFS condition over a training measure. The rest
 of this section is the target. An operator's mid-run intervention is
 recorded separately from the original plan.
 Include that distinction when comparing runs.
-Make [replay eligibility](OPEN_QUESTIONS.md#changing-lessons) explicit
+Make [replay eligibility](DECISIONS.md#changing-lessons) explicit
 in VFS. Preserve each retained sample's collection task, original
 payment and draws. Record what happens to priorities and scaling.
 Later plans with multiple learners need to identify which recipient
@@ -415,7 +415,7 @@ requirements. The current transfer report alone cannot enforce either.
 
 ## 10. Related
 
-- [Events, rewards and measures](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs)
+- [Events, rewards and measures](../../openspec/specs)
 - [Brain, training and transfer](BAC.md)
 - [Run boundaries and recovery](RUNTIME.md)
 - [Reference experiment designs](REFERENCE_EXPERIMENTS.md)

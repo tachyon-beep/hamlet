@@ -143,7 +143,7 @@ queue. Both workers’ slots stay absent until episode end (q7).
 | While unattended, clear one order per tick and stop when the queue is empty | Clear one order at tick 13 and the other at 14, then stop. Record both world changes without inventing a worker, WAIT, wage or policy draw. |
 
 Remove the stop and the unattended policy. The engine must explain
-which behaviour is missing. [The ruling](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+which behaviour is missing. [The ruling](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 also permits a policy that advances the world until a new participant
 arrives. A running world needs separate admission support for that
 variant. An incoming worker has its own lifetime and cannot silently
@@ -375,7 +375,7 @@ All three experiments can evaluate four workers together. Only a declared
 training relationship lets one worker change another's model. A batched
 forward pass alone cannot establish that relationship.
 
-Under the [initial update rule](../architecture/OPEN_QUESTIONS.md#later-learning-choices),
+Under the [initial update rule](../architecture/DECISIONS.md#later-learning-choices),
 each trainable parameter set has one accountable updater. In the
 first row an author could change the VFS rule to let East and West
 contribute examples with different weights to a single update.

@@ -3,8 +3,8 @@
 Start with the
 [primitive test](#2-what-a-primitive-is) and the worked examples of
 [inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
-discussion. The [later amendments](OPEN_QUESTIONS.md#later-amendments)
-extend q10 and q11. The [experiment values decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
+discussion. The [later amendments](DECISIONS.md#later-amendments)
+extend q10 and q11. The [experiment values decision](DECISIONS.md#experiment-values-and-level-overrides)
 applies throughout the catalogue. The versioned template mechanism in §4
 remains a design. File references describe `07b865072` or the
 revision named in the note.
@@ -47,7 +47,7 @@ On 12 Dec 2026 he added, in his words (spelling tidied):
 
 A primitive supplies a general operation the compiler or runtime needs
 to understand. A template packages declarations in that language.
-Under [q10 as amended](OPEN_QUESTIONS.md#authorship-and-collections),
+Under [q10 as amended](DECISIONS.md#authorship-and-collections),
 a possible but impractical composition still warrants investigation.
 
 1. Write the smallest faithful pack. Change its policy and use the same
@@ -88,7 +88,7 @@ an exact decision `tick`. The author chooses how a tick relates to time,
 the starting date, rollover rules and what each observer can read.
 An ordinary VFS library can package those declarations. It would
 expand visibly and use the same compiler as a hand-written pack.
-The [owner clarification](OPEN_QUESTIONS.md#clocks-and-dates) sets the
+The [owner clarification](DECISIONS.md#clocks-and-dates) sets the
 performance goal for compiled VFS. A Python calendar would give one
 library behaviour that other authors could not express.
 
@@ -167,7 +167,7 @@ cannot declare a computed member or store an integer deadline.
 
 **The author defines the behaviour in VFS.** This follows from the
 [general decision](../design/authoring-from-primitives.md#prefer-vfs-for-definitions)
-and the [library clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library).
+and the [library clarification](DECISIONS.md#what-belongs-in-a-vfs-library).
 An author can supply a constant, a live expression or a stored value
 when the meaning calls for it. A stored deadline needs a scope and a
 lifetime. An expression can derive readiness from the deadline and
@@ -325,7 +325,7 @@ A template has the following properties.
 > **John's ruling (22 Dec 2026, defaults and execution limits):** a template may carry
 > defaults for its own settings, such as 24 hours in a day in `std/time`, because they show in
 > the compiled pack before the run. A template never sets an
-> [execution limit](../../openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
+> [execution limit](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
 > Only the pack or its starter can. A limit covers the whole world, so two templates could
 > otherwise bring different values, and importing a library must not change the experiment's own
 > settings. Template expansion enforces this once templates exist.
@@ -334,7 +334,7 @@ A template has the following properties.
 > length of a tick once. A template that needs it, such as time or physics,
 > takes it from the pack and never supplies its own. It describes the whole
 > world, so it is not one of a template's own settings. See
-> [move functions](OPEN_QUESTIONS.md#move-functions).
+> [move functions](DECISIONS.md#move-functions).
 
 Expansion itself adds no per-tick dispatch. The expanded declarations
 still incur storage, evaluation, publication and learning costs (§2).
@@ -429,7 +429,7 @@ built.
 
 ## 6. Open questions for John (collected)
 
-1. **Historical q10, extended by the [20 December amendment](OPEN_QUESTIONS.md#authorship-and-collections).** **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
+1. **Historical q10, extended by the [20 December amendment](DECISIONS.md#authorship-and-collections).** **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
 2. **Decided 12 Dec 2026 (John accepted the lean): an object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.** (CHANGES.md q11) Was: Object array: a member of a group, its own group with an owner, or either?
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): bars become a template over rules, not a primitive.** (CHANGES.md q12) Was: Bars: template over rules, or primitive?
 4. **Q13, 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances).** An affordance is a template over a brainless group, actions and legality. General operations keep commitments across ticks and settle once. The pack defines how work advances and whether interruption earns a refund.

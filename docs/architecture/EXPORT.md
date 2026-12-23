@@ -1,7 +1,7 @@
 # Taking a trained model out of Hamlet: the contract and what a guide needs
 
 A studio prototypes a decision in Hamlet and
-continues training in its own game. The [owner rulings](OPEN_QUESTIONS.md#later-amendments)
+continues training in its own game. The [owner rulings](DECISIONS.md#later-amendments)
 and [handoff decision](../design/execution-and-training.md#hand-the-model-to-a-developer)
 require a trainable model, a documented interface and a guide.
 
@@ -45,7 +45,7 @@ establishes neither portability nor compatibility with the game.
 | `token_set`, finite menu, DQN | Supported | Subject to the checks below | Agreed first for a stateless model with a Q head and one-step DQN |
 | Authored image input or direct continuous output | Later design | Unavailable | Needs its own model and learner contract |
 
-**[Approved first handoff](OPEN_QUESTIONS.md#later-product-scope).**
+**[Approved first handoff](DECISIONS.md#later-product-scope).**
 Use a stateless token-set encoder, a Q head, a finite action menu and
 one-step vanilla DQN. Demonstrate a real update to inherited parameters
 from new play. Both current Hamlet encoders also support dueling heads
@@ -101,7 +101,7 @@ resolution. Preserve the proposal where available, the executed choice,
 its outcome and the successor mask separately. A game cannot safely
 map two actions by position alone. A future brain with filters also
 needs its vetoes, defaults and arbitration rules. For a constrained
-objective preserve the [permitted successor set](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+objective preserve the [permitted successor set](DECISIONS.md#evaluation-and-participant-decisions)
 used in learning. An unrestricted estimate requires its own explicit
 objective.
 
@@ -109,7 +109,7 @@ objective.
 action takes effect, how many simulation ticks it occupies and when
 its consequences become visible. Document the current helper period
 when an input depends on `day_length` or `time_in_window`. In the
-[target design](OPEN_QUESTIONS.md#clocks-and-dates), authors compose
+[target design](DECISIONS.md#clocks-and-dates), authors compose
 time of day and dates with VFS primitives. Preserve those calculations,
 their exposure and cadence independently of the learner's update clock.
 The current LSTM carries state through one episode and resets at its
@@ -202,4 +202,4 @@ A parameter can move even when the plugin uses the wrong target.
 
 - [Reward delivery](../config-schemas/drive.md) and [learner transforms](../config-schemas/learner.md#reward-transforms)
 - [Action resolution](UAC.md) and [space and movement](STRATA.md)
-- [Policy-transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Policy-transfer requirements](../../openspec/specs/policy-transfer/spec.md)

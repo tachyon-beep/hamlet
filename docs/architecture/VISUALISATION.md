@@ -81,7 +81,7 @@ extend the same contract beyond episode boundaries.
 
 A spectator can see a payment before the learner accepts the batch.
 Each decision therefore states how far its attempt has got. The contract is in
-[training observation](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
+[training observation](../../openspec/specs/training-observation/spec.md).
 
 | Boundary | What the spectator can count |
 | --- | --- |

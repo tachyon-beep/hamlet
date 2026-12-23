@@ -2,7 +2,7 @@
 
 ## Amendments after 0.2.1
 
-Start with the [later amendments](OPEN_QUESTIONS.md#later-amendments),
+Start with the [later amendments](DECISIONS.md#later-amendments),
 which amend q1–q66. This page keeps the original numbering and reasoning,
 and records how each ruling was reached. Later rulings change only the
 points they address.
@@ -14,7 +14,7 @@ covers what is still to build.
 
 John ruled that a `for_each` agent row must provably belong to its own
 world and that a loop over a null `agent_ref` visits nobody. Numbers no
-longer name agents in a loop. See [the ruling](OPEN_QUESTIONS.md#agent-rows-in-loops).
+longer name agents in a loop. See [the ruling](DECISIONS.md#agent-rows-in-loops).
 
 ### Move functions · 22 December 2026
 
@@ -22,7 +22,7 @@ John ruled that each command attaches exactly one author-written move
 function, which decides the real movement before Strata resolves it. He
 accepted four defaults on longer moves, legal moves, helper writes and
 tick length. The first amends the movement-cost part of q31. Position
-stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions).
+stays with Strata. See [the ruling](DECISIONS.md#move-functions).
 
 Built with authored [`functions`](../config-schemas/functions.md), vector
 arithmetic in expressions and the required [`movement`](../config-schemas/movement.md)
@@ -30,7 +30,7 @@ declaration. Every spatial pack now attaches a function that returns its input.
 
 ### Lessons, useful models and live training · 22 December 2026
 
-Built from John's [ruling on lesson changes](OPEN_QUESTIONS.md#changing-lessons)
+Built from John's [ruling on lesson changes](DECISIONS.md#changing-lessons)
 and his [decision to follow real training](../design/visualisation.md#follow-a-world-while-it-trains).
 
 - A level can declare [practice](../config-schemas/practice.md): stages that set
@@ -44,7 +44,7 @@ and his [decision to follow real training](../design/visualisation.md#follow-a-w
   Protocol 6.0.0 replaces the earlier messages.
 - Older artifacts, checkpoints, databases and recordings are refused. Runs without
   either declaration learn exactly as before.
-- The [evidence and limits](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)
+- The [evidence and limits](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)
   are recorded with the change.
 
 ### Six corrected lifecycle outcomes · 22 December 2026
@@ -64,14 +64,14 @@ of 21 December and the review's four other findings.
 
 Compiled format 1.101 and expression semantics `consumer-snapshot-v3` refuse older
 artifacts and checkpoints. `items_appearance_hash` now includes the spawn attempt
-rules. See the [evidence](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+rules. See the [evidence](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 
 ### Declared execution limits, starters and templates · 22 December 2026
 
 John ruled that the limits able to stop command execution are declared
 experiment settings, with no engine fallback. Starters carry the
 documented starting values. A template may default its own settings but
-never sets an execution limit. See [the ruling](OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
+never sets an execution limit. See [the ruling](DECISIONS.md#template-defaults-and-execution-limits).
 Built as [`execution_limits`](../config-schemas/effects.md#execution-limits) in the `effects`
 declaration, with declaration contract 7.0.0 and compiled format 1.100. Three
 starting values equal the engine constants in 0.2.1: a delay of 1,000 ticks,
@@ -83,7 +83,7 @@ Their `effects_hash` and resume identity move.
 
 ### Five changes to commands and claims · 21 December 2026
 
-John [approved](OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+John [approved](DECISIONS.md#independent-branches-and-bounded-allocation)
 bounded same-tick execution, destination and capacity checks, transitive
 conflict analysis, delivery ordering and a general VFS replacement for
 typed allocation. This changes the meaning of ordered reads between
@@ -97,7 +97,7 @@ rebuilt from checked programs. The random draw domain is unchanged.
 
 ### Eight decisions after the audits · 21 December 2026
 
-John [accepted all eight recommendations](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+John [accepted all eight recommendations](DECISIONS.md#decisions-from-the-three-audits)
 and required authors to be able to define experiment behaviour in VFS.
 This includes lesson replay, unattended worlds, case selection, successor
 values under a veto, shared updates and evolutionary inheritance. The
@@ -116,12 +116,12 @@ built as [practice](../config-schemas/practice.md). The rest is still to impleme
   about typed holders and indirect command writes led to the five changes above.
 - The [restart example](../design/execution-and-training.md#one-decision-through-a-restart)
   links training controls, candidate selection and observation.
-  The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
+  The [replay decision](DECISIONS.md#changing-lessons)
   settles how authors control reuse across the two lessons.
 
 ### Experiment state and the compiler · 21 December 2026
 
-The [owner decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
+The [owner decision](DECISIONS.md#experiment-values-and-level-overrides)
 extends the clock and inventory clarifications to **all experiment state**.
 VFS supplies values to other subsystems at the point they need them. This
 includes fixed settings before allocation, state initialised on creation,
@@ -145,7 +145,7 @@ concrete settings before resolving general expressions.
   program, and the author defines the measure. [Experiments](EXPERIMENTS.md)
   covers the information treatment alongside reward comparisons.
 - The [primitive test](PRIMITIVES.md#2-what-a-primitive-is) includes
-  authoring and repeated cost. The [clock clarification](OPEN_QUESTIONS.md#clocks-and-dates)
+  authoring and repeated cost. The [clock clarification](DECISIONS.md#clocks-and-dates)
   applies it to time of day and dates. [Compiler diagnostics](COMPILER.md#6-diagnostics)
   update q25. Known warnings belong at compile and preflight.
 - Changes of 20 and 21 December cover
@@ -160,7 +160,7 @@ concrete settings before resolving general expressions.
 
 ### Time in VFS
 
-The [current decision](OPEN_QUESTIONS.md#clocks-and-dates) restores the
+The [current decision](DECISIONS.md#clocks-and-dates) restores the
 explicit scope of the earlier VFS design. The history distinguishes the
 appearance of a switch, the loss of design text and changes in execution.
 
@@ -170,7 +170,7 @@ appearance of a switch, the loss of design text and changes in execution.
 | 15 May 2026 | The [VFS design](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L117-L130) placed time of day, operating hours and multi-tick progress in scoped VFS variables. Its [progress example](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L1136-L1144) illustrated an author-defined transition. |
 | August 2026 | The [observation decision](../design/2026-08-22-token-observation-representation-design.md) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
 | 31 October 2026 | The [progress example was removed](https://github.com/tachyon-beep/hamlet/blob/dcf09db1d96c612d11da3a6fb1c6640659536797/docs/architecture/VFS.md#L1490-L1493) because packs lacked its inputs. The implementation generated the program. The design requirement itself remained. |
-| 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](OPEN_QUESTIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No ruling retiring the broader authoring requirement was found. |
+| 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](DECISIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No ruling retiring the broader authoring requirement was found. |
 | 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [A later change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |
 
 ### Items and inventory
@@ -187,7 +187,7 @@ The [December catalogue](https://github.com/tachyon-beep/hamlet/blob/16bc0b2b981
 treated an item **as an entity**. [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42)
 removed `items/inventory.py` and added authored collections. Its catalogue
 also labelled the item group **and matching behaviour** as core. That
-broadened the earlier ruling. The [clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+broadened the earlier ruling. The [clarification](DECISIONS.md#what-belongs-in-a-vfs-library)
 restores the distinction. [Object identity and collections](VFS.md#9-variable-groups-and-instancing)
 are general capabilities. An inventory is a VFS library. The current
 item-specific implementation still needs generalisation.
@@ -203,7 +203,7 @@ calculations there follows from the [general VFS decision](../design/authoring-f
 
 ## Original review of 11 December 2026
 
-**In the repo, 13 Dec 2026.** This file and [OPEN_QUESTIONS](OPEN_QUESTIONS.md) are the decisions
+**In the repo, 13 Dec 2026.** This file and [OPEN_QUESTIONS](DECISIONS.md) are the decisions
 log. It is kept as written on 11-12 Dec: its file:line evidence cites main 07b865072 and its
 "Was:" lines record the question as it stood. Rulings made on 13 Dec, after the reconcile against
 main 00f971ec, are at the end of OPEN_QUESTIONS; q34 below was revised then (live RNG custody
@@ -298,7 +298,7 @@ New open questions from the triage (also in the triage file):
   per experiment (RUNTIME.md §10, EXPERIMENTS.md §4).
 
 **Seventh update, 11 Dec (one list for rulings):** every still-open question is gathered in
-`OPEN_QUESTIONS.md` with its default, a lean and the [OBVIOUS] tag where it fits, grouped so the
+`DECISIONS.md` with its default, a lean and the [OBVIOUS] tag where it fits, grouped so the
 [OBVIOUS] defaults can be accepted together. Three questions that were inline in the documents
 but missing from the list below are added as 57 to 59:
 57. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the `q` head declares `activation`, `layer_norm` and `dropout` like the encoder (moves `brain_hash`).** Was: Should the `q` head declare `activation`, `layer_norm` and `dropout` like the encoder (BAC.md §2.2)? **[OBVIOUS]** Obvious default: declare them. Policy it hides: it moves `brain_hash`, so existing checkpoints stop matching; rule purity over backward compatibility.
@@ -320,7 +320,7 @@ that hold it. Parts of four compound questions were not covered by the defaults 
 q15 (may operator config live outside the pack?), q18 (remove the affordance and item hidden
 defaults before or with the hash move?), q22 (add an A-against-B pair and an items-and-effects
 experiment?), q25 (a compile-time advisory channel, or all in `check`?), and RUNTIME.md §14 q1
-(a separate world roster file?). `OPEN_QUESTIONS.md` tracks what is left.
+(a separate world roster file?). `DECISIONS.md` tracks what is left.
 
 **Ninth update, 12 Dec (step B rulings):** John accepted my leans on the four questions that
 blocked step B's design: q7 (finishing early is a required per-group setting, "leaves" built
@@ -391,7 +391,7 @@ Text that now disagrees and was **not** changed:
   `slot_identity: none`: flat MLP never refuses; feedforward set brains refuse (measured);
   recurrent set brains open, being measured. Join key: items expected to key by declared item
   profile; agents deferred until several agents per world are declarable. G-1 stays open.
-  Recorded in VFS.md §5.1 and §9.2 and OPEN_QUESTIONS.md group G.
+  Recorded in VFS.md §5.1 and §9.2 and DECISIONS.md group G.
 
 **Fourteenth update, 12 Dec (last leans; no backward compatibility):** John accepted the last
 seven leans ("yes all good"): q60 (a molecule may use another, pinned by version), q61 (a user's
@@ -409,7 +409,7 @@ A check before regenerating the PDF found five inline "Open question for John" b
 never numbered: q62 (space-and-time facts in the level family: define or user?), q63 (mixed
 axes), q64 (privileged reads for training), q65 (an access boundary between competing brains) and
 q66 (a richer actor set before agents per world). Numbered here, with leans in
-OPEN_QUESTIONS.md group H; open. Other unanswered boxes were marked with the ruling that already
+DECISIONS.md group H; open. Other unanswered boxes were marked with the ruling that already
 covers them (q15, q18, q19 and q45, q35, q36, q34).
 
 **Fifteenth update, 12 Dec (the five found late):** John accepted all five leans ("Record all
@@ -418,7 +418,7 @@ until a reference experiment needs one), q64 (privileged reads for training only
 brain, never when acting; comes with a learner beyond DQN), q65 (no separate access boundary for
 competing brains) and q66 (a richer actor set is built with step B). All 66 questions are decided;
 the two token points still wait on v3 from John's local session. Recorded in STRATA.md, VFS.md and
-OPEN_QUESTIONS.md.
+DECISIONS.md.
 
 **Sixteenth update, 12 Dec (token points ruled in v3):** John settled the two token points in his
 local Hamlet session's v3 design:
@@ -446,7 +446,7 @@ written; what was recorded here was checked against them:
   always-present twins compile; under `learned`, an inert level is refused
   (`BRAIN-SLOT-IDENTITY-INERT`). Ruling B: the `sums_only` stamp fires whenever report R1 fires,
   per token type with two or more value-carrying slots, not only for always-present twins.
-  Fixed in VFS.md §5.1, BAC.md §2.3, COMPILER.md §12.2, UAC.md §9 and OPEN_QUESTIONS.md group G.
+  Fixed in VFS.md §5.1, BAC.md §2.3, COMPILER.md §12.2, UAC.md §9 and DECISIONS.md group G.
 - **Ruling A named.** Recurrent set brains compile with warning R6 and a `history_only` stamp;
   v3's fallback (refuse) does not apply.
 - **Ruling D recorded.** Traits are one root mapping per family, `traits: {role: [entity, ...]}`
@@ -529,7 +529,7 @@ written; what was recorded here was checked against them:
 
 **Space and time**
 30. **Decided 12 Dec 2026 (John accepted the lean): the `structure` token carries one token per blocked region (a wall run), up to a declared cap; walls for continuous arenas come later.** Was: What does the `structure` token carry? Walls for continuous arenas too?
-31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** **Amended 22 Dec 2026:** the last clause is superseded for [move functions](OPEN_QUESTIONS.md#move-functions). They still cannot set a coordinate or pass a wall, but charging for distance is the author's job. Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
+31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** **Amended 22 Dec 2026:** the last clause is superseded for [move functions](DECISIONS.md#move-functions). They still cannot set a coordinate or pass a wall, but charging for distance is the author's job. Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
 32. **Decided 12 Dec 2026 (John accepted the lean): `time_in_window` takes its period from the level's `day_length`.** Was: `time_in_window`'s period: from `day_length` or an explicit argument?
 33. **Decided 12 Dec 2026 (John accepted the lean): split by owner: the stratum declares what space allows (whether a cell may hold more than one thing, movement and blocking physics); each agent group declares whether its instances block, and how they spawn, including spawn separation.** Was: For several agents per world: which of occupancy, collision, spawn separation and agents-as-obstacles are stratum defines vs agent-group declarations? Mixed axes? **(now first)**
 

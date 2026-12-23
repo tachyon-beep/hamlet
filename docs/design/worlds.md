@@ -196,7 +196,7 @@ distinct from stopping a world or a training run.
 
 **After the last departure · owner decision, 21 December 2026.**
 An authored world stop can close the world on that transition.
-Otherwise, [continuing without participants](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+Otherwise, [continuing without participants](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 requires explicit VFS rules for advancing the world and its pending
 work, with a declared route to closure or admission of another
 participant. Diagnose an absent rule where the omission is known.
@@ -431,7 +431,7 @@ single later VFS write. A zero-delay assignment to x follows the immediate
 assignment, whatever their declaration order. Two live assignments due
 together execute in [enqueue order](../../openspec/specs/command-delivery-order/spec.md).
 Changing a delay expression's input in a sibling cannot change its due tick.
-John [approved these semantics](../architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+John [approved these semantics](../architecture/DECISIONS.md#independent-branches-and-bounded-allocation)
 on 21 December 2026.
 
 **What to test.** Reverse the branches and compare the results. Repeat

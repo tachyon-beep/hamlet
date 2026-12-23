@@ -222,7 +222,7 @@ declaration and configuration snapshot together.
 - [Try the reference packs](configs/reference/README.md), from a lunchbox to an orbital foundry.
 - [Write a pack](docs/config-schemas/README.md), [browse the example packs](configs/README.md) or
   [migrate a 0.2.0 or 0.2.1 pack](scripts/README.md#migrate-020-packs-to-the-021-integration-schema).
-- [Read the architecture](docs/architecture/HLD.md) and [design decisions](docs/architecture/OPEN_QUESTIONS.md).
+- [Read the architecture](docs/architecture/HLD.md) and [design decisions](docs/architecture/DECISIONS.md).
 - [Find a guide](docs/README.md) or [contribute](CONTRIBUTING.md).
 
 ## License

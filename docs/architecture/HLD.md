@@ -5,7 +5,7 @@ which of them are built. The [status table](#4-honest-status) separates
 current from planned work. Each chapter in the [document map](#5-document-map)
 owns the detail of its subject. The [changelog](../../CHANGELOG.md) and
 the [architecture changes](CHANGES.md) record what changed. See the
-[README](../../README.md) for release status. The [decision log](OPEN_QUESTIONS.md#later-amendments)
+[README](../../README.md) for release status. The [decision log](DECISIONS.md#later-amendments)
 links the numbered rulings to later owner decisions. Use those decisions
 for intent, and the implementation and tests for what the code does.
 A proposal or an example alone settles neither question.
@@ -54,7 +54,7 @@ A blank pack and an editable starter answer different questions.
   that can calculate a value but cannot use it still exposes a gap.
   Follow [one clock into two different shifts](VFS.md#experiment-values)
   to see where context, authority and timing matter.
-- **Authors define experiment behaviour in VFS.** The [eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+- **Authors define experiment behaviour in VFS.** The [eight decisions](DECISIONS.md#decisions-from-the-three-audits)
   extend this requirement through learning and evaluation. The design
   requires that a pack can decide which experience remains useful, when
   to update a shared model and what a replacement inherits. Only part of
@@ -168,7 +168,7 @@ The compiler refuses invalid inputs and reports predictable consequences.
 Trainer preflight repeats relevant warnings for the effective launch.
 `check` adds a sample for one level, seed and tick budget. A terminal
 missed in that sample may still be reachable. See [compiler diagnostics](COMPILER.md)
-and the [q25 amendment](OPEN_QUESTIONS.md#later-amendments).
+and the [q25 amendment](DECISIONS.md#later-amendments).
 
 ### 3.2 Identity
 
@@ -199,7 +199,7 @@ identity before discarding an otherwise usable save. See the
 | Scope | What to rely on |
 | --- | --- |
 | Built | One agent per world, authored collections, interactions, [functions](../config-schemas/functions.md) and [movement](../config-schemas/movement.md), typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. One learner can [change lessons](../config-schemas/practice.md) in both directions, keep a [useful model](../config-schemas/candidate.md) beside its latest save and be watched while it trains. |
-| Next, agreed but not built | [One worker, then two](../roadmap.md#two-workers-in-one-world) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
+| Next, agreed but not built | [One worker, then two](../roadmap.md#two-workers-in-one-world) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](DECISIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
 | Later, not built | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. The [roadmap](../roadmap.md) covers this work. |
 
 [VFS](VFS.md) gives the current declaration, artifact, token and
@@ -208,8 +208,8 @@ checkpoint format numbers.
 [Follow one decision through a restart](../design/execution-and-training.md#one-decision-through-a-restart)
 to see how a payment, a useful policy and the next task can share one
 accepted result even if a spectator sees a retry. This path is built and
-its [OpenSpec change](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
-gives the requirements. The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
+its [OpenSpec change](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
+gives the requirements. The [replay decision](DECISIONS.md#changing-lessons)
 requires an explicit VFS eligibility rule. Keeping both tasks’ examples is one
 author's choice.
 
@@ -235,7 +235,7 @@ experiment. Use these chapters for the systems around them.
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
 | [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
-| [Decisions](OPEN_QUESTIONS.md#later-amendments) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
+| [Decisions](DECISIONS.md#later-amendments) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
 
 Use [configuration references](../config-schemas/) for fields,
 [the project vision](../vision.md) for product context and
@@ -254,6 +254,6 @@ Use [configuration references](../config-schemas/) for fields,
    alongside episode-boundary re-seeding of effect streams.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the project's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
 
-See the [eight subsequent rulings](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+See the [eight subsequent rulings](DECISIONS.md#decisions-from-the-three-audits)
 for author control of experiment behaviour and the scope of the first
 external training profile.

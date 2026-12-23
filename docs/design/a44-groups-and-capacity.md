@@ -1,6 +1,6 @@
 # A44 groups and capacity: design and implementation plan
 
-**Built, with one agent in each world.** The [authorship decision](../architecture/OPEN_QUESTIONS.md#authorship-and-collections)
+**Built, with one agent in each world.** The [authorship decision](../architecture/DECISIONS.md#authorship-and-collections)
 supersedes the fixed `bag`, automatic inventory verbs and derived arena size in
 the original proposal. The [current group contract](../architecture/VFS.md#91-capacity-and-storage)
 and [editable pack examples](../../examples/collections/README.md) describe the implementation. Schema 5 declares the agent, items and affordances in one
@@ -31,7 +31,7 @@ computed from those counts. **[measured, toy]** marks supervised regression on
 reset observations, with five seeds unless stated. The subsequent M1 and P3
 measurements have their own protocol and source revisions.
 
-Rulings are quoted from `docs/architecture/OPEN_QUESTIONS.md`, `docs/architecture/CHANGES.md`,
+Rulings are quoted from `docs/architecture/DECISIONS.md`, `docs/architecture/CHANGES.md`,
 the [activity list](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md) and section 12 of
 [the selector design](item-identity-selector.md). Where this plan recommends something that a
 recorded ruling words differently, it says which ruling and what the change costs.
@@ -59,7 +59,7 @@ changed here, and what it checked and found correct. The probes this plan now re
   - Its row formula left effect rows out, and it called the cost of per-group capacity a
     consequence of the first question when it is a separate choice.
 - **"Packs and checkpoints break once" was false.** q7 and q33, both ruled on 12 December, add
-  required per-group fields in A45 and A46 [read: `docs/architecture/OPEN_QUESTIONS.md:92, 95`,
+  required per-group fields in A45 and A46 [read: `docs/architecture/DECISIONS.md:92, 95`,
   `docs/architecture/CHANGES.md:125-129`]. Every pack is rewritten again in each.
 - **Two payload lanes were missing from the plan.** `item_slot` on the item row and `owner_slot`
   on its member rows hold the item's row number divided by the arena size. Under blocks they
@@ -123,7 +123,7 @@ changed here, and what it checked and found correct. The probes this plan now re
 - The review sampled 28 groups of citations. In 22 the lines and the use made of them were
   correct. One cited a removed stub (`tests/test_townlet/builders.py`). In five the lines were
   quoted correctly and the plan's use of them was wrong or overstated:
-  `docs/architecture/OPEN_QUESTIONS.md:204-207`, `docs/design/item-identity-selector.md:395-397`,
+  `docs/architecture/DECISIONS.md:204-207`, `docs/design/item-identity-selector.md:395-397`,
   `items/manager.py:106-111`, `vfs/registry.py:706-740` and the capacity plumbing lines in
   `token_spec.py`. All six are corrected here.
 
@@ -169,7 +169,7 @@ changed here, and what it checked and found correct. The probes this plan now re
 > item-state join is re-measured on a set brain and its encoding decided. [read:
 > [`ACTIVITIES.md:164-165`](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md#L164-L165)]
 
-The rulings behind it [read: `docs/architecture/OPEN_QUESTIONS.md:57-58, 104`]:
+The rulings behind it [read: `docs/architecture/DECISIONS.md:57-58, 104`]:
 
 - q5: "One group mechanism for all three."
 - q6: instance capacity is "A maximum fixed at compile".
@@ -415,7 +415,7 @@ pooled arena is a different shape from that sketch. The sketch is marked "not de
   (`token_spec.py:1458-1462`) with the bag member's `capacity` in place of
   `max_items_per_agent`. It is derived from declared numbers and shown by `inspect`. q58 rules
   that a value derived visibly from a declared one is not a hidden default
-  [read: `docs/architecture/OPEN_QUESTIONS.md:77`].
+  [read: `docs/architecture/DECISIONS.md:77`].
 - **Why the arena is the right size.** A live item is on the ground or in a bag, so the ground
   cap plus the bags is the most that can be alive [read: `items/manager.py:410-413`]. No row is
   reserved for a group that is not using it.
@@ -525,7 +525,7 @@ The four bans [read: `docs/design/token-identity-v3.md:235-244`] and how the des
 `item_slot`, its arena row divided by the arena size
 [read: `token_publishers.py:738-740, 768`]. Each of its member rows carries the same number as
 `owner_slot` in its descriptor [read: `token_spec.py:1218-1223, 1718-1719`]. q53a ruled this as
-the join between an item and its state [read: `docs/architecture/OPEN_QUESTIONS.md:199-203`]. In a
+the join between an item and its state [read: `docs/architecture/DECISIONS.md:199-203`]. In a
 pooled arena the number says which row, and nothing about the group. Under a block per group it
 would say which block, so it would say which group, to every brain and under
 `slot_identity: none`. Section 2.7 counts that against blocks. Section 6.2 shows the lane is
@@ -757,10 +757,10 @@ observed groups, because the layout of every such pack changes.
 
 - q7 (A45): what happens when an agent instance finishes early is "A required per-group setting
   with no default", with "leaves" built first
-  [read: `docs/architecture/OPEN_QUESTIONS.md:92`, `docs/architecture/CHANGES.md:125-129`].
+  [read: `docs/architecture/DECISIONS.md:92`, `docs/architecture/CHANGES.md:125-129`].
 - q33 (A46): "each group declares whether its instances block. Spawn separation goes with
   spawning, on the group." The same ruling has the stratum declare what a cell may hold
-  [read: `OPEN_QUESTIONS.md:95`].
+  [read: `DECISIONS.md:95`].
 
 Under the rule against hidden defaults, each is a new required field. The stratum's field
 reaches every pack whatever A44 does.
@@ -783,7 +783,7 @@ reaches every pack whatever A44 does.
 
 The first version of this plan said A rewrites every pack once and B twice. Both counts were
 wrong. It cited the 13 December ruling that asks for "one move, so packs and checkpoints break
-once" [read: `OPEN_QUESTIONS.md:204-207`]. That ruling names four items of the 0.2.1 move (q57,
+once" [read: `DECISIONS.md:204-207`]. That ruling names four items of the 0.2.1 move (q57,
 q30, the item slot field and the leftover hidden defaults). It is not a rule about step B.
 
 **What A+ would require the owner to decide now.**
@@ -1571,7 +1571,7 @@ that were choices: "rename the two `effect_` hash keys" and "a conditional lane"
 | A traitless observed group and the shared entry under `slot_identity: none`? | The [selector twin rule](item-identity-selector.md#5-the-twin-rule-for-item-types) applies | Refused on a feedforward set brain. Binding recurrent set brains get `history_only`. Linear rows with mean pooling refuse these varying-presence twins. |
 | The spelling of the identity setting? | Ruled 17 December (`item-identity-selector.md:377`) | `identity: observed` or `interchangeable`. |
 | Report trait-membership changes on transfer? | Ruled 17 December (`item-identity-selector.md:390-391`) | Yes, for effects too. |
-| Is the arena size, derived from the ground cap and the bag, a hidden default? | q58 (`docs/architecture/OPEN_QUESTIONS.md:77`) | No. It is derived from declared values and shown by `inspect`. |
+| Is the arena size, derived from the ground cap and the bag, a hidden default? | q58 (`docs/architecture/DECISIONS.md:77`) | No. It is derived from declared values and shown by `inspect`. |
 
 ### 9.2 The owner's call
 
@@ -1618,7 +1618,7 @@ Only what blocks the first step or is expensive to reverse.
   bit for bit; in A45 it cannot. Not (c): it asks for spellings from two activities that are not
   designed, and for required fields with nothing to consume them.
 - *Cost to reverse.* After B1, a second rewrite of every pack and fixture.
-- *Evidence.* Section 2.8; `docs/architecture/OPEN_QUESTIONS.md:92, 95`.
+- *Evidence.* Section 2.8; `docs/architecture/DECISIONS.md:92, 95`.
 
 **4. What happens to `item_slot`, and to `owner_slot` on member rows?**
 

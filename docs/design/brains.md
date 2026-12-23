@@ -275,7 +275,7 @@ learners the same demonstrations and record any differences in training
 budget or model design. Sharing identical demonstrations is a proposed
 control. The decision requires the same teaching policy. For scored
 evaluation, use held-out worlds ([q56](../architecture/CHANGES.md),
-line 79) and keep the competing models fixed. An [unseen-case claim](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+line 79) and keep the competing models fixed. An [unseen-case claim](../architecture/DECISIONS.md#evaluation-and-participant-decisions)
 also needs disjoint exposure through earlier teaching and inherited
 parameters. If that history is unknown or overlaps, keep an otherwise
 valid descriptive comparison and withhold the claim.
@@ -380,7 +380,7 @@ old experience under a new reward weight is not built.
 **Check the design.** Can an author see the planned change, the condition
 that actually fired and the weights used for the next update? Can a resumed
 run pick up partway through the change? [Curriculum](../architecture/CAC.md#6-provenance-resume-and-comparison)
-describes recording triggers and restoring progress. A [lesson change](../architecture/OPEN_QUESTIONS.md#changing-lessons)
+describes recording triggers and restoring progress. A [lesson change](../architecture/DECISIONS.md#changing-lessons)
 requires VFS eligibility over retained, permitted examples. Changing
 the weight alone confers no right to sample a lesson. Preserve the
 original task, payment and draws, and specify the effect on priorities
@@ -675,7 +675,7 @@ that picks an action each tick (Brain 91–96, 237–248, 761–795). The
 original sketch used the new goal immediately
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:78–98, 151–164`).
 Keep the [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-required by [q9](../architecture/OPEN_QUESTIONS.md) (135). The
+required by [q9](../architecture/DECISIONS.md) (135). The
 old execution graph remains retired. Reconsidering the goal every 50
 ticks was one example.
 
@@ -753,7 +753,7 @@ the defect and change the experiment.
 
 ### Which choices can teach a value?
 
-**[Owner decision · 21 December 2026](../architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).**
+**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#evaluation-and-participant-decisions).**
 Decision 7 settles acting. For a constrained objective the learner
 must also exclude vetoed choices when valuing a successor. An unrestricted
 estimate requires a separate explicit objective. It still respects world
@@ -809,7 +809,7 @@ names waiting as the default. The same default works on tick 15 and fails
 on tick 16. Trace whether the brain selected waiting itself or used the
 author’s instruction. The visible action alone cannot tell the two apart.
 
-This preserves [q18](../architecture/OPEN_QUESTIONS.md) (63).
+This preserves [q18](../architecture/DECISIONS.md) (63).
 The choice comes from the declaration. If the trainer invented a
 move, it could pass for a strategy the worker learned. It could also be a
 move the real game never offers or skew a comparison between two brains.
@@ -1905,7 +1905,7 @@ before launching, comparing or taking it into a game. The change can be valid.
    to decide compatibility. Even an [identity-only setting](../architecture/BAC.md#22-brain-slots)
    can change admission without changing the forward calculation.
 
-**Next head schema (not built), [approved 21 December](../architecture/OPEN_QUESTIONS.md#later-learning-choices).**
+**Next head schema (not built), [approved 21 December](../architecture/DECISIONS.md#later-learning-choices).**
 For a direct `q` projection with `hidden: []`, reject `head.activation`,
 `head.layer_norm` and `head.dropout` at their source. Preserve the
 projection without these fields. Require all three when hidden layers
@@ -1950,7 +1950,7 @@ to each agent slot across worlds or to each instance within each world.
 For every mutable parameter identify who owns the optimiser state and
 which losses can reach it.
 
-**[Owner decision · 21 December 2026](../architecture/OPEN_QUESTIONS.md#later-learning-choices).**
+**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#later-learning-choices).**
 Initially one learner owns updates to each live trainable parameter set.
 If two decisions use the same encoder, the author can supply VFS rules
 for when and how strongly each permitted objective contributes. Both
@@ -1992,7 +1992,7 @@ learners would need its own declaration. Q59 establishes no such sharing.
 
 ## Experiments for discussion
 
-[Q9](../architecture/OPEN_QUESTIONS.md) (135) retired the three-layer
+[Q9](../architecture/DECISIONS.md) (135) retired the three-layer
 brain architecture. Keep the [fixed pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
 of perception, memory, evaluation, filters and action. Several ideas from
 the earlier design (`00f971ec92f:docs/architecture/BAC.md:242–260, 281–286`)

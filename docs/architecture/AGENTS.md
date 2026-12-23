@@ -5,7 +5,7 @@ world comes to hold several of them. Named groups and fixed capacity are
 built. Each world has one agent. The [next milestone](../roadmap.md#two-workers-in-one-world)
 adds a second worker in the same world with the same brain. Several
 brains, arbitrary bindings and the communication designs below come later.
-Read the [amended rulings](OPEN_QUESTIONS.md#later-amendments) alongside
+Read the [amended rulings](DECISIONS.md#later-amendments) alongside
 q1–q66.
 
 This document owns the agent model. VFS.md owns the storage and reductions underneath it,
@@ -172,7 +172,7 @@ learner per agent slot across worlds, before cooperation inside an
 agent. Even when one declaration supplies both networks, each owner
 needs its own weights, target, optimiser, replay, exploration state,
 clocks and checkpoint history. A [learner per instance](../design/schoolyard.md#who-learns-from-four-workers)
-would give different results. Initially, [one updater](OPEN_QUESTIONS.md#later-learning-choices)
+would give different results. Initially, [one updater](DECISIONS.md#later-learning-choices)
 owns each live trainable parameter set. An author can use VFS to
 choose which workers' permitted examples contribute and how much
 each counts. The compiler must reject two independent updaters for
@@ -265,7 +265,7 @@ constraints in v3 still hold.
 
 **16 December 2026.** The [held-out study](../experiments/learning-0.2.1.md)
 completed the evaluation requirement. The owner
-[authorised step B](OPEN_QUESTIONS.md#step-b-and-teaching-quality) and kept
+[authorised step B](DECISIONS.md#step-b-and-teaching-quality) and kept
 teaching-level quality as a separate investigation.
 
 The [evaluator](../config-schemas/evaluation.md#episode-results)
@@ -334,7 +334,7 @@ seeded tie-break, preserve the draw and its participants. Keep the
 [resume and random state](RUNTIME.md) across the same boundary as the
 decisions they affect.
 
-**After the last departure.** [The owner ruling](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+**After the last departure.** [The owner ruling](DECISIONS.md#evaluation-and-participant-decisions)
 allows a world to continue without participants when the author
 defines in VFS what still advances and how the world stops or admits
 another participant. Diagnose the missing policy if no stop fires
@@ -387,7 +387,7 @@ original authoring cost estimate.
 5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** (CHANGES.md q3) Was: Does each agent's reward stay its own (step B), and does each brain optimise only its own
    agents' reward (step A)?
 6. ~~Step A or step B first?~~ Decided 11 Dec 2026: step B, several agents per world, first (§5).
-7. **Contention** (12 December 2026, q38, [amended](OPEN_QUESTIONS.md#later-amendments)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
+7. **Contention** (12 December 2026, q38, [amended](DECISIONS.md#later-amendments)). Apply the authored rule to simultaneous requests. Seed and record any random choice once.
 8. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): as q8: only declared exposure, filtered by the stratum's vision.** (CHANGES.md q39) Was: What does an agent observe of the other agents in its world: everything, a declared subset, or
    only what its stratum's vision allows?
 9. **Cooperating brains** (12 December 2026, q40). Support a declared shared team reward first, then a reward per brain or a shared term plus individual terms.

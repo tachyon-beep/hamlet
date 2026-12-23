@@ -1,6 +1,6 @@
 # Universe as Code (UAC)
 
-[Decisions](OPEN_QUESTIONS.md#later-amendments)
+[Decisions](DECISIONS.md#later-amendments)
 · [Authoring reference](../config-schemas/declarations.md) · [Project status](../../README.md#project-status)
 
 A shift can add 10 to a worker's balance, pay the brain 2 and leave the
@@ -297,14 +297,14 @@ A sequential command list sees its own earlier mutations. A custom
 action's `before_movement` writes commit **before** its command list.
 The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py) (`_run_action_phases`)
 and [action schema](../../src/townlet/config/actions_config.py).
-The [named expression contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+The [named expression contract](../../openspec/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
 ### 4.6 Affordances
 
 A group declares each offer's state. The level selects behaviour and
 deployment. A spatial arena places each deployed offer. The
-[interaction contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+[interaction contract](../../openspec/specs/interaction-resolution/spec.md)
 separates three questions.
 
 1. **Can the actor try?** A reachable deployed offer passing
@@ -328,7 +328,7 @@ separates three questions.
    needs no calendar.
 
 **Reporting.** Since 22 December 2026 the training summary
-[counts completion events](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+[counts completion events](../../openspec/specs/interaction-reporting/spec.md)
 on the resolved subject. Two interrupted two-tick attempts at a
 three-tick job read as four ticks, two interruptions and no completion.
 
@@ -384,7 +384,7 @@ preserves the real successor observation and legal mask. External cuts
 and failed work cannot supply an outcome sample. Neither the selection
 of a stop nor a long duration implies a judgement.
 
-See the [closure scenarios](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/world-endings/spec.md)
+See the [closure scenarios](../../openspec/specs/world-endings/spec.md)
 for a recorded event that never stops play and simultaneous events with
 two eligible stops. The current local actor is always 0. The extended
 design retains the participant even when its controller changes (§7).
@@ -497,7 +497,7 @@ is an effect reading the deadline on the machine it affects.
 The compiler rejects a declared spawn into that scope with
 `EFFECT-SPAWN-CAPACITY`. The observation reserves the sum of each
 scope's per-target budget times its target capacity. Above 64 slots
-per world the compiler warns. The [resource contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/world-capacity/spec.md)
+per world the compiler warns. The [resource contract](../../openspec/specs/world-capacity/spec.md)
 allows larger experiments within the actual batched publication budget.
 
 ### 5.3 Meter writes and bounds (rechecked after #119)
@@ -515,7 +515,7 @@ The default curriculum has an empty catalog. Use
 [effects_smoke](../../configs/test/effects_smoke/) to exercise effects and
 [items_smoke](../../configs/test/items_smoke/) for object interaction.
 Check admission, reapplication, interruption and expiry separately.
-The [live subject scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+The [live subject scenarios](../../openspec/specs/object-references/spec.md)
 include replacing an expired item while work is pending. The replacement
 must inherit neither the old effect nor the delayed write.
 
@@ -527,7 +527,7 @@ affordance for an effect requires an integer row expression in level
 order. A [delay](../config-schemas/effects.md#delayed-work) takes an
 expression and retains entity bindings. A command's local `let` ends
 with its list. Effect hooks read elapsed and remaining ticks as
-[exact integers](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md),
+[exact integers](../../openspec/specs/effect-time-readings/spec.md),
 so 16,777,216 and 16,777,217 stay distinct. Reordering offers can also change which one an integer
 row selects. The first eligible offer and the intended recipient of
 an effect are separate decisions.
@@ -580,7 +580,7 @@ a reference from the named collection. `remove_item: item` ends the instance.
 [Despawn](../../src/townlet/items/manager.py) (`despawn_item`) clears its live
 memberships, detaches children, removes attached effects and cancels
 work bound to that life. A raw `item_ref` identifies a storage row
-that can later hold another instance. Use [live references](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+that can later hold another instance. Use [live references](../../openspec/specs/object-references/spec.md)
 where the distinction matters.
 [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime) covers creation,
 movement, attachment, removal and expiry.
@@ -604,7 +604,7 @@ Item `tags` were removed under q25.
 ### 6.4 Inventory as an authored program
 
 **Inventory is the reference example of a VFS library** (q5, q10–14,
-[owner clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)).
+[owner clarification](DECISIONS.md#what-belongs-in-a-vfs-library)).
 A pack may define pickup, use, drop, ownership, weight, stacking, splitting,
 sorting and transfer entirely from general operations. A supplied library
 has the same permissions as an author’s own declarations. The [worked
@@ -637,7 +637,7 @@ the initial batch. Scripted events have their own timing and drop
 refused attempts. Each world consults `when` only for its own attempt, so
 an invalid value waiting in another world cannot fail it.
 
-**Built 22 December 2026.** The [attempt contract](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
+**Built 22 December 2026.** The [attempt contract](../../openspec/specs/spawn-attempts/spec.md)
 keeps a refused periodic replacement on its cadence. A refusal at
 tick 5 with period 5 makes the next attempt due at 10. The initial count
 sizes only the opening batch, and a single random replacement requests one
@@ -711,7 +711,7 @@ from a reduction over present actors.
 **World closure after the last departure (agreed target).** Apply
 the ordered [world stops](#47-facts-and-stopping). An author can
 explicitly stop when no participants remain. If the world stays open
-without participants, [require a VFS policy](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+without participants, [require a VFS policy](DECISIONS.md#evaluation-and-participant-decisions)
 that defines how world rules and pending work proceed and how the
 world ends or receives a new participant. For example, let a queue
 drain and stop when the last order clears. Diagnose missing policy.
@@ -753,7 +753,7 @@ layout and semantic bindings when checking transfer.
 
 ## 10. Checking a pack (`check`)
 
-Compilation and trainer preflight report [declaration-derived warnings](../../openspec/changes/archive/2026-12-21-preserve-declaration-semantics/specs/author-diagnostics/spec.md),
+Compilation and trainer preflight report [declaration-derived warnings](../../openspec/specs/author-diagnostics/spec.md),
 including predictable clipping, ambiguous item observations and storage
 estimates. An expensive configuration can remain valid.
 
@@ -802,7 +802,7 @@ supplies the spatial queries.
 
 ## 12. Open questions for John (collected)
 
-The [rulings and amendments](OPEN_QUESTIONS.md#later-amendments)
+The [rulings and amendments](DECISIONS.md#later-amendments)
 settle ownership of reward and stopping (§1), the starter goal (q17),
 explicit settings (q18), refusal of inert fields (q25), raw thresholds
 (q26) and optional meter exposure (q28). The current resource warning
@@ -822,4 +822,4 @@ policies in VFS, directly or through [libraries](PRIMITIVES.md).
 - Agents, brain binding and scoping: `AGENTS.md`. Measures, done, comparison, settings tiers:
   `EXPERIMENTS.md`. Environment, effects and items runtime, custody: `RUNTIME.md`. Worked
   experiments: `REFERENCE_EXPERIMENTS.md`.
-- [Project status](../../README.md#project-status) and [design decisions](OPEN_QUESTIONS.md#later-amendments)
+- [Project status](../../README.md#project-status) and [design decisions](DECISIONS.md#later-amendments)

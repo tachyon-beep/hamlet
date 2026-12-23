@@ -1,6 +1,6 @@
 # Strata: the space subsystem
 
-[Decisions](OPEN_QUESTIONS.md#later-amendments)
+[Decisions](DECISIONS.md#later-amendments)
 · [Declaration contract](../config-schemas/declarations.md#level-arenas)
 
 Strata defines space, resolves movement and supplies the geometry used by
@@ -431,7 +431,7 @@ when no reader asks about the path.
 > function to every command. The command sets the vector, the function
 > returns the real movement, and the standard move is times 1.0. The mask
 > judges the move the agent asks for. A longer move carries no automatic
-> charge. See [the decision](OPEN_QUESTIONS.md#move-functions).
+> charge. See [the decision](DECISIONS.md#move-functions).
 
 A function returns a request. Strata resolves it against edges, walls and
 the lattice and owns the resulting position. Gravity, wind or a heavy load
@@ -517,7 +517,7 @@ condition can reveal a distant target. On a continuous line the reach
 radius can exceed sight, so even the `INTERACT` mask can reveal a nearby
 offer absent from its token row. [Compiler advisories](../../src/townlet/universe/advisories.py)
 identify spatial readings, whole-region clues and reach beyond sight
-during compilation and trainer preflight. Follow the [locality check](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/spatial-observations/spec.md)
+during compilation and trainer preflight. Follow the [locality check](../../openspec/specs/spatial-observations/spec.md)
 across every row, order, identifier and mask. When permitted facts and
 legal choices stay fixed, a hidden change outside a local view must leave
 the policy inputs unchanged.
@@ -624,7 +624,7 @@ The read-only variable and instance axis remain pending.
 **Design.** The runtime supplies the integer decision tick. Authors
 compose a time of day or date from [VFS primitives](PRIMITIVES.md#clocks-and-dates).
 A reusable clock can be an ordinary VFS library. Its expanded expressions
-should meet the [performance goal for compiled VFS](OPEN_QUESTIONS.md#clocks-and-dates).
+should meet the [performance goal for compiled VFS](DECISIONS.md#clocks-and-dates).
 Strata has no calendar to implement. The author chooses how to count,
 reset, publish and use the values. Elapsed work such as a
 [three-tick interaction](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
@@ -649,7 +649,7 @@ preserve delayed work and its validation.
 In the current q32 interface, `time_in_window(tick, 5, 1)` on a seven-tick day includes
 ticks 5, 6 and 0 modulo seven. The start is inclusive and the end
 exclusive. The old explicit argument and `opening_hours` field are
-retired. [Exact decision time](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+retired. [Exact decision time](../../openspec/specs/interaction-resolution/spec.md)
 keeps tick 16,777,217 distinct from 16,777,216 even though a float32
 counter could merge them. Availability and the entry mask concern the
 decision tick. The next mask uses the committed successor tick.

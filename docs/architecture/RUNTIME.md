@@ -53,7 +53,7 @@ draws of worlds 1 through N−1 must remain bitwise identical, including
 global state, placement, items and effects. The [neighbour and world-order checks](../../tests/test_townlet/integration/test_schoolyard_shift.py)
 exercise this boundary.
 
-Check [selection](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md#requirement-independent-policy-selection)
+Check [selection](../../openspec/specs/world-randomness/spec.md#requirement-independent-policy-selection)
 separately. Decisions must match when the observation, legal mask,
 model, memory, selection mode, exploration settings, lesson and private
 draw streams are fixed. A shared learner or novelty predictor can deliberately
@@ -151,7 +151,7 @@ those about to finish. A completed world still occupies a physical row.
    order, the first available **at entry** satisfying `requires` at resolution
    gets the attempt. No match means no target. Preserve the attempted
    action, resolved subject, progress, interruption and completion
-   separately. [Interaction resolution](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
+   separately. [Interaction resolution](../../openspec/specs/interaction-resolution/spec.md)
    covers two targets sharing one place.
 6. The [interaction hooks have already committed](VFS.md#62-the-phase-graph-and-the-order-of-a-step).
    Run five fresh snapshots after resolution, in order.
@@ -621,7 +621,7 @@ diagnostic read leaves the count unchanged. Training retains native dropout.
 **Pairing today.** [Compare runs](../../scripts/compare_runs.py)
 verifies each save against its own pack, refuses a duplicate and
 identifies the effective seeds, retained work, cuts and updates.
-The [pairing contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/paired-evaluation/spec.md)
+The [pairing contract](../../openspec/specs/paired-evaluation/spec.md)
 allows a reward comparison or a labelled difference in permitted
 publication with its necessary metadata. Match the physical rules,
 rights, vision, input generation, evaluation cap, ordered held-out
@@ -654,7 +654,7 @@ final comparison. A test turned into a lesson becomes practice. Disclose
 reuse and obtain fresh evidence for any claim about unseen examples.
 Account for donor training, teaching and selection history too.
 Unknown or overlapping exposure permits an otherwise valid descriptive
-comparison. It precludes an [unseen-case claim](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+comparison. It precludes an [unseen-case claim](DECISIONS.md#evaluation-and-participant-decisions)
 for the affected cases. A VFS inclusion rule may narrow the population.
 
 **Later · sets of trials.** [Decision 2](../design/execution-and-training.md#run-a-set-of-trials)
@@ -675,7 +675,7 @@ as the learner trains.
 
 ## 11. Effects and items at runtime
 
-These are the current execution paths. The [inventory ruling](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+These are the current execution paths. The [inventory ruling](DECISIONS.md#what-belongs-in-a-vfs-library)
 puts item policies in authored VFS. The runtime can allocate instances,
 schedule due work and maintain indexes while the pack defines the rules.
 The specialised manager below still makes some of those decisions.
@@ -782,7 +782,7 @@ room for two. Both workers act under one shared brain. Q54 requires
 `per_agent: shared` for that first step and refuses `separate` until
 the next step. Separate learners follow, then cooperating and competing
 brains in one agent. The [binding design](AGENTS.md) keeps these choices
-explicit. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality)
+explicit. [Teaching quality](DECISIONS.md#step-b-and-teaching-quality)
 is a separate question.
 
 ### 13.1 What changes, structure by structure (target, not built)
@@ -890,9 +890,9 @@ with simultaneous requests. One control world remains independent.
 
 ## 14. Runtime decisions
 
-The original seven questions are settled. [Decisions and amendments](OPEN_QUESTIONS.md)
+The original seven questions are settled. [Decisions and amendments](DECISIONS.md)
 and the [change history](CHANGES.md) preserve the rulings. See the
-[later decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits) for donor
+[later decisions](DECISIONS.md#decisions-from-the-three-audits) for donor
 exposure, constrained successor values and worlds with no actors.
 
 1. Settings tiers apply per field. The run owns the world count (q15, q58).

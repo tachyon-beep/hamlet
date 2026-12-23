@@ -44,7 +44,7 @@ private filesystem paths.
 
 A 2025 plan sought offline compilation and reuse across runs
 (`2f213223d81:docs/tasks/completed/TASK-004A-COMPILER-IMPLEMENTATION.md:76–90,1873–1882`).
-[Q35](../architecture/OPEN_QUESTIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
+[Q35](../architecture/DECISIONS.md#f-housekeeping-john-accepted-all-six-leans-12-dec-2026) kept one
 artifact covering all levels. Decision 1 gives the recipient a
 supported way to use that artifact on its own. [Two detached levels
 and a bank stream](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/compiler-gap-analysis.md#running-without-the-original-pack)
@@ -203,7 +203,7 @@ Keep each value’s source separate from who may vary it.
 
 ### Level overrides
 
-**21 December 2026 · [owner decision](../architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**21 December 2026 · [owner decision](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
 Consider a pack with a constant of three rooms and four cells in each.
 An arena takes its width from the product. An author changes only East
 to five rooms. These cases specify the expected behaviour. The names and
@@ -375,7 +375,7 @@ the actual admission verdict until its rules change.
 
 ### Which head settings apply?
 
-**[Approved for the next head schema](../architecture/OPEN_QUESTIONS.md#later-learning-choices).**
+**[Approved for the next head schema](../architecture/DECISIONS.md#later-learning-choices).**
 Today [the Q declaration](../../src/townlet/config/brain_config.py#L103)
 requires three settings that a direct projection never uses. Preserve
 the projection while making the applicable fields depend on the

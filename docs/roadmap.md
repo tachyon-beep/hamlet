@@ -6,7 +6,7 @@ The [status table](architecture/HLD.md#4-honest-status) says what works now
 and the [changelog](../CHANGELOG.md) records what changed.
 
 Numbers such as A45 are stable names for planned activities. Numbers such as
-q38 refer to [owner decisions](architecture/OPEN_QUESTIONS.md). Defects and
+q38 refer to [owner decisions](architecture/DECISIONS.md). Defects and
 smaller requests are in the [issue tracker](https://github.com/tachyon-beep/hamlet/issues).
 
 ## Next
@@ -46,7 +46,7 @@ has the details. Separate brains follow this milestone.
 
 This is a separate investigation ([#213](https://github.com/tachyon-beep/hamlet/issues/213)).
 With exploration off, the trained policies on L0_5 and L1
-[waited throughout](architecture/OPEN_QUESTIONS.md#step-b-and-teaching-quality) the
+[waited throughout](architecture/DECISIONS.md#step-b-and-teaching-quality) the
 [held-out study](experiments/learning-0.2.1.md). A hand-written policy
 [reached the step cap](experiments/teaching-quality-213.md) in every matched episode. Six
 later L0_5 runs, three of them with slower exploration decay,
@@ -73,7 +73,7 @@ that reach low energy.
   without its source pack. Publish a fixed original and [fork it](design/compiler.md#what-a-fork-changes).
 - **Web editor.** [Edit, preview and launch](design/visualisation.md#make-an-edit-and-check-it)
   through the same compiler.
-- **Direct Q heads.** At the next head format, [refuse the three settings](architecture/OPEN_QUESTIONS.md#later-learning-choices)
+- **Direct Q heads.** At the next head format, [refuse the three settings](architecture/DECISIONS.md#later-learning-choices)
   that a `q` head with no hidden layers never uses.
 - **Failure policy.** Let an author [declare what follows](https://github.com/tachyon-beep/hamlet/issues/110)
   a failure in their own rules. Engine faults always stop the run.

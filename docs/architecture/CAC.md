@@ -13,8 +13,8 @@ the declared evidence warrants it.
 | Available today | One selected level, per-world progress samples and optional curiosity annealing. One learner advances, holds and retreats between compatible stages. An author can declare a [practice plan](../config-schemas/practice.md) and a [training candidate](../config-schemas/candidate.md). At each accepted batch, training scores the candidate and then chooses the next stage. Both survive a restart. Evaluation plays a named stage with the latest learner or a candidate. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
-The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
-The [later amendments](OPEN_QUESTIONS.md#later-amendments) cover automatic
+The [owner rulings](DECISIONS.md) cover q19, q45–51, q55 and q62.
+The [later amendments](DECISIONS.md#later-amendments) cover automatic
 advance and retreat for one learner, which is built, and extend the design. The full plan structure
 below goes further than the [`practice`](../config-schemas/practice.md) declaration.
 
@@ -40,7 +40,7 @@ under each `levels/<id>/`. The shipped packs use `level.yaml`. The wrapper
 and directory determine its identity. Today the compiler resolves
 `day_length.period_of` against declared variables and checks the link
 again on load. Q62 prevents a stage from changing vision or rewriting
-the world's time rules. In the target, authors compose [dates and time of day](OPEN_QUESTIONS.md#clocks-and-dates)
+the world's time rules. In the target, authors compose [dates and time of day](DECISIONS.md#clocks-and-dates)
 from VFS primitives, optionally through a library. Advancing an
 authored date, counting elapsed ticks and judging learning progress are
 three different operations.
@@ -214,7 +214,7 @@ Q6 and q48 fix the maximum at compile time. Derive the required capacity
 from every stage. Five workers at the start and twelve later require room
 for twelve from the start. Changing presence keeps storage and replay
 shapes stable. Check that the maximum fits each explicit
-[group or pool bound](OPEN_QUESTIONS.md#a44-groups-and-capacity).
+[group or pool bound](DECISIONS.md#a44-groups-and-capacity).
 A full pool cannot silently discard the next instance.
 
 Estimate storage and repeated work at the maximum. Include the cost of
@@ -304,14 +304,14 @@ counters, draws, binding changes and lesson position. Restore the
 accepted choice exactly once. A retry must neither apply a change twice
 nor lose the evidence that would cause a later retreat.
 
-The [progression contract](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md)
+The [progression contract](../../openspec/specs/practice-progression/spec.md)
 distinguishes the stage that produced the sample from the next stage.
 Bind every control input and its dependencies to continuation identity.
 Keep a separate record for candidate selection. A measure used only for
 display can change without affecting practice. Reclassify it when the
 author makes a decision depend on it.
 
-**[Approved replay policy](OPEN_QUESTIONS.md#changing-lessons), built as [`replay` rules](../config-schemas/practice.md#replay-after-a-change).**
+**[Approved replay policy](DECISIONS.md#changing-lessons), built as [`replay` rules](../config-schemas/practice.md#replay-after-a-change).**
 A plan that changes tasks defines in VFS which examples can be sampled
 and how applicable replay priorities and scaling history respond. Keep the
 collection task, original payment and realised draws with each retained
@@ -379,7 +379,7 @@ the operator can offer a recording to a learner already practising.
 
 ## 9. Decisions on lesson changes
 
-Apply the [replay decision](OPEN_QUESTIONS.md#changing-lessons) to
+Apply the [replay decision](DECISIONS.md#changing-lessons) to
 both directions in the first automatic plan. Later, if an automatic
 retreat and a manual intervention target the same setting, the author
 must define how to combine them or the compiler must refuse the conflict

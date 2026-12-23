@@ -10,7 +10,7 @@ for the storage and observation contracts.
 **What PR #121 built (12 Dec 2026).** It added learned identity keyed by declaration, the
 per-level twin rule and its stamps, effect tables, traits and keyed transfer.
 Rulings made after it was written supersede it where they differ (decisions log:
-[OPEN_QUESTIONS](../architecture/OPEN_QUESTIONS.md), group G and 13 Dec):
+[OPEN_QUESTIONS](../architecture/DECISIONS.md), group G and 13 Dec):
 
 - **A:** a recurrent set brain with `slot_identity: none` compiles twins, with warning R6 and a
   `history_only` stamp, as §4.2 says; the fallback in §4.1 and §4.2 does not apply.
@@ -224,7 +224,7 @@ and leaves `owner_kind` open for a later `agent` owner (§2.4).
 
 **Current contract, 19 December 2026.** The original rule at the pin treated
 all item instances as interchangeable on the item token and deferred group
-traits (P4). The [#135 decision](../architecture/OPEN_QUESTIONS.md#item-identity)
+traits (P4). The [#135 decision](../architecture/DECISIONS.md#item-identity)
 and the [A44 rulings](a44-groups-and-capacity.md#rulings-18-december-2026)
 replace that rule. Schema 5 declares identity on the group. Item behaviour
 still lives under `items.item_types`.

@@ -6,7 +6,7 @@ model fixed, change a decision rule in one copy and have both workers
 compete for the same job. Seeing one decline work and another lose a
 contest calls for different explanations.
 
-The [owner rulings](OPEN_QUESTIONS.md), their [later amendments](OPEN_QUESTIONS.md#later-amendments)
+The [owner rulings](DECISIONS.md), their [later amendments](DECISIONS.md#later-amendments)
 and [brain experiments](../design/brains.md) establish
 the design. Section 2 describes the current implementation. Sections
 3 and 4 describe capabilities still to build.
@@ -64,7 +64,7 @@ To pay a completion bonus, use `completed("WORK")` in a
 `interacted("WORK")` also counts intermediate progress ticks. If the
 agreed rate matters, store it when work starts and keep it available
 through settlement. A live quote at completion can differ.
-[Delivery](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/delivered-rewards/spec.md)
+[Delivery](../../openspec/specs/delivered-rewards/spec.md)
 then reads only `combined`, `extrinsic`, `intrinsic` and `shaping`.
 If two units of work and one of novelty are capped at two, replay and
 reports keep the contributions and the delivered two. A learner
@@ -95,7 +95,7 @@ labels the three hidden-layer settings `identity_only`. Changing dropout
 can therefore block resume or transfer without changing a single score.
 The current schema requires all three settings.
 
-**[Next head schema](OPEN_QUESTIONS.md#later-learning-choices), approved
+**[Next head schema](DECISIONS.md#later-learning-choices), approved
 21 December 2026.** With `type: q` and `hidden: []`, reject
 `activation`, `layer_norm` and `dropout` at the head, even when
 their values would have no effect. With hidden layers, require them
@@ -228,7 +228,7 @@ updates and a calendar composed by an author in VFS have distinct units.
   to the source, stack, actual operands, phase, world, actor, tick and
   last safe save or its absence. A sampled operand must be the value used
   at failure. Keep private state out of observations and public reports.
-- The [failure contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/run-failures/spec.md)
+- The [failure contract](../../openspec/specs/run-failures/spec.md)
   excludes the failed transition and uncommitted batch from accepted
   replay, progress, results, saves and recordings. Resuming unchanged
   from the prior boundary can reproduce the same defect.
@@ -239,7 +239,7 @@ A selected [progress measure](../config-schemas/measures.md#measure-progress)
 feeds the completion clock and can guide adaptive curiosity. With a
 [practice plan](../config-schemas/practice.md) it also advances, holds or
 retreats one learner between declared stages. Without a plan the level has
-one stage. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
+one stage. At a [lesson change](DECISIONS.md#changing-lessons)
 the plan's VFS rules decide which retained examples the learner may use
 and how priorities and the reward scale respond. Each example keeps its
 original stage, payment and draws. [CAC](CAC.md) owns the design. Reward schedules and manual
@@ -615,7 +615,7 @@ can mean a learner per agent slot across worlds or one per instance
 within each world. Name the owner of each mutable parameter, optimiser
 state and replay buffer.
 
-**[One accountable updater](OPEN_QUESTIONS.md#later-learning-choices).**
+**[One accountable updater](DECISIONS.md#later-learning-choices).**
 Initially, each live trainable parameter set has one updating learner,
 including parameters shared by several components. Reject overlapping
 update ownership. Authors can use VFS to select examples, weight
@@ -664,7 +664,7 @@ remains open.
 [Selection and mutation](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 follow per-brain learners. BAC must identify each brain and parameter
 that may be copied, frozen, scored, perturbed or replaced. The author
-defines selection and [inheritance](OPEN_QUESTIONS.md#later-product-scope)
+defines selection and [inheritance](DECISIONS.md#later-product-scope)
 in VFS, specifying what happens to parameters, target network, optimiser,
 replay, memory and progress. Check compatibility and continuing access
 for every inherited component. Copying a network grants no access to a
@@ -684,4 +684,4 @@ these choices without becoming a policy input.
 - [Current brain settings](../config-schemas/brain.md) and [learner settings](../config-schemas/learner.md)
 - [Brain decisions and worked experiments](../design/brains.md)
 - [Training and execution decisions](../design/execution-and-training.md)
-- [Policy transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Policy transfer requirements](../../openspec/specs/policy-transfer/spec.md)

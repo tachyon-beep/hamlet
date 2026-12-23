@@ -7,7 +7,7 @@ A reusable [local cache](#82-cache) and a [published experiment](#sharing-an-exp
 answer different questions.
 
 This chapter describes the current compiler and marks what is not built.
-The [later amendments](OPEN_QUESTIONS.md#later-amendments) hold the decisions
+The [later amendments](DECISIONS.md#later-amendments) hold the decisions
 behind it. File and line references below identify
 `07b865072` or, where indicated, `00f971ec`. Follow the linked source and
 current configuration references for implementation details.
@@ -217,7 +217,7 @@ Pack expressions must work in every applicable level. The
 [expression compiler](../../src/townlet/universe/compilers/expressions.py)
 checks each level’s deployed affordances and its available period for
 `time_in_window`. An expression can use ordinary `tick` arithmetic with
-the [legacy clock switch](OPEN_QUESTIONS.md#clocks-and-dates) off.
+the [legacy clock switch](DECISIONS.md#clocks-and-dates) off.
 
 ---
 
@@ -271,7 +271,7 @@ declaration names the affected levels together. The CLI prints `[CODE] file:line
 and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
 the structured messages, including hints, without parsing terminal text.
 
-The [diagnostics amendment](OPEN_QUESTIONS.md#later-amendments) revises the timing in q25. The compiler
+The [diagnostics amendment](DECISIONS.md#later-amendments) revises the timing in q25. The compiler
 can determine clipping, item ambiguity, token census, binding degradation and
 storage estimates without sampling. `universe/advisories.py` derives these
 from the selected level and its marked declarations. Validation, compilation,
@@ -594,7 +594,7 @@ both at parse and on load. The resolved `LevelConfig` is available through
 `CompiledUniverse.get_level(name).settings`. See [level settings](../config-schemas/declarations.md#level-settings).
 
 Those clock fields describe the current format. See the [VFS clock
-decision](OPEN_QUESTIONS.md#clocks-and-dates) for the intended replacement.
+decision](DECISIONS.md#clocks-and-dates) for the intended replacement.
 
 ---
 
@@ -650,7 +650,7 @@ is a different case. It compiles with three required settings which
 `identity_only`. Keep their effect on compatibility visible for this
 revision.
 
-**[Approved for the next head schema](OPEN_QUESTIONS.md#later-learning-choices).**
+**[Approved for the next head schema](DECISIONS.md#later-learning-choices).**
 Resolve the effective `q` head before checking its fields. With
 `hidden: []`, reject `activation`, `layer_norm` and `dropout` at their
 source even for a zero or false value. With hidden layers, require
@@ -741,7 +741,7 @@ complexity is expected.
 
 ### Constants and level overrides
 
-**Target · [owner decision, 21 December 2026](OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**Target · [owner decision, 21 December 2026](DECISIONS.md#experiment-values-and-level-overrides).**
 Allow a typed VFS definition wherever the receiving field needs a fixed
 value. For example, `ROOMS * CELLS_PER_ROOM` can supply an arena width,
 a placement bound and the scale of a report. The compiler can also use
@@ -824,7 +824,7 @@ keep writes, draws and delayed effects explicit. Apply permissions and
 advanced opt-ins after expansion (§12.4).
 
 [Functions that write](VFS.md#7-expressions), which [move
-functions](OPEN_QUESTIONS.md#move-functions) need, compile to one ordered program over the batch. Work out the full set of
+functions](DECISIONS.md#move-functions) need, compile to one ordered program over the batch. Work out the full set of
 variables each one writes through every helper it calls. Refuse a declared
 list that differs and show the call path to the write. Refuse a writing
 function inside an expression.
@@ -881,7 +881,7 @@ See [constant scope](#constants-and-level-overrides) and [compiler quality](#com
 for the 21 December amendment, §6 for early findings (q25), §8.3 for whole-pack compilation (q35),
 §11 for defaults and tiers (q18, q15), §12.1 for seeded bindings and
 per-agent rewards (q2, q3) and §12.5 for YAML (q52). The
-[eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+[eight decisions](DECISIONS.md#decisions-from-the-three-audits)
 also govern the next head schema, VFS inputs to learning and admission
 of state at a lesson or generation boundary.
 

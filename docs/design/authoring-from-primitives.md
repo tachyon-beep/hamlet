@@ -75,7 +75,7 @@ The author decides when a tool expires and whether to replace it.
 
 ### Experiment values
 
-**21 December 2026 · [owner amendment](../architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**21 December 2026 · [owner amendment](../architecture/DECISIONS.md#experiment-values-and-level-overrides).**
 An author must be able to implement **any experiment state value** in VFS.
 Health, energy, XP, interaction progress and time of day all qualify.
 Use VFS for the values and conditions of UAC settings wherever their
@@ -149,7 +149,7 @@ only source of learning evidence.
 
 ### Authoring the eight decisions
 
-**[Owner decision · 21 December 2026](../architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits).**
+**[Owner decision · 21 December 2026](../architecture/DECISIONS.md#decisions-from-the-three-audits).**
 Ultimately an author must be able to change experiment behaviour in VFS.
 Apply this to the settings a learner consumes and the rules a study
 uses, as well as to a worker's world. A supplied policy must expand to
@@ -158,7 +158,7 @@ would leave the author unable to extend the experiment.
 
 | Decision | An edit the author must be able to make in VFS | What Hamlet must guarantee |
 | --- | --- | --- |
-| [Lesson replay](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md) | Use both tasks, then restrict examples to the active task by comparing it to the collection task. Specify how priorities and scale respond. | Use permitted retained history only. Keep the original task, payment and draws. Reproduce the next sample on continuation. |
+| [Lesson replay](../../openspec/specs/practice-progression/spec.md) | Use both tasks, then restrict examples to the active task by comparing it to the collection task. Specify how priorities and scale respond. | Use permitted retained history only. Keep the original task, payment and draws. Reproduce the next sample on continuation. |
 | [Unattended world](schoolyard.md#after-the-last-worker-leaves) | End the world on departure or let pending work finish before closing. | Require an advancement rule and a route to closure or admission when the world stays open. Fabricate no decisions. |
 | [Inherited exposure](execution-and-training.md#choose-which-save-to-test) | Select a cohort, exclude additional cases or require a stricter evidence predicate. | Preserve otherwise valid descriptive pairs. Withhold unseen-case claims unless relevant exposure is demonstrably disjoint. |
 | [Constrained learning](brains.md#which-choices-can-teach-a-value) | Change a veto condition or define a separate unrestricted learning objective. | Apply the permitted successor set to constrained valuation. Extra estimates grant no acting rights. |
@@ -285,7 +285,7 @@ its draw across inspection and resume. Moving a world to a different
 batch position, reordering independent declarations or adding an unrelated
 draw must leave it unchanged. A later turn has its own draw. Restore the
 state needed to continue at a supported checkpoint, including the live
-random streams covered by [revised q34](../architecture/OPEN_QUESTIONS.md)
+random streams covered by [revised q34](../architecture/DECISIONS.md)
 (208–210).
 
 An author can also use [current learner state](brains.md#weighting-an-example-when-it-is-reused).
@@ -474,7 +474,7 @@ In example X, 132 counts only the member rows. The design's **176 total** also
 includes 22 object and 22 effect rows. Dense processing and storage can multiply
 that cost across observations, replay samples and training updates. A fixed
 logical layout alone does not require every backend to process every absent
-row. Preserve the [18 December pooling ruling](../architecture/OPEN_QUESTIONS.md#a44-groups-and-capacity)
+row. Preserve the [18 December pooling ruling](../architecture/DECISIONS.md#a44-groups-and-capacity)
 while investigating which costs are necessary. A different encoding would need
 to preserve the association between each object and its values, visibility,
 learned input meanings and the external handoff.

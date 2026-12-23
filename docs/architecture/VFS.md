@@ -1,6 +1,6 @@
 # Variable & Feature System (VFS): the state, observation and transition ABI
 
-[Later amendments](OPEN_QUESTIONS.md#later-amendments) · [Field reference](../config-schemas/variables.md)
+[Later amendments](DECISIONS.md#later-amendments) · [Field reference](../config-schemas/variables.md)
 · [Project status](../../README.md)
 
 VFS supplies the common language for definitions, the typed state of
@@ -125,7 +125,7 @@ with an agent, three item groups and an affordance.
 
 ### Experiment values
 
-**Target · [21 December decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+**Target · [21 December decision](DECISIONS.md#experiment-values-and-level-overrides).**
 Every experiment state value must be expressible in VFS. Start with the
 author’s change. Can the author give one worker night hours, change how
 fatigue builds during those hours and pay for a completed shift without
@@ -144,7 +144,7 @@ can defeat an otherwise adequate expression language.
 | Replacement | Which model and learning state each successor inherits | Resolve each source, component and recipient. Reject incompatible state or an unauthorised transfer. |
 | Measurement, learning or presentation | An overtime count, teaching weight or viewer reading | Bind only the permitted evidence and population at that instant. A cross-world report never becomes an input to a worker. |
 
-These [authoring decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+These [authoring decisions](DECISIONS.md#decisions-from-the-three-audits)
 apply to behaviour as well as values. Bind typed facts at the point of
 use. For instance a learner can compare an example's collection task
 with the active task. The comparison needs no new field in an actor's
@@ -338,7 +338,7 @@ invalidity until the last use, then releases both. A change of subject,
 snapshot or evaluation starts afresh. Each branch still selects its own
 invalid rows, and independent draws keep their order.
 
-The [expression reuse contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+The [expression reuse contract](../../openspec/specs/vfs-expression-evaluation/spec.md)
 also applies after cache reuse and reload. In the [measured doubling chain](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/first-three-repairs.md#vfs),
 eight named doublings in one rule took eight additions, against 255
 without sharing. This measures one evaluation. It leaves work in other
@@ -404,7 +404,7 @@ stored variable must declare `expression: null`. Descriptions are optional.
   observation and legal choices. A learner can use payments based on
   hidden state. An operator can inspect additional information in the
   [viewer](VISUALISATION.md). None of those routes confers acting
-  permission. The [hidden-subject test](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+  permission. The [hidden-subject test](../../openspec/specs/object-references/spec.md)
   holds all other permitted facts fixed. Changing only the hidden
   association must preserve every policy field, row order and legal mask.
 
@@ -1065,11 +1065,11 @@ over the same closed operations. Authors can name a predicate such as
 explicitly. A call cannot acquire extra permissions, draw randomness or
 perform a write by concealing it inside a pure predicate.
 
-**Functions that write (built).** [Move functions](OPEN_QUESTIONS.md#move-functions)
+**Functions that write (built).** [Move functions](DECISIONS.md#move-functions)
 need a second kind of function, because a helper can record the asked move
 in VFS. John ruled on 22 December 2026 that such a function lists every
 variable it writes, including through its helpers, and that the compiler
-checks the list. The [change](../../openspec/changes/archive/2026-12-23-attach-move-functions/design.md#a-function-names-what-it-writes)
+checks the list. The [change](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-attach-move-functions/design.md#a-function-names-what-it-writes)
 says where each kind can be called. A pure function works in any
 expression that could contain its body. A writing function works only as a
 whole statement in another writing function or as an attached hook, so the
@@ -1098,7 +1098,7 @@ The kit relies on the following expression features.
   bind to world, episode, tick, site and element. [Command draws](../config-schemas/effects.md#command-draws)
   additionally distinguish operands, bound subjects and invocations.
   Reuse one stored sample to share a draw. A different operand has
-  its own identity. The [world randomness contract](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md)
+  its own identity. The [world randomness contract](../../openspec/specs/world-randomness/spec.md)
   preserves draw position across refused effect admissions and supported
   saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
   currently share a stream within each world.
@@ -1297,7 +1297,7 @@ exposure to one another are not built.
 #### Earlier decisions
 
 The 12 December v3 design carried no item group fact on the item row and deferred
-item traits. The [16–18 December decisions](OPEN_QUESTIONS.md#item-identity)
+item traits. The [16–18 December decisions](DECISIONS.md#item-identity)
 supersede that part. The following questions and rulings record the original
 scope of instancing. A44 implements q5 and q6. The per-agent terminal setting
 in q7 still needs the agent axis.
@@ -1329,7 +1329,7 @@ in q7 still needs the agent axis.
 
 The 11 December sketch proposed an `owner: villager_ref` field. The owner chose
 an object array on the holder (q11). A44 implements named collection members (§9.1).
-The [21 December clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+The [21 December clarification](DECISIONS.md#what-belongs-in-a-vfs-library)
 resolves the earlier wording about templates. Inventory **is a VFS library**.
 Its contents are ordinary VFS declarations. Core provides general objects,
 references, collections and operations. Authors define every inventory rule.
@@ -1511,7 +1511,7 @@ ambiguous grant before it can widen or remove access.
 
 ## 12. Known gaps and open questions
 
-The [later amendments](OPEN_QUESTIONS.md#later-amendments) record the
+The [later amendments](DECISIONS.md#later-amendments) record the
 decisions behind these points.
 
 - **Shared worlds.** Preserve isolation between worlds while adding
@@ -1533,7 +1533,7 @@ decisions behind these points.
   are settled. The [default curriculum](../../configs/default_curriculum/)
   declares rules but its empty effect and item catalogs cannot exercise
   expiry, membership or subject disclosure. Use the relevant
-  [object scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+  [object scenarios](../../openspec/specs/object-references/spec.md)
   when reviewing those changes.
 
 ---

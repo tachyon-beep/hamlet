@@ -16,7 +16,7 @@ the way and whether a late arrival matters. These are separate choices.
 ## What belongs in the design
 
 John settled four questions on 20 December 2026. The numbers identify
-those decisions on this page. They do not renumber the [earlier rulings](../architecture/OPEN_QUESTIONS.md).
+those decisions on this page. They do not renumber the [earlier rulings](../architecture/DECISIONS.md).
 
 | Decision | What the author can rely on | Map |
 | --- | --- | --- |
@@ -323,7 +323,7 @@ layout and the reader’s permissions intact.
 A day can repeat every seven ticks. A three-tick burst needs elapsed
 time even in a world with no day. A training cutoff, an episode ending
 and a learner update each answer a different question. The [21 December
-clock ruling](../architecture/OPEN_QUESTIONS.md#clocks-and-dates)
+clock ruling](../architecture/DECISIONS.md#clocks-and-dates)
 clarifies q32 and q62. The level period belongs to the current helper.
 An authored VFS clock needs no level calendar. Different operating
 windows and private schedules can coexist over the same tick. The
