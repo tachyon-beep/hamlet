@@ -162,9 +162,9 @@ npm run dev
 Open <http://127.0.0.1:5173> and select **Connect**. You're watching `w0`, one of the
 eight worlds the agent is learning in.
 
-Training stops after 200 episodes. On four threads of a busy CPU the early episodes took
-about four seconds each, so allow at least 15 minutes. To stop sooner, press Ctrl+C
-once in the first terminal and wait for it to save. The viewer's server stops when training
+Training stops after 200 episodes. The level declares 10,000, so this is the start of a longer
+run. Expect it to take hours: episodes get longer as the agent learns to survive. You can press
+Ctrl+C once in the first terminal at any time, and it will save before it stops. The viewer's server stops when training
 does. Press Ctrl+C in the second terminal to close the viewer.
 
 The results are in a dated folder under `runs/L0_0_minimal/`. To watch the saved agent play,
@@ -185,7 +185,7 @@ showed that a simple hand-written strategy could do better on both.
 ### Transfer a policy
 
 Inside Hamlet, a new training run can start with compatible weights from an
-earlier one. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-and-branch)
+earlier one. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
 continues its training history. Exporting a brain to another game is a separate,
 future step.
 

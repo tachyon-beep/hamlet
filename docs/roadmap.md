@@ -177,8 +177,7 @@ These follow the shared world unless one agent is enough to use them.
 - **New lessons.** [Demonstrations added](design/compiler.md#a-new-lesson-during-training) while a run trains.
 - **Changed rewards.** Start a new learner from [trained features](design/brains.md#what-can-a-new-learner-inherit-when-the-reward-changes)
   with fresh action scores.
-- **Proposed learning controls.** Raise exploration again after a plateau, and transform the
-  [training target](architecture/BAC.md) without changing the delivered reward. Neither is decided.
+- **Proposed learning control.** Raise exploration again after a plateau. This is not decided.
 - **Evolution** (q21). [Selection and variation](architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
   with explicit inheritance, after separate learners.
 

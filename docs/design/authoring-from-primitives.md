@@ -108,7 +108,7 @@ See [the VFS contract](../architecture/VFS.md#experiment-values),
 
 #### Which declarations consume VFS values?
 
-This table applies the design to the [22 registered families](../../src/townlet/universe/families.py).
+This table applies the design to the [registered families](../../src/townlet/universe/families.py).
 It describes the target boundary. For current inputs see the
 [declaration reference](../config-schemas/declarations.md).
 
@@ -122,6 +122,8 @@ It describes the target boundary. For current inputs see the
 | `terminals`, `drive`, `measures` | Events, stop predicates, each brain’s rewards and delivery, optional reports | Ordered decisions, payment evidence and reporting provenance |
 | `brain`, `learner` | Fixed dimensions, controllers, filters, teaching weights and training transforms | Compatible inputs and outputs, gradient permissions, numerical operations and replay safety |
 | `run`, `evaluation`, `evaluation_worlds` | Fixed counts, progress, save and capture criteria, evaluation baselines | World identities, budgets, seeds, held-out evidence and safe shutdown |
+| `functions`, `movement` | Named calculations to reuse, and the function that decides each action's move | A call means the same as writing its body in place, and every action is covered |
+| `practice`, `candidate` | Stages that change world settings on training evidence, and which saved model to keep | The rules, action vocabulary, brain and its inputs stay as declared, and each move is recorded |
 | `presentation`, `action_labels` | Status, dates, units and views derived from permitted facts | Audience boundaries, formatting and faithful transport of readings |
 
 A fixed capacity can come from a VFS constant while remaining a hard

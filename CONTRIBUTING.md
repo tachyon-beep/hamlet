@@ -53,9 +53,11 @@ expression function table in `docs/config-schemas/expressions.md` matches the co
 an expression function, regenerate the table with
 `uv run python scripts/gen_expression_functions_doc.py` (or check it with `--check`).
 
-The full suite takes several minutes, so while iterating run the part you are changing, for
-example `uv run pytest tests/test_townlet/unit/universe/`. Run the full suite once on the final
-tree of your change.
+The full suite takes about an hour in CI. `-n auto` starts about one worker per CPU. If memory is
+short or the machine is shared, use a smaller number such as `-n 4` and run one suite at a time.
+While iterating, run the part you are changing, for example
+`uv run pytest tests/test_townlet/unit/universe/`. Run the full suite once on the final tree of
+your change.
 
 ### CUDA
 
@@ -99,7 +101,7 @@ A pull request that breaks these will be asked to change.
   declared parameter, never from checks like `if name == "money"`.
 - **No hidden defaults.** Every behavioural parameter is set explicitly in config. The config
   DTOs in `src/townlet/config/` use `extra="forbid"`, so unknown keys fail at parse time.
-  `scripts/no_defaults_lint.py` enforces the rule. The few remaining whitelisted defaults are
+  `scripts/no_defaults_lint.py` enforces the rule. The remaining whitelisted defaults are
   counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
   remove a default, lower the number in `.defaults-ratchet` in the same commit. Use an exception
   only for a specific field or function and explain its purpose in the whitelist.
@@ -113,9 +115,11 @@ A pull request that breaks these will be asked to change.
   never justify engine schema. The compiler refuses only what mechanically cannot work;
   `python -m townlet.universe check` reports what merely looks wrong.
 - **Worlds are independent.** A training batch is N independent single-agent worlds. Global
-  variables, items, effects, affordance layout and state, and random streams are all per world,
-  and nothing one world does may reach another. The test is a world-0 differential: two runs
-  that differ only in world 0's actions must leave worlds 1 to N-1 bitwise identical.
+  variables, items, effects, affordance layout and state, and random streams are all per world.
+  The test is a world-0 differential: hold the other worlds' actions and any shared inputs fixed,
+  change only world 0's actions, and worlds 1 to N-1 must stay bitwise identical. Learning is
+  shared on purpose. One learner trains on every world, so experience from world 0 can change
+  later choices elsewhere.
 - **One spelling per reference.** In an expression, `x` is a registry variable, read in this world
   by its declared scope, and `item.x` is the state of the bound item. Old storage roots (`bar.`,
   `env.`, `temporal.`, `vfs.`) are refused at compile with the spelling to use, and so is every
@@ -134,8 +138,9 @@ A pull request that breaks these will be asked to change.
   versions through the constant, never a literal. Old versions are refused on load, not migrated.
 - **Content hashes may move.** When a change moves a family hash or a layout hash, name the moved
   hashes in the commit message. Do not add a compatibility path for old artifacts or checkpoints.
-- **`token_type_schema_hash` is the transfer contract.** Every compilable shipped level shares
-  one value, and the tests check that they agree. Moving it is a design change: the commit
+- **`token_type_schema_hash` must match for a transfer.** It is not sufficient: transfer also
+  checks the brain, actions and reward. Every compilable shipped level shares one value, and the
+  tests check that they agree. Moving it is a design change: the commit
   message records the old and new values and the reason, and updates the recorded value in
   `tests/test_townlet/unit/universe/test_step4_token_parity.py` and the payload pinned by
   `test_meters_payload_approved.py`.

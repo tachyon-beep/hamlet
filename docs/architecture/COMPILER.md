@@ -478,7 +478,7 @@ Do not count hash fields in a document; they are generated. The sources are:
   an expression that parses identically or moving a file does not move them.
 - **VFS and token hashes:** `variable_schema_hash`, `observation_schema_hash`,
   `action_schema_hash`, `transition_graph_hash` and `expression_schema_hash`, combined into
-  `vfs_hash`; `token_type_schema_hash` (the transfer contract) and `layout_hash` (the flat-network
+  `vfs_hash`; `token_type_schema_hash` (required for transfer) and `layout_hash` (the flat-network
   contract) (`compiler.py:530-574`).
 - **Which gate resume:** `checkpoint_fields` and `resume_gate_hash` project the registry's roles
   onto checkpoint stamps (`families.py:607-627`). `experiment`, `evaluation_worlds`,

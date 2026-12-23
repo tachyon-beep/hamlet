@@ -1135,7 +1135,7 @@ normalisation, observation bindings or transition rules.
 | `action_schema_hash` | action ids, enabled masks, checked writes and custom legality, in action-id order | `compute_action_schema_hash` |
 | `transition_graph_hash` | the whole lowered transition schedule, phase graph included | [`identity(transition_schedule)`](../../src/townlet/universe/compiler.py) |
 | `observation_schema_hash` | Token schema, binding and observation content | `compute_observation_schema_hash` |
-| `token_type_schema_hash` | token payload schemas and vocabularies (the token-network transfer contract) | `compute_token_type_schema_hash` |
+| `token_type_schema_hash` | token payload schemas and vocabularies (required for token-network transfer) | `compute_token_type_schema_hash` |
 | `layout_hash` | capacities, slot bindings and compact layout (the flat-network contract) | `compute_token_layout_hash` |
 | `vfs_hash` | the five terms variable, observation, action, transition graph, expression | `compute_vfs_hash` |
 

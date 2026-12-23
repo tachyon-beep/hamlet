@@ -11,8 +11,9 @@ Three rules apply to every file.
   called. One file can hold several declarations.
 - **The folder says who it belongs to.** Files in `levels/<name>/` belong to that level. Everything else
   belongs to the whole pack.
-- **Write out every setting.** Nothing that changes behaviour has a hidden default. When a setting does not
-  apply, its page says to write `null`, `[]` or `{}`. A missing or misspelled field is an error with a file and line.
+- **Write out every setting.** Leaving out a required field is an error with a file and line, and so is a
+  misspelled one. When a setting does not apply, its page says whether to write `null`, `[]` or `{}`, or to
+  leave the field out.
 
 ## Copy the smallest pack
 
@@ -142,8 +143,9 @@ measures:
     empty: null
 ```
 
-[Measures](measures.md) are your questions about the result. They never reach the agent. Here `reached` is
-the fraction of worlds that got to ten and `ticks` is how many actions that took.
+[Measures](measures.md) are your questions about the result. The agent never sees them, though
+a level can use one to track training progress. Here `reached` is the fraction of worlds that got to ten and
+`ticks` is how many actions that took.
 
 ### `machinery.yaml`: how it learns
 

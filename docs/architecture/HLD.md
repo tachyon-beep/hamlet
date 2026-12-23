@@ -55,9 +55,10 @@ A blank pack and an editable starter answer different questions.
   Follow [one clock into two different shifts](VFS.md#experiment-values)
   to see where context, authority and timing matter.
 - **Authors define experiment behaviour in VFS.** The [eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
-  extend this requirement through learning and evaluation. A pack can
-  decide which experience remains useful, when to update a shared
-  model and what a replacement inherits. Hamlet checks that the reader
+  extend this requirement through learning and evaluation. The design
+  requires that a pack can decide which experience remains useful, when
+  to update a shared model and what a replacement inherits. Only part of
+  this is built; see the [status table](#4-honest-status). Hamlet checks that the reader
   has access, the update has an owner and the state fits. A missing
   input or operation calls for a general capability usable without Python.
 - **Check practical cost.** Follow the [primitive test](PRIMITIVES.md#2-what-a-primitive-is).

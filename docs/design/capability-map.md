@@ -57,6 +57,11 @@ learning outcome or release commitment.
 
 ### Play with an idea
 
+**Today** a world holds one worker. You can edit its rules, choose what it sees,
+train it, watch it and compare two versions. Competing workers come with the
+[shared world](../roadmap.md#two-workers-in-one-world). Teaching, rule-based brains,
+predictions and signals are [later work](../roadmap.md#brains).
+
 **“Garry's Mod but for ML.”** Start with a game mechanic or a learning question.
 Give a worker a job and a bed. Does the worker bother to sleep? Change a consequence,
 watch what happens and try a new idea without writing code. Change the number of
@@ -106,11 +111,6 @@ in the same world, subject to available hardware. Can a true warning arrive too 
 Try the same rules elsewhere. A worker accepting a shift and a robot accepting a task
 can both exchange one quantity for another. A change of setting should be an edit to
 declarations. No custom simulator or plugin is needed.
-
-**Today** a world holds one worker. You can edit its rules, choose what it sees,
-train it, watch it and compare two versions. Competing workers come with the
-[shared world](../roadmap.md#two-workers-in-one-world). Teaching, rule-based brains,
-predictions and signals are [later work](../roadmap.md#brains).
 
 **Route** · [Start or remix](#authoring) → [compose rules](#world) →
 [choose what agents know](#agents) → [vary memory](#brains) →

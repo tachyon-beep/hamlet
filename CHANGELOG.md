@@ -87,7 +87,8 @@ The tool does not check expressions. `validate` does, and each refusal names the
 ### Fixed
 
 - Renaming a file or naming a calculation no longer changes an experiment.
-- One world no longer affects another.
+- What happens in one world no longer changes another world's state or random draws. Worlds still
+  train one shared learner.
 
 ## [0.2.1] - 2026-12-20
 
