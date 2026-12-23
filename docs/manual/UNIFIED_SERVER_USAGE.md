@@ -94,7 +94,18 @@ the active snapshot. A failed copy or verification stops launch before a rewind 
 remove earlier output.
 
 Repeat the launch command with the same metrics database, checkpoint root and configuration
-to continue from the latest publication. Repeat `--run-seed` too: a run keeps the seed it
+to continue from the latest publication. If you did not name those paths, as in the README quick
+start, the run is in a dated folder and repeating the command starts a new run. Name the folder
+to continue:
+
+```bash
+RUN=runs/L0_0_minimal/<date_time>
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --episodes 400 --inference-port 8766 \
+    --metrics-db $RUN/metrics.db --checkpoint-dir $RUN/checkpoints
+```
+
+The log then says `Resumed from episode N`. Repeat `--run-seed` too: a run keeps the seed it
 started on, and resume refuses a launch that selects another or leaves the override out.
 The standalone viewer (`python -m townlet.demo.live_inference`) takes the same `--run-seed`.
 Evaluation and policy transfer read the run seed from the checkpoint.

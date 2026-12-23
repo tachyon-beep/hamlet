@@ -14,7 +14,7 @@ Decisions made after it was written supersede it where they differ
 [13 December 2026](../architecture/DECISIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec)):
 
 - **A:** a recurrent set brain with `slot_identity: none` compiles twins, with warning R6 and a
-  `history_only` stamp, as §4.2 says; the fallback in §4.1 and §4.2 does not apply.
+  `history_only` stamp, as §4.2 says.
 - **B:** on a linear row encoder under mean pooling, the `sums_only` stamp fires whenever report
   R1 fires, per token type with two or more value-carrying slots.
 - **D:** traits are one root mapping per family, `traits: {role: [entity, ...]}` (`traits: {}`
@@ -83,7 +83,7 @@ templates. P4 stands: no item-type facts and no item traits.
 ### 0.2 Points settled after the specification
 
 Three points were open when this specification was written and were decided on
-[12 December 2026](../architecture/DECISIONS.md#token-identity). Point C is a limitation.
+[12 December 2026](../architecture/DECISIONS.md#token-identity). Point C was a limitation.
 
 - **A. Recurrent `token_set` + `none` with twins (§4.2).** *Decided: compile with a warning and a
   stamp.* This extends the change to entry 373, which S11 moved only for linear + mean. Measured
@@ -103,8 +103,9 @@ Three points were open when this specification was written and were decided on
   declarations; (iii) no entity field: the root becomes a mapping,
   `traits: {burned_by_moving: [fuel, reserve_fuel]}`, `traits: {}` when none, which needs no
   Optional and no E4/E5 but moves a thing's roles away from its declaration.
-- **C. A limitation.** A profile that exposes no variable is invisible to every
-  brain: the `item` token carries no profile fact (§2.4). That is P4's gap.
+- **C. A limitation at the time, since lifted for observed groups.** As specified here, a
+  profile that exposed no variable was invisible to every brain, because the `item` token carried
+  no profile fact. That was P4's gap. A group can now declare `identity: observed` (§2.4).
 
 ## 1. Terms
 
@@ -697,7 +698,7 @@ Written before each step runs; the capture comparison reads them.
 | Step | Hashes | Traces and captures |
 |---|---|---|
 | 1 | none | EQUAL everywhere (reports only) |
-| 2 | none | EQUAL everywhere. No shipped level changes outcome: the only linear + mean levels are the three transfer packs, whose `health: 0.9` keeps them out of a twin group, so they get R1 and no stamp (under decision B they would be stamped until step 7). The compiled artifact gains a field |
+| 2 | none | EQUAL everywhere. No shipped level changes outcome: the only linear + mean levels are the three transfer packs, whose `health: 0.9` keeps them out of a twin group, so they get R1 and, under decision B, a stamp until step 7. The compiled artifact gains a field |
 | 3 | none. Checkpoint format gains a key; evaluation schema v6 → v7 | EQUAL. A TensorBoard text and a DB key appear on degraded runs |
 | 4 | none on any shipped level | EQUAL on every shipped level [inferred, §2.2]. `test/effect_twins` is new |
 | 5 | `variables_hash`, `effects_hash`, `affordances_hash` on **every** pack [inferred]. `observation_schema_hash`, `vfs_hash`, `layout_hash`, `token_type_schema_hash`, `brain_hash`: none | EQUAL everywhere: no parameter, no observation value, no draw |

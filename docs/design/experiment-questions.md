@@ -22,9 +22,10 @@ Python hook or a built-in definition of success.
 
 ## Schoolyard with two workers
 
-**Start with the [one-worker world](../../examples/schoolyard/README.md).**
-Add a second worker in the same world, which is the
-[next milestone](../roadmap.md#two-workers-in-one-world). Give both copies
+**Start with the [one-worker world](../../examples/schoolyard/README.md), which runs
+today.** The rest of this section needs a second worker in the same world. That is the
+[next milestone](../roadmap.md#two-workers-in-one-world) and is not built. The author
+will add the worker, then give both copies
 of the same trained policy and their own observations and state. Hold the number
 of worlds fixed. Adding a worker alone creates no scarcity.
 

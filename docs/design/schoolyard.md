@@ -5,32 +5,47 @@
 > Give a worker health, money, tiredness, a job and a bed. Can they save enough
 > before collapsing? What changes when another worker joins the same world?
 
-**What was decided.** Start with one worker. The author can add a second in
-the same world through a straightforward configuration change. All behaviour,
-including any rules about sharing, comes from general primitives. Authors write
-no code. Hamlet has no special knowledge of workers, jobs, beds or shifts.
+**What was decided.** Start with one worker. The author will be able to add
+a second in the same world through a straightforward configuration change.
+All behaviour, including any rules about sharing, comes from general
+primitives. Authors write no code. Hamlet has no special knowledge of
+workers, jobs, beds or shifts.
 
-**What runs today?** [Try the editable one-worker pack](../../examples/schoolyard/README.md).
-An author can also declare [a shift that refunds its deposit when interrupted](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
-and [opening hours the worker can see](../config-schemas/affordances.md#opening-hours).
-A second worker is not built. The compiler refuses an agent group with
-a capacity above one. [Two workers in one world](../roadmap.md#two-workers-in-one-world)
-is the next milestone.
+The page has two parts. [What runs today](#what-runs-today) is the
+editable one-worker draft and the variations that run with it.
+[Future worked designs](#future-worked-designs) describes experiments
+that need features on the [roadmap](../roadmap.md). Each design names
+what it requires.
+
+## What runs today
 
 The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard)
 supplies the numbers below. They remain uncalibrated. The earlier
 [one-worker declaration](../architecture/AGENTS.md#6-what-an-author-writes)
 and the reference's later multi-agent aim describe successive steps here.
-The rest of the walkthrough describes design intent unless it says that
-something runs or links to a trial.
 
-**Try changing movement.** Give the worker control of duration and intensity.
-A [burst that weakens as health falls](space.md#how-hard-to-push)
-can carry the worker past Job. A [rule can respond on the way](space.md#passing-the-job).
-The next brain decision waits for a tick. A full lap of a wrapped board
-ends where it started, so position alone cannot show whether a worker moved.
+### Run the one-worker draft
 
-## One worker, then two
+[Try the editable one-worker pack](../../examples/schoolyard/README.md)
+in `examples/schoolyard/`. From the repository root, run
+
+```bash
+pack=examples/schoolyard
+uv run python -m townlet.universe validate "$pack"
+uv run python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
+```
+
+The first command checks the declarations. The second samples play and
+reports suspicious results. The pack's README records what that sample
+found, shows how to change the wage in a copy and says which file holds
+each part of the experiment.
+
+An author can also declare [a shift that refunds its deposit when interrupted](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
+and [opening hours the worker can see](../config-schemas/affordances.md#opening-hours).
+The [closing-time design](#the-job-closes-at-five) composes the same hours
+from `tick % 24` with ordinary VFS arithmetic.
+
+### What the draft declares
 
 | Change the author makes | What the general operations do | What the author can check |
 | --- | --- | --- |
@@ -51,9 +66,9 @@ count before excluding workers who have left. On a mapless version,
 a worker with no movement commands could still accept a job.
 
 **Keep the town running.** In this pack the experiment ends when the
-worker saves 100 or collapses. Another author could display the same
+worker saves 100 or collapses. Another author will be able to display the same
 balance on a [VFS leaderboard](experiment-questions.md#schoolyard-with-two-workers)
-and keep playing. A [stopping rule](experiment-questions.md#what-makes-an-experiment-stop)
+and keep playing once [leaderboards](../roadmap.md#viewer) are built. A [stopping rule](experiment-questions.md#what-makes-an-experiment-stop)
 can refer to that balance without making progress, payment and stopping
 the same decision.
 
@@ -64,15 +79,43 @@ one of those 18 steps would still leave 0.64. A worker can succeed without
 resting. This example says little about whether a learner can plan for recovery.
 An author interested in that question can change the consequences.
 
+### Which way is the worker looking?
+
+Put Job on the right, Bed on the left and the worker between them.
+[Try two turns in place](../../examples/schoolyard/README.md#turn-in-place).
+Watch the readings change without moving either target. The ordinary
+observation still includes both targets, so the worker might still know
+exactly where they are.
+
+The [camera design](#attaching-a-camera-to-the-worker) is a future
+worked design.
+
+## Future worked designs
+
+The designs below describe design intent unless they say that something
+runs or link to a trial. A second worker is not built. The compiler
+refuses an agent group with a capacity above one.
+[Two workers in one world](../roadmap.md#two-workers-in-one-world) is the next
+milestone. Each design begins with what it requires. Its steps describe
+the experiment an author will run once those features exist.
+
+### One worker, then two
+
+This design is the [next milestone](../roadmap.md#two-workers-in-one-world).
+It requires an agent group with room for two.
+
 **Prepare the level once.** The [editable draft](../../examples/schoolyard/groups.yaml)
 has capacity one. For the [second worker](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending),
-reserve two places in the group with one worker active. Bind the
-level’s brain to all active workers with `per_agent: shared`. Declare
-placement, access, departure and [how requests interact](#two-requests-for-one-unit).
+the author will reserve two places in the group with one worker active
+and bind the level’s brain to all active workers with `per_agent: shared`.
+That binding is a sketch. The compiler accepts no `per_agent` field today.
+The author will also declare placement, access, departure and
+[how requests interact](#two-requests-for-one-unit).
 
-**Change the active count from one to two.** Keep world count, capacity,
-brain and rules fixed. Recompile and start the new experiment. Inserting
-a worker into a running world is a separate capability.
+**Change the active count from one to two.** The author will keep world
+count, capacity, brain and rules fixed, recompile and start the new
+experiment. Inserting a worker into a running world is a separate
+capability.
 
 | Independent choice | What adding a worker means |
 | --- | --- |
@@ -86,14 +129,14 @@ table of every possible pair would defeat the simple edit. Investigate the
 [primitive gap](authoring-from-primitives.md#when-a-primitive-is-missing) even if such a
 workaround gives the expected answer for two.
 
-**Add five burger stores.** Keep the original store, worker count
-and prices fixed. Can a player [rewind and explain a choice](experiment-questions.md#schoolyard-with-two-workers)
+**Add five burger stores.** The design keeps the original store, worker
+count and prices fixed. Can a player [rewind and explain a choice](experiment-questions.md#schoolyard-with-two-workers)
 without losing the original policy? In a [one-worker trial](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/uac-gap-analysis.md#one-burger-store-or-six)
 the extra stores widened the observation from 29 to 54 values while the
 action list stayed fixed.
 
-**Check the cost beyond two workers.** The compiler can bind a rule to the
-worker group once. Each worker still needs its own observation and decision.
+**Check the cost beyond two workers.** The compiler will be able to bind a
+rule to the worker group once. Each worker still needs its own observation and decision.
 If 100 workers send one request each to the same target, there are 100
 requests. Comparing every unordered pair would take 4,950 comparisons.
 Does the chosen policy require pairwise comparisons, or could one selection
@@ -105,7 +148,9 @@ wall rows, projections per observer and what replay retains. Keeping
 only the nearest few targets changes the available information and
 requires an explicit author choice.
 
-### A skipped turn
+#### A skipped turn
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world).
 
 Suppose A decides at ticks 10 and 13 while B acts every tick. The
 world advances three times in that interval. A stays present and
@@ -131,7 +176,10 @@ and external inputs, require identical state and random draws. A later
 shared update can affect both policies. Preserve [draw ownership](../architecture/AGENTS.md#51-dependencies-for-several-agents)
 across storage reordering and restart.
 
-### After the last worker leaves
+#### After the last worker leaves
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and a declared rule
+for what follows the last departure.
 
 Compare two authored VFS policies in the [shared-world design](worlds.md#3-define-stopping-conditions-through-vfs).
 The last worker leaves at tick 12. Two orders remain in a world-owned
@@ -149,541 +197,14 @@ arrives. A running world needs separate admission support for that
 variant. An incoming worker has its own lifetime and cannot silently
 inherit the previous worker's pending actions.
 
-## Two symbols and a hidden job status
+### Two requests for one unit
 
-[Decision 5](brains.md#can-agents-learn-a-convention) lets the author
-choose how each worker sends and interprets signals.
-Vary whether the job is open between trials. Only the first worker can
-see its status before setting out. Let that worker choose between two
-symbols. The other worker receives the symbol. Leave both symbols without
-any declared meaning. Does the second worker learn when to set out?
+This design is the second step of the [next milestone](../roadmap.md#two-workers-in-one-world) (A46).
+It requires a declared tie-break that is seeded and recorded.
 
-For comparison, give the sender a rule that sends a circle when the job
-is open and a triangle when it is closed. Can the receiver learn what to
-do? Reverse the experiment by fixing the response and letting the sender
-learn which symbol to send. The author can also write both rules to
-establish a baseline.
-
-Check what each worker can see, including any clues from legal actions.
-Verify who sent and received each symbol before interpreting behaviour.
-If the receiver acts differently when the symbols are scrambled, inspect
-the decisions that changed. A difference alone cannot tell us what either
-worker understood. This variation adds no communication rule to the basic
-two-worker example. Q41 concerns two brains within one agent.
-
-## Nine workers estimating the present and planning ahead
-
-Use [the circle signal](#two-symbols-and-a-hidden-job-status) from a
-worker who saw the job open earlier. By the time the signal arrives,
-the job may have closed. Another worker returns without a wage. Did it
-find the job closed, or did it choose to wait?
-
-**Run nine copies of the same trained brain against each other in one
-world.** There is one shift left. Keep the learned weights, signal rules,
-memory settings and observation permissions fixed. Each worker has its
-own history. Vary only [how it estimates the present](brains.md#what-does-the-worker-believe-is-happening-now)
-and how it looks ahead.
-
-| Worker | Belief estimation | Foresight |
-| --- | --- | --- |
-| B1 | Learned | Learned |
-| B2 | Learned | Authored |
-| B3 | Learned | Disabled |
-| B4 | Authored | Learned |
-| B5 | Authored | Authored |
-| B6 | Authored | Disabled |
-| B7 | Disabled | Learned |
-| B8 | Disabled | Authored |
-| B9 | Disabled | Disabled |
-
-For the authored belief, let the latest signal determine whether the
-worker thinks the job is open. Lower its confidence when it sees a
-rival return unpaid. For authored foresight, use the [optimistic estimate
-of the cost of working](#the-job-closes-at-five). Both rules are examples
-an author can build from VFS primitives.
-
-- **B3, B6 and B9** have no foresight. Compare how they react to the
-  unpaid rival. B9 can remember both clues without producing an explicit
-  estimate of whether the job is open.
-- **B7, B8 and B9** have no explicit belief estimate. B7 and B8 can
-  still forecast the consequences of asking for work.
-- **B2 and B4** swap which task uses a learned model. Check whether
-  a mistaken decision began with a wrong belief about the job now or
-  a wrong forecast of what would happen next.
-
-Show the actual job status to the reviewer alongside what each worker
-could see, its estimate and any confidence it supplied. Check whether
-the available actions give the answer away before the worker sets out.
-For this comparison, keep moving towards the job and waiting available
-whether the job is open or closed. Reveal the status on arrival.
-If the job is open, [resolve competing requests once](#two-requests-for-one-unit).
-Rotate starting positions and the sender role between matches.
-
-## Four decision models with different inputs
-
-Run **four copies of the same trained brain in one world**. Keep the
-weights fixed. All four workers receive the same earlier circle and
-see a rival return unpaid. Let every belief estimator use both clues
-to estimate whether the job is open. Change only [which inputs reach
-the decision model](brains.md#which-evidence-reaches-each-part-of-the-brain).
-
-| Worker | Observations | Beliefs | What reaches the decision model |
-| --- | --- | --- | --- |
-| A | Yes | No | The original clues |
-| B | No | Yes | The estimate derived from the clues |
-| C | Yes | Yes | The clues and the estimate |
-| D | No | No | Neither source |
-
-For this comparison, turn foresight off and withhold any other changing
-inputs to the decision model, including memory of the clues. D can still
-act on learned preferences using a [constant input](brains.md#learning-without-observing-the-world).
-Keep moving towards the job and waiting legal for all four. The world
-still decides whether an actual request succeeds.
-
-Let all four compete for the last shift. When the estimate is wrong,
-does C do better than B? Inspect what each component received before
-comparing choices. Rotate starting positions and try again.
-
-## One signal in place of three
-
-In another variation, let a report carry a symbol and the time it was
-sent. The author defines the symbols below. Apply [a general VFS condition
-and membership test](authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
-to the symbol supplied to one component. Here `obscured` means fog.
-
-| Delivered code | Meaning | Clear view | Fog |
-| --- | --- | --- | --- |
-| 0 | Closed | 0 | 0 |
-| 2 | One shift available | 2 | 9 |
-| 5 | Two shifts available | 5 | 9 |
-| 8 | Three shifts available | 8 | 9 |
-| 9 | Work available, count unspecified | 9 | 9 |
-
-Try three independent changes to the decision model’s view.
-
-- **Full mask.** Withhold the whole report, including its timestamp.
-- **Partial mask.** Pass the symbol but withhold the timestamp.
-- **Modified view.** In fog, pass code 9 for any member of the list
-  `[2, 5, 8]`. Otherwise preserve the code. Retain the timestamp.
-
-The same brain’s belief estimator can still receive the original report
-if authorised. Check what its output gives away. The sender’s choice,
-the delivered report and the actual stock stay unchanged. No report
-is different from a report of zero. Hamlet needs no built-in meaning
-for fog, shifts or code 9.
-
-**Check the result against the recipient.** The decision model accepts
-codes 0, 2, 5, 8 and 9. All ten results in the table are valid.
-A [VFS expression](../config-schemas/expressions.md#show-a-coarser-report)
-produces the table from local values. Delivery between workers is not built.
-To isolate the value of detail, [compare two experiments](variables.md#what-did-the-worker-learn)
-that publish different views under otherwise matched conditions.
-
-Now restrict both the sender and the recipient to 0, 2, 5 and 8.
-Every clear report still fits. The compiler should reject the fog
-rule before launch and show the author a case that fails.
-
-> In fog, the rule maps code 5 to 9. The decision model accepts only 0, 2, 5 and 8.
-
-It makes no difference if the world starts in clear weather. A full
-mask also needs a valid representation of missing input. Silently
-inserting 0 would tell the worker the job is closed.
-
-If a calculated replacement instead produces an unexpected code at
-runtime, [halt with a stack trace](authoring-from-primitives.md#a-valid-result-or-a-clear-failure).
-Show the turn, worker, input code, condition, computed result and allowed
-codes at the component that would have received it.
-
-## What the workers remember after the fog
-
-Run three copies of one compatible trained brain in the same world.
-Keep the weights fixed. Each worker saves the report it received on
-turn 4, code 8 for three shifts. On turn 5, fog changes the new report
-to code 9 for work available. Keep the new report separate from the
-saved one. Change only [how each worker treats the earlier report](brains.md#what-happens-to-information-already-remembered).
-
-| Worker | Rule when fog arrives | Turn 5 input | Earlier report after the fog clears |
-| --- | --- | --- | --- |
-| A | Keep the report | 9 | Code 8, turn 4 |
-| B | Clear the whole report | 9 | Absent |
-| C | Replace the count, keep the time | 9 | Code 9, turn 4 |
-
-C uses the same [membership test](#one-signal-in-place-of-three) on the
-saved symbol. Its timestamp still says when the worker heard the news.
-B needs a declared way to represent absence. No worker gets to look up
-the real number of shifts.
-
-**Try a temporary mask instead.** During fog, show A’s decision model
-only code 9 from its saved report. A and C now present the same earlier
-report to their decision models. Lift the mask before any further
-report arrives. A can read 8 again. C still reads 9. Check the values
-before comparing who wins the last shift.
-
-For this comparison, keep other clues to the old count out of the
-decision. Clearing B’s record would not erase a belief or a separate
-learned memory that had already used it. Inspect the saved fields,
-the VFS rule and what each component actually received.
-
-## Two rivals return for another episode
-
-Put **two copies of the same trained brain in the same world**. Both
-workers compete for the last shift and need to rest before they can
-work. Keep their weights fixed. Give both the same local vision, actions
-and rewards. Change only [whether their recurrent memory survives an
-episode reset](brains.md#can-learned-memory-survive-an-episode-reset).
-
-| Worker | Start of episode 1 | During each episode | Start of episode 2, before the first observation |
-| --- | --- | --- | --- |
-| A | Empty | Updates its own memory | Empty |
-| B | Empty | Updates its own memory | Own final memory from episode 1 |
-
-Let both workers see the bed in episode 1. Start them out of sight of it
-in episode 2. Neither receives a saved coordinate, a signal or another
-record of the earlier sighting. A can learn where the bed is again as
-it explores. B may have retained a useful clue. Keeping recurrent state
-does not guarantee that the brain encoded the location or will use it.
-
-Run the contest with the bed in the same place, then repeat the pair of
-episodes with the bed moved between them. Compare each worker’s first
-move, time to reach the bed and success in claiming the shift. Swap their
-starting positions in a repeat. Keep each result with the history that
-led to it.
-
-**Check the boundary directly.** Compare an uninterrupted match with
-one resumed from the checkpoint between episodes. Before either worker
-observes the new episode, A must be in its declared initial state and B
-must have its own earlier state in both runs. Inspect the reset and the
-source of the state even if both workers make the same first move.
-
-## Who learns from four workers
-
-Make a second independent copy of the world. Each has an East and a
-West worker. Start all four with the same trained model and separate
-acting memories. Let only East in world 1 supply a lesson. Assume the
-update changes a weight used by every worker who shares that learner.
-With no other training, who can use the new weight on their next turn?
-
-| Binding | Learners | Who receives the update? |
-| --- | --- | --- |
-| One trainable brain for everyone | 1 | East and West in both worlds |
-| One trainable brain per slot across worlds | 2 | East in both worlds |
-| A separately trainable copy for every worker in every world | 4 | Only East in world 1 |
-
-The first row is the [agreed first step](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
-The other rows explain why [the wording of “separate” matters](brains.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3).
-All three experiments can evaluate four workers together. Only a declared
-training relationship lets one worker change another's model. A batched
-forward pass alone cannot establish that relationship.
-
-Under the [initial update rule](../architecture/DECISIONS.md#later-learning-choices),
-each trainable parameter set has one accountable updater. In the
-first row an author could change the VFS rule to let East and West
-contribute examples with different weights to a single update.
-In the second row two independent updaters
-need distinct parameters even if they begin with identical values.
-
-Now repeat the first row with private curiosity. East in world 1 can
-change the shared policy without teaching the predictor in world 2 that
-a location is familiar. To compare [novelty](brains.md#preserve-private-and-shared-curiosity--br2-ex2-ex3),
-hold world 2's actions and experience fixed. Otherwise a different route
-caused by the new policy could explain a different bonus.
-
-## Two brains swap workers
-
-East and West are two workers in one world. In episode 1, brain copy B
-controls East and copy C controls West. They use the same trained weights.
-Only East saw the bed and heard the [report of three shifts](#one-signal-in-place-of-three)
-on turn 4. Give the workers three separate persistent memories. Leave
-West’s empty.
-
-In episode 2, B controls West and C controls East. Check the result
-of [each ownership rule](brains.md#who-keeps-a-memory-when-two-brains-swap-workers)
-before either worker receives a new observation.
-
-| Memory | Rule on reassignment | East with C | West with B |
-| --- | --- | --- | --- |
-| Bed location | Stay with the worker | Known | Absent |
-| Report symbol | Follow the brain copy | Absent | Code 8 |
-| Time of the report | Clear on reassignment | Absent | Absent |
-
-Here the author permits West to receive the symbol. The trainer should
-warn before the swap that West will learn the count even though West
-never received the original report. If the assignment is still unknown,
-warn about the possible transfer and show the resolved pairing when
-it is known.
-
-**Vary the permission.** Allow West to learn only that work was available.
-Have the author apply the [VFS replacement rule](authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
-to transfer code 9 instead. Passing the original code 8 would violate
-the declaration. Refuse that transfer. A warning cannot grant access.
-
-**Keep the pairings unchanged** in a separate trial. East should still
-remember turn 4. The author chose to clear that memory on reassignment,
-so an episode ending alone cannot clear it. On resume, check the same
-owners and values before the first move.
-
-## Three students follow different teachers in one world
-
-Add **three students to the same world as East and West**. All five
-workers play together throughout [the swap](#two-brains-swap-workers).
-Brain copies B and C use the same trained weights. Their identities
-matter even if they choose identical actions.
-
-Give the students the same starting weights and imitation objective.
-For this comparison, each learns only from new examples from
-[its chosen source](brains.md#who-teaches-the-student-after-a-swap).
-Keep earlier examples out of these updates. The students can still
-act and earn rewards in all three episodes.
-
-| Student | Learns from | Episode 1 | Episode 2 after swap | Episode 3 after swap back |
-| --- | --- | --- | --- | --- |
-| 1 | East under any controller | East with B | East with C | East with B |
-| 2 | Brain copy B on either worker | East with B | West with B | East with B |
-| 3 | B only while controlling East | East with B | No new examples | East with B |
-
-Suppose East waits in episode 2 and West requests the last shift.
-Student 1 can imitate waiting. Student 2 can imitate the request.
-Student 3 receives neither example. Its rule requires both identities
-to match on the same decision. When B returns to East, all three
-can learn from the very next eligible decision.
-
-**Check the lesson.** Warn before training if a swap can leave student
-3 without new examples. For each student, inspect the eligible decisions
-and those actually used.
-
-**Now let student 3 [replay a saved lesson](brains.md#can-a-student-replay-an-earlier-lesson-during-the-swap).**
-Keep one East/B decision from episode 1. Change only the VFS condition
-for sampling that decision.
-
-- Require the recorded pairing alone. Student 3 can practise the old
-  lesson while B controls West in episode 2.
-- Also require B to control East now. The saved lesson is ineligible
-  in episode 2 and eligible again in episode 3.
-
-In both cases student 3 receives no new examples in episode 2. Check
-whether it practised an old lesson by looking at the examples it used.
-
-## Teaching the first move of a new episode
-
-Give two copies of one trained brain the same recorded lesson. Both
-keep their own memory across episodes when they play. Change only the
-[history each learner replays](brains.md#can-an-earlier-episode-supply-learning-context).
-
-The recorded worker saw the bed on step 100 of a 500-step episode.
-It never saw it again. In episode 2 it started out of sight of the
-bed and headed towards it. Score only that first move.
-
-| Learner | Earlier steps replayed | Includes the sighting | Scored choice |
-| --- | --- | --- | --- |
-| A | None | No | Episode 2, step 1 |
-| B | 1–500 | Yes | Episode 2, step 1 |
-
-Now explicitly change B’s lesson to use only the last 50 steps.
-Steps 451–500 omit the sighting. A trainer that shortened the lesson
-to save time would change the question the learner faces. The worker
-could still have other clues. Seeing the bed during replay does not
-guarantee a better choice.
-
-Check which episode and steps supplied the evidence, which choice was
-scored and how much [work the lesson requires](authoring-from-primitives.md#when-a-valid-experiment-is-expensive).
-Keep the two students’ live memory settings unchanged throughout.
-
-## Teaching a worker what to remember
-
-Repeat [the first move lesson](#teaching-the-first-move-of-a-new-episode).
-This time **every learner replays all 500 earlier steps**. Each scores
-only the first move of episode 2 against the same teacher. Keep the
-starting weights, inputs, memory during play and objective weights fixed.
-
-Give four copies of one brain a recurrent belief estimator and a
-recurrent decision model with separate parameters. Each keeps its own
-history of permitted observations. Both contribute to the scored choice.
-Vary only [how far back the training signal can travel](brains.md#can-todays-lesson-train-how-yesterdays-memory-was-formed)
-in each component.
-
-| Copy | Earlier steps for belief estimator | Earlier steps for decision model | Which computation at step 100 can the new error reach? |
-| --- | --- | --- | --- |
-| A | None | None | Neither |
-| B | 1–500 | 1–500 | Both |
-| C | 1–500 | 451–500 | Belief estimator only |
-| D | 451–500 | 1–500 | Decision model only |
-
-All four can use a memory of seeing the bed on step 100. For A, the
-learner treats the memory carried into episode 2 as a fixed input.
-It can still update both models on the new move. In C and D the last
-50 steps include no sighting. A component trained through those 50
-steps can learn how to use or retain an earlier clue, but the error
-cannot reach its original processing of the sighting along that path.
-
-Inspect the permitted paths separately from the updates that occurred.
-A long path can still yield no useful signal. Keep yesterday’s actions
-unscored and the episode rewards separate.
-
-## Replaying a decision after the brain has changed
-
-At version 7 a worker saw the bed on step 100. Save its permitted
-observations and each component’s memory immediately before the first
-move of episode 2. Continue training to version 12. The same observations
-may now lead to a different memory.
-
-Start four copies from version 12. Teach each the same recorded move.
-Keep the two components compatible and their earlier inputs independent
-for this comparison. [Choose the source of memory for each component](brains.md#which-memory-should-the-learner-start-from).
-Here **recorded** means reading the saved state from version 7.
-**Reconstructed** means replaying the 500 earlier steps with version 12.
-
-| Copy | Belief estimator | Decision model |
-| --- | --- | --- |
-| A | Recorded | Recorded |
-| B | Reconstructed | Reconstructed |
-| C | Recorded | Reconstructed |
-| D | Reconstructed | Recorded |
-
-Score only the new move. Set both [backpropagation spans](#teaching-a-worker-what-to-remember)
-to zero for earlier steps. Compare predictions before the update.
-All four use version 12 to make the new choice. None is guaranteed
-to reproduce the original choice.
-
-**Illustrative warnings for C**
-
-- **Compiler.** “The belief estimator will use a saved memory. The
-  decision model will rebuild its memory from 500 earlier steps.
-  The two memories may describe the same experience differently.”
-- **Trainer before launch.** “Worker C will use the belief memory
-  recorded by version 7 before episode 2, step 1. The decision model
-  will reconstruct that history with version 12. To rebuild both
-  memories with version 12, change the belief estimator’s source.”
-
-If the compiler already knows the versions, include them there too.
-If version 7’s memory is incompatible, stop before training and explain
-the mismatch. Quietly rebuilding both memories would turn C into B.
-
-## Four brains sending and interpreting signals
-
-Put four workers in one world with the same trained decision model in
-four different brains. Every worker sends a signal and interprets one.
-Keep the decision weights fixed for this comparison.
-
-| Worker | Chooses what to send | Interprets what arrives |
-| --- | --- | --- |
-| P | Authored | Authored |
-| Q | Authored | Learned |
-| R | Learned | Authored |
-| S | Learned | Learned |
-
-Give each worker a view of one job site. Each must decide whether to
-travel to a different site whose opening status it cannot see. For this
-example, send one symbol around each link in **P → Q → R → S → P**.
-On the next tick each worker receives its neighbour’s symbol and decides
-whether to visit that neighbour’s site. All sites draw on one shared
-unit of work. Only one worker can earn the payment.
-
-P and Q send a circle for open and a triangle for closed. P and R read
-those symbols using the same rule. A report that a site is open still
-leaves the worker free to stay home. R and S use learned behaviour to
-choose their symbols. Q and S use learned behaviour to interpret them.
-
-Watch S in particular. It sends its own signal to P and receives one
-from R. If P acts on a misleading report, inspect what S saw, what it
-sent, what P received and how P’s rule interpreted it before looking
-at who got paid.
-The delivery pattern, symbols, timing and shared payment are all author
-choices for this example.
-
-## Eight brains choosing whom to tell
-
-Keep the four ways of sending and interpreting a symbol. Give each an
-[authored and a learned way of choosing the recipient](brains.md#choosing-who-receives-a-signal).
-Put all eight workers in **one shared world** with one remaining payment.
-Use the same trained decision model, unchanged, in all eight brains.
-
-| Worker | Select a recipient | Choose a symbol | Interpret a received symbol |
-| --- | --- | --- | --- |
-| P | Authored | Authored | Authored |
-| Q | Authored | Authored | Learned |
-| R | Authored | Learned | Authored |
-| S | Authored | Learned | Learned |
-| T | Learned | Authored | Authored |
-| U | Learned | Authored | Learned |
-| V | Learned | Learned | Authored |
-| W | Learned | Learned | Learned |
-
-Replace the fixed ring with two permitted contacts per worker. For this
-trial, each worker sends one symbol to one contact. Expose the positions
-of both contacts. The authored rule picks the nearer one and uses the
-declared contact order to break a tie.
-
-Suppose P and T can each contact Q or V. W stands closer to P than either
-of them but is outside P’s permitted set. If Q is nearer than V, P sends
-to Q. T might pick V even if Q is nearer. Both may send a circle by the
-same rule. The choice of recipient can change who races for the job.
-
-If both pick Q, let Q receive both reports with their senders identified
-on the next tick. V gets neither of those reports. Check who actually
-received a symbol before interpreting anyone’s response. These delivery
-rules are choices for this trial.
-
-## Sixteen brains, one last shift
-
-Use the [eight communication setups](#eight-brains-choosing-whom-to-tell)
-twice. Keep the same trained decision model in **sixteen different brains**
-and bind them to sixteen workers in one shared world. Within each
-[pair](brains.md#when-sending-consumes-an-action), use the same methods
-for choosing recipients, sending and interpreting signals.
-
-| Workers | Choice at tick 16 |
-| --- | --- |
-| P1, Q1, R1, S1, T1, U1, V1, W1 | Send a signal or take an ordinary action. Sending uses that tick’s action. |
-| P2, Q2, R2, S2, T2, U2, V2, W2 | Send a signal alongside an ordinary action in the same tick. |
-
-Let all sixteen reach the same job. There is one unit of work left and
-[the job closes at tick 17](#the-job-closes-at-five). In this variation
-workers may stay silent. Hold delivery timing fixed across the two groups.
-
-Suppose P1 and P2 each send a circle to report that the job is open.
-P1 has given up its last chance to claim the shift. P2 can also request
-work at tick 16. Resolve P2’s request together with every other request
-for that same unit. Only the successful worker gets paid. P2’s signal
-still goes out if another worker wins.
-
-If the recipients read both reports at tick 17, both reports were true
-when sent and both are now stale. Check the sender’s legal combinations,
-what it chose, which requests succeeded and when each signal arrived.
-Rotate the starting positions and contacts before attributing an advantage
-to the ability to send and work together.
-
-## 48 brains, one world
-
-Give each of the sixteen setups three delivery rules. Use one trained
-decision model in [48 distinct brains](brains.md#when-a-signal-arrives)
-at the same time, subject to the available hardware. For this variation,
-use an 8 × 8 grid with room for 48 workers. Keep one unit of work left
-and the same closing time for everyone. All 48 can affect who gets paid.
-
-In this example each sender’s setup determines the delay for its outgoing
-signals. Suppose P1N, P1F and P1C all report at tick 13 that the job is
-open. Each spends its action on sending. All three reports are true.
-
-| Sender | Example delivery rule | First readable tick |
-| --- | --- | --- |
-| P1N | Deliver on the next tick. | 14 |
-| P1F | Wait two ticks. | 15 |
-| P1C | Wait one tick plus the number of grid steps to the recipient at send time. The recipient is three steps away. | 17 |
-
-The job closes at tick 17. The last report arrives too late even if
-nobody has claimed the shift. Either of the first two reports could also
-be stale if someone claimed it before arrival. Compare with P2N, P2F and
-P2C, who can try to take the job on the same tick they report it open.
-
-Trace the sender, recipient, send tick, calculated or fixed delay, first
-readable tick and the recipient’s next decision. Keep the observation
-rules explicit. A viewer seeing the delivery time does not automatically
-give the recipient access to the original timestamp.
-
-## Two requests for one unit
-
-This variation tests the language. Scarcity is an author's choice. Start with
-two eligible workers at a target that permits both to interact. With independent
+This variation tests the language. Scarcity is an author's choice. The
+design starts with two eligible workers at a target that permits both to
+interact. With independent
 effects, each can earn 10. Now let the author declare one remaining unit of
 stock, with one payment for the successful request. Keep movement, population,
 brain and reward design unchanged.
@@ -735,8 +256,9 @@ delivery and balances. Report which legal combinations were covered.
 For sampled continuous controls give the range, sampling rule and
 omissions. Equal results on a sample leave other choices untested.
 
-**Vary the brains.** After the simple population change, try
-[one trained model in two different brains](brains.md#one-trained-model-two-brains).
+**Vary the brains.** After the simple population change, the design
+tries [one trained model in two different brains](brains.md#one-trained-model-two-brains),
+which requires [several brains and vetoes](../roadmap.md#brains).
 Use that model for both workers. Give B alone a rule that vetoes work when
 tired **and an alternative is available**. B’s author includes both tests
 in the [veto condition](brains.md#when-a-rule-insists-on-a-forbidden-choice).
@@ -744,7 +266,7 @@ If B declines, A can take the last unit uncontested. If both submit, the
 same contention rule still applies. Check the decision trace before
 attributing the outcome to the tie-break.
 
-### Can the proposed operations express it efficiently?
+#### Can the proposed operations express it efficiently?
 
 First try grouping eligible requests, choosing once and letting later rules
 read that selection. For a single request per actor at one target, a reference
@@ -772,27 +294,606 @@ referenced, examine access to that result first. If only selection is missing,
 isolate that operation. Either way, leave stock, wages, queues and allocation
 policy in the declarations. No new primitive has been chosen.
 
-## Which way is the worker looking?
+### Controlling duration and intensity
 
-Put Job on the right, Bed on the left and the worker between them.
-[Try two turns in place](../../examples/schoolyard/README.md#turn-in-place).
-Watch the readings change without moving either target. The ordinary
-observation still includes both targets, so the worker might still know
-exactly where they are.
+This design requires [direct continuous control](../roadmap.md#space) and rules
+that respond along the path. An author will be able to give the worker
+control of duration and intensity.
+A [burst that weakens as health falls](space.md#how-hard-to-push)
+will be able to carry the worker past Job. A [rule will be able to respond on the way](space.md#passing-the-job).
+The next brain decision waits for a tick. A full lap of a wrapped board
+ends where it started, so position alone cannot show whether a worker moved.
 
-For the design, attach [a camera](visualisation.md#give-an-agent-eyes)
-to the worker’s face. Give a second copy of the same brain the same
+### Two symbols and a hidden job status
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [signals](../roadmap.md#brains).
+
+[Decision 5](brains.md#can-agents-learn-a-convention) lets the author
+choose how each worker sends and interprets signals.
+The design varies whether the job is open between trials. Only the first worker can
+see its status before setting out. Let that worker choose between two
+symbols. The other worker receives the symbol. Leave both symbols without
+any declared meaning. Does the second worker learn when to set out?
+
+For comparison, give the sender a rule that sends a circle when the job
+is open and a triangle when it is closed. Can the receiver learn what to
+do? Reverse the experiment by fixing the response and letting the sender
+learn which symbol to send. The author can also write both rules to
+establish a baseline.
+
+Check what each worker can see, including any clues from legal actions.
+Verify who sent and received each symbol before interpreting behaviour.
+If the receiver acts differently when the symbols are scrambled, inspect
+the decisions that changed. A difference alone cannot tell us what either
+worker understood. This variation adds no communication rule to the basic
+two-worker example. Q41 concerns two brains within one agent.
+
+### Nine workers estimating the present and planning ahead
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [estimates of the present and foresight](../roadmap.md#brains).
+
+Use [the circle signal](#two-symbols-and-a-hidden-job-status) from a
+worker who saw the job open earlier. By the time the signal arrives,
+the job may have closed. Another worker returns without a wage. Did it
+find the job closed, or did it choose to wait?
+
+**The design runs nine copies of the same trained brain against each other
+in one world.** There is one shift left. Keep the learned weights, signal rules,
+memory settings and observation permissions fixed. Each worker has its
+own history. Vary only [how it estimates the present](brains.md#what-does-the-worker-believe-is-happening-now)
+and how it looks ahead.
+
+| Worker | Belief estimation | Foresight |
+| --- | --- | --- |
+| B1 | Learned | Learned |
+| B2 | Learned | Authored |
+| B3 | Learned | Disabled |
+| B4 | Authored | Learned |
+| B5 | Authored | Authored |
+| B6 | Authored | Disabled |
+| B7 | Disabled | Learned |
+| B8 | Disabled | Authored |
+| B9 | Disabled | Disabled |
+
+For the authored belief, let the latest signal determine whether the
+worker thinks the job is open. Lower its confidence when it sees a
+rival return unpaid. For authored foresight, use the [optimistic estimate
+of the cost of working](#the-job-closes-at-five). Both rules are examples
+an author will be able to build from VFS primitives.
+
+- **B3, B6 and B9** have no foresight. Compare how they react to the
+  unpaid rival. B9 can remember both clues without producing an explicit
+  estimate of whether the job is open.
+- **B7, B8 and B9** have no explicit belief estimate. B7 and B8 can
+  still forecast the consequences of asking for work.
+- **B2 and B4** swap which task uses a learned model. Check whether
+  a mistaken decision began with a wrong belief about the job now or
+  a wrong forecast of what would happen next.
+
+Show the actual job status to the reviewer alongside what each worker
+could see, its estimate and any confidence it supplied. Check whether
+the available actions give the answer away before the worker sets out.
+For this comparison, keep moving towards the job and waiting available
+whether the job is open or closed. Reveal the status on arrival.
+If the job is open, [resolve competing requests once](#two-requests-for-one-unit).
+Rotate starting positions and the sender role between matches.
+
+### Four decision models with different inputs
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [inputs per component](../roadmap.md#brains).
+
+The design runs **four copies of the same trained brain in one world**. Keep the
+weights fixed. All four workers receive the same earlier circle and
+see a rival return unpaid. Let every belief estimator use both clues
+to estimate whether the job is open. Change only [which inputs reach
+the decision model](brains.md#which-evidence-reaches-each-part-of-the-brain).
+
+| Worker | Observations | Beliefs | What reaches the decision model |
+| --- | --- | --- | --- |
+| A | Yes | No | The original clues |
+| B | No | Yes | The estimate derived from the clues |
+| C | Yes | Yes | The clues and the estimate |
+| D | No | No | Neither source |
+
+For this comparison, turn foresight off and withhold any other changing
+inputs to the decision model, including memory of the clues. D can still
+act on learned preferences using a [constant input](brains.md#learning-without-observing-the-world).
+Keep moving towards the job and waiting legal for all four. The world
+still decides whether an actual request succeeds.
+
+Let all four compete for the last shift. When the estimate is wrong,
+does C do better than B? Inspect what each component received before
+comparing choices. Rotate starting positions and try again.
+
+### One signal in place of three
+
+This design requires [signals](../roadmap.md#brains) between [two workers in one world](../roadmap.md#two-workers-in-one-world) and [inputs per
+component](../roadmap.md#brains). Its coarser report already runs as a local VFS expression.
+
+In another variation, a report will carry a symbol and the time it was
+sent. The author defines the symbols below. Apply [a general VFS condition
+and membership test](authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
+to the symbol supplied to one component. Here `obscured` means fog.
+
+| Delivered code | Meaning | Clear view | Fog |
+| --- | --- | --- | --- |
+| 0 | Closed | 0 | 0 |
+| 2 | One shift available | 2 | 9 |
+| 5 | Two shifts available | 5 | 9 |
+| 8 | Three shifts available | 8 | 9 |
+| 9 | Work available, count unspecified | 9 | 9 |
+
+Try three independent changes to the decision model’s view.
+
+- **Full mask.** Withhold the whole report, including its timestamp.
+- **Partial mask.** Pass the symbol but withhold the timestamp.
+- **Modified view.** In fog, pass code 9 for any member of the list
+  `[2, 5, 8]`. Otherwise preserve the code. Retain the timestamp.
+
+The same brain’s belief estimator can still receive the original report
+if authorised. Check what its output gives away. The sender’s choice,
+the delivered report and the actual stock stay unchanged. No report
+is different from a report of zero. Hamlet needs no built-in meaning
+for fog, shifts or code 9.
+
+**Check the result against the recipient.** The decision model accepts
+codes 0, 2, 5, 8 and 9. All ten results in the table are valid.
+A [VFS expression](../config-schemas/expressions.md#show-a-coarser-report)
+produces the table from local values. Delivery between workers is not built.
+To isolate the value of detail, [compare two experiments](variables.md#what-did-the-worker-learn)
+that publish different views under otherwise matched conditions.
+
+Now restrict both the sender and the recipient to 0, 2, 5 and 8.
+Every clear report still fits. The compiler should reject the fog
+rule before launch and show the author a case that fails.
+
+> In fog, the rule maps code 5 to 9. The decision model accepts only 0, 2, 5 and 8.
+
+It makes no difference if the world starts in clear weather. A full
+mask also needs a valid representation of missing input. Silently
+inserting 0 would tell the worker the job is closed.
+
+If a calculated replacement instead produces an unexpected code at
+runtime, [halt with a stack trace](authoring-from-primitives.md#a-valid-result-or-a-clear-failure).
+Show the turn, worker, input code, condition, computed result and allowed
+codes at the component that would have received it.
+
+### What the workers remember after the fog
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [signals](../roadmap.md#brains) and [memory rules per
+component](../roadmap.md#brains).
+
+The design runs three copies of one compatible trained brain in the same world.
+Keep the weights fixed. Each worker saves the report it received on
+turn 4, code 8 for three shifts. On turn 5, fog changes the new report
+to code 9 for work available. Keep the new report separate from the
+saved one. Change only [how each worker treats the earlier report](brains.md#what-happens-to-information-already-remembered).
+
+| Worker | Rule when fog arrives | Turn 5 input | Earlier report after the fog clears |
+| --- | --- | --- | --- |
+| A | Keep the report | 9 | Code 8, turn 4 |
+| B | Clear the whole report | 9 | Absent |
+| C | Replace the count, keep the time | 9 | Code 9, turn 4 |
+
+C uses the same [membership test](#one-signal-in-place-of-three) on the
+saved symbol. Its timestamp still says when the worker heard the news.
+B needs a declared way to represent absence. No worker gets to look up
+the real number of shifts.
+
+**Try a temporary mask instead.** During fog, show A’s decision model
+only code 9 from its saved report. A and C now present the same earlier
+report to their decision models. Lift the mask before any further
+report arrives. A can read 8 again. C still reads 9. Check the values
+before comparing who wins the last shift.
+
+For this comparison, keep other clues to the old count out of the
+decision. Clearing B’s record would not erase a belief or a separate
+learned memory that had already used it. Inspect the saved fields,
+the VFS rule and what each component actually received.
+
+### Two rivals return for another episode
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [memory that outlives an episode](../roadmap.md#brains).
+
+The design puts **two copies of the same trained brain in the same world**. Both
+workers compete for the last shift and need to rest before they can
+work. Keep their weights fixed. Give both the same local vision, actions
+and rewards. Change only [whether their recurrent memory survives an
+episode reset](brains.md#can-learned-memory-survive-an-episode-reset).
+
+| Worker | Start of episode 1 | During each episode | Start of episode 2, before the first observation |
+| --- | --- | --- | --- |
+| A | Empty | Updates its own memory | Empty |
+| B | Empty | Updates its own memory | Own final memory from episode 1 |
+
+Let both workers see the bed in episode 1. Start them out of sight of it
+in episode 2. Neither receives a saved coordinate, a signal or another
+record of the earlier sighting. A can learn where the bed is again as
+it explores. B may have retained a useful clue. Keeping recurrent state
+does not guarantee that the brain encoded the location or will use it.
+
+Run the contest with the bed in the same place, then repeat the pair of
+episodes with the bed moved between them. Compare each worker’s first
+move, time to reach the bed and success in claiming the shift. Swap their
+starting positions in a repeat. Keep each result with the history that
+led to it.
+
+**Check the boundary directly.** Compare an uninterrupted match with
+one resumed from the checkpoint between episodes. Before either worker
+observes the new episode, A must be in its declared initial state and B
+must have its own earlier state in both runs. Inspect the reset and the
+source of the state even if both workers make the same first move.
+
+### Who learns from four workers
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [several brains](../roadmap.md#brains).
+
+The design makes a second independent copy of the world. Each has an East and a
+West worker. Start all four with the same trained model and separate
+acting memories. Let only East in world 1 supply a lesson. Assume the
+update changes a weight used by every worker who shares that learner.
+With no other training, who can use the new weight on their next turn?
+
+| Binding | Learners | Who receives the update? |
+| --- | --- | --- |
+| One trainable brain for everyone | 1 | East and West in both worlds |
+| One trainable brain per slot across worlds | 2 | East in both worlds |
+| A separately trainable copy for every worker in every world | 4 | Only East in world 1 |
+
+The first row is the [agreed first step](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
+The other rows explain why [the wording of “separate” matters](brains.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3).
+All three experiments can evaluate four workers together. Only a declared
+training relationship lets one worker change another's model. A batched
+forward pass alone cannot establish that relationship.
+
+Under the [initial update rule](../architecture/DECISIONS.md#later-learning-choices),
+each trainable parameter set has one accountable updater. In the
+first row an author could change the VFS rule to let East and West
+contribute examples with different weights to a single update.
+In the second row two independent updaters
+need distinct parameters even if they begin with identical values.
+
+Now repeat the first row with private curiosity. East in world 1 can
+change the shared policy without teaching the predictor in world 2 that
+a location is familiar. To compare [novelty](brains.md#preserve-private-and-shared-curiosity--br2-ex2-ex3),
+hold world 2's actions and experience fixed. Otherwise a different route
+caused by the new policy could explain a different bonus.
+
+### Two brains swap workers
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [named brains bound to agents](../roadmap.md#brains) and
+[memory per component](../roadmap.md#brains).
+
+East and West are two workers in one world. In episode 1, brain copy B
+controls East and copy C controls West. They use the same trained weights.
+Only East saw the bed and heard the [report of three shifts](#one-signal-in-place-of-three)
+on turn 4. Give the workers three separate persistent memories. Leave
+West’s empty.
+
+In episode 2, B controls West and C controls East. Check the result
+of [each ownership rule](brains.md#who-keeps-a-memory-when-two-brains-swap-workers)
+before either worker receives a new observation.
+
+| Memory | Rule on reassignment | East with C | West with B |
+| --- | --- | --- | --- |
+| Bed location | Stay with the worker | Known | Absent |
+| Report symbol | Follow the brain copy | Absent | Code 8 |
+| Time of the report | Clear on reassignment | Absent | Absent |
+
+Here the author permits West to receive the symbol. The trainer should
+warn before the swap that West will learn the count even though West
+never received the original report. If the assignment is still unknown,
+warn about the possible transfer and show the resolved pairing when
+it is known.
+
+**Vary the permission.** Allow West to learn only that work was available.
+Have the author apply the [VFS replacement rule](authoring-from-primitives.md#masking-values-with-ordinary-vfs-expressions)
+to transfer code 9 instead. Passing the original code 8 would violate
+the declaration. Refuse that transfer. A warning cannot grant access.
+
+**Keep the pairings unchanged** in a separate trial. East should still
+remember turn 4. The author chose to clear that memory on reassignment,
+so an episode ending alone cannot clear it. On resume, check the same
+owners and values before the first move.
+
+### Three students follow different teachers in one world
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [several brains and teaching](../roadmap.md#brains).
+
+The design adds **three students to the same world as East and West**. All five
+workers play together throughout [the swap](#two-brains-swap-workers).
+Brain copies B and C use the same trained weights. Their identities
+matter even if they choose identical actions.
+
+Give the students the same starting weights and imitation objective.
+For this comparison, each learns only from new examples from
+[its chosen source](brains.md#who-teaches-the-student-after-a-swap).
+Keep earlier examples out of these updates. The students can still
+act and earn rewards in all three episodes.
+
+| Student | Learns from | Episode 1 | Episode 2 after swap | Episode 3 after swap back |
+| --- | --- | --- | --- | --- |
+| 1 | East under any controller | East with B | East with C | East with B |
+| 2 | Brain copy B on either worker | East with B | West with B | East with B |
+| 3 | B only while controlling East | East with B | No new examples | East with B |
+
+Suppose East waits in episode 2 and West requests the last shift.
+Student 1 can imitate waiting. Student 2 can imitate the request.
+Student 3 receives neither example. Its rule requires both identities
+to match on the same decision. When B returns to East, all three
+can learn from the very next eligible decision.
+
+**Check the lesson.** Warn before training if a swap can leave student
+3 without new examples. For each student, inspect the eligible decisions
+and those actually used.
+
+**Now let student 3 [replay a saved lesson](brains.md#can-a-student-replay-an-earlier-lesson-during-the-swap).**
+Keep one East/B decision from episode 1. Change only the VFS condition
+for sampling that decision.
+
+- Require the recorded pairing alone. Student 3 can practise the old
+  lesson while B controls West in episode 2.
+- Also require B to control East now. The saved lesson is ineligible
+  in episode 2 and eligible again in episode 3.
+
+In both cases student 3 receives no new examples in episode 2. Check
+whether it practised an old lesson by looking at the examples it used.
+
+### Teaching the first move of a new episode
+
+This design requires [teaching from demonstrations](../roadmap.md#brains) and
+[memory that outlives an episode](../roadmap.md#brains).
+
+The design gives two copies of one trained brain the same recorded lesson. Both
+keep their own memory across episodes when they play. Change only the
+[history each learner replays](brains.md#can-an-earlier-episode-supply-learning-context).
+
+The recorded worker saw the bed on step 100 of a 500-step episode.
+It never saw it again. In episode 2 it started out of sight of the
+bed and headed towards it. Score only that first move.
+
+| Learner | Earlier steps replayed | Includes the sighting | Scored choice |
+| --- | --- | --- | --- |
+| A | None | No | Episode 2, step 1 |
+| B | 1–500 | Yes | Episode 2, step 1 |
+
+Now explicitly change B’s lesson to use only the last 50 steps.
+Steps 451–500 omit the sighting. A trainer that shortened the lesson
+to save time would change the question the learner faces. The worker
+could still have other clues. Seeing the bed during replay does not
+guarantee a better choice.
+
+Check which episode and steps supplied the evidence, which choice was
+scored and how much [work the lesson requires](authoring-from-primitives.md#when-a-valid-experiment-is-expensive).
+Keep the two students’ live memory settings unchanged throughout.
+
+### Teaching a worker what to remember
+
+This design requires [teaching](../roadmap.md#brains) and a [learning span per component](../roadmap.md#brains).
+
+The design repeats [the first move lesson](#teaching-the-first-move-of-a-new-episode).
+This time **every learner replays all 500 earlier steps**. Each scores
+only the first move of episode 2 against the same teacher. Keep the
+starting weights, inputs, memory during play and objective weights fixed.
+
+Give four copies of one brain a recurrent belief estimator and a
+recurrent decision model with separate parameters. Each keeps its own
+history of permitted observations. Both contribute to the scored choice.
+Vary only [how far back the training signal can travel](brains.md#can-todays-lesson-train-how-yesterdays-memory-was-formed)
+in each component.
+
+| Copy | Earlier steps for belief estimator | Earlier steps for decision model | Which computation at step 100 can the new error reach? |
+| --- | --- | --- | --- |
+| A | None | None | Neither |
+| B | 1–500 | 1–500 | Both |
+| C | 1–500 | 451–500 | Belief estimator only |
+| D | 451–500 | 1–500 | Decision model only |
+
+All four can use a memory of seeing the bed on step 100. For A, the
+learner treats the memory carried into episode 2 as a fixed input.
+It can still update both models on the new move. In C and D the last
+50 steps include no sighting. A component trained through those 50
+steps can learn how to use or retain an earlier clue, but the error
+cannot reach its original processing of the sighting along that path.
+
+Inspect the permitted paths separately from the updates that occurred.
+A long path can still yield no useful signal. Keep yesterday’s actions
+unscored and the episode rewards separate.
+
+### Replaying a decision after the brain has changed
+
+This design requires [teaching](../roadmap.md#brains) and [memory per component](../roadmap.md#brains).
+
+At version 7 a worker saw the bed on step 100. Save its permitted
+observations and each component’s memory immediately before the first
+move of episode 2. Continue training to version 12. The same observations
+may now lead to a different memory.
+
+Start four copies from version 12. Teach each the same recorded move.
+Keep the two components compatible and their earlier inputs independent
+for this comparison. [Choose the source of memory for each component](brains.md#which-memory-should-the-learner-start-from).
+Here **recorded** means reading the saved state from version 7.
+**Reconstructed** means replaying the 500 earlier steps with version 12.
+
+| Copy | Belief estimator | Decision model |
+| --- | --- | --- |
+| A | Recorded | Recorded |
+| B | Reconstructed | Reconstructed |
+| C | Recorded | Reconstructed |
+| D | Reconstructed | Recorded |
+
+Score only the new move. Set both [backpropagation spans](#teaching-a-worker-what-to-remember)
+to zero for earlier steps. Compare predictions before the update.
+All four use version 12 to make the new choice. None is guaranteed
+to reproduce the original choice.
+
+**Illustrative warnings for C**
+
+- **Compiler.** “The belief estimator will use a saved memory. The
+  decision model will rebuild its memory from 500 earlier steps.
+  The two memories may describe the same experience differently.”
+- **Trainer before launch.** “Worker C will use the belief memory
+  recorded by version 7 before episode 2, step 1. The decision model
+  will reconstruct that history with version 12. To rebuild both
+  memories with version 12, change the belief estimator’s source.”
+
+If the compiler already knows the versions, include them there too.
+If version 7’s memory is incompatible, stop before training and explain
+the mismatch. Quietly rebuilding both memories would turn C into B.
+
+### Four brains sending and interpreting signals
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [several brains, rules as brains and signals](../roadmap.md#brains).
+
+The design puts four workers in one world with the same trained decision
+model in four different brains. Every worker sends a signal and interprets one.
+Keep the decision weights fixed for this comparison.
+
+| Worker | Chooses what to send | Interprets what arrives |
+| --- | --- | --- |
+| P | Authored | Authored |
+| Q | Authored | Learned |
+| R | Learned | Authored |
+| S | Learned | Learned |
+
+Give each worker a view of one job site. Each must decide whether to
+travel to a different site whose opening status it cannot see. For this
+example, send one symbol around each link in **P → Q → R → S → P**.
+On the next tick each worker receives its neighbour’s symbol and decides
+whether to visit that neighbour’s site. All sites draw on one shared
+unit of work. Only one worker can earn the payment.
+
+P and Q send a circle for open and a triangle for closed. P and R read
+those symbols using the same rule. A report that a site is open still
+leaves the worker free to stay home. R and S use learned behaviour to
+choose their symbols. Q and S use learned behaviour to interpret them.
+
+Watch S in particular. It sends its own signal to P and receives one
+from R. If P acts on a misleading report, inspect what S saw, what it
+sent, what P received and how P’s rule interpreted it before looking
+at who got paid.
+The delivery pattern, symbols, timing and shared payment are all author
+choices for this example.
+
+### Eight brains choosing whom to tell
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [addressed signals](../roadmap.md#brains).
+
+The design keeps the four ways of sending and interpreting a symbol and
+gives each an
+[authored and a learned way of choosing the recipient](brains.md#choosing-who-receives-a-signal).
+Put all eight workers in **one shared world** with one remaining payment.
+Use the same trained decision model, unchanged, in all eight brains.
+
+| Worker | Select a recipient | Choose a symbol | Interpret a received symbol |
+| --- | --- | --- | --- |
+| P | Authored | Authored | Authored |
+| Q | Authored | Authored | Learned |
+| R | Authored | Learned | Authored |
+| S | Authored | Learned | Learned |
+| T | Learned | Authored | Authored |
+| U | Learned | Authored | Learned |
+| V | Learned | Learned | Authored |
+| W | Learned | Learned | Learned |
+
+Replace the fixed ring with two permitted contacts per worker. For this
+trial, each worker sends one symbol to one contact. Expose the positions
+of both contacts. The authored rule picks the nearer one and uses the
+declared contact order to break a tie.
+
+Suppose P and T can each contact Q or V. W stands closer to P than either
+of them but is outside P’s permitted set. If Q is nearer than V, P sends
+to Q. T might pick V even if Q is nearer. Both may send a circle by the
+same rule. The choice of recipient can change who races for the job.
+
+If both pick Q, let Q receive both reports with their senders identified
+on the next tick. V gets neither of those reports. Check who actually
+received a symbol before interpreting anyone’s response. These delivery
+rules are choices for this trial.
+
+### Sixteen brains, one last shift
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [signals with a declared cost](../roadmap.md#brains).
+
+The design uses the [eight communication setups](#eight-brains-choosing-whom-to-tell)
+twice. Keep the same trained decision model in **sixteen different brains**
+and bind them to sixteen workers in one shared world. Within each
+[pair](brains.md#when-sending-consumes-an-action), use the same methods
+for choosing recipients, sending and interpreting signals.
+
+| Workers | Choice at tick 16 |
+| --- | --- |
+| P1, Q1, R1, S1, T1, U1, V1, W1 | Send a signal or take an ordinary action. Sending uses that tick’s action. |
+| P2, Q2, R2, S2, T2, U2, V2, W2 | Send a signal alongside an ordinary action in the same tick. |
+
+Let all sixteen reach the same job. There is one unit of work left and
+[the job closes at tick 17](#the-job-closes-at-five). In this variation
+workers may stay silent. Hold delivery timing fixed across the two groups.
+
+Suppose P1 and P2 each send a circle to report that the job is open.
+P1 has given up its last chance to claim the shift. P2 can also request
+work at tick 16. Resolve P2’s request together with every other request
+for that same unit. Only the successful worker gets paid. P2’s signal
+still goes out if another worker wins.
+
+If the recipients read both reports at tick 17, both reports were true
+when sent and both are now stale. Check the sender’s legal combinations,
+what it chose, which requests succeeded and when each signal arrived.
+Rotate the starting positions and contacts before attributing an advantage
+to the ability to send and work together.
+
+### 48 brains, one world
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [signals with a declared delay](../roadmap.md#brains).
+
+The design gives each of the sixteen setups three delivery rules. Use one trained
+decision model in [48 distinct brains](brains.md#when-a-signal-arrives)
+at the same time, subject to the available hardware. For this variation,
+use an 8 × 8 grid with room for 48 workers. Keep one unit of work left
+and the same closing time for everyone. All 48 can affect who gets paid.
+
+In this example each sender’s setup determines the delay for its outgoing
+signals. Suppose P1N, P1F and P1C all report at tick 13 that the job is
+open. Each spends its action on sending. All three reports are true.
+
+| Sender | Example delivery rule | First readable tick |
+| --- | --- | --- |
+| P1N | Deliver on the next tick. | 14 |
+| P1F | Wait two ticks. | 15 |
+| P1C | Wait one tick plus the number of grid steps to the recipient at send time. The recipient is three steps away. | 17 |
+
+The job closes at tick 17. The last report arrives too late even if
+nobody has claimed the shift. Either of the first two reports could also
+be stale if someone claimed it before arrival. Compare with P2N, P2F and
+P2C, who can try to take the job on the same tick they report it open.
+
+Trace the sender, recipient, send tick, calculated or fixed delay, first
+readable tick and the recipient’s next decision. Keep the observation
+rules explicit. A viewer seeing the delivery time does not automatically
+give the recipient access to the original timestamp.
+
+### Attaching a camera to the worker
+
+This design requires [authored sensors and images as inputs to a brain](../roadmap.md#viewer).
+
+The design attaches [a camera](visualisation.md#give-an-agent-eyes)
+to the worker’s face. A second copy of the same brain gets the same
 view with identifying features masked. Compare their inputs at the
 same decision. Turn the spectator’s camera. Neither worker should
 receive a different reading. Turning the worker’s head can change
 what it sees even if the spectator has closed the browser.
 
-## The job closes at five
+### The job closes at five
+
+The opening hours in this design run today with one worker. The comparisons
+between workers require [two workers in one world](../roadmap.md#two-workers-in-one-world) and [foresight](../roadmap.md#brains). A filter veto requires
+[rules as brains](../roadmap.md#brains). A schedule for each worker requires the
+[clocks and shifts library](../roadmap.md#world-rules).
 
 The original job is always available. For this optional variation,
 compose the hour in [VFS](../architecture/PRIMITIVES.md#clocks-and-dates)
 as `tick % 24` and open from 9 inclusive to 17 exclusive. Sample
-the hour at decision entry. The author can use [the same clock](variables.md#one-clock-many-schedules)
+the hour at decision entry. The author will be able to use [the same clock](variables.md#one-clock-many-schedules)
 with a different schedule for each worker. The current
 [window helper](../architecture/STRATA.md#9-time) uses a level
 period. This example needs only ordinary VFS arithmetic and comparisons.
@@ -819,8 +920,8 @@ These are author choices about what the experiment tests. Hamlet needs
 general ways to express and inspect them. The [interaction specification](../../openspec/specs/interaction-resolution/spec.md)
 shows opening windows written as requirements.
 
-**Vary [foresight](brains.md#configurable-foresight).** Put two workers
-one move from the same job at tick 16. There is one unit of work left.
+**Vary [foresight](brains.md#configurable-foresight).** The design puts two
+workers one move from the same job at tick 16. There is one unit of work left.
 Both use the same trained decision model, see the same opening schedule
 and can move now or wait a tick. Give one brain explicit foresight and turn
 it off for the other. Both can draw on what they learned during training.
@@ -839,7 +940,9 @@ author declares that working adds 0.1 tiredness. The real job still adds
 0.2 for either worker, plus the usual per-tick change. The forecast may
 change a choice. Only the real interaction can consume the last unit.
 
-## Nine workers using world models for training and play
+### Nine workers using world models for training and play
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [imagined experience and foresight](../roadmap.md#brains).
 
 A worker waited on a previous shift. What would have happened if it had
 asked for work? The record tells us what happened when it waited. A
@@ -847,7 +950,7 @@ world model can supply a prediction for the choice it never made. The
 student can [learn from that imagined experience](brains.md#learning-from-imagined-experience)
 and can independently use predictions to plan its next real move.
 
-**Start with nine copies of one trained brain.** Give them the same saved
+**The design starts with nine copies of one trained brain.** Give them the same saved
 decisions for practice. In this example, keep the learned predictor fixed
 and use the same authored rule wherever an authored model appears. It
 predicts that a successful shift adds 0.1 tiredness. The real increase
@@ -866,7 +969,7 @@ learn independently.
 | W8 | Disabled | Authored |
 | W9 | Disabled | Disabled |
 
-**Run all nine together in one world.** Give them one remaining shift.
+**All nine then play together in one world.** Give them one remaining shift.
 Keep foresight depth and candidate count the same wherever enabled.
 Pause learning for this match so the author can see what each worker
 brought from practice. Only actual requests enter the [contest for the
@@ -885,14 +988,17 @@ for actions actually taken. A worker that waited has no observed result
 for the request it imagined. Keep [predictions about rivals](#nine-brains-one-trained-model)
 fixed across this experiment.
 
-## Four ways to use confidence
+### Four ways to use confidence
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [imagined experience and foresight](../roadmap.md#brains) and
+[teaching weights](../roadmap.md#brains).
 
 The worker’s world model predicts it will get the last shift. A rival
 is also close to the job. The model gives this forecast a confidence
 of `0.25` on a scale from zero to one. That score is illustrative.
 It carries no guarantee that the worker will win one race in four.
 
-Start four copies of the same trained brain. All four practise on
+The design starts four copies of the same trained brain. All four practise on
 imagined examples and use foresight. Vary only [how they use confidence](brains.md#confidence-in-an-imagined-future).
 Try this with a learned world model and again with an authored one.
 
@@ -920,7 +1026,9 @@ tell us whether its prediction of winning was right. For another
 experiment, favour uncertain choices with `4.0 * (1.0 - confidence)`.
 The worker must still respect any active veto.
 
-## Changing goals before closing time
+### Changing goals before closing time
+
+This design requires [several brains in one worker](../roadmap.md#brains).
 
 For this variation, the worker **starts tick 16 at the job**. It arrived
 on the previous move. Its goal of reaching the job is complete, and
@@ -939,9 +1047,11 @@ use it and whether the worker actually requested work. An immediate
 request can still lose to a rival. In either case, the worker can pursue
 another goal while the episode continues.
 
-## Two copies of one trained arbiter
+### Two copies of one trained arbiter
 
-Put East and West at the same job in **one world** with one shift left.
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [arbitration inside one agent](../roadmap.md#brains).
+
+The design puts East and West at the same job in **one world** with one shift left.
 Each worker has two local brains, A and B, competing to choose its action.
 Both requesting work and waiting are legal. Give each worker a copy of
 [the same trained arbiter](brains.md#can-a-learned-arbiter-see-the-current-proposals).
@@ -967,9 +1077,11 @@ Inspect the selected brain and each worker’s resulting action. If both
 request work, [resolve the contest once](#two-requests-for-one-unit).
 Winning the shift is a separate outcome from winning control of a worker.
 
-## An exception to a veto
+### An exception to a veto
 
-Place two workers at the same job and offer each two legal actions,
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [vetoes](../roadmap.md#brains).
+
+The design places two workers at the same job and offers each two legal actions,
 work and wait. The author explicitly declares waiting. Let each worker
 see its tiredness and the time left before the job closes at tick 17.
 For this example the author defines exhaustion as tiredness above 0.8.
@@ -999,9 +1111,11 @@ A uses 4 and B uses 9. The VFS veto applies to A's successor even
 when the teacher once recommended working. Learning an unrestricted
 estimate requires a separate explicit objective.
 
-## When the worker cannot choose
+### When the worker cannot choose
 
-Use worker A from [the veto comparison](#an-exception-to-a-veto).
+This design requires [vetoes, an author's default action and a decision trace](../roadmap.md#brains).
+
+The design uses worker A from [the veto comparison](#an-exception-to-a-veto).
 For this variation, the author declares a simple policy that requests
 work at tiredness 0.8 or below and otherwise makes no proposal. Name
 **wait** as the [default action](brains.md#an-author-specified-default-action).
@@ -1049,7 +1163,9 @@ was saving its energy. The experiment would also let another worker
 claim the job unopposed. The substitution would change what both
 workers could learn from this match.
 
-## Teacher and student in one world
+### Teacher and student in one world
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [a policy made of rules and teaching](../roadmap.md#brains).
 
 [Teaching from a non-ML policy](brains.md#learning-from-a-non-ml-policy)
 asks a different question. “Working adds 0.1 tiredness” predicts a result.
@@ -1059,7 +1175,7 @@ taking work when available and waiting. Expose the remaining stock. Define
 “tired” with an authored threshold. In this variation one tick of waiting
 can lower tiredness below the threshold.
 
-Train a model from that policy. Bind the original teacher to one worker
+The design trains a model from that policy. Bind the original teacher to one worker
 and its student to the other in a **single shared world** with one unit
 of work left. Let the student act without the teacher directing it. If
 they both try to work, resolve the conflict once. If the student takes
@@ -1071,9 +1187,11 @@ student again takes one while the teacher waits, the teacher can now
 request the remaining unit. Compare its choices across the two trials.
 The student may copy the teacher, find a better strategy or fare worse.
 
-## One teacher and two students
+### One teacher and two students
 
-Keep the teacher’s rules. Train [two separate models](brains.md#one-teacher-two-learning-objectives)
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [teaching](../roadmap.md#brains).
+
+The design keeps the teacher’s rules and trains [two separate models](brains.md#one-teacher-two-learning-objectives)
 from that same policy. For this variation, let the author reward a successful
 claim with +1 and an unsuccessful attempt with 0. These rewards are separate
 from the worker’s money.
@@ -1095,7 +1213,9 @@ Compare **who made the same choice as the teacher** with **who earned the
 reward**. A student can match the teacher exactly and lose the tie-break.
 Look at the requests as well as the result.
 
-## Two students with different observations
+### Two students with different observations
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [teaching](../roadmap.md#brains).
 
 [Decision 8](brains.md#learning-without-observing-the-world) changes
 what students can see. In this variation **both students learn by
@@ -1116,7 +1236,7 @@ same input for all four examples, so it can learn a general preference
 but cannot tell which example calls for waiting. The example counts do
 not prescribe the students’ eventual choices.
 
-**Run the three-way match.** Put the original teacher and both trained
+**The three-way match.** Put the original teacher and both trained
 students at the same job with one shift left. The teacher applies its
 rule to its own tiredness. A now sees its own tiredness. B still receives
 the constant input. Give neither student memory, a clock, a veto tied
@@ -1136,9 +1256,11 @@ The viewer can use tiredness for this comparison without revealing it
 to B. These controls illustrate one experiment and leave [learning during
 play](#learning-from-rivals-during-play) available in other matches.
 
-## Why did the worker wait?
+### Why did the worker wait?
 
-Take [student B](#two-students-with-different-observations), whose
+This design requires [a decision trace with an optional self-reported reason](../roadmap.md#brains).
+
+The design takes [student B](#two-students-with-different-observations), whose
 policy input stays constant. For this example, the author gives B
 a rule that emits the same reason symbol whenever it chooses to wait.
 The author labels that symbol “I’m too tired”. B can follow this rule
@@ -1162,11 +1284,14 @@ show the recorded facts and leave B’s reason blank. If a [veto](#an-exception-
 forces a different worker to wait, show the veto in that worker’s trace.
 Only a reason supplied by the worker’s brain counts as a [self-report](brains.md#what-a-decision-trace-can-show).
 
-## A manual curriculum
+### A manual curriculum
+
+This design requires [teaching from demonstrations](../roadmap.md#brains), [new lessons
+during training](../roadmap.md#training-and-evidence) and [saves after a completed tick](../roadmap.md#training-and-evidence).
 
 A student misses the last shift. Did it wait too long to ask for work?
 Did a rule block its request? Did another worker get there first?
-Use [saved demonstrations](brains.md#reusing-demonstrations-from-an-earlier-run)
+An author will be able to use [saved demonstrations](brains.md#reusing-demonstrations-from-an-earlier-run)
 to teach those distinctions one at a time.
 
 In an earlier experiment, save the teacher’s decisions, the observations
@@ -1211,14 +1336,17 @@ one shared world with a fresh shift to claim. The teacher now responds
 to both students. Compare their decisions on examples held out of the
 lessons and record who wins the shift separately.
 
-## Training a deliberately weak player
+### Training a deliberately weak player
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and a new learner that starts from
+[trained features with fresh action scores](../roadmap.md#training-and-evidence).
 
 Train a worker to earn money. In a new run, penalise every tick above
 0.8 tiredness. Keep the [job, bed and available choices](#one-worker-then-two)
 unchanged. A tired worker who accepts another paid shift still earns
 money. The new reward discourages that perfectly valid choice.
 
-Put two students in the same world. Give both a copy of the same trained
+The design puts two students in the same world. Give both a copy of the same trained
 encoder, which turns observations into features. Change only how they
 [start scoring actions](brains.md#what-can-a-new-learner-inherit-when-the-reward-changes).
 
@@ -1236,7 +1364,9 @@ The author might want an opponent who reliably overworks. A student who
 earns less reward can be the better fit. The old weights might help
 produce that behaviour. The match tests whether they do.
 
-## One trained brain, three workers
+### One trained brain, three workers
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [objectives and freezes per component](../roadmap.md#brains).
 
 A trained worker keeps underestimating how tiring work is. Would it
 benefit more from learning to forecast the cost or from learning when
@@ -1254,7 +1384,7 @@ two copies against the original. On fresh examples, compare A’s forecasts
 with observed tiredness and B’s choices with the teacher’s. A correct
 forecast of the cost of working need not make a worker choose to rest.
 
-**Now play all three together.** Bind one brain to each worker in the
+**All three then play together.** Bind one brain to each worker in the
 same world. Give them the same foresight settings and one remaining shift
 between them. Turn learning off for this comparison. Each worker still
 observes, remembers and acts independently. Resolve competing requests
@@ -1266,12 +1396,14 @@ a new forecast. If B wins, check whether it won a tie. Repeat with the
 starting positions rotated. The two lessons use different objectives,
 so a match alone cannot tell us which component is generally worth training.
 
-## Five brains competing for one shift
+### Five brains competing for one shift
 
-Start with [the original, A and B](#one-trained-brain-three-workers).
-Build **C** by [combining the two trained components](brains.md#combining-parts-from-separately-trained-brains).
-Use A’s world model and B’s decision model exactly as saved. The author
-can already run a four-worker match to see how well they work together.
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [several brains and objectives per component](../roadmap.md#brains).
+
+The design starts with [the original, A and B](#one-trained-brain-three-workers)
+and builds **C** by [combining the two trained components](brains.md#combining-parts-from-separately-trained-brains).
+Use A’s world model and B’s decision model exactly as saved. At this point the author
+will be able to run a four-worker match to see how well they work together.
 
 Now copy C to make **D**. In D alone, [train both models together](brains.md#training-the-combined-brain).
 For example, use fresh demonstrations to practise predicting tiredness
@@ -1286,7 +1418,7 @@ fixed. Save D separately so C is still available for comparison.
 | C | From A | From B | Both lessons, with no further training |
 | D | From C, trained jointly | From C, trained jointly | Practice using the two models together |
 
-**Play all five in one world at the same time.** Give each worker its own
+**All five play in one world at the same time.** Give each worker its own
 observations and memory. Keep the rules and foresight settings identical.
 Pause learning for this match. There is one shift left. If several
 workers request it, [resolve the contest once](#two-requests-for-one-unit)
@@ -1298,9 +1430,11 @@ D had extra practice. To ask whether training *together* helped, give
 another copy of C the same practice with the models trained separately
 and compare again. A single win can also come down to the tie-break.
 
-## Two copies of C with different teaching weights
+### Two copies of C with different teaching weights
 
-Make two fresh copies, **C1** and **C2**, of [C as first assembled](#five-brains-competing-for-one-shift).
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [objectives and weights per component](../roadmap.md#brains).
+
+The design makes two fresh copies, **C1** and **C2**, of [C as first assembled](#five-brains-competing-for-one-shift).
 Use the same teacher demonstrations, lesson order and training budget.
 Both copies train both models. Change just one setting. How much should
 imitating the teacher influence the world model?
@@ -1335,7 +1469,9 @@ the third worker in a second match. Keep learning off during evaluation.
 Check forecast accuracy and agreement with the teacher on fresh examples,
 then compare who requests the last shift and who gets paid.
 
-## A weight that changes during a lesson
+### A weight that changes during a lesson
+
+This design requires [teaching weights calculated with VFS](../roadmap.md#brains).
 
 Return to [C2](#two-copies-of-c-with-different-teaching-weights). Let the
 teacher’s choices influence the world model early on. Gradually leave
@@ -1352,6 +1488,10 @@ Here `p` represents the fraction of the planned lesson completed, from
 clamp(4.0 * (1.0 - p) ** 2.0, 0.0, 2.0)
 ```
 
+The expression uses the existing syntax. It does not compile as a
+teaching weight today, because teaching weights and the training input
+`p` are not built.
+
 | Lesson completed | World model forecast weight | World model imitation weight | Decision model imitation weight | Decision model experience weight |
 | --- | --- | --- | --- | --- |
 | 0% | 3 | 2 | 3 | 1 |
@@ -1364,9 +1504,11 @@ the weights match the fixed example. At the end, the world model still
 has a forecast objective. The decision model can still learn to imitate.
 The shift pays the same wage throughout.
 
-## Mixing a lesson down to zero and freezing a component
+### Mixing a lesson down to zero and freezing a component
 
-**Run two copies of the same trained brain in one world.** Take one
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [objectives and freezes per component](../roadmap.md#brains).
+
+**The design runs two copies of the same trained brain in one world.** Take one
 checkpoint of [C2](#two-copies-of-c-with-different-teaching-weights).
 Give East and West independent copies, including the same initial
 optimiser history. Let them compete for the last shift. Both can consult
@@ -1413,9 +1555,11 @@ Check that it names the primitive, explains why turn 17 also loses its
 lesson and shows the author exactly what to add to the experiment.
 Once enabled, all three forms should freeze the same updates.
 
-## Practising a mistake until it gets easier
+### Practising a mistake until it gets easier
 
-Give extra weight to examples where a tired teacher waited and the
+This design requires [teaching weights calculated with VFS](../roadmap.md#brains).
+
+The design gives extra weight to examples where a tired teacher waited and the
 student misjudged how tired the teacher would be at the next tick.
 Start again with C2’s fixed weights. This time change only the world
 model’s forecast weight from `3.0` to a [function of three inputs](brains.md#weighting-an-example-when-it-is-reused).
@@ -1431,6 +1575,10 @@ For the saved waits, use this illustrative VFS expression.
 if tiredness > 0.8 then 3.0 + 4.0 * error * (1.0 - p) else 3.0
 ```
 
+The expression uses the existing syntax. It does not compile as a
+teaching weight today, because teaching weights and the inputs `error`
+and `p` are not built.
+
 | Update | Saved wait | Tiredness | Current error | Progress | Forecast weight |
 | --- | --- | --- | --- | --- | --- |
 | First | A | 0.5 | 0.25 | 0% | 3.0 |
@@ -1442,9 +1590,11 @@ through the lesson the same B receives less because the forecast is
 closer and the lesson has advanced. The saved example stays unchanged.
 The author can inspect the difference without sampling B more often.
 
-## Learning to change a confidence score
+### Learning to change a confidence score
 
-Put two copies of the same trained brain in one world. East and West
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [teaching weights](../roadmap.md#brains).
+
+The design puts two copies of the same trained brain in one world. East and West
 compete for the last shift. Give both a saved example of a worker
 accepting a shift and the tiredness recorded afterwards. Each world
 model predicts the worker’s tiredness and reports its **current**
@@ -1475,9 +1625,11 @@ that West will do so.
 removes the path back to the model that produced it. Freezing West’s
 world model blocks changes to it even with the extra path enabled.
 
-## Only West can train the teacher
+### Only West can train the teacher
 
-Run East, West and a learned teacher together in one world. Both students
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [several brains and teaching weights](../roadmap.md#brains).
+
+The design runs East, West and a learned teacher together in one world. Both students
 practise predicting tiredness after a shift. This time, the teacher
 computes a fresh confidence score for the same saved example during
 training. Use that score to weight both students’ forecast losses.
@@ -1508,10 +1660,12 @@ remains declared, but its loss cannot change the frozen component.
 Repeat with a recorded score to see the separate case where no live
 calculation connects the lesson to the teacher.
 
-## A random weight each turn
+### A random weight each turn
 
-Train a student against a strong, already trained opponent in the same
-world. Keep the opponent’s learned weights fixed. It can still react to
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [teaching weights calculated with VFS](../roadmap.md#brains).
+
+The design trains a student against a strong, already trained opponent in
+the same world. Keep the opponent’s learned weights fixed. It can still react to
 the student. Let the student learn from its own experience and imitate
 the opponent’s decisions.
 
@@ -1524,6 +1678,9 @@ from zero up to, but excluding, one.
 ```text
 uniform(0.0, 1.0)
 ```
+
+`uniform` is an existing sampling function. It cannot yet set a
+teaching weight, because teaching weights are not built.
 
 | Opponent’s turn | Illustrative imitation weight | Experience weight |
 | --- | --- | --- |
@@ -1547,9 +1704,11 @@ For comparison, start the same student again with imitation fixed at
 against the same opponent. The author can try both experiments by changing
 one expression, even if neither produces a better player.
 
-## Learning from rivals during play
+### Learning from rivals during play
 
-Run another three-worker match, this time for training. Keep both students’
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [learning from rivals](../roadmap.md#brains).
+
+The design runs another three-worker match, this time for training. Keep both students’
 earlier learning. [Choose who teaches each student](brains.md#who-learns-from-whom-during-play)
 while they compete. Give A examples from the teacher and B. Let B learn
 only from its own play.
@@ -1564,7 +1723,9 @@ Look at which workers supplied the examples used in A’s updates. The
 authored change affects the flow of examples while leaving all three
 workers in the same contest.
 
-## Learning two ways from one teacher
+### Learning two ways from one teacher
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [teaching](../roadmap.md#brains).
 
 Return to the match with both rivals teaching A. B still learns only from
 its own play. A can [combine objectives](brains.md#combining-objectives-for-one-student)
@@ -1587,7 +1748,9 @@ contribution to A’s training. Then compare how often A agrees with the
 teacher and how often A gets paid. A 3 to 1
 weighting makes no prediction that A will copy three moves out of four.
 
-## One teacher, two imitation targets
+### One teacher, two imitation targets
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [vetoes and teaching](../roadmap.md#brains).
 
 Keep A, B and the teacher in the same training match. Change the teacher’s
 rule so it proposes work whenever the job is open. At tick 15 it proposes
@@ -1621,9 +1784,12 @@ Now use [the earlier rule that made no proposal](#when-the-worker-cannot-choose)
 at tick 15. The same wait came from the teacher’s declared default.
 This example has an executed action to imitate and no proposal to copy.
 
-## When to reduce imitation
+### When to reduce imitation
 
-Start A with three parts imitation to one part experience from the teacher.
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world), [teaching weights](../roadmap.md#brains) and
+[curriculum plans](../roadmap.md#training-and-evidence).
+
+The design starts A with three parts imitation to one part experience from the teacher.
 Keep all three workers in the same world. All three plans use VFS weight
 functions. [Curriculum controls](brains.md#changing-the-balance-during-training)
 can determine when a change begins.
@@ -1639,9 +1805,11 @@ the starting weights stay in effect. Use training results to guide training.
 Keep the held-out worlds for comparing the resulting students. The counts
 and weights illustrate the choices an author can make.
 
-## Four brains, one trained model
+### Four brains, one trained model
 
-In this variation, give each of four workers a different [brain](brains.md#anticipating-another-agent)
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [predictions of another agent](../roadmap.md#brains).
+
+In this variation, the design gives each of four workers a different [brain](brains.md#anticipating-another-agent)
 using the same trained decision model. Keep its weights fixed for the
 comparison. Let all four compete for the last job in one world.
 
@@ -1661,9 +1829,11 @@ Repeat with the brains rotated through starting positions. Inspect the
 forecasts, what the workers actually tried and how competing requests
 were resolved. Winning a tie-break tells us little about prediction quality.
 
-## One move, two possible goals
+### One move, two possible goals
 
-Place the job and the bed east of D. The first step east can lead to
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [predictions of another agent](../roadmap.md#brains).
+
+The design places the job and the bed east of D. The first step east can lead to
 either destination. C sees D approach and has to decide whether to race
 for the last job.
 
@@ -1673,7 +1843,9 @@ correctly. If the rival had a recorded goal of resting at the time, the
 goal prediction was wrong. Without such a record, the rival may simply
 have changed plans. Show the prediction separately from what happened.
 
-## Nine brains, one trained model
+### Nine brains, one trained model
+
+This design requires [two workers in one world](../roadmap.md#two-workers-in-one-world) and [predictions of another agent](../roadmap.md#brains).
 
 Keep A–D and use learned predictors for their enabled predictions. Add
 five workers to cover [all nine combinations](brains.md#choosing-each-prediction-source)
@@ -1700,9 +1872,11 @@ that D wants to rest. Either worker could be wrong. Compare their forecasts
 with D’s next choice and any recorded goal. If I takes the last job before
 any of them arrive, all eight rivals face that same consequence.
 
-## Choosing a target in one decision
+### Choosing a target in one decision
 
-Put two eligible opportunities within reach at tick 16. The author wants the
+This design requires a way to [choose among offers that share a place](../roadmap.md#world-rules).
+
+The design puts two eligible opportunities within reach at tick 16. The author wants the
 worker to choose which one to take before one closes at 17. This tests a
 different capability from two workers competing for the same opportunity.
 

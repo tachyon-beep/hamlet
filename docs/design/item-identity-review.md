@@ -39,7 +39,7 @@ It also disagrees with two premises:
 
 - The original v3 §2.4 said "the row-to-item join does not need the embedding". Section 2.4 measures that
   join failing with today's coordinate.
-- The 16 December decision says "A slot links an instance to its exposed state"
+- The earlier observation rule, restated on 16 December, says "A slot links an instance to its exposed state"
   ([item identity](../architecture/DECISIONS.md#item-identity)). The link is there in the
   tensor. The set brains did not learn to use it.
 

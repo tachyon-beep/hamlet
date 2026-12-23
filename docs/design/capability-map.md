@@ -1,12 +1,292 @@
 # Hamlet capability map
 
 This page lists what authors should be able to do with Hamlet: 60 capabilities
-in [seven areas](#reading-the-catalogue). It describes the design. A row does not
+in [seven areas](#reading-the-catalogue). It starts with [what you can run
+today](#what-you-can-run-today), then holds the [future research
+scenarios](#future-research-scenarios) and the full catalogue.
+
+The catalogue describes the design. A row does not
 say that a capability is built. The [status table](../architecture/HLD.md#4-honest-status)
 says what works now and the [roadmap](../roadmap.md) lists what is planned.
 
-**The author supplies the meaning.** Hamlet gives authors a language of general
-primitives for describing and running ML experiments without code. A person can
+## What you can run today
+
+A world holds one worker. You can edit its rules, choose what it sees,
+train it, watch it and compare two versions. Everything in this section runs.
+
+### One worker in Schoolyard
+
+**“Garry's Mod but for ML.”** Start with a game mechanic or a learning question.
+Give a worker a job and a bed. Does the worker bother to sleep? Change a consequence,
+watch what happens and try a new idea without writing code.
+
+1. **Check the world.** From the repository root, run the
+   [one-worker pack](../../examples/schoolyard/README.md).
+
+   ```bash
+   pack=examples/schoolyard
+   uv run python -m townlet.universe validate "$pack"
+   uv run python -m townlet.universe check "$pack" --level L0 --ticks 200 --seed 42
+   ```
+
+   `validate` compiles the declarations. `check` samples random legal play. In this
+   sample the worker never saves 100, which says nothing about what a trained worker can do.
+2. **Change one thing.** [Copy the pack](../../examples/schoolyard/README.md#change-one-thing),
+   point `pack` at the copy and halve the pay for a shift. Run both commands again.
+   You can also change [what the worker sees](../config-schemas/groups.md),
+   add [opening hours](../config-schemas/affordances.md#opening-hours) or
+   [refund an interrupted shift](../config-schemas/affordances.md#restarting-a-three-tick-interaction).
+3. **Train it and watch.** Start a short run, then
+   [open the viewer](../manual/UNIFIED_SERVER_USAGE.md) in a second terminal.
+
+   ```bash
+   uv run scripts/run_demo.py --config "$pack" --level L0 \
+       --episodes 200 --inference-port 8766 --watch-world w0
+   ```
+
+4. **Compare two versions.** Keep the world fixed and change only the
+   [reward](../../examples/schoolyard/README.md#change-one-thing). Train both and
+   [score them in the same held-out worlds](../config-schemas/comparison.md).
+
+Try the same rules elsewhere. A worker accepting a shift and a robot accepting a task
+can both exchange one quantity for another. A change of setting should be an edit to
+declarations. No custom simulator or plugin is needed.
+
+### An experiment without a map
+
+Run the [bank agent](../../examples/transaction-alerts/README.md), then try
+[prototyping a bank widget](experiment-questions.md#one-bank-agent-without-a-map).
+Replay identical transactions with a different penalty for each alert.
+Then retrain. What changed because of the reward calculation, and what
+changed because the agent made a different decision?
+
+Mapless worlds, authored measures and the [comparison of two runs](../config-schemas/comparison.md)
+work today.
+
+### A new run from a trained model
+
+A trained model can start a [new run inside Hamlet](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
+and keep learning. Hamlet checks what is compatible and records what changed.
+This needs a [`token_set` encoder](../config-schemas/brain.md). Schoolyard's small network
+uses `flat_mlp`, so follow the token example in that guide.
+
+## Three ways through the map
+
+Each route links the areas of the catalogue in the order a reader would need them.
+
+### Play with an idea
+
+**Today** you can play with [one worker](#one-worker-in-schoolyard). Competing workers come with the
+[shared world](../roadmap.md#two-workers-in-one-world). Teaching, rule-based brains,
+predictions and signals are [later work](../roadmap.md#brains). The
+[future scenarios](#future-research-scenarios) show what they are for.
+
+**Route** · [Start or remix](#authoring) → [compose rules](#world) →
+[choose what agents know](#agents) → [vary memory](#brains) →
+[run a trial](#experiments) → [watch and compare](#observation-and-comparison) → try again.
+
+### Take a trained brain into a game
+
+**Pre-train on a small but faithful decision problem. Keep learning in the real game.**
+The same primitives must suffice to describe the miniature. Hamlet owes the studio a
+trainable model and guidance on reproducing its decision interface. The developer owns
+the game plugin and chooses whether to continue training. Inference alone falls short.
+
+**Today** a trained model can start a [new run inside Hamlet](#a-new-run-from-a-trained-model).
+A rival in the same world and the [export package](../roadmap.md#export)
+are not built. The [Stellaris example](#a-rival-for-a-studios-miniature) shows
+how the pieces will fit together.
+
+**Route** · [Isolate the decision](#world) → [represent rivals and information](#agents)
+→ [assign policies](#brains) → [train](#experiments) → [evaluate the trade-off](#observation-and-comparison)
+→ [hand off a trainable brain](#continuity-and-export).
+
+### Keep the research path open
+
+**“For but not with.”** Preserve the possibility of an industry-standard compiler for
+declarative ML experiments. Replace a survival world with a mapless counter. Can the
+author still define what changes, what counts as success and how to compare two runs?
+
+**Today** the [bank agent](#an-experiment-without-a-map) and the
+[mapless counter](../../configs/reference/zyjkl/world.yaml) both run.
+[Declared sets of trials](../roadmap.md#training-and-evidence) are planned.
+
+**Route** · [Make assumptions visible](#authoring) → [separate the task from its learner](#brains)
+→ [declare the protocol](#experiments) → [compare like with like](#observation-and-comparison).
+The research column commits Hamlet to no researcher interface, benchmarks or adoption targets.
+
+## Future research scenarios
+
+**None of these scenarios runs today.** They are the experiments the design has to
+support. Each one gives its question, the capabilities it exercises and the
+work it needs first. The capability IDs lead to the [catalogue](#reading-the-catalogue).
+Scenarios with more than one worker need [two workers in one world](../roadmap.md#two-workers-in-one-world).
+Those with different brains also need the [brain work](../roadmap.md#brains) that follows it.
+
+| Scenario | Capabilities | Needs first |
+| --- | --- | --- |
+| [Two workers in one town](#two-workers-in-one-town) | AG1–5, BR4, OB2 | [Shared world](../roadmap.md#two-workers-in-one-world) |
+| [A strategy, its students and their rivals](#a-strategy-its-students-and-their-rivals) | BR2, BR3, BR8, EX4 | Shared world, [rules as brains and teaching](../roadmap.md#brains) |
+| [A curriculum chosen by hand](#a-curriculum-chosen-by-hand) | BR1, BR8, BR16, EX4–5 | Shared world, [teaching](../roadmap.md#brains), [new lessons](../roadmap.md#training-and-evidence) |
+| [One trained model in four or nine brains](#one-trained-model-in-four-or-nine-brains) | BR1, BR4, BR9, TR2 | Shared world, [several brains and predictions of another agent](../roadmap.md#brains) |
+| [Beliefs, foresight and imagined practice](#beliefs-foresight-and-imagined-practice) | BR7, BR11, BR12 | Shared world, [foresight and beliefs](../roadmap.md#brains) |
+| [Signals, from four brains to 48](#signals-from-four-brains-to-48) | AG3, BR10, WO4 | Shared world, [several brains and signals](../roadmap.md#brains) |
+| [Training one part of a brain](#training-one-part-of-a-brain) | BR2, BR4, BR8, TR2 | Shared world, [several brains and teaching](../roadmap.md#brains) |
+| [Goals and arbiters](#goals-and-arbiters) | BR1, BR5 | [Rules as brains, cooperation and competition](../roadmap.md#brains) |
+| [A rival for a studio's miniature](#a-rival-for-a-studios-miniature) | AG1–5, BR4, OB3, TR3–4 | Shared world, [export](../roadmap.md#export) |
+
+### Two workers in one town
+
+*What changes when a second worker joins the same world?*
+
+An author will be able to change the number of
+workers from one to two in the same world. The author will decide whether they compete.
+The next variation will [add five burger stores](experiment-questions.md#schoolyard-with-two-workers).
+Will the author be able to see why both workers still walk past the new stores?
+
+The first two workers will [share one brain](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending)
+and can take different actions from their own observations.
+
+### A strategy, its students and their rivals
+
+*Can a student beat the strategy that taught it?*
+
+The design requires [teaching from a non-ML policy](brains.md#learning-from-a-non-ml-policy).
+An author will declare a strategy they understand, train a model from it, then put the original
+strategy and its student in [the same world](schoolyard.md#teacher-and-student-in-one-world)
+and watch them compete. The author can then add a [second student](schoolyard.md#one-teacher-and-two-students).
+One will learn to imitate the teacher. The other will learn from the consequences of
+the teacher’s choices. During a [training match](schoolyard.md#learning-from-rivals-during-play),
+one student will be able to learn from both rivals while the other learns only from its own play.
+
+One student will also be able to [combine both objectives](schoolyard.md#learning-two-ways-from-one-teacher).
+When a veto changes the teacher’s decision, that
+student will be able to [imitate both the proposal and the action](schoolyard.md#one-teacher-two-imitation-targets)
+with different weights. The author will be able to [reduce imitation](schoolyard.md#when-to-reduce-imitation)
+on a schedule or when the student consistently beats its teacher.
+
+### A curriculum chosen by hand
+
+*Does the better imitator win?*
+
+An author will be able to [build a manual curriculum](schoolyard.md#a-manual-curriculum) from
+earlier runs, choose what to teach next and keep a rare example for
+the next student. [Two students will train from the same examples](schoolyard.md#two-students-with-different-observations).
+Only one will see its tiredness. Both will then race their teacher for one last
+shift. If a worker waits, the author will compare
+[its stated reason](schoolyard.md#why-did-the-worker-wait) with what
+it could see.
+
+### One trained model in four or nine brains
+
+*Which worker gets the last job, and what did it predict about its rivals?*
+
+**[Decision, 20 December 2026](brains.md#one-trained-model-two-brains).**
+An author must also be able to put the same trained model in two different brains and run
+them against each other in one world. In Schoolyard the model scores choices.
+The complete brain includes the rules that govern how it acts on those scores.
+[A policy made entirely of rules](brains.md#a-non-ml-policy-is-a-complete-brain)
+is also a complete brain in this design. It will be able to act, teach, cooperate and compete without a network.
+
+An author will put [the same trained model in four brains](schoolyard.md#four-brains-one-trained-model)
+in one world, then check whether the winner predicted
+what a rival would do, guessed the rival’s goal, did both or did neither.
+The larger version [runs nine brains together](schoolyard.md#nine-brains-one-trained-model),
+with an authored rule for one prediction and a learned model for the other.
+
+### Beliefs, foresight and imagined practice
+
+*A worker saw a signal earlier. Does it believe the job is open now?*
+
+[Nine copies of one trained brain](schoolyard.md#nine-workers-estimating-the-present-and-planning-ahead)
+will show how that belief affects choices with and without foresight.
+
+Authors will be able to vary [foresight](brains.md#configurable-foresight)
+and choose [how each brain predicts the world](brains.md#learned-and-authored-world-models).
+They will also be able to [vary predictions about other agents](brains.md#anticipating-another-agent)
+while keeping the world model fixed.
+
+An [explicit belief](brains.md#what-does-the-worker-believe-is-happening-now)
+estimates what is happening now. A worker will be able to update this estimate without
+planning ahead. It will also be able to plan from observations without producing an
+explicit belief.
+
+A world model will also be able to [generate imagined experience](brains.md#learning-from-imagined-experience).
+An agent could learn from predicted outcomes, then play without planning.
+Or it could plan while learning from actual experience alone. Both choices
+fit in [one nine-worker match](schoolyard.md#nine-workers-using-world-models-for-training-and-play).
+A learned or authored model will also be able to report [confidence in each forecast](brains.md#confidence-in-an-imagined-future).
+The author will choose separately how it affects learning and live decisions.
+
+### Signals, from four brains to 48
+
+*Do the workers agree on what a circle means? Can a true warning arrive too late?*
+
+[Choosing recipients](brains.md#choosing-who-receives-a-signal),
+[sending and interpreting signals](brains.md#can-agents-learn-a-convention)
+will be separate choices within each brain. [Spending an action](brains.md#when-sending-consumes-an-action)
+and [waiting for delivery](brains.md#when-a-signal-arrives) will have distinct effects.
+The scenario grows one choice at a time and uses one trained model throughout.
+
+| Workers in one world | What will vary | What the author will look for |
+| --- | --- | --- |
+| [Four](schoolyard.md#four-brains-sending-and-interpreting-signals) | How each worker sends and interprets [two symbols](schoolyard.md#two-symbols-and-a-hidden-job-status). | Do all four agree on what a circle means? |
+| [Eight](schoolyard.md#eight-brains-choosing-whom-to-tell) | Whom each worker tells. | Who gets the last job? |
+| [Sixteen](schoolyard.md#sixteen-brains-one-last-shift) | Only half will be able to signal and claim the job on the same tick. | Does it help to signal and work together? |
+| [48](schoolyard.md#48-brains-one-world) | Each of the sixteen setups will have three delivery rules. | Can a true warning arrive too late? |
+
+The 48 workers will compete in the same world, subject to available hardware.
+
+### Training one part of a brain
+
+*Would a worker benefit more from a better forecast or from better choices?*
+
+An author will be able to [train one component at a time](brains.md#teaching-one-part-of-a-brain)
+in independent copies of a saved brain. One copy will train only the world model and
+another only the decision model. [Both will run against the
+original in one world](schoolyard.md#one-trained-brain-three-workers).
+The author will then [combine the two trained parts](brains.md#combining-parts-from-separately-trained-brains)
+in a fourth brain, copy it and [train both models together](brains.md#training-the-combined-brain)
+in the fifth. [All five will run at once](schoolyard.md#five-brains-competing-for-one-shift).
+
+[Two more copies of the fourth brain](schoolyard.md#two-copies-of-c-with-different-teaching-weights)
+will vary how much imitation trains the world model. A [VFS weight function](schoolyard.md#a-weight-that-changes-during-a-lesson)
+will be able to reduce that influence while the decision model keeps its own
+objective weights. The simplest weight function is a constant float.
+A function will also be able to [give extra weight to a difficult example](schoolyard.md#practising-a-mistake-until-it-gets-easier)
+using recorded state, current learner state and training progress.
+[Ordinary mixing and training through the weight](schoolyard.md#learning-to-change-a-confidence-score)
+can produce the same score while teaching different things.
+[Two students will be able to use one teacher’s score](schoolyard.md#only-west-can-train-the-teacher)
+while only one is allowed to train the teacher through it.
+A further match [compares a frozen world model with zero teaching weights](schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component).
+Both will still make forecasts. Only the freeze guarantees that the
+world model’s parameters and optimiser state stay fixed.
+
+### Goals and arbiters
+
+*When can a brain act on a goal it has just chosen?*
+
+One brain will be able to [choose a new goal and act on it in the same tick](brains.md#choosing-a-goal-and-acting-on-it)
+using its current observation. A separate cooperating brain will read that
+choice one tick later. An [arbiter choosing between rivals](brains.md#can-a-learned-arbiter-see-the-current-proposals)
+will be able to inspect the proposals they just made. The [BAC review](brains.md#experiments-for-discussion)
+also covers the experiments still under discussion.
+
+### A rival for a studio's miniature
+
+*Can a rival change the value of the next choice?*
+
+In the hypothetical Stellaris example, a studio models the choice between investing
+minerals in industry and retaining them for defence. A rival might exploit that choice.
+The author will be able to omit most of the game while preserving the threat, information, costs
+and timing that make a reserve valuable. The [reference sketch](../architecture/REFERENCE_EXPERIMENTS.md#3-stellaris-like)
+describes the competing empires.
+
+## What the design asks of every capability
+
+**The author supplies the meaning.** Hamlet supplies [general primitives](../architecture/PRIMITIVES.md#2-what-a-primitive-is)
+for describing and running ML experiments without code. A person can
 combine a number, an action and a rule into a wage. Only the experiment knows
 that the number is money. A built-in exception for wages would fail this design,
 even if the worker earned exactly the expected amount.
@@ -35,6 +315,8 @@ Hard limits need a technical constraint or an explicit resource budget.
 Preserve the author’s declared experiment. In particular, [spatial dimensions
 have no fixed ceiling](authoring-from-primitives.md#spatial-dimensions-without-a-fixed-ceiling).
 
+## Where each subsystem is explained
+
 Start with [Schoolyard](schoolyard.md) for a worked example or the
 [five subsystem reviews](authoring-from-primitives.md) for the reasoning behind the map.
 The [Brain as Code review](brains.md) separates recorded decisions from older experiments.
@@ -53,112 +335,12 @@ worker’s own view, a spectator and a shared replay.
 These are alpha designs. The examples have no assumed calibration,
 learning outcome or release commitment.
 
-## Three ways through the map
-
-### Play with an idea
-
-**Today** a world holds one worker. You can edit its rules, choose what it sees,
-train it, watch it and compare two versions. Competing workers come with the
-[shared world](../roadmap.md#two-workers-in-one-world). Teaching, rule-based brains,
-predictions and signals are [later work](../roadmap.md#brains).
-
-**“Garry's Mod but for ML.”** Start with a game mechanic or a learning question.
-Give a worker a job and a bed. Does the worker bother to sleep? Change a consequence,
-watch what happens and try a new idea without writing code. Change the number of
-workers from one to two in the same world. The author decides whether they compete.
-Then [add five burger stores](experiment-questions.md#schoolyard-with-two-workers).
-Can you see why both workers still walk past the new stores?
-
-Try [teaching from a non-ML policy](brains.md#learning-from-a-non-ml-policy).
-Declare a strategy you understand. Train a model from it, then put the original
-strategy and its student in [the same world](schoolyard.md#teacher-and-student-in-one-world)
-and watch them compete. Add a [second student](schoolyard.md#one-teacher-and-two-students).
-One learns to imitate the teacher. The other learns from the consequences of
-the teacher’s choices. During a [training match](schoolyard.md#learning-from-rivals-during-play),
-let one student learn from both rivals while the other learns only from its own play.
-Try [combining both objectives](schoolyard.md#learning-two-ways-from-one-teacher)
-in one student. When a veto changes the teacher’s decision, let that
-student [imitate both the proposal and the action](schoolyard.md#one-teacher-two-imitation-targets)
-with different weights. [Reduce imitation](schoolyard.md#when-to-reduce-imitation)
-on a schedule or when the student consistently beats its teacher.
-
-[Build a manual curriculum](schoolyard.md#a-manual-curriculum) from
-earlier runs. Choose what to teach next and keep a rare example for
-the next student. [Train both students from the same examples](schoolyard.md#two-students-with-different-observations).
-Only one can see its tiredness. Let both race their teacher for one last
-shift. Does the better imitator win? If a worker waits, compare
-[its stated reason](schoolyard.md#why-did-the-worker-wait) with what
-it could see.
-
-Or put [the same trained model in four brains](schoolyard.md#four-brains-one-trained-model)
-in one world. Which worker gets the last job? Check whether it predicted
-what a rival would do, guessed the rival’s goal, did both or did neither.
-Then [run nine brains together](schoolyard.md#nine-brains-one-trained-model).
-Try an authored rule for one prediction and a learned model for the other.
-
-A worker saw a signal earlier. Does it believe the job is open now?
-[Compare nine copies of one trained brain](schoolyard.md#nine-workers-estimating-the-present-and-planning-ahead)
-to see how that belief affects choices with and without foresight.
-
-Give four workers [two symbols to exchange](schoolyard.md#four-brains-sending-and-interpreting-signals).
-Keep one trained model and vary how each worker sends and interprets signals.
-Do all four agree on what a circle means? Then [let eight workers choose whom to tell](schoolyard.md#eight-brains-choosing-whom-to-tell)
-and see who gets the last job. [Run all sixteen together](schoolyard.md#sixteen-brains-one-last-shift)
-when only half can signal and claim the job on the same tick. Give each setup
-three delivery rules and [compare 48 workers](schoolyard.md#48-brains-one-world)
-in the same world, subject to available hardware. Can a true warning arrive too late?
-
-Try the same rules elsewhere. A worker accepting a shift and a robot accepting a task
-can both exchange one quantity for another. A change of setting should be an edit to
-declarations. No custom simulator or plugin is needed.
-
-**Route** · [Start or remix](#authoring) → [compose rules](#world) →
-[choose what agents know](#agents) → [vary memory](#brains) →
-[run a trial](#experiments) → [watch and compare](#observation-and-comparison) → try again.
-
-### Take a trained brain into a game
-
-**Pre-train on a small but faithful decision problem. Keep learning in the real game.**
-In the hypothetical Stellaris example, a studio models the choice between investing
-minerals in industry and retaining them for defence. A rival might exploit that choice.
-The author can omit most of the game while preserving the threat, information, costs
-and timing that make a reserve valuable.
-
-The same primitives must suffice to describe the miniature. Hamlet owes the studio a
-trainable model and guidance on reproducing its decision interface. The developer owns
-the game plugin and chooses whether to continue training. Inference alone falls short.
-
-**Today** a trained model can start a [new run inside Hamlet](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
-and keep learning. A rival in the same world and the [export package](../roadmap.md#export)
-are not built.
-
-**Route** · [Isolate the decision](#world) → [represent rivals and information](#agents)
-→ [assign policies](#brains) → [train](#experiments) → [evaluate the trade-off](#observation-and-comparison)
-→ [hand off a trainable brain](#continuity-and-export).
-
-### Keep the research path open
-
-Try [prototyping a bank widget](experiment-questions.md#one-bank-agent-without-a-map).
-Replay identical transactions with a different penalty for each alert.
-Then retrain. What changed because of the reward calculation, and what
-changed because the agent made a different decision?
-
-**“For but not with.”** Preserve the possibility of an industry-standard compiler for
-declarative ML experiments. Replace a survival world with a mapless counter. Can the
-author still define what changes, what counts as success and how to compare two runs?
-
-**Today** mapless worlds, authored measures and the [comparison of two runs](../config-schemas/comparison.md)
-work. [Declared sets of trials](../roadmap.md#training-and-evidence) are planned.
-
-**Route** · [Make assumptions visible](#authoring) → [separate the task from its learner](#brains)
-→ [declare the protocol](#experiments) → [compare like with like](#observation-and-comparison).
-The research column commits Hamlet to no researcher interface, benchmarks or adoption targets.
-
 ## Reading the catalogue
 
 The seven areas group **user outcomes**. The [subsystem review](authoring-from-primitives.md)
 maps them onto five design subsystems, execution and training, and visualisation.
 Each capability has a stable local ID. The design column tells you where to look.
+The three reader columns say what each person would use the capability for, built or not.
 
 - **Compose** sketches the general operations an author could combine. The example
   supplies the policy. A template may abbreviate only what an author can express directly.
@@ -186,7 +368,6 @@ settles only the point it addresses.
 | [Experiments](#experiments) | What ends an episode, what gets rewarded and what may change during training? |
 | [Observation and comparison](#observation-and-comparison) | Can I see what happened and tell whether the change helped? |
 | [Continuity and export](#continuity-and-export) | What must survive across sessions, experiments or an external game? |
-
 
 ## Authoring
 
@@ -233,8 +414,8 @@ window needs a period. Counting three elapsed steps is a different requirement.
 ## Agents
 
 An [agent](../architecture/AGENTS.md#1-the-definition) combines instance state,
-available actions and a brain binding. Adding a second worker changes one world.
-Adding a second independent world repeats an experiment. Only the first lets workers
+available actions and a brain binding. Adding a second worker will change one world.
+Adding a second independent world repeats an experiment. Only the first will let workers
 affect each other. See [Schoolyard](schoolyard.md#one-worker-then-two).
 That shared-world experiment is the
 [next milestone](../roadmap.md#two-workers-in-one-world).
@@ -250,65 +431,12 @@ That shared-world experiment is the
 
 ## Brains
 
+Today each level has [one neural brain and one learner](../architecture/BAC.md#2-what-exists-today).
 The [design sequence](../architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending)
-starts with two agents sharing one brain. They can take different actions from their
-own observations.
+continues with two agents sharing one brain. They will take different actions from their
+own observations. Different brains in one world follow.
 
-**[Decision, 20 December 2026](brains.md#one-trained-model-two-brains).**
-An author can also put the same trained model in two different brains and run
-them against each other in one world. In Schoolyard the model scores choices.
-The complete brain includes the rules that govern how it acts on those scores.
-[A policy made entirely of rules](brains.md#a-non-ml-policy-is-a-complete-brain)
-is also a complete brain. It can act, teach, cooperate and compete without a network.
-
-An author can [train one component at a time](brains.md#teaching-one-part-of-a-brain)
-in independent copies of a saved brain. Train only the world model in
-one copy and only the decision model in another. [Run both against the
-original in one world](schoolyard.md#one-trained-brain-three-workers).
-Next, [combine the two trained parts](brains.md#combining-parts-from-separately-trained-brains)
-in a fourth brain. Copy it and [train both models together](brains.md#training-the-combined-brain)
-in the fifth. [Run all five at once](schoolyard.md#five-brains-competing-for-one-shift).
-
-In [two more copies of the fourth brain](schoolyard.md#two-copies-of-c-with-different-teaching-weights),
-vary how much imitation trains the world model. A [VFS weight function](schoolyard.md#a-weight-that-changes-during-a-lesson)
-can reduce that influence while the decision model keeps its own
-objective weights. The simplest weight function is a constant float.
-A function can also [give extra weight to a difficult example](schoolyard.md#practising-a-mistake-until-it-gets-easier)
-using recorded state, current learner state and training progress.
-[Ordinary mixing and training through the weight](schoolyard.md#learning-to-change-a-confidence-score)
-can produce the same score while teaching different things.
-[Two students can use one teacher’s score](schoolyard.md#only-west-can-train-the-teacher)
-while only one is allowed to train the teacher through it.
-[Compare a frozen world model with zero teaching weights](schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component).
-Both can still make forecasts. Only the freeze guarantees that the
-world model’s parameters and optimiser state stay fixed.
-
-One brain can [choose a new goal and act on it in the same tick](brains.md#choosing-a-goal-and-acting-on-it)
-using its current observation. A separate cooperating brain reads that
-choice one tick later. An [arbiter choosing between rivals](brains.md#can-a-learned-arbiter-see-the-current-proposals)
-can inspect the proposals they just made. The [BAC review](brains.md#experiments-for-discussion)
-also covers the experiments still under discussion.
-Authors can vary [foresight](brains.md#configurable-foresight)
-and choose [how each brain predicts the world](brains.md#learned-and-authored-world-models).
-They can also [vary predictions about other agents](brains.md#anticipating-another-agent)
-while keeping the world model fixed.
-
-An [explicit belief](brains.md#what-does-the-worker-believe-is-happening-now)
-estimates what is happening now. A worker can update this estimate without
-planning ahead. It can also plan from observations without producing an
-explicit belief.
-
-A world model can also [generate imagined experience](brains.md#learning-from-imagined-experience).
-Let an agent learn from predicted outcomes, then play without planning.
-Or let it plan while learning from actual experience alone. Both choices
-fit in [one nine-worker match](schoolyard.md#nine-workers-using-world-models-for-training-and-play).
-A learned or authored model can also report [confidence in each forecast](brains.md#confidence-in-an-imagined-future).
-The author chooses separately how it affects learning and live decisions.
-
-[Choosing recipients](brains.md#choosing-who-receives-a-signal),
-[sending and interpreting signals](brains.md#can-agents-learn-a-convention)
-are separate choices within each brain. [Spending an action](brains.md#when-sending-consumes-an-action)
-and [waiting for delivery](brains.md#when-a-signal-arrives) have distinct effects.
+The [future scenarios](#future-research-scenarios) put these capabilities to work.
 [Training from a non-ML policy](brains.md#learning-from-a-non-ml-policy) is part of the
 enthusiast journey.
 
@@ -337,7 +465,7 @@ In Dispatch, sorting can earn a larger reward even when shipping is the goal.
 The author separately declares what ends the episode, what the learner earns and
 which outcome, if any, counts as progress. The [bank agent](../../examples/transaction-alerts/README.md)
 runs without a verdict or a progress measure. [Curriculum decisions](authoring-from-primitives.md#curriculum-and-the-three-layers)
-constrain how an experiment may change while it runs. Authors can
+constrain how an experiment may change while it runs. Authors will be able to
 also [select lessons by hand](authoring-from-primitives.md#manual-curricula) and change
 what a learner studies while the world stays fixed.
 
@@ -362,7 +490,7 @@ decisions. A report can cover part of a continuing world.
 
 A spectator can have information the agent lacks. Separate what the world permitted,
 what reached the policy, what it chose and what happened. To investigate learning,
-also check whether any updates took place. A brain can
+also check whether any updates took place. In the design a brain can
 [report its own reason](brains.md#what-a-decision-trace-can-show). Keep that account
 distinct from the observations and decision trace.
 
@@ -388,7 +516,7 @@ as a model input (AG6) have different effects.
 **Replay** shows a recorded event (OB1). **Resume** continues the same run.
 **Transfer** starts a different run with some prior learning. **Export** hands a
 trainable brain to a developer. A [saved demonstration](brains.md#reusing-demonstrations-from-an-earlier-run)
-can teach a new student without carrying over any trained weights.
+will be able to teach a new student without carrying over any trained weights.
 
 | Capability | Design basis | Enthusiasts | Game developers | Keep open for research |
 | --- | --- | --- | --- | --- |
@@ -401,6 +529,8 @@ can teach a new student without carrying over any trained weights.
 
 Follow an author's change from declaration to observable consequence. These
 connections help review the design without imposing an implementation order.
+Most rows describe [work that is planned](../roadmap.md). A row about several workers or
+several brains needs the [shared world](../roadmap.md#two-workers-in-one-world) first.
 
 | Experience | What has to fit together | Where a shortcut fails |
 | --- | --- | --- |
@@ -502,7 +632,8 @@ packaging format remains an implementation choice.
 
 ### Suggested first review
 
-Follow [Schoolyard](schoolyard.md) from one worker to two. Then try a rule
+This is a review of the design. A second worker is [not built](../roadmap.md#two-workers-in-one-world).
+On paper, follow [Schoolyard](schoolyard.md) from one worker to two. Then write a rule
 that lets both work and a rule that limits one resource. If two requests
 arrive together, trace each attempt once. Can all consequences refer to
 the right result without enumerating worker pairs or repeating the decision?

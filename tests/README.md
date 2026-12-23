@@ -6,7 +6,7 @@ the checks to run before a pull request.
 ## Running tests
 
 ```bash
-uv run pytest -n auto --dist worksteal                 # the whole suite, in parallel
+uv run pytest -n 4 --dist worksteal                    # the whole suite, in four processes
 uv run pytest tests/test_townlet/unit/universe/        # one area
 uv run pytest tests/test_townlet/unit/universe/ -x --no-cov   # stop at the first failure
 uv run pytest -m perf --no-cov                         # the timing checks

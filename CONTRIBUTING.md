@@ -35,8 +35,14 @@ viewer.
 
 ## The local gate
 
-Run the same checks as the CI Lint, Tests, Config Validation and Frontend jobs before you open a
-pull request:
+CI runs the Lint, Tests, Config Validation and Frontend jobs on every pull request. Before you open
+one, run the checks that your change can affect:
+
+| Change | Run |
+| --- | --- |
+| Documentation only | Nothing, unless you edited `docs/config-schemas/` or `docs/architecture/VFS.md`. Then run the tests that read them, listed below. |
+| One area of the code | The linters and the tests for that area |
+| Shared behaviour, a persisted format, or a change ready to merge | Everything below, once, on the final tree |
 
 ```bash
 uv run ruff check .
@@ -44,27 +50,37 @@ uv run black --check src tests scripts
 uv run mypy src/townlet --show-error-codes
 uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
 uv run python scripts/validate_compiler_cli.py
-uv run pytest -n auto --dist worksteal
+uv run pytest -n 4 --dist worksteal
 (cd frontend && npm ci && npm test && npm run build)
 ```
 
-`-n auto` runs the suite in parallel through pytest-xdist. The test suite also checks that the
+`-n 4` runs the suite in four processes through pytest-xdist. Each process loads PyTorch, so choose
+the number by free memory as well as by CPUs, and run one suite at a time on a shared machine.
+`-n auto` starts about one process per CPU. CI uses it because its runners do nothing else.
+
+These tests read examples and tables from the documentation:
+
+```bash
+uv run pytest --no-cov tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py \
+  tests/test_townlet/unit/environment/test_interaction_expression_functions.py \
+  tests/test_townlet/unit/universe/test_compiled_reference_edge_cases.py \
+  tests/test_townlet/unit/world/expression/test_expression_functions_doc.py
+```
+
+The test suite also checks that the
 expression function table in `docs/config-schemas/expressions.md` matches the code; if you change
 an expression function, regenerate the table with
 `uv run python scripts/gen_expression_functions_doc.py` (or check it with `--check`).
 
-The full suite takes about an hour in CI. `-n auto` starts about one worker per CPU. If memory is
-short or the machine is shared, use a smaller number such as `-n 4` and run one suite at a time.
-While iterating, run the part you are changing, for example
-`uv run pytest tests/test_townlet/unit/universe/`. Run the full suite once on the final tree of
-your change.
+The full suite takes about an hour in CI. While iterating, run the part you are changing, for
+example `uv run pytest tests/test_townlet/unit/universe/`.
 
 ### CUDA
 
 CI has no GPU. To run the suite as CI does on a machine that has one, hide the GPU:
 
 ```bash
-CUDA_VISIBLE_DEVICES= uv run pytest tests -q --no-cov -p no:cacheprovider -n auto --dist worksteal
+CUDA_VISIBLE_DEVICES= uv run pytest tests -q --no-cov -p no:cacheprovider -n 4 --dist worksteal
 ```
 
 If your change touches device placement, curiosity, replay, checkpoints or resume, also run the
@@ -99,12 +115,13 @@ A pull request that breaks these will be asked to change.
   engine.
 - **Never branch on a variable's name.** Behaviour that differs per variable must come from a
   declared parameter, never from checks like `if name == "money"`.
-- **No hidden defaults.** Every behavioural parameter is set explicitly in config. The config
-  DTOs in `src/townlet/config/` use `extra="forbid"`, so unknown keys fail at parse time.
-  `scripts/no_defaults_lint.py` enforces the rule. The remaining whitelisted defaults are
-  counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
-  remove a default, lower the number in `.defaults-ratchet` in the same commit. Use an exception
-  only for a specific field or function and explain its purpose in the whitelist.
+- **No hidden defaults.** A pack states every behavioural setting. Where a field may be left out,
+  its reference page says when and what that means. The config DTOs in `src/townlet/config/` use
+  `extra="forbid"`, so unknown keys fail at parse time. `scripts/no_defaults_lint.py` finds
+  defaults in the code. Those that remain are whitelisted and counted in `.defaults-ratchet`, and
+  the check fails if the count rises **or falls**: when you remove a default, lower the number in
+  the same commit. Use an exception only for a specific field or function and explain its purpose
+  in the whitelist.
 - **No backwards compatibility before 1.0.** Breaking changes are expected. Delete old code paths
   rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
   a clear error.

@@ -259,7 +259,7 @@ no longer follow the training roster, RUNTIME.md §10); and the learning check (
 and constant baselines.
 
 The join key was settled on 12 December 2026: items join through the `owner_slot` already in their
-rows, and agents get no key while each world holds one agent. Several agents per world add the
+rows. [A decision the next day](DECISIONS.md#q53) gave the item token its own `item_slot`. Also, agents get no key while each world holds one agent. Several agents per world add the
 agent key; VFS.md §9.2 lists the four things that must not be built so it can.
 
 All three are done. The token type schema change landed in #121 and the learning check in
@@ -380,7 +380,7 @@ The target keeps each rule in one place as the population grows.
 | Brain | One brain per level | Bind the level brain to all active workers with `per_agent: shared`. |
 
 See [VFS §0](VFS.md#0-what-vfs-is) for the student group and
-[the reference experiments](REFERENCE_EXPERIMENTS.md) for the
+[the audit of 11 December 2026](../experiments/reference-experiments-audit-2026-12-11.md#the-honest-count) for the
 original authoring cost estimate.
 
 <a id="7-original-questions-and-rulings"></a>

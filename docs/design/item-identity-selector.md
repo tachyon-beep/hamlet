@@ -364,8 +364,8 @@ The numbers are used by the decisions and the implementation table below.
 6. **The join (sections 8 and 11.4):** re-encode the coordinate, or join inside the encoder.
    Recommended: do not re-encode. Measure the encoder-side join in A44 and decide then. Until
    then, set brains should be assumed not to bind item state to its item.
-7. **Trait-membership changes on transfer**, for effects too. Today they are silent. The
-   alternative is to report them.
+7. **Trait-membership changes on transfer:** whether to report them, for effects too. Today
+   they are silent.
 8. **`flat_mlp` and the ordinal:** accept a weak signal for that brain, as for effects, or give
    it a one-hot of the catalog index. A one-hot varies the flat layout by pack, which is already
    true of `flat_mlp`. Recommended: accept the ordinal now and measure a one-hot in A44.

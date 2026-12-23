@@ -24,16 +24,41 @@ the design. Section 2 describes the current implementation. Sections
 An **agent** participates in the world. A **brain** is the complete
 decision maker bound to it. A **trained model** is a network with learned
 parameters. A **learner** changes parameters from experience. These
-identities answer different questions. [Two brains](../design/brains.md#one-trained-model-two-brains)
-can use identical model weights with different rules. One brain can
-serve several agents with separate histories. An authored policy can
-act and teach without a network or optimiser.
+identities answer different questions. Each kind of brain and each
+combination below carries the status used in the [status table](#status).
 
-Today the compiler stores the effective brain and learner on the
-selected level in the `CompiledUniverse`. The population creates one
-online network, target network, optimiser, DQN learner and replay buffer
-for the run. The worlds share that learner while keeping independent
-simulation state. There is no separate BAC artifact.
+- **One network brain per level (built).** The compiler stores the
+  effective brain and learner on the selected level in the
+  `CompiledUniverse`. There is no separate BAC artifact. Every brain
+  today is a Q network built from the [brain slots](#22-brain-slots)
+  and trained by the level's [DQN learner](#24-the-learner).
+- **One brain serving several agents with separate histories (built
+  across worlds; next, not built, within one world).** The population
+  creates one online network, target network, optimiser, DQN learner
+  and replay buffer for the run. The worlds share that learner while
+  keeping independent simulation state. Each world holds one agent,
+  with its own recurrent state when the brain has memory. Two workers
+  in [one world](../roadmap.md#two-workers-in-one-world) sharing one
+  brain come next.
+- **A trained model without its learner (built for evaluation and
+  transfer).** The [evaluator](#29-evaluation-and-serving) plays a
+  published network without changing its parameters.
+  [Parameter transfer](#210-transfer) starts a new trainable recipient
+  from a trained model.
+- **Two brains sharing one trained model (later, not built).**
+  [Two brains](../design/brains.md#one-trained-model-two-brains) can use
+  identical model weights with different rules. This needs several
+  brains in a level and declared rules such as vetoes. See
+  [§3](#3-target-the-brain-pipeline-target-not-built) and
+  [§4](#4-target-brains-as-declared-bindable-things-target-not-built).
+- **An authored policy (later, not built).** An authored policy can act
+  and teach without a network or optimiser. Today only the evaluation
+  baselines `uniform_legal` and `constant` choose without a network,
+  and they serve comparison alone.
+- **Several brains, cooperating or competing (later, not built).** Named
+  brains bound to chosen agents, with their own learners, follow the
+  shared world. See the [roadmap](../roadmap.md#brains) and
+  [§4](#4-target-brains-as-declared-bindable-things-target-not-built).
 
 ## 2. What exists today
 

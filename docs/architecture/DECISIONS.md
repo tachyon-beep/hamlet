@@ -36,13 +36,11 @@ Several entries use short names.
   with a clear error. There are no compatibility shims or deprecation periods.
 - **Schema changes need no separate approval** (13 December 2026) when they have
   a sound technical reason and leave no technical debt behind.
-- **A decision stands over merged code** (13 December 2026). Where the two
-  disagree, the code changes or the decision is amended here.
+- **A decision stands over merged code.** Where the two disagree, the decision
+  stands until it is changed here. This was applied on 13 December 2026 to
+  [q27](#q27), [q30](#q30), [q32](#q32) and [q58](#q58).
 - **The README states intent and marks gaps** (13 December 2026). A promise that
   the code does not yet meet is marked as a gap. It is not removed.
-- **Public pages state decisions as the project's own** (23 December 2026).
-  Working notes, unanswered questions and the options weighed along the way are
-  kept outside the repository. This amends [q37](#q37).
 
 ## Numbered decisions
 
@@ -231,7 +229,8 @@ over rules. They are not a primitive.
 #### q13 · Affordances are a template
 
 Decided 12 December 2026. An affordance is a template over a brainless group,
-custom actions and legality. Multi-tick progress is the primitive part.
+custom actions and legality. Multi-tick progress (commitment over several
+ticks, with refunds on interruption) is the primitive part.
 
 - **Why:** commitment over several ticks is the part that needs runtime support.
 - **Status:** the template is planned in A48. Affordances are a declared family
@@ -239,8 +238,9 @@ custom actions and legality. Multi-tick progress is the primitive part.
 - **Amended:** 20–21 December 2026, [composition](#later-amendments). 21
   December 2026, [VFS libraries](#what-belongs-in-a-vfs-library) and [experiment
   values](#experiment-values-and-level-overrides): the engine keeps a commitment
-  across ticks and settles it once. The pack defines how work advances and
-  [whether interruption earns a refund](UAC.md#46-affordances).
+  across ticks and settles it once. Refunds are no longer part of the primitive.
+  The pack defines how work advances and [whether interruption earns a
+  refund](UAC.md#46-affordances).
 
 <a id="q14"></a>
 
@@ -549,8 +549,8 @@ Decided 12 December 2026. `time_in_window` takes its period from the level's
 - **Amended:** 13 December 2026, [the decision
   stands](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) over a
   merged version with an explicit period. 20–21 December 2026,
-  [space](#later-amendments). 21 December 2026, [clocks and
-  dates](#clocks-and-dates): this concerns the existing helper. An authored
+  [space](#later-amendments).
+- **Clarified:** 21 December 2026, [clocks and dates](#clocks-and-dates): this concerns the existing helper. An authored
   calendar needs no level switch.
 
 <a id="q33"></a>
@@ -559,7 +559,7 @@ Decided 12 December 2026. `time_in_window` takes its period from the level's
 
 Decided 12 December 2026. The stratum declares what space allows: whether a cell
 may hold more than one thing, and the physics of movement and blocking. Each
-agent group declares whether its instances block and how they spawn, including
+group declares whether its instances block and how they spawn, including
 spawn separation.
 
 - **Status:** planned in A46. See [several agents on one
@@ -575,12 +575,14 @@ spawn separation.
 
 Decided 11 December 2026: re-seed every random stream at episode boundaries
 instead of restoring live generator state. **Revised 13 December 2026:** live
-random state inside an episode is kept and restored.
+custody of the random state stays.
 
 - **Why it was revised:** the live custody works and is tested. The first
   decision reflected priorities and was not meant to remove working code.
-- **Status:** built. See [random state custody](RUNTIME.md#85-rng-custody). The
-  effect streams are also re-seeded at episode boundaries.
+- **Status:** built. A resume restores the random state saved at the last
+  accepted episode boundary. Resuming inside an episode is not built. See
+  [random state custody](RUNTIME.md#85-rng-custody). The effect streams are also
+  re-seeded at episode boundaries.
 - **Amended:** 13 December 2026, [the
   revision](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec).
   20–21 December 2026, [execution](#later-amendments): the wider design includes
@@ -620,10 +622,6 @@ for `transfer_artifact` can wait.
 
 Decided 12 December 2026. The documents stand without the project's private
 audits, which are not brought into the repository.
-
-- **Amended:** 23 December 2026, the [standing rule on
-  publication](#standing-rules) extends this to working notes and unanswered
-  questions.
 
 ### Several agents in one world
 
@@ -719,7 +717,8 @@ executed, not from their own proposal.
 #### q45 · Curriculum as Code is the sixth pillar
 
 Decided 12 December 2026. Curriculum as Code (CAC) is a sixth pillar, with its
-own compile step (every stage compiled) and its own record.
+own compile step (every stage compiled) and its own record. It supersedes the
+`curriculum/` module.
 
 - **Status:** one learner can [change lessons](../config-schemas/practice.md).
   Wider [plans](CAC.md#2-the-drift-plan) are planned in A49.
@@ -735,7 +734,7 @@ level, with one `level.yaml` per level. `curriculum` then means only the plan.
 
 - **Status:** built in 0.2.1. The name of the `default_curriculum` pack was left
   to a later review of all packs and is still open.
-- **Amended:** 21 December 2026, [clocks and dates](#clocks-and-dates): this
+- **Clarified:** 21 December 2026, [clocks and dates](#clocks-and-dates): this
   places the current settings and does not require a level switch for a
   calendar. [Experiment values](#experiment-values-and-level-overrides): a level
   may override a pack constant.
@@ -799,9 +798,9 @@ a define.
 - **Read with:** [q16](#q16) and [q55](#q55). Reward weights are user-tier
   fields, so a declared weight change is not a change to a define.
 - **Status:** planned in A49.
-- **Amended:** 20–21 December 2026, [execution](#later-amendments). 21 December
-  2026, [level overrides](#experiment-values-and-level-overrides) concern
-  compilation and give no authority to edit a definition during a run.
+- **Amended:** 20–21 December 2026, [execution](#later-amendments).
+- **Clarified:** 21 December 2026, [level
+  overrides](#experiment-values-and-level-overrides) concern compilation and give no authority to edit a definition during a run.
 
 ### Authoring format
 
@@ -830,8 +829,10 @@ fixes and the learning check
 ([#8](https://github.com/tachyon-beep/hamlet/issues/8)).
 
 - **Why:** the schema then moves once.
-- **Status:** done. The [16 December decision](#step-b-and-teaching-quality)
-  opened step B.
+- **Status:** all three landed. In the learning check, L0_0 beat random and
+  waiting policies, but L0_5 and L1 only tied a policy that waits. The [16
+  December decision](#step-b-and-teaching-quality) opened step B and left
+  teaching quality as a separate investigation.
 - **Amended:**
   - 12 December 2026, [token identity](#token-identity): items join through slot
     fields. Agents get no key while each world holds one agent.
@@ -980,8 +981,8 @@ Decided 12 December 2026. `active_vision`, `vision_range`, `active_temporal` and
 - **Why:** a user who changes what agents see, or how long a day is, no longer
   has the same world.
 - **Status:** built in 0.2.1.
-- **Amended:** 20–21 December 2026, [space](#later-amendments). 21 December
-  2026, [clocks and dates](#clocks-and-dates): this classifies the current
+- **Amended:** 20–21 December 2026, [space](#later-amendments).
+- **Clarified:** 21 December 2026, [clocks and dates](#clocks-and-dates): this classifies the current
   settings. An authored calendar needs none of them. [Experiment
   values](#experiment-values-and-level-overrides): they can come from VFS
   constants.
@@ -1045,7 +1046,7 @@ engine and agent, is built with several agents per world, not before.
 11 December 2026. An object and an array of objects are primitives. An item is
 an entity in the system. Using an array of objects as an inventory is value
 added on top. So are pick-up and drop commands, weight and splitting stacks.
-There is no inventory system in the core. Hamlet may supply one as a template.
+The core should contain no inventory system. Hamlet may supply one as a template.
 
 - **Why:** the original C language shows the pattern. A small language and a
   bare library came first. Names chosen early were then hard to change once
@@ -1127,6 +1128,8 @@ first steps.
 the twins' rules differed. They were 1.25× to 10.5× slower than with learned
 identity, and 2 of 5 seeds failed on one setup. This was supervised learning on
 one toy dynamic. Reinforcement learning with sequence replay was not measured.
+Twins whose rules are equal can never be told apart, and the compiler cannot
+detect that case. The `history_only` stamp is a warning, not a pass.
 
 - **Status:** built in 0.2.0.
 - **Amended:** 13 December 2026, [the item slot
@@ -1294,13 +1297,13 @@ benchmarks and alternative implementations are illustrative.
 
 | Topic and earlier decisions | Decision to carry forward |
 | --- | --- |
-| Scope and timing · q1, q22, q54 | Repairing defects and restoring proven losses came first ([the scope at that time](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)). Where a replacement will overtake a repair, preserve the outcome through that replacement. Unwired plans and new capabilities can follow unless a current experiment needs them. Automatic advance and retreat for one learner came first and is built as [practice](../config-schemas/practice.md). The [next milestone](../roadmap.md#two-workers-in-one-world) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
+| Scope and timing · q1, q22, q54 | Fix current defects and restore proven losses first ([the scope at that time](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/openspec/recovery/README.md#where-recovery-ends)). Where a replacement will overtake a repair, preserve the outcome through that replacement. Unwired plans and new capabilities can follow unless a current experiment needs them. Automatic advance and retreat for one learner came first and is built as [practice](../config-schemas/practice.md). The [next milestone](../roadmap.md#two-workers-in-one-world) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
 | Composition · q10–14, q60–61 | Apply the [authorship amendment](#authorship-and-collections) to effort and repeated cost. Prefer VFS definitions, preserve permissions, seeded draws, timing, masking and validity, and require [explicit enablement](../design/authoring-from-primitives.md#advanced-primitives-and-explicit-enablement) by the experiment even for bundled libraries. |
 | Diagnostics · q25 | [Warn as soon as the facts permit](../design/brains.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
 | World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../design/worlds.md#decisions-from-the-walkthrough). [BAC owns reward](../design/brains.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
 | Acting and learning · q4, q9, q41, q44, q64–66 | Keep the fixed pipeline. Distinguish [models, brain copies, teachers and learners](../design/brains.md#decisions-to-preserve). Support rule-only policies, optional beliefs and foresight, addressed signals, explicit memory ownership and component training. Hard vetoes constrain exploration. Only an authored legal default that passes them can act. A student can imitate proposals and executed actions with separate weights. Observed consequences attach to execution. |
 | Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../design/space.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. [Move functions](#move-functions) amend the movement-cost part of q31. Use actual [representation limits](../design/authoring-from-primitives.md#spatial-dimensions-without-a-fixed-ceiling). |
-| Arrivals | [Authors write both rules](../design/worlds.md#authoring-retries-and-placement-candidates) for a refused arrival: when to retry and how many positions to try. Either can vary alone, without Python. Both are fixed today, with the interval kept and one position tried. |
+| Arrivals | [Authors write both rules](../design/worlds.md#authoring-retries-and-placement-candidates) for a refused arrival: when to retry and how many positions to try. Either can vary alone, without Python. Both are fixed today, with the interval kept and one position tried for a random replacement. |
 | Sharing · q17, q35, q49 | [A standalone experiment](../design/compiler.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
 | Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../design/variables.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
 | Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../design/execution-and-training.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
@@ -1330,7 +1333,7 @@ It cannot choose the experiment's winner or discard excess work silently.
 
 ### Clocks and dates
 
-**21 December 2026 · amends q10, q32, q46 and q62.**
+**21 December 2026 · clarifies q10, q32, q46 and q62.**
 
 The author builds time of day and dates from ordinary VFS primitives.
 A likely convenience is a **VFS library**, written in the same declarations
@@ -1356,7 +1359,7 @@ scheduling delayed work, ending an episode or advancing a curriculum.
 
 ### What belongs in a VFS library
 
-**21 December 2026 · amends q5 and q10–14.** Inventory is the
+**21 December 2026 · clarifies q5 and q10–14.** Inventory is the
 reference example. An object is a group instance. A collection is a
 bounded member holding references. The author defines ownership,
 eligibility, carrying limits, stacking, splitting, sorting, transfer,
@@ -1375,7 +1378,7 @@ and [how the item system arose](#items-and-inventory).
 
 ### Experiment values and level overrides
 
-**21 December 2026 · amends q10–18, q35, q46, q51 and q62.**
+**21 December 2026 · applies to q10–18, q35, q46, q51 and q62.**
 Authors must be able to implement any experiment state value in VFS.
 World settings should generally accept VFS definitions, including
 constants where the compiler needs a fixed value. The same principle
@@ -1550,7 +1553,9 @@ The cost half is superseded for move functions. A long move is free unless
 the author charges for it. [q24](VFS.md#43-engine-dynamics-and-the-write-check)
 had already made movement costs ordinary authored rules.
 
-Built. See the [`functions`](../config-schemas/functions.md) and [`movement`](../config-schemas/movement.md)
+Move functions are built. Physics templates are not. Today the length of a tick is
+an ordinary authored variable, and nothing enforces a single declaration. See the
+[`functions`](../config-schemas/functions.md) and [`movement`](../config-schemas/movement.md)
 references and the [side view example](../../examples/side_view/README.md). The [design](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-attach-move-functions/design.md)
 gives the reasons for the engineering choices.
 

@@ -9,6 +9,20 @@ what changed. See the [README](../../README.md) for release status. The
 [later amendments](DECISIONS.md#later-amendments). Use those decisions
 for intent, and the implementation and tests for what the code does.
 A proposal or an example alone settles neither question.
+
+## How to read these pages
+
+Each statement in these pages is one of five kinds. This key says how
+to tell them apart and where each kind is kept.
+
+| Kind | How to recognise it | Where it is kept |
+| --- | --- | --- |
+| Required by a decision | A decision ID such as q27, or a link to a named entry. The design requires the outcome. It need not be built. | [Decisions](DECISIONS.md). Its [later amendments](DECISIONS.md#later-amendments) index the decisions recorded in design pages |
+| Shipped | "Built" in a status table or status section | The [status table](#4-honest-status) below, each chapter's status section and the [configuration references](../config-schemas/) |
+| Planned | "Target, not built", "Next" or "pending" in a heading or status row, usually with the decision that requires it | The chapter's target sections. The [roadmap](../roadmap.md) gives the order |
+| A proposal | A block headed "Proposal". It is not required | The chapter, and the list of [proposals not decided](DECISIONS.md#proposals-not-decided) |
+| An example | An example pack, design walkthrough or sketch. Its names, numbers and syntax settle nothing | [Design pages](../design/), [examples](../../examples/) and [reference packs](../../configs/reference/) |
+
 ## 1. What Hamlet is for
 
 Hamlet (Python package `townlet`) lets an author describe a world, a mind
@@ -39,32 +53,28 @@ A blank pack and an editable starter answer different questions.
 
 ### 1.2 Design rules
 
+The first four rules are the authoring rule, which
+[Primitives](PRIMITIVES.md#1-the-language-and-its-library) states in full.
+
 - **Authors use primitives without code.** The demonstration curriculum
-  and an author’s own pack use the same language. Libraries expand visibly.
-  Only the experiment can enable advanced operations. No special variable
-  name, inventory convention, sharing rule or survival objective may
-  determine engine behaviour. [Inventory](PRIMITIVES.md#inventory-as-a-vfs-library)
-  and [calendars](PRIMITIVES.md#clocks-and-dates) illustrate how a VFS
-  library gives authors reusable rules. The [current item subsystem](UAC.md#64-inventory-as-an-authored-program)
+  and an author’s own pack use the same language, and no engine behaviour
+  depends on a special name or convention. [Inventory](PRIMITIVES.md#inventory-as-a-vfs-library)
+  and [calendars](PRIMITIVES.md#clocks-and-dates) show the VFS libraries
+  this calls for. The [current item subsystem](UAC.md#64-inventory-as-an-authored-program)
   and [clock bindings](STRATA.md#9-time) still fall short of that goal.
-- **Every experiment state value must be expressible in VFS.** A worker’s
-  health, energy, XP and shift start are ordinary state. The same language
-  supplies values to world rules, rewards and other consumers. A rule
-  that can calculate a value but cannot use it still exposes a gap.
+- **Every experiment state value must be expressible in VFS.** World
+  rules, rewards and other consumers read values through the same language.
   Follow [one clock into two different shifts](VFS.md#experiment-values)
   to see where context, authority and timing matter.
 - **Authors define experiment behaviour in VFS.** The [eight decisions](DECISIONS.md#decisions-from-the-three-audits)
   extend this requirement through learning and evaluation. The design
   requires that a pack can decide which experience remains useful, when
   to update a shared model and what a replacement inherits. Only part of
-  this is built; see the [status table](#4-honest-status). Hamlet checks that the reader
-  has access, the update has an owner and the state fits. A missing
-  input or operation calls for a general capability usable without Python.
-- **Check practical cost.** Follow the [primitive test](PRIMITIVES.md#2-what-a-primitive-is).
-  Try the smallest faithful composition and a second use. Plan work once
-  where possible. Inspect storage and the work repeated per world, actor,
-  decision and update. Poor usability or unavoidable cost can expose a gap
-  even when a workaround exists.
+  this is built; see the [status table](#4-honest-status).
+- **Check practical cost.** Before adding an operation, apply the
+  [primitive test](PRIMITIVES.md#2-what-a-primitive-is) to the
+  smallest faithful composition and a second use, including the work
+  repeated per world, actor, decision and update.
 - **Make choices visible.** Require behavioural settings or show the
   declaration that determines them. The planned tiers apply per field
   (q15). They distinguish world definitions, operator configuration and
@@ -231,7 +241,7 @@ experiment. Use these chapters for the systems around them.
 | --- | --- |
 | [Agents](AGENTS.md) | Instances, action ownership, shared parameters and cooperation |
 | [Experiments](EXPERIMENTS.md) | Measures, trials, treatments, settings and evolution |
-| [Primitives](PRIMITIVES.md) | The authoring test, expansion and optional libraries |
+| [Primitives](PRIMITIVES.md) | The authoring rule and primitive test, what ships, optional libraries and gaps |
 | [Runtime](RUNTIME.md) | Execution order, replay, training, saving and evaluation |
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |

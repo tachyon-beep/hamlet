@@ -1,13 +1,39 @@
 # Primitives and templates: the language and its standard library
 
-Start with the
-[primitive test](#2-what-a-primitive-is) and the worked examples of
-[inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). The [later amendments](DECISIONS.md#later-amendments)
+This page states Hamlet's authoring rule and the
+[primitive test](#2-what-a-primitive-is), with the worked examples of
+[inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates).
+It then gives [what ships today](#3-what-ships-today), [what libraries and
+templates owe](#4-libraries-and-templates-target-not-built) and the
+[gaps that remain](#5-gaps-in-the-primitives). The [later amendments](DECISIONS.md#later-amendments)
 extend q10 and q11. The [experiment values decision](DECISIONS.md#experiment-values-and-level-overrides)
 applies throughout the catalogue. The versioned template mechanism in §4
 remains a design.
 
 ## 1. The language and its library
+
+**Authors use primitives without code.** The demonstration curriculum
+and an author’s own pack use the same language. No special variable
+name, inventory convention, sharing rule or survival objective may
+determine engine behaviour. A library expands visibly to the same
+primitives (§4). Something an author cannot build from them is a gap
+in the primitives (§5).
+
+**Every experiment state value must be expressible in VFS.** A worker’s
+health, energy, XP and shift start are ordinary state. The same language
+supplies values to world rules, rewards and other consumers. A rule
+that can calculate a value but cannot use it still exposes a gap.
+Follow [one clock into two different shifts](VFS.md#experiment-values)
+to see where context, authority and timing matter.
+
+**Authors define experiment behaviour in VFS.** The [eight decisions](DECISIONS.md#decisions-from-the-three-audits)
+extend this requirement through learning and evaluation. The design
+requires that a pack can decide which experience remains useful, when
+to update a shared model and what a replacement inherits. Only part of
+this is built; see the [status table](HLD.md#4-honest-status). Hamlet
+checks that the reader has access, the update has an owner and the state
+fits. A missing input or operation calls for a general capability usable
+without Python.
 
 The [line between the language and its library](DECISIONS.md#primitives-and-value-add) was drawn on 11 December 2026:
 
@@ -41,8 +67,12 @@ and the library's names and shape are hard to fix once people depend on them.
 
 A primitive supplies a general operation the compiler or runtime needs
 to understand. A template packages declarations in that language.
-Under [q10 as amended](DECISIONS.md#authorship-and-collections),
+Under [q10](DECISIONS.md#q10) a primitive needs its own compiler
+semantics and cannot be expressed by composing others. Under
+[q10 as amended](DECISIONS.md#authorship-and-collections),
 a possible but impractical composition still warrants investigation.
+Poor usability or unavoidable cost can expose a gap even when a
+workaround exists.
 
 1. Write the smallest faithful pack. Change its policy and use the same
    operations in a second setting. Can an author do both without code,
@@ -212,21 +242,26 @@ asks whether transfers can avoid enumerating every pair of slots.
 An impractical answer identifies a general selection or write problem.
 A built-in stack command would hide that problem from the next author.
 
-## 3. A candidate catalogue of primitives
+<a id="3-a-candidate-catalogue-of-primitives"></a>
 
-The table separates delivery from the proposed classification of each
-operation. The decisions cited here and the [extended VFS design](VFS.md#experiment-values)
+## 3. What ships today
+
+The table separates delivery from the classification of each operation.
+**Ships today** states what this release supports. **Classification**
+gives each concept's place in the language. Where it cites a decision,
+that decision settles the classification. Otherwise it is the proposed
+classification. The decisions cited here and the [extended VFS design](VFS.md#experiment-values)
 settle who controls behaviour. The exact set of low-level operations
-needed to implement it remains open.
+needed to implement it remains open (§5).
 
-| Area | Concept | Built today | Proposed classification |
+| Area | Concept | Ships today | Classification |
 | --- | --- | --- | --- |
 | Space | stratum family, topology, boundary, distance (STRATA.md) | Built | Primitive |
 | Space | [Arena geometry and placement](STRATA.md#drawing-a-layout) | Fixed geometry and placement modes | Strata checks feasibility and resolves geometry. VFS supplies fixed inputs, selection rules and relative weights. |
 | State | variable: type, bounds, scope, lifetime, access, exposure, normalisation (VFS.md §3) | Built | Primitive |
 | State | Instanced group with fixed capacity ([VFS §9](VFS.md#9-variable-groups-and-instancing)) | Built in A44. One agent per world. | Primitive |
-| State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive** (11 December 2026) |
-| State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS. |
+| State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive** ([11 December 2026](DECISIONS.md#primitives-and-value-add)) |
+| State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS ([21 December 2026](DECISIONS.md#what-belongs-in-a-vfs-library)). |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
 | Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
 | Change | action writes, legality (`when` and `available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
@@ -235,16 +270,16 @@ needed to implement it remains open.
 | Endings | events and ordered stops ([UAC](UAC.md#47-facts-and-stopping)). Measures express success or failure | Built | Primitive |
 | Reward | [BAC](BAC.md) binds the drive. VFS defines delivery and the learner configures novelty | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
-| Mind | bindings of brains to agents (AGENTS.md §4) | Target | Primitive |
+| Mind | bindings of brains to agents (AGENTS.md §4) | Target, not built | Primitive |
 | Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built | Primitive |
 | Experiment | Evolution operators ([Experiments](EXPERIMENTS.md), q21) | Decided for after per-brain learners | Tournament or truncation selection, elites, weight-noise mutation and declared-measure fitness. CAC can schedule the generation boundary (q50). |
 
 These examples show which parts of each concept an author can already compose.
 
-| Concept | Where it lives today | What it would be built from |
+| Concept | How a pack writes it today | What it would be built from |
 | --- | --- | --- |
 | **Inventory** with pickup, use and drop | [Pack declarations](../config-schemas/items.md#inventory-management) select objects, name programs, check predicates and state what changes. | A collection, selection, membership edits, spatial placement, ordinary writes and optional removal. No verb or member name is reserved for inventory. |
-| **Needs with decay** (the former `bars` vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | Each pack writes them by hand: bounded variables, rates and cascades as [rules](../../configs/default_curriculum/rules.yaml) and lethal bounds as [terminals](../../configs/default_curriculum/terminals.yaml). The specialised `bars` family was removed in #121 (00f971ec) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
+| **Needs with decay** (the former `bars` vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | Each pack writes them by hand: bounded variables, rates and cascades as [rules](../../configs/default_curriculum/rules.yaml) and lethal bounds as [terminals](../../configs/default_curriculum/terminals.yaml). | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
 | **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the active level’s period (q32). | An [authored VFS clock](#clocks-and-dates) and an availability predicate. |
 
 **Object arrays** ([q11](DECISIONS.md#q11), 12 December 2026). An object array starts as a member of a
@@ -252,7 +287,7 @@ group (an agent's `bag`). An object array as its own group with an owner referen
 
 **Bars** ([q12](DECISIONS.md#q12), 12 December 2026). Needs with decay and cascades become a template over
 rules, not a primitive. They are the most-used surface in the demonstration pack, so they are the
-largest test of the template layer.
+largest test of the template layer. The specialised `bars` family was removed in #121 (00f971ec).
 
 **Affordances** ([q13](DECISIONS.md#q13), 12 December 2026). An affordance is a template over a brainless
 group, custom actions and legality. Multi-tick progress (commitment over several ticks) is the
@@ -264,7 +299,12 @@ The engine preserves a commitment across decisions and settles it
 once. A single authored rule could advance repair work by the worker's
 current strength or pause it when a relay loses power.
 
-## 4. Templates (target, not built)
+<a id="4-templates-target-not-built"></a>
+
+## 4. Libraries and templates (target, not built)
+
+This section states what a library and a template owe. Templates,
+their expansion and opt-ins are not built yet.
 
 A **library** packages reusable declarations. A **template** is one
 named expansion in it. An inventory library can supply groups, actions
@@ -317,9 +357,8 @@ A template may carry
 defaults for its own settings, such as 24 hours in a day in `std/time`, because they show in
 the compiled pack before the run. A template never sets an
 [execution limit](https://github.com/tachyon-beep/hamlet/blob/b40f5aa2206/openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
-Only the pack or its starter can. A limit covers the whole world, so two templates could
-otherwise bring different values, and importing a library must not change the experiment's own
-settings. Template expansion enforces this once templates exist.
+Only the pack or its starter can, because a limit covers the whole world.
+Template expansion enforces this once templates exist.
 
 **Tick length** (22 December 2026). A pack declares the real
 length of a tick once. A template that needs it, such as time or physics,
@@ -348,7 +387,8 @@ Following the C analogy, and learning from `<String.h>`:
 > - **one source of truth for listing**, so the web front end and `inspect` can show what exists
 >   and what each template expands to.
 
-**No backward compatibility until Hamlet is a working product people use** (12 December 2026).
+**No backward compatibility until Hamlet is a working product people use** (12 December 2026,
+a [standing rule](DECISIONS.md#standing-rules)).
 Until then the deprecation path above is not built: a template version that
 changes simply replaces the old one, and a pack naming a removed version is refused, naming the
 replacement. Versions in names stay, so the path can be added once people depend on them.
@@ -400,7 +440,27 @@ library built on it, which is the `<String.h>` problem again.
 outside the pack that wrote it, as its own namespace and version, imported by name and hashed as
 expanded, like `std/`. Where shared libraries live, and who may publish one, is left for later.
 
-## 5. What this means for the pillars
+## 5. Gaps in the primitives
+
+Each gap below is something an author cannot yet build faithfully,
+or practically, from the current primitives. Under
+[q10 as amended](DECISIONS.md#authorship-and-collections), each calls
+for the smallest reusable operation that removes it, not a domain
+command. The linked passage explains each one.
+
+| Gap | Where it is explained |
+| --- | --- |
+| An item cannot declare a computed member or store an integer deadline, so a machine cannot keep its own maintenance window. | [Clocks and dates](#clocks-and-dates) |
+| Summing an arbitrary member field of a collection takes an accumulator and commands. The inventory example asks whether transfers can avoid enumerating every pair of slots. | [Inventory as a VFS library](#inventory-as-a-vfs-library) |
+| Filtering reductions across named groups and object arrays remains pending (q27). | [§3](#3-what-ships-today) |
+| Item groups and a specialised item catalogue still coexist with general objects and references. | [UAC §6.4](UAC.md#64-inventory-as-an-authored-program) |
+| The `time_in_window` helper and observer fields read a level period, not an authored clock. | [Strata §9](STRATA.md#9-time) |
+| Spawn quantity and intensity take literals. The precise replacements for the other current settings remain engineering work. | [Which settings belong in VFS?](#which-settings-belong-in-vfs) |
+| The exact set of low-level operations needed to give authors this control remains open. | [§3](#3-what-ships-today) |
+
+<a id="5-what-this-means-for-the-pillars"></a>
+
+## 6. What this means for the pillars
 
 | Pillar | Consequence |
 | --- | --- |
@@ -411,11 +471,18 @@ expanded, like `std/`. Where shared libraries live, and who may publish one, is 
 | Strata | Supply geometry, movement and visibility queries for authored conditions. Preserve [time as a VFS definition](STRATA.md#9-time). |
 | [CAC](CAC.md) | A curriculum can reuse VFS conditions over authorised practice measures. Keep lesson changes and their record separate from world rules. |
 
-## 6. Decisions that govern this page
+<a id="6-decisions-that-govern-this-page"></a>
 
-- [q10](DECISIONS.md#q10), 12 December 2026, extended by the [20 December amendment](DECISIONS.md#authorship-and-collections): the primitive test. A primitive needs its own compiler semantics and cannot be expressed by composing others.
+## 7. Decisions that govern this page
+
+The [decisions page](DECISIONS.md) states each one with its date, reason and amendments.
+
+- [Primitives and value-add](DECISIONS.md#primitives-and-value-add) and [templates are made only of primitives](DECISIONS.md#templates-are-made-only-of-primitives): the language and its library (§1).
+- [q10](DECISIONS.md#q10), 12 December 2026, extended by the [20 December amendment](DECISIONS.md#authorship-and-collections): the primitive test (§2).
+- [Clocks and dates](DECISIONS.md#clocks-and-dates), [what belongs in a VFS library](DECISIONS.md#what-belongs-in-a-vfs-library) and [experiment values](DECISIONS.md#experiment-values-and-level-overrides): the worked examples (§2).
 - [q11](DECISIONS.md#q11): object arrays (§3).
 - [q12](DECISIONS.md#q12): bars as a template over rules (§3).
-- [q13](DECISIONS.md#q13), 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances): affordances (§3). General operations keep commitments across ticks and settle once. The pack defines how work advances and whether interruption earns a refund.
+- [q13](DECISIONS.md#q13), 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances): affordances (§3).
 - [q14](DECISIONS.md#q14): the standard library and pack-local templates (§4.1).
+- [Template defaults and execution limits](DECISIONS.md#template-defaults-and-execution-limits) and [move functions](DECISIONS.md#move-functions): template obligations (§4).
 - [q60](DECISIONS.md#q60) and [q61](DECISIONS.md#q61): templates that use templates, and shared libraries (§4.1).

@@ -30,6 +30,8 @@ Take an **inventory**. The goal is for you to build one entirely from
 Give a character a collection of objects. Decide whether a character can carry
 three objects or as much weight as they can lift. Define how objects change
 hands and what happens to a partly used tool when someone drops it.
+Today's built-in item commands already provide simple slots. Rebuilding them as
+an optional library is part of the same goal.
 
 We plan to share [optional libraries of templates](docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
 for common constructions like this. Use one, edit it, share your own or build
@@ -61,7 +63,7 @@ you where. You can
 - train in many copies of the world at once, on a CPU or an NVIDIA GPU
 - [move a learner between lessons](docs/config-schemas/practice.md) and back, and
   [keep the model with the best training result](docs/config-schemas/candidate.md)
-- [compare two trained agents](docs/config-schemas/comparison.md) in the same worlds
+- [compare two trained agents](docs/config-schemas/comparison.md) in the same held-out worlds
 - [watch a world while it trains](docs/manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows),
   replay recorded episodes and [export them as video](docs/manual/VIDEO_EXPORT_USAGE.md).
 
@@ -84,9 +86,10 @@ Townlet in commands and documentation.
 ### Gaming enthusiasts and ML fans
 
 Think **Garry's Mod, but for machine learning**. Give a worker a job, a bed
-and a reason to save. Does the worker ever sleep? Change the experiment to
-put a second worker in the same town. What happens if you make them compete
-for the last shift?
+and a reason to save. Does the worker ever sleep? Change what a shift pays and
+see whether that changes. Each world holds one worker today. The next milestone
+puts [a second worker in the same town](docs/roadmap.md#two-workers-in-one-world).
+What happens when they compete for the last shift?
 
 You might start with a game mechanic you're curious about, or with an idea about
 how machines learn. Either way, you should be able to change the experiment,
@@ -162,12 +165,16 @@ npm run dev
 Open <http://127.0.0.1:5173> and select **Connect**. You're watching `w0`, one of the
 eight worlds the agent is learning in.
 
-Training stops after 200 episodes. The level declares 10,000, so this is the start of a longer
-run. Expect it to take hours: episodes get longer as the agent learns to survive. You can press
-Ctrl+C once in the first terminal at any time, and it will save before it stops. The viewer's server stops when training
-does. Press Ctrl+C in the second terminal to close the viewer.
+You don't need to finish the run. When you've seen enough, press Ctrl+C once in the first terminal.
+Hamlet saves the last finished episode and stops, and the viewer's server stops with it. Press
+Ctrl+C in the second terminal to close the viewer.
 
-The results are in a dated folder under `runs/L0_0_minimal/`. To watch the saved agent play,
+Left alone, training stops after 200 episodes. The level declares 10,000, so this is the start of a
+longer run. All 200 can take hours, depending on your computer and on how long the episodes last.
+Early ones may end within a few dozen steps. The limit is 1,000.
+
+The results are in a dated folder under `runs/L0_0_minimal/`. Repeating the command starts a new
+run in a new folder. To continue this one, [name its folder](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind). To watch the saved agent play,
 [start the viewer's server on that folder](frontend/README.md#connecting-to-the-backend).
 The [training guide](docs/manual/UNIFIED_SERVER_USAGE.md) covers longer runs, resuming and recording.
 
@@ -185,7 +192,10 @@ showed that a simple hand-written strategy could do better on both.
 ### Transfer a policy
 
 Inside Hamlet, a new training run can start with compatible weights from an
-earlier one. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
+earlier one. Both packs need a `token_set` encoder, the same brain, and actions
+and rewards that mean the same. The default curriculum uses another encoder, so
+its brains can't transfer. The [transfer guide](docs/config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
+shows how to check a pair before training. [Resuming a run](docs/manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
 continues its training history. Exporting a brain to another game is a separate,
 future step.
 

@@ -31,7 +31,8 @@ computed from those counts. **[measured, toy]** marks supervised regression on
 reset observations, with five seeds unless stated. The subsequent M1 and P3
 measurements have their own protocol and source revisions.
 
-Decisions are quoted from the [decisions page](../architecture/DECISIONS.md),
+Quotations of decisions use the wording recorded at the time. The
+[decisions page](../architecture/DECISIONS.md) now states them in other words. Other quotations come from
 the [activity list](https://github.com/tachyon-beep/hamlet/blob/23f0de1a4b6/planning/release-0.2.1/ACTIVITIES.md) and section 12 of
 [the selector design](item-identity-selector.md). Where this plan recommends something that a
 recorded decision words differently, it says which decision and what the change costs.

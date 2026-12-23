@@ -3,17 +3,22 @@
 [Capability map](capability-map.md) · [Schoolyard](schoolyard.md)
 
 This page sets out how authors compose experiments and what Hamlet owes them
-in return. For one agent per world, authors can already use
+in return.
+
+**What runs today.** For one agent per world, authors can already use
 [expressions](../config-schemas/expressions.md), [functions](../config-schemas/functions.md),
 masks, seeded draws, worlds with no fixed limit on axes and [cost warnings](../config-schemas/declarations.md#resource-estimates).
-Explicit opt-ins, templates, several agents per world and the
-[brain pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
-are designed and not built.
+The [one-worker path](capability-map.md#what-you-can-run-today) uses them in a pack you can edit.
 
-The aim is to let people build experiments **entirely from generic
-primitives, without writing code**. This applies equally to a beginner, a studio
-and the person writing a library. Hamlet supplies general operations. The author
-supplies the scenario. The same rule applies to the learner and the viewer.
+**What is still design.** Explicit opt-ins, templates, several agents per world and the
+[brain pipeline](../architecture/BAC.md#3-target-the-brain-pipeline-target-not-built)
+are not built. The [future research scenarios](capability-map.md#future-research-scenarios)
+collect the experiments they are for, and the [roadmap](../roadmap.md) lists the work.
+
+Authors build experiments from [general primitives, without code](../architecture/PRIMITIVES.md#2-what-a-primitive-is).
+The author supplies the scenario. On this page that
+rule reaches the learner and the viewer as well as the world. It
+applies equally to a beginner, a studio and the person writing a library.
 
 **Assume authors need configurability.** This has been a general
 VFS principle since 20 December 2026. When a rule can vary, first look for a way
@@ -293,7 +298,8 @@ weight for the same saved example. Its inputs have changed.
 
 ## Advanced primitives and explicit enablement
 
-**Decision 15a, 20 December 2026 · AU1–5.** The experiment
+**Decision 15a, 20 December 2026 · AU1–5.** This is a design. Opt-ins and the
+libraries that would need them are not built. The experiment
 author must explicitly enable each primitive that requires opt-in.
 A library can declare that it needs an opt-in primitive. Selecting that
 library cannot enable the primitive. Apply this rule to Hamlet’s own
@@ -400,16 +406,14 @@ A student can use a teacher’s score for ordinary mixing without one.
 
 ## When a primitive is missing
 
-The [earlier q10 test](../architecture/PRIMITIVES.md#2-what-a-primitive-is)
-asks whether a composition can preserve the intended meaning. **The test was
-extended on 20 December 2026.** If authors cannot build what they need efficiently,
-investigate a primitive gap even when a workaround gives the right answer.
-Fill a gap with the **smallest reusable block of capability**. It must work
-across settings. An optional library can save authoring effort but cannot
-excuse inefficiency underneath.
+The [primitive test](../architecture/PRIMITIVES.md#2-what-a-primitive-is)
+says when to look for a gap and how small the new operation should be. The
+earlier q10 test asked whether a composition can preserve the intended meaning.
+**The test was extended on 20 December 2026** to cover efficiency, so a workaround
+that gives the right answer can still reveal a gap. An optional library can
+save authoring effort but cannot excuse inefficiency underneath.
 
-**Optimise for runtime over compilation.** Spend more once when compiling the
-experiment if that reduces repeated work during simulation or training. Ask
+**Optimise for runtime over compilation.** Ask
 what the author has to repeat, what the compiler can settle once and what
 each world, actor, tick or learning update must still pay for. Include memory
 traffic and stored experience. A short configuration can be expensive to run.
@@ -624,9 +628,9 @@ can measure [whether everyone can move](worlds.md#a-question-with-no-preferred-a
 without declaring a preferred answer or ending the world.
 
 A complex world may have no meaningful winner. Each agent has VFS
-state and each brain can receive a VFS-defined reward. An operator can
+state and each brain can receive a VFS-defined reward. An operator will be able to
 add a [leaderboard](experiment-questions.md#schoolyard-with-two-workers) with
-VFS criteria. [What stops and when](worlds.md#3-define-stopping-conditions-through-vfs)
+VFS criteria, once [leaderboards](../roadmap.md#viewer) are built. [What stops and when](worlds.md#3-define-stopping-conditions-through-vfs)
 is a separate experiment definition. Compare an authored count with a
 condition that first becomes true after the requested count. Keep
 information about rank private from policies unless explicitly exposed.
@@ -652,6 +656,8 @@ discrete and continuous spaces from one dimension up, and extended
 moves and direct continuous control are core. A [VFS movement profile](space.md#how-hard-to-push)
 can turn the worker’s requested duration and intensity into a burst.
 Rules can respond to crossings. Brains choose on declared ticks.
+One-dimensional grids, networks, direct control, rules along a path and
+aspatial participants in a spatial world are [not built](../roadmap.md#space).
 
 A [dispatcher can be explicitly aspatial](space.md#who-is-in-the-yard)
 in a spatial world. Diagnose an omitted location when there is no
@@ -688,7 +694,11 @@ A learner can separately transform a training target. A match result,
 a reward and a measure of teaching quality can all disagree.
 
 The [brain design](brains.md) records which parts of a brain can change
-while the trained model stays the same.
+while the trained model stays the same. Today each level has
+[one neural brain and one learner](../architecture/BAC.md#2-what-exists-today).
+The rest of this section, including [what a student observes](#what-the-student-can-observe),
+[what a brain reports](#what-a-brain-reports) and [signal delivery](#delivery-time-and-capacity),
+covers future designs and what each would require of the compiler and runtime.
 
 **[Belief estimation](brains.md#what-does-the-worker-believe-is-happening-now)**
 uses permitted evidence to estimate the present. In
@@ -1010,17 +1020,17 @@ trained brain without copying the full observation per component.
 
 [Two students](schoolyard.md#two-students-with-different-observations)
 can learn from the same teacher even when their inputs differ.
-[Q29](../architecture/VFS.md) (403) sets exposure for the
-experiment. [Q64–65](../architecture/VFS.md) (1208–1214) keep
+[q29](../architecture/DECISIONS.md#q29) sets exposure for the
+experiment. [q64](../architecture/DECISIONS.md#q64) and [q65](../architecture/DECISIONS.md#q65) keep
 access specific to the variable and observer and reserve declared
 privileged reads for training. Declare both workers’ views in one
 experiment. Keep the [level interface](../architecture/BAC.md#42-what-a-brain-declaration-must-carry-to-support-binding)
-(413–415) compatible with the brains bound to it.
+compatible with the brains bound to it.
 
 For A, use the demonstrator’s tiredness when training and A’s own
 tiredness during play. For B, use the same constant input in both.
 Keep the teacher’s choice on the training side. [Derived values and
-rewards](../architecture/VFS.md) (321–324) can reveal hidden
+rewards](../architecture/VFS.md#42-what-it-means-today) can reveal hidden
 information. Also check whether a changing list of legal actions,
 a state-dependent filter or an incoming signal reveals the answer.
 In this comparison, hold the legal choices fixed and omit those cues.
@@ -1112,9 +1122,10 @@ compilation step and record. The grouping here leaves that decision intact.
 ### Manual curricula
 
 [Decision 10](brains.md#reusing-demonstrations-from-an-earlier-run)
-lets an author select lessons for individual learners. In [Schoolyard](schoolyard.md#a-manual-curriculum),
-the teacher can be absent while a new student learns from earlier play.
-The author can reuse a lesson without changing the job, the workers or
+will let an author select lessons for individual learners. Learning from saved
+demonstrations is [not built](../roadmap.md#brains). In [Schoolyard](schoolyard.md#a-manual-curriculum),
+the teacher will be able to be absent while a new student learns from earlier play.
+The author will be able to reuse a lesson without changing the job, the workers or
 the rewards.
 
 | Author’s choice | Design consequence |
@@ -1124,7 +1135,7 @@ the rewards.
 | Intervene during training | [Q49](../architecture/CAC.md#7-changing-a-run-by-hand) records the manual stage and marks the run as hand-steered. Record which lesson changed for which learner and when. |
 
 [Compiler decision 2](compiler.md#a-new-lesson-during-training)
-allows a new recording through a teaching input declared in advance.
+will allow a new recording through a teaching input declared in advance.
 Check compatibility and permissions before admitting it. Save the
 exact selection, order and timing for resume. A new objective or
 input format outside the compiled plan needs compilation.
@@ -1142,8 +1153,11 @@ The [execution and training design](execution-and-training.md) separates
 [continuing worlds](execution-and-training.md#learn-without-resetting-the-world),
 saves after complete ticks, [recorded world inputs](execution-and-training.md#give-the-world-a-recording)
 and recorded lessons. A [trial plan](execution-and-training.md#run-a-set-of-trials)
-can vary training seeds and incentives. [Validation](execution-and-training.md#choose-which-save-to-test)
-can select a checkpoint without using the final comparison worlds.
+will be able to vary training seeds and incentives. [Validation](execution-and-training.md#choose-which-save-to-test)
+will be able to select a checkpoint without using the final comparison worlds.
+Today one learner can [move between declared stages](../config-schemas/practice.md) and keep a
+[candidate](../config-schemas/candidate.md) chosen on training evidence. The rest is
+[planned](../roadmap.md#training-and-evidence).
 
 For [decision 3d](brains.md#changing-the-balance-during-training),
 check how a VFS weight function uses progress within a stage and how
@@ -1162,7 +1176,7 @@ world the author can [advance that change on ticks or VFS events](execution-and-
 Counting completed shifts lets two workers reach different incentives in
 the same number of turns.
 
-| Layer | Follow a change from one worker to two |
+| Layer | Follow a planned change from one worker to two |
 | --- | --- |
 | Design | Declare the group and its binding. A separate experiment can change its population. For a change during training, compile every declared stage within the allowed bounds and preserve the brain interface (q47–48, q51). |
 | Execution and training | Apply the chosen roster and record any stage transition. Keep each world isolated. Attribute each attempt, outcome, reward and learning update. A policy that received no updates needs a different diagnosis from one that learned an unexpected strategy. |

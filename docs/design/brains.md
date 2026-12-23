@@ -73,8 +73,7 @@ The compiler and runtime enforce types, permissions and ownership.
   a general promise to train, resume or export can conceal.
 
 Codes such as BR1 identify rows in the [capability map](capability-map.md#brains).
-Line numbers beside a link refer to that page at `84cee601d48`. Short source
-names refer to the [historical sources](#historical-sources).
+Short source names refer to the [historical sources](#historical-sources).
 
 ## Decisions to preserve
 
@@ -237,7 +236,7 @@ through the agent’s own play
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:170–179`).
 The [teaching study](../experiments/teaching-quality-213.md#the-scripted-policies)
 separately describes hand-written policies used for
-comparison. The teacher can also compete directly against
+comparison. Decision 3 also lets the teacher compete directly against
 its student.
 
 The [earlier design](#historical-sources) also proposed declaring the
@@ -506,9 +505,9 @@ does not tell us what a learned policy took the symbol to mean.
 
 **Historical basis.** The roadmap (`05cfbaa7192:README.md:386–396`)
 proposed discrete symbols whose meaning could emerge through shared
-experience. Two examples gave the same symbol opposite uses. The
-early curriculum imagined a worker
-learning from `123` to skip a trip to the job. The earlier proposal
+experience. Two examples gave the same symbol opposite uses. An
+[early curriculum sketch](https://github.com/tachyon-beep/hamlet/blob/a800da6a/internal/docs/architecture-archive/TOWNLET_CURRICULUM_V4.md#L131-L142)
+imagined a worker learning from `123` to skip a trip to the job. The earlier proposal
 (`3191cd90c89:docs/architecture/archive/AGENT_MOONSHOT.md:410–420`)
 imagined learning from `123` to head towards the job. Both were sketches.
 
@@ -882,8 +881,8 @@ before attributing a win to observation.
 
 **What the history establishes.** The [August design](#historical-sources)
 proposed disabling perception to compare behaviours (Brain 124).
-A November 2026 baseline sought to preserve constant policies expressed through a
-zero-width hidden layer. A review mentioned the resulting bias values.
+An earlier baseline sought to preserve constant policies expressed through a
+zero-width hidden layer.
 The [December review](#historical-sources) (132) treated zero widths
 as a defect. The brain guide's [encoder](../config-schemas/brain.md#encoder)
 and [head](../config-schemas/brain.md#head) require positive hidden widths. Decision 8 preserves
@@ -1770,7 +1769,7 @@ imitation of a proposal.
 
 **Decision 15, 20 December 2026 · BR2, AU3–4, EX4, OB2, TR1–2**
 
-Freezing a component needs an explicit opt-in. An author must be able to run
+Conditionally freezing a component needs an explicit opt-in. An author must be able to run
 two copies of the same trained brain in the same world, one with the world
 model frozen and the other with all the teaching weights for its world model
 set to zero.
@@ -1809,10 +1808,10 @@ at replay. Several examples may share that update.
 
 **Decision 15a, 20 December 2026 · AU1–5**
 
-This rule applies to Hamlet’s own libraries as well. The compiler must tell
-the user which primitives need to be enabled, why and how to enable them.
+Only the experiment author can enable a primitive that requires opt-in. This
+applies to Hamlet’s own libraries as well. The compiler must tell the user
+which primitives need to be enabled, why and how to enable them.
 
-Only the experiment author can enable a primitive that requires opt-in.
 Apply [the same rule across subsystems](authoring-from-primitives.md#advanced-primitives-and-explicit-enablement).
 A versioned starter may introduce a requirement through several nested
 libraries. The [compiler’s explanation](authoring-from-primitives.md#example-compiler-message)

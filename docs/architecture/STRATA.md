@@ -706,7 +706,8 @@ visibility treats a discrete axis next to continuous ones.
 - `docs/config-schemas/declarations.md`: declaration scopes and arena authoring.
 - `docs/config-schemas/enabled_actions.md`: the compiled action surface.
 - `AGENTS.md`: the agent model, instancing and the path from S1 to several agents per world.
-- `REFERENCE_EXPERIMENTS.md`: the zyjkl, high-school and Stellaris-like worlds.
+- `REFERENCE_EXPERIMENTS.md`: the examples that run today. The [audit of 11 December 2026](../experiments/reference-experiments-audit-2026-12-11.md)
+  sketches the zyjkl, high-school and Stellaris-like worlds.
 - `HLD.md`, `UAC.md`, `VFS.md`, `COMPILER.md`.
 - `SpatialSubstrate.describe()` (`substrate/description.py`): the geometry contract shared by
   the viewer and recordings. Grid descriptions carry `boundaries` in coordinate order and

@@ -105,6 +105,10 @@ that reach low energy.
 - **Groups and records.** Several instances in an affordance group, direct item loops in phase
   rules ([#108](https://github.com/tachyon-beep/hamlet/issues/108)), record arrays and general folds
   ([#115](https://github.com/tachyon-beep/hamlet/issues/115)).
+- **Acting on another agent.** An action or rule that [writes to another agent's state](architecture/REFERENCE_EXPERIMENTS.md#what-remains),
+  such as a raid or a trade, and an effect that reaches every agent in a world.
+- **Several kinds of agent.** Groups with their own state and [action sets](architecture/AGENTS.md#1-the-definition)
+  in one world, such as empires and fleets.
 - **Relationships.** Sparse, directed [relations between instances](architecture/VFS.md#93-relations-between-instances)
   and a bounded set of [changing needs](architecture/VFS.md#36-abstract-variables-and-generalisation).
 - **Repeated work.** [Indexed plans](design/authoring-from-primitives.md#what-the-runtime-would-pay)
@@ -116,6 +120,7 @@ that reach low energy.
   [along the path](design/space.md#passing-the-job).
 - A one-dimensional grid and [authored networks](design/space.md#which-places-connect).
 - An explicitly [aspatial participant](design/space.md#who-is-in-the-yard) in a spatial world.
+- Mapless levels without `active_vision` and `vision_range`, which they must declare today.
 - Weighted [starting positions](design/space.md#what-the-compiler-can-settle-before-movement),
   and reach and sensing that differ by actor.
 - Zones that rules can read, and zones in continuous arenas.
@@ -162,7 +167,7 @@ These follow the shared world unless one agent is enough to use them.
   within capacity, [changes by hand](architecture/CAC.md#7-changing-a-run-by-hand), plans as user settings
   and [scheduled reward weights](architecture/CAC.md#scheduled-reward-changes) with replay rescored per term.
 - **A20 Reference packs** (q22). [Schoolyard](../examples/schoolyard/README.md) becomes a reference pack
-  checked in CI once two workers can share its world. The [competing empires](architecture/REFERENCE_EXPERIMENTS.md#3-stellaris-like)
+  checked in CI once two workers can share its world. The [competing empires](experiments/reference-experiments-audit-2026-12-11.md#3-stellaris-like)
   reference still needs a real rival.
 - **Runs.** [Saves after a completed tick](design/execution-and-training.md#save-the-turn-you-just-finished),
   [continuing worlds](design/execution-and-training.md#learn-without-resetting-the-world) and
@@ -173,7 +178,9 @@ These follow the shared world unless one agent is enough to use them.
   [choosing a save on validation worlds](design/execution-and-training.md#choose-which-save-to-test),
   with a history of which worlds a model has met.
 - **Measures.** [Samples taken at events](architecture/EXPERIMENTS.md#choosing-when-and-whom-to-measure-target)
-  and over a chosen population.
+  and over a chosen population, including the agents each brain controls.
+- **Line-ups.** [Compare who played whom](architecture/EXPERIMENTS.md#8-reference-experiments-as-the-yardstick),
+  such as hawk against dove with dove against dove.
 - **New lessons.** [Demonstrations added](design/compiler.md#a-new-lesson-during-training) while a run trains.
 - **Changed rewards.** Start a new learner from [trained features](design/brains.md#what-can-a-new-learner-inherit-when-the-reward-changes)
   with fresh action scores.
