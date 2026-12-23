@@ -1609,6 +1609,29 @@ about the result. A studio's own plugin starts from the same export.
 **Status:** the recipe works today, but nothing packages it. The export is not
 built.
 
+## 24 Dec 2026
+
+### Feature complete and full scope
+
+**24 December 2026.** Feature complete is a milestone with a [meaning and an
+order](../roadmap.md#feature-complete). An author can put several different agents
+in one world, give them different minds, reuse and share the parts, and trust that
+nothing the compiler accepts is ignored.
+
+The milestone sets the order of work and does not cut the project. The
+[roadmap](../roadmap.md) and the [capability map](../design/capability-map.md) hold
+the full scope. An item leaves the roadmap when it is built, or when a decision here
+says that it will not be.
+
+| Item | Placed |
+| --- | --- |
+| [Settings tiers](EXPERIMENTS.md#5-settings-tiers-and-no-hidden-defaults) (q15, q16), and play against saved policies (q43) | In the milestone |
+| [Completed-tick saves](../design/execution-and-training.md#save-the-turn-you-just-finished) and continuing worlds | After it |
+| Demonstrations and teachers, [scheduled reward weights](CAC.md#scheduled-reward-changes) (q55), [observation gates](UAC.md#111-declared-observation-gates-target-not-built) | After it |
+| [Sets of trials](../design/execution-and-training.md#run-a-set-of-trials) and validation worlds | After it |
+
+**Status:** not reached. [Repairs to 0.3.0](../roadmap.md#repairs-to-030) come first.
+
 ## Proposals not decided
 
 These ideas are recorded so that nobody mistakes them for decisions. None of
