@@ -45,9 +45,8 @@ def read_save(source: Path | IO[bytes], *, device: torch.device) -> Any:
             return None
         return torch.serialization.default_restore_location(storage, target)
 
-    if not zipfile.is_zipfile(source):
+    if not _is_archive(source):
         raise UnreadableSaveError("the file is not an archive written by torch.save")
-    _rewind(source)
     with _registry_lock:
         registered = torch.serialization.get_safe_globals()
         torch.serialization.clear_safe_globals()
@@ -64,6 +63,18 @@ def read_save(source: Path | IO[bytes], *, device: torch.device) -> Any:
             torch.serialization.add_safe_globals(registered)
     require_plain_save(save, device=device)
     return save
+
+
+def _is_archive(source: Path | IO[bytes]) -> bool:
+    """PyTorch picks its decoder from the first bytes, and an archive is found from the last. A save has both."""
+    if isinstance(source, Path):
+        with source.open("rb") as stream:
+            return _is_archive(stream)
+    found = zipfile.is_zipfile(source)
+    source.seek(0)
+    opening = source.read(4)
+    source.seek(0)
+    return found and opening == b"PK\x03\x04"
 
 
 def _rewind(source: Path | IO[bytes]) -> None:
@@ -100,20 +111,21 @@ def require_plain_save(save: Any, *, device: torch.device) -> None:
             continue
         seen.add(id(value))
         if kind is dict or kind is OrderedDict:
-            for key, item in value.items():
-                if type(key) not in _PLAIN:
-                    pending.append((key, (where, key)))
-                if type(item) not in _PLAIN:
-                    pending.append((item, (where, key)))
+            # An attribute can replace a method, so look for one before calling any.
             if kind is OrderedDict:
                 attributes = vars(value)
                 if attributes.keys() - {"_metadata"}:
                     raise _unsupported("state-dict attributes", where)
                 pending.extend((item, (where, name)) for name, item in attributes.items())
+            for key, item in value.items():
+                if type(key) not in _PLAIN:
+                    pending.append((key, (where, key)))
+                if type(item) not in _PLAIN:
+                    pending.append((item, (where, key)))
         elif kind is tuple or kind is list:
             pending.extend((item, (where, index)) for index, item in enumerate(value) if type(item) not in _PLAIN)
         elif kind is torch.Tensor:
-            # An attribute can replace a method, so look for one before asking the tensor anything.
+            # As above, attributes come first.
             if vars(value) or value.layout != torch.strided or value.is_nested or value.is_quantized or value.device not in (_CPU, device):
                 raise _unsupported("tensor representation", where)
         elif kind is not np.ndarray or value.dtype != np.uint32 or value.dtype.metadata is not None or value.ndim != 1:

@@ -127,6 +127,26 @@ def test_the_old_single_stream_format_is_refused(tmp_path):
     assert not marker.exists()
 
 
+def test_a_single_stream_save_with_an_archive_behind_it_is_refused(tmp_path):
+    """PyTorch would decode the stream at the front, and the archive at the end is what makes the file look like a save."""
+    old, path = io.BytesIO(), tmp_path / "save.pt"
+    torch.save({"front": 1}, old, _use_new_zipfile_serialization=False)
+    path.write_bytes(old.getvalue() + _stream(_plain_save()).getvalue())
+    for source in (path, io.BytesIO(path.read_bytes())):
+        with pytest.raises(UnreadableSaveError, match="not an archive written by torch.save"):
+            read_save(source, device=CPU)
+
+
+@pytest.mark.parametrize("replacement", [5, OrderedDict])
+def test_a_state_dict_that_replaces_its_own_methods_is_refused(replacement):
+    class Replaces:
+        def __reduce__(self):
+            return OrderedDict, (), {"items": replacement}
+
+    with pytest.raises(UnreadableSaveError, match="unsupported content state-dict attributes at network"):
+        read_save(_stream({"network": Replaces()}), device=CPU)
+
+
 def test_a_type_registered_elsewhere_in_the_process_is_still_refused():
     with torch.serialization.safe_globals([Fraction]):
         before = frozenset(torch.serialization.get_safe_globals())
