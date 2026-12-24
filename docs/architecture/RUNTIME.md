@@ -459,7 +459,7 @@ for two runs to give identical results. Version 1 has these parts:
 | CPU thread count | PyTorch divides a sum between threads, and the order of the additions can change the last digits. |
 
 Hamlet reads the thread count on the thread that trains and never sets it.
-It comes from `OMP_NUM_THREADS` and `MKL_NUM_THREADS`, or else from
+It comes from `MKL_NUM_THREADS`, then `OMP_NUM_THREADS`, or else from
 PyTorch's default. Hamlet sets no PyTorch determinism option either, so the
 profile lists none. It holds no host name, user name, path or serial number.
 

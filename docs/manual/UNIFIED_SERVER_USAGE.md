@@ -34,7 +34,7 @@ subdirectory.
 
 On a CPU, the number of threads can change the last digits of the trained weights. When you
 compare two runs, give both the same number, for example by setting `OMP_NUM_THREADS=4`
-for each launch. A resume that finds another number, or another version of a library,
+and `MKL_NUM_THREADS=4` for each launch. A resume that finds another number, or another version of a library,
 [says so and continues](../config-schemas/run.md#continue-with-another-version-or-machine).
 
 ## Record episodes for replay and video

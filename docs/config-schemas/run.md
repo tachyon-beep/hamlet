@@ -314,7 +314,8 @@ CPU thread count changed from 4 to 1 since the save. Exact continuation is not p
 ```
 
 To keep the promise, stop the run, restore the old value and rewind to a save from before
-the change. For the thread count, set `OMP_NUM_THREADS` and `MKL_NUM_THREADS` before the launch.
+the change. For the thread count, set `OMP_NUM_THREADS` and `MKL_NUM_THREADS` to it before the launch.
+Where they differ, PyTorch follows `MKL_NUM_THREADS`.
 A save from another device is refused.
 
 The save's `execution_profiles` and the same key of the database's `system_state` list each

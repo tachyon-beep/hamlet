@@ -92,7 +92,8 @@ def _launch(pack: Path, root: Path, gate: Path, kill: tuple[str, str, int] = (""
     arguments = [str(part) for name, value in options.items() for part in (f"--{name}", value)]
     environment = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "PYTHONPATH": str(ROOT / "src")}
     # The last bits of a CPU sum depend on the thread count, so the launch uses as many as the run it is compared with.
-    environment["OMP_NUM_THREADS"] = str(torch.get_num_threads())
+    # PyTorch follows MKL_NUM_THREADS where both are set.
+    environment["OMP_NUM_THREADS"] = environment["MKL_NUM_THREADS"] = str(torch.get_num_threads())
     with (root / "log").open("ab") as log:
         process = subprocess.Popen(
             [sys.executable, "-c", LAUNCH, str(gate), *map(str, kill), *arguments], cwd=ROOT, env=environment, stdout=log, stderr=log
