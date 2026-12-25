@@ -30,6 +30,10 @@ reads and can do.
 | Train it further in Hamlet | A new run starts from its weights | The new run follows its own contract. Nothing about what it learns |
 | Train it further in another game | The developer's plugin updates the weights | The package describes the interface. The rest belongs to the plugin |
 
+Identical results are promised only on the same [execution
+profile](RUNTIME.md#81-what-is-promised). A brain that plays or trains
+elsewhere carries no such promise.
+
 Weights alone do not continue the old run. They leave out the replay buffer, the
 optimiser's state, how far exploration had wound down and the random state.
 Inside Hamlet, [transfer](BAC.md#210-transfer) already starts a run from existing
@@ -40,10 +44,15 @@ not a package.
 
 | Operation | Current boundary |
 | --- | --- |
-| Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
+| Resume training in Hamlet | [Checkpoint admission](RUNTIME.md#84-restore-and-its-refusals) verifies the run, effective level, learner, replay and accepted boundary. |
 | Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
 | Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
 | Continue training in another engine | [Later design](../roadmap.md). The portable package and guide remain to build. |
+
+Hamlet [reads a checkpoint as data](../../SECURITY.md#trust-boundaries)
+in each of these operations. A checkpoint is still no format for
+sharing. It holds the whole run, and its digest does not show who made
+it.
 
 A model trained on a small prototype may learn useful features. How much
 survives a change in fidelity, population or timing is an empirical

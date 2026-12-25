@@ -69,3 +69,12 @@ At every supported save boundary Hamlet SHALL record or deterministically recons
 #### Scenario: Wrong stream identity
 - **WHEN** the recorded random contract, required state or world binding is incompatible with the proposed continuation
 - **THEN** restoration fails with a diagnostic identifying the mismatch and leaves the last valid save intact
+
+### Requirement: Inspection names the item sequence
+
+Inspection SHALL state that item placement and replacement timing share one random sequence for each world.
+
+#### Scenario: An author adds a replacement rule
+
+- **WHEN** the author inspects a level with item rules
+- **THEN** the report names the shared sequence and the rules that draw from it

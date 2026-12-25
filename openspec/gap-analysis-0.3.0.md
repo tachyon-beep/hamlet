@@ -123,7 +123,7 @@ Some designs also list smaller questions under "Open assumptions". Those are not
 
 ## Stale pages
 
-One documentation change, [spec 11](#c11), closes all of these. None needs code.
+One documentation change, [number 11](#c11), corrected all of these. None needed code.
 
 | Page | What to correct |
 | --- | --- |
@@ -152,7 +152,7 @@ One documentation change, [spec 11](#c11), closes all of these. None needs code.
 | DECISIONS | q55's evidence is stored already. q30 has no record of local fragments. The proposed items-and-effects reference exists as Lunchbox and Workshop. "Permitted evidence" is two stage numbers ([G16](#g16)) |
 | `presentation.md` | It names a method that is gone |
 
-The same change adds the short notes that [G26](#g26) needs.
+The same change added the short notes that [G26](#g26) needed.
 
 ## Planned work
 
@@ -203,15 +203,15 @@ defect. Doing them first gives the milestone a base whose refusals and reports c
 | --- | --- | --- | --- | --- |
 | <a id="c1"></a>1 | `refuse-settings-without-effect` | G1, G2, G3, G4, G10, G19, G21 | None | **Built.** The rules are in [command-sampling](specs/command-sampling/spec.md), [slot-claims](specs/slot-claims/spec.md) and [author-diagnostics](specs/author-diagnostics/spec.md) |
 | <a id="c2"></a>2 | `check-object-writes-at-compile` | G12 | None | **Built.** The rule is in [object-references](specs/object-references/spec.md) |
-| <a id="c3"></a>3 | [load-saves-as-data](changes/load-saves-as-data/proposal.md) | G5, G13, G23, G25, K3 | None | Nobody should be encouraged to share saves before it lands |
-| <a id="c4"></a>4 | [record-the-execution-profile](changes/record-the-execution-profile/proposal.md) | G11, G22, G24 | 3, for the save format | Exact resume is a central promise and rests on an undefined phrase |
-| <a id="c5"></a>5 | [keep-the-last-good-result](changes/keep-the-last-good-result/proposal.md) | G7, G8, G9, G17, G18 | None | Small tool faults, one sitting |
+| <a id="c3"></a>3 | `load-saves-as-data` | G5, G13, G23, G25, K3 | None | **Built.** The rules are in [checkpoint-loading](specs/checkpoint-loading/spec.md), [policy-transfer](specs/policy-transfer/spec.md) and [run-failures](specs/run-failures/spec.md) |
+| <a id="c4"></a>4 | `record-the-execution-profile` | G11, G22, G24 | 3, for the save format | **Built.** The rules are in [execution-profile](specs/execution-profile/spec.md) |
+| <a id="c5"></a>5 | `keep-the-last-good-result` | G7, G8, G9, G17, G18 | None | **Built.** The rules are in [compiled-experiment](specs/compiled-experiment/spec.md), [training-observation](specs/training-observation/spec.md) and [world-randomness](specs/world-randomness/spec.md) |
 | <a id="c6"></a>6 | `explain-lesson-consequences` | G6, G15, G27, K1 | None | **Built.** The rules are in [practice-progression](specs/practice-progression/spec.md) |
 | <a id="c7"></a>7 | `tick-effects-in-creation-order` | G20, K4 | None | **Built.** The order is in [command-delivery-order](specs/command-delivery-order/spec.md) |
-| <a id="c8"></a>8 | [compare-any-saved-policy](changes/compare-any-saved-policy/proposal.md) | G14 | None | Needed to judge learning against a baseline |
-| <a id="c9"></a>9 | [transfer-across-curiosity-changes](changes/transfer-across-curiosity-changes/proposal.md) | K2 | None | One rule in one place |
-| <a id="c10"></a>10 | [refuse-unused-layer-settings](changes/refuse-unused-layer-settings/proposal.md) | K5 | None | Already approved. It breaks brain identities, so batch it with 7 |
-| <a id="c11"></a>11 | [correct-architecture-pages](changes/correct-architecture-pages/proposal.md) | All stale pages, G16, G26, K6 | None. Can run at any time | No code. Doing it early stops finished work being planned again |
+| <a id="c8"></a>8 | `compare-any-saved-policy` | G14 | None | **Built.** The rules are in [paired-evaluation](specs/paired-evaluation/spec.md) |
+| <a id="c9"></a>9 | `transfer-across-curiosity-changes` | K2 | None | **Built.** The rules are in [policy-transfer](specs/policy-transfer/spec.md) |
+| <a id="c10"></a>10 | `refuse-unused-layer-settings` | K5 | None | **Built.** The rule is in [author-diagnostics](specs/author-diagnostics/spec.md) |
+| <a id="c11"></a>11 | `correct-architecture-pages` | All stale pages, G16, G26, K6 | None | **Done.** It changed pages only |
 
 **Then the milestone, two workers in one world.** Changes 12 to 14 complete the roadmap's two
 steps. Changes 15 and 16 finish A46.

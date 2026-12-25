@@ -30,6 +30,12 @@ runtime uses that level's compiled rules, observation layout, action
 vocabulary, brain bindings, learner and [run](../config-schemas/run.md).
 Read the identities for the **operation** being attempted.
 
+**Training, evaluation and the live server need Linux.** They rely on its
+file locks, folder handles and extended attributes. On any other system each
+command stops at the start and says so, even when asked for its help. Checking
+a pack with `python -m townlet.universe` needs none of them. See
+[where Hamlet runs](DECISIONS.md#where-hamlet-runs).
+
 | Question | Evidence to use |
 | --- | --- |
 | Which world is this? | Expand `run.identity.worlds` once, in numeric order from `w0` (q58). `inspect`, `<metrics-db>.run.json` and the checkpoint identify the roster. A row points into that roster. |
@@ -94,14 +100,17 @@ empty area need not require one random priority per cell.
 DemoRunner (demo/runner.py)            owns the loop, sinks, checkpoints, the boundary authority
   ├─ VectorizedHamletEnv (environment/) N worlds: registry, positions, affordances,
   │    ├─ ActionExecutor, AffordanceEngine    action executor, effects, items, terminals,
-  │    ├─ EffectManager (effects/)            reward program, token encoder
-  │    ├─ ItemManager (items/)
-  │    └─ RewardCalculator, TerminalProgram (compiled)
+  │    ├─ EffectManager, Scheduler (effects/) reward program, token encoder,
+  │    ├─ ItemManager (items/)                delayed commands
+  │    └─ RewardCalculator, CompiledTerminals (compiled)
   ├─ VectorizedPopulation (population/) one brain: online/target net, optimizer, replay,
   │                                     DQNLearner, ClockLedger, lane outcomes
   ├─ ExplorationRuntime (config/exploration_policy.py) epsilon selector + CuriosityBank
   │    └─ CuriosityBank (exploration/scoped_curiosity.py) shared or per-world providers
   ├─ StaticCurriculum (curriculum/)     the completion clock
+  ├─ PracticeState (curriculum/)        the active practice stage, if a plan is declared
+  ├─ CandidateState (training/candidate.py) the best models kept, if a rule is declared
+  ├─ TrainingFeed (demo/training_feed.py) one world's decisions for viewers, with --watch-world
   └─ sinks: metrics DB (demo/database.py), TensorBoard (training/tensorboard_logger.py),
             event files, EpisodeRecorder (recording/)
 ```
@@ -330,6 +339,17 @@ specifies the reason, limits and counters. `attempted` and `retained`
 measure this launch. `lifetime` describes the identified checkpoint.
 Use that checkpoint's evidence when comparing runs, including earlier saves.
 
+**Memory check.** Before it opens any output or allocates tensors, a launch
+adds up the [declared storage](../config-schemas/declarations.md#resource-estimates)
+of the selected level: its worlds and what training holds beside them. It
+compares the total with the memory free on the device.
+[`require_storage`](../../src/townlet/universe/storage.py) refuses the launch
+if the total is larger. The message gives the total, the free memory and the
+largest tensors, each with the declaration that sets its size. Building an
+environment checks the worlds' part again. Temporary results, training
+batches and device overhead are not counted, so a launch that passes can
+still run out of memory.
+
 **The learner.** [DQN and Double DQN](../../src/townlet/training/dqn_learner.py)
 compute targets from the stored successor legality mask. The learner
 waits for both enough retained transitions and enough sampleable units.
@@ -422,9 +442,43 @@ guarantee no longer holds.
 On the same execution profile, resuming an accepted save must reproduce
 the result of uninterrupted training. A crash can lose work after that
 save. The [determinism checks](../../tests/test_townlet/integration/test_determinism.py)
-compare traces under controlled conditions. CPU and CUDA have separate
-profiles. A retry must avoid duplicate credit. A deliberate rewind can
-discard later results. A changed training design starts a different run.
+compare traces under controlled conditions. A retry must avoid duplicate
+credit. A deliberate rewind can discard later results. A changed training
+design starts a different run.
+
+The **execution profile** is what must match, beside the pack and the seed,
+for two runs to give identical results. Version 1 has these parts:
+
+| Part | Why it matters |
+| --- | --- |
+| Hamlet version | The engine's own rules and arithmetic. Commits between two releases share a number, so name the commit too when you share a recipe from one. |
+| Python, PyTorch and NumPy versions | They do the calculations and make the random draws. |
+| Device type and model | A CPU and a CUDA card round differently, and so can two models of either. |
+| CUDA and cuDNN versions | They do the arithmetic on a card. On a CPU both read `not used`. |
+| CPU instruction set | PyTorch chooses its CPU routines by it. |
+| CPU thread count | PyTorch divides a sum between threads, and the order of the additions can change the last digits. |
+
+Hamlet reads the thread count on the thread that trains and never sets it.
+It comes from `MKL_NUM_THREADS`, then `OMP_NUM_THREADS`, or else from
+PyTorch's default. Hamlet sets no PyTorch determinism option either, so the
+profile lists none. It holds no host name, user name, path or serial number.
+
+The [profile](../../src/townlet/training/execution_profile.py) is a record.
+No identity hash reads it.
+
+- **Each save and the run database** list the profiles that the run was
+  trained under, each with the first batch episode that used it. One entry
+  means that the whole run kept one profile. A later entry marks where
+  exact continuation stopped being promised.
+- **An evaluation report** has the profile of the evaluation itself, and
+  the list from the save that it played.
+
+A resume on the recorded device compares its own profile with the last one
+in the save. It prints a line for each difference before the first new batch,
+adds an entry and continues. It prints nothing when they match. A rewind also
+removes the entries of the work that it discards. A resume on another device
+is still [refused](#84-restore-and-its-refusals).
+See [an example](../config-schemas/run.md#continue-with-another-version-or-machine).
 
 ### 8.2 Checkpoints are taken only at batch-episode boundaries
 
@@ -437,9 +491,9 @@ each world's next episode sequence and process random state. An open
 trajectory or an active effect partway through an episode cannot be
 resumed in place.
 
-Checkpoint format 42 records the command draw domain, verified work
+Checkpoint format 43 records the command draw domain, verified work
 counters, transfer report digest where applicable, replay payment evidence,
-practice position and selected candidates. Keep older saves with the
+practice position, selected candidates and [execution profiles](#81-what-is-promised). Keep older saves with the
 version that wrote them. The loader checks the episode binding, counters and generator state before installation. A
 recipient checks its own [transfer report](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
 before resuming. In one 96-decision run, shutdown after decision 62 meant
@@ -473,6 +527,14 @@ envelope. `--rewind-to-sequence` deliberately selects an older verified
 save and removes newer work.
 
 ### 8.4 Restore and its refusals
+
+One [restricted reader](../../src/townlet/training/save_reader.py) opens every save as data
+and runs no code from it. See
+[what that protects against](../../SECURITY.md#trust-boundaries).
+It names the content that it refuses, and the version of an older save.
+Publication applies the same check, so a run never writes a save that it
+could not read. The file digest detects damage. It does not show who
+made the file.
 
 [Admission](../../src/townlet/training/checkpoint_utils.py) prepares
 all components before installing them under one restore attempt. Refuse
@@ -524,11 +586,12 @@ finished.
 ## 9. Telemetry, metrics and recording
 
 **Telemetry.** The [accumulator](../../src/townlet/training/telemetry.py)
-collects learner, brain, replay, drive and curiosity statistics on
-device for batch publication. [TensorBoard tags](../manual/TENSORBOARD_INTEGRATION.md)
+collects learner, brain, replay, drive and curiosity statistics for
+batch publication. Learner, brain and drive statistics stay on the device
+until then. Replay and curiosity readings are host values. [TensorBoard tags](../manual/TENSORBOARD_INTEGRATION.md)
 are one consumer. The rest of the step still performs host transfers.
 
-**Read `policy_entropy` carefully.** The [population](../../src/townlet/population/vectorized.py)
+**Read the normalised score entropy carefully.** The [population](../../src/townlet/population/vectorized.py)
 takes the last eligible step for each lane, applies softmax to **all**
 Q-values and divides the resulting entropy by the log of the full
 action count. A singleton vocabulary gives zero. Neither legality nor
@@ -619,7 +682,8 @@ stable world order. A second request on the same tick gets a new mask. A
 diagnostic read leaves the count unchanged. Training retains native dropout.
 
 **Pairing today.** [Compare runs](../../scripts/compare_runs.py)
-verifies each save against its own pack, refuses a duplicate and
+verifies each save against its own pack, plays its latest learner, its
+candidate or a declared baseline, refuses the same policy on both sides and
 identifies the effective seeds, retained work, cuts and updates.
 The [pairing contract](../../openspec/specs/paired-evaluation/spec.md)
 allows a reward comparison or a labelled difference in permitted
@@ -668,8 +732,10 @@ training seeds. Replaying the same model adds no training seed.
 
 **Serving.** The [unified server](../../src/townlet/demo/unified_server.py)
 isolates checkpoint play in a child process. The [viewer](VISUALISATION.md#1-know-which-run-you-are-watching)
-follows its first lane and can refresh manually or opt into checks
-between episodes. It can also play recorded training frames. A launch with
+starts on the first world, or on the one that `--watch-world` names. Each
+connection can [follow another](VISUALISATION.md#3-one-observer-contract-across-transports),
+unless the server runs the participant view. The viewer can refresh manually
+or opt into checks between episodes. It can also play recorded training frames. A launch with
 `--watch-world` lets it follow [one training world](VISUALISATION.md#the-training-feed)
 as the learner trains.
 

@@ -38,12 +38,14 @@ from townlet.demo.evaluation_view import policy_randomness, preserve_evaluation_
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.trial_inputs import InputSite, capture_inputs, comparison_contract, input_sites
 from townlet.determinism import seed_all
+from townlet.device import process_device
 from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
 from townlet.training.candidate import Candidate, CandidateState, candidate_rule_hash
 from townlet.training.checkpoint_utils import follow_checkpoint_seed, load_checkpoint_publication
+from townlet.training.execution_profile import current_profile
 from townlet.training.reward_identity import learner_reward_parameters
 from townlet.training.transfer import parameter_digest
 from townlet.universe.compiled import CompiledUniverse
@@ -54,7 +56,9 @@ from townlet.universe.dto.token_spec import degraded_lines
 # v13 records the practice stage every episode was played in, null on a level without a practice plan.
 # v14 records the selected candidate that played, null when the resumable learner or a baseline did.
 # v15 names what each input site reads and when. It lists the draws play can change and those that only price a step.
-EVALUATION_SCHEMA = "policy-evaluation-v15"
+# v16 identifies what a policy reads, chooses from and runs through, so equal parameters can be told apart.
+#     It also records the execution profile of this evaluation and those that the checkpoint was trained under.
+EVALUATION_SCHEMA = "policy-evaluation-v16"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
@@ -365,6 +369,7 @@ def evaluate_policy(
         "view_identity": view.evaluation_identity,
         "randomness": randomness,
         "qualification": QUALIFICATION,
+        "execution_profile": current_profile(process_device()),
         "evaluation_hash": view.evaluation_hash,
         "evaluation_identity": evaluation_identity,
         "reward_identity": reward_identity,
@@ -388,6 +393,7 @@ def evaluate_policy(
                 "next_episode": server.current_checkpoint_episode,
                 "training_epsilon": server.current_epsilon,
                 "transfer_report_digest": payload["transfer_report_digest"],
+                "execution_profiles": payload["execution_profiles"],
             },
         },
         "run": {

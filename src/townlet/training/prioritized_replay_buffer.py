@@ -40,7 +40,7 @@ from townlet.training.replay_contract import (
 from townlet.training.replay_stages import EligibleSlots, PriorityRule, StagedReplay, StageRuns, check_priorities, mapped_priorities
 from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
-PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 17  # Each row records the practice stage it was collected in.
+PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 18  # Priorities and unit IDs are tensors, so a save is read as data.
 PRIORITIZED_REPLAY_BUFFER_KIND = "prioritized"
 
 
@@ -860,13 +860,13 @@ class PrioritizedReplayBuffer(StagedReplay):
             "beta": self.beta,
             "beta_initial": self.beta_initial,
             "beta_annealing": self.beta_annealing,
-            "priorities": self.priorities.copy(),
+            "priorities": torch.from_numpy(self.priorities.copy()),
             "max_priority": self.max_priority,
             "position": self.position,
             "size_current": self.size_current,
             "action_dim": None if empty else self.action_dim,
             "legality_mode": "unconstrained" if empty else self.legality_mode,
-            "unit_ids": self.unit_ids.copy(),
+            "unit_ids": torch.from_numpy(self.unit_ids.copy()),
             "next_unit_id": self.next_unit_id,
             **self._sampler_metadata(self._sampler),
         }
@@ -914,11 +914,23 @@ class PrioritizedReplayBuffer(StagedReplay):
             )
         return prefix.tensor(value)
 
+    @staticmethod
+    def _require_cpu_column(state: Mapping[str, Any], field: str, *, dtype: torch.dtype, capacity: int) -> np.ndarray:
+        """View one capacity-length column of the ring in its CPU transport."""
+        value = state[field]
+        if type(value) is not torch.Tensor:
+            raise ValueError(f"PER checkpoint {field} must be a tensor; got {type(value).__name__}. Regenerate the checkpoint.")
+        if value.dtype is not dtype:
+            raise ValueError(f"PER checkpoint {field} dtype is {value.dtype}; expected {dtype}. Regenerate the checkpoint.")
+        if tuple(value.shape) != (capacity,):
+            raise ValueError(f"PER checkpoint {field} shape is {tuple(value.shape)}; expected {(capacity,)}. Regenerate the checkpoint.")
+        if value.device.type != "cpu":
+            raise ValueError(f"PER checkpoint {field} must be on the CPU; got {value.device}. Regenerate the checkpoint.")
+        return value.detach().numpy()
+
     @classmethod
     def _validate_identity(cls, state: Mapping[str, Any], capacity: int, size: int, *, prefix: ReplayPrefix) -> tuple[np.ndarray, int]:
-        unit_ids = state["unit_ids"]
-        if not isinstance(unit_ids, np.ndarray) or unit_ids.dtype != np.int64 or unit_ids.shape != (capacity,):
-            raise ValueError("PER unit_ids must be a capacity-length int64 array")
+        unit_ids = cls._require_cpu_column(state, "unit_ids", dtype=torch.int64, capacity=capacity)
         counter = prefix.scalar(
             state["next_unit_id"], lambda value: cls._require_int(value, "next_unit_id", minimum=0, maximum=_MAX_UNIT_COUNTER)
         )
@@ -962,15 +974,7 @@ class PrioritizedReplayBuffer(StagedReplay):
         position = prefix.scalar(state["position"], lambda value: self._require_int(value, "position", minimum=0, maximum=capacity - 1))
         if size < capacity and position != size:
             raise ValueError(f"PER checkpoint position is {position}; expected {size} before wrap. Regenerate the checkpoint.")
-        priorities = state["priorities"]
-        if not isinstance(priorities, np.ndarray):
-            raise ValueError(
-                f"PER checkpoint priorities must be a numpy array; got {type(priorities).__name__}. Regenerate the checkpoint."
-            )
-        if priorities.dtype != np.dtype(np.float32):
-            raise ValueError(f"PER checkpoint priorities dtype is {priorities.dtype}; expected float32. Regenerate the checkpoint.")
-        if priorities.shape != (capacity,):
-            raise ValueError(f"PER checkpoint priorities shape is {priorities.shape}; expected {(capacity,)}. Regenerate the checkpoint.")
+        priorities = self._require_cpu_column(state, "priorities", dtype=torch.float32, capacity=capacity)
         prefix.require(
             lambda: bool(np.isfinite(priorities).all()),
             "PER checkpoint priorities must contain only finite values. Regenerate the checkpoint.",
@@ -1139,6 +1143,10 @@ class PrioritizedReplayBuffer(StagedReplay):
                 **{name: getattr(state, name) for name in _STORAGE_FIELDS},
             }
         )
+        # The copies are private, so each column becomes a tensor in place. Validation refuses anything else.
+        for name in ("priorities", "unit_ids"):
+            if type(owned[name]) is np.ndarray:
+                owned[name] = torch.from_numpy(owned[name])
         # A prior DTO is not authorization: validate a new owned snapshot against
         # the current destination before preparing storage or issuing its token.
         state = self._validate_serialized(owned, expected_obs_dim=state.obs_dim)

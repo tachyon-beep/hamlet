@@ -11,7 +11,15 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from townlet.agent.token_input import FlatItemSelector
 from townlet.agent.token_input import TokenInputAssembler as _TokenInputAssembler
-from townlet.config.brain_config import Activation, BrainConfig, TokenSetConfig
+from townlet.config.brain_config import (
+    Activation,
+    BrainConfig,
+    DirectFlatMLPConfig,
+    DirectQHeadConfig,
+    FlatMLPConfig,
+    QHeadConfig,
+    TokenSetConfig,
+)
 from townlet.universe.dto.token_spec import (
     PAYLOAD_SCHEMAS,
     VALUE_BLOCK_WIDTH,
@@ -463,6 +471,17 @@ def _hidden_layers(
     return layers, in_features
 
 
+def _declared_layers(
+    in_features: int, stack: FlatMLPConfig | DirectFlatMLPConfig | QHeadConfig | DirectQHeadConfig, *, slot: str
+) -> tuple[list[nn.Module], int]:
+    """A stack without hidden layers adds no module and draws nothing."""
+    if isinstance(stack, DirectFlatMLPConfig | DirectQHeadConfig):
+        return [], in_features
+    return _hidden_layers(
+        in_features, stack.hidden, slot=slot, activation=stack.activation, layer_norm=stack.layer_norm, dropout=stack.dropout
+    )
+
+
 class StackedLSTM(nn.Module):
     """``num_layers`` single-layer LSTMs with explicit dropout between layers.
 
@@ -537,14 +556,7 @@ class QNetwork(nn.Module):
                     raise ValueError("A flat item selector requires a compiled TokenSpec matching obs_dim")
                 self.flat_selector = FlatItemSelector(token_spec)
                 flat_width = self.flat_selector.width
-            layers, width = _hidden_layers(
-                flat_width,
-                encoder.hidden,
-                slot="encoder",
-                activation=encoder.activation,
-                layer_norm=encoder.layer_norm,
-                dropout=encoder.dropout,
-            )
+            layers, width = _declared_layers(flat_width, encoder, slot="encoder")
             if head.type == "dueling_q":
                 self.shared = nn.Sequential(*layers)
                 self._frame_layers = (self.shared,)
@@ -567,9 +579,7 @@ class QNetwork(nn.Module):
         self.advantage_stream: nn.Sequential | None = None
         self._q_layers: tuple[nn.Module, ...] = ()
         if head.type == "q":
-            layers, out_width = _hidden_layers(
-                width, head.hidden, slot="head", activation=head.activation, layer_norm=head.layer_norm, dropout=head.dropout
-            )
+            layers, out_width = _declared_layers(width, head, slot="head")
             layers.append(nn.Linear(out_width, action_dim))
             if encoder.type == "flat_mlp":
                 self._q_layers = self._register_numbered_layers(layers, start=flat_layer_count)

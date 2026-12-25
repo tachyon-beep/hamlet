@@ -145,6 +145,7 @@ this world has no objects to interact with.
 
 ### Train an agent and watch it
 
+Training, evaluation and the live server need Linux. The checks above don't.
 Start training from the repository root. This works on a CPU.
 
 ```bash
@@ -204,7 +205,7 @@ future step.
 
 Start with unused `runs/transfer-source` and `runs/transfer-target` directories.
 Run these commands in order from the repository root, letting the first finish
-before starting the second. Use only trusted local checkpoints.
+before starting the second. Use only [checkpoints that you trust](SECURITY.md#trust-boundaries).
 
 ```bash
 uv run scripts/run_demo.py --config configs/test/token_transfer_a --level L0_transfer \
@@ -220,7 +221,7 @@ uv run scripts/run_demo.py --config configs/test/token_transfer_c --level L0_tra
 Here `partial` copies compatible parameters and leaves the rest at their initial
 values. `fresh_target` starts the receiving learner with fresh training state.
 `runs/transfer-target/metrics.db.transfer.json` records what carried over and
-every declared meaning that changed. `training.log` lists the first twenty of
+every declared meaning that changed. `training.log` lists up to twenty of
 those changes. Keep the checkpoint, its digest, the metrics database, run
 declaration and configuration snapshot together.
 

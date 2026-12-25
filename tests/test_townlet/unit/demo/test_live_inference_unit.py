@@ -336,8 +336,9 @@ async def test_manual_refresh_waits_for_the_decision_being_played(live_server):
         folder = run_directory(live_server.checkpoint_dir, live_server.source_run_id)
         folder.mkdir()
         (folder / "checkpoint_saveinvalid.pt").touch()
-    with pytest.raises(ValueError, match="invalid checkpoint filename"):
-        await asyncio.wait_for(refresh, timeout=5)
+        assert live_server._refused_save is None
+    await asyncio.wait_for(refresh, timeout=5)
+    assert live_server._refused_save is not None and "invalid checkpoint filename" in live_server._refused_save.reason
 
 
 def test_build_agent_telemetry_payload_uses_episode_index(live_server: LiveInferenceServer):
@@ -733,6 +734,10 @@ def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) ->
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _Viewer)
     live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db", run_seed=None)
     assert binds == ["127.0.0.1"]
+    # No wait between decisions is a delay like any other.
+    live_inference.run_server(
+        "ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db", run_seed=None, step_delay=0.0
+    )
 
 
 def test_command_line_host_and_origins_are_explicit(monkeypatch) -> None:
@@ -748,6 +753,15 @@ def test_command_line_host_and_origins_are_explicit(monkeypatch) -> None:
         ("127.0.0.1", ()),
         ("0.0.0.0", ("http://viewer.lan:5173", "https://x.y")),
     ]
+
+
+@pytest.mark.parametrize("delay", ["-1", "nan", "inf", "soon"])
+def test_command_line_refuses_a_delay_it_cannot_wait(monkeypatch, capsys, delay: str) -> None:
+    launches: list[dict[str, object]] = []
+    monkeypatch.setattr(live_inference, "run_server", lambda *args, **kwargs: launches.append(kwargs))
+    with pytest.raises(SystemExit):
+        live_inference.main(["--checkpoint-dir", "c", "--source-db", "d", "--config", "p", "--level", "L0", f"--step-delay={delay}"])
+    assert not launches and "--step-delay" in capsys.readouterr().err
 
 
 def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: Path) -> None:

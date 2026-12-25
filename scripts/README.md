@@ -67,8 +67,9 @@ Scores a checkpoint or `--baseline NAME` on the pack's
 
 ### `compare_runs.py`
 
-Scores two checkpoints on one declared measure in the same held-out worlds and prints one JSON report.
-See [Compare two runs](../docs/config-schemas/comparison.md).
+Scores two policies on one declared measure in the same held-out worlds and prints one JSON report. Each side is a
+checkpoint's latest learner, its candidate or a declared baseline.
+See [Compare two policies](../docs/config-schemas/comparison.md).
 
 ### `learning_check/`
 
@@ -152,7 +153,7 @@ CPU benchmark for token observation encoding. Every option is required. See `--h
 Train `L2_partial_observability` and extract duration curves. The accept or reject
 verdict of `l2_token_regression.py` is historical and says little about the current engine.
 [Its README](../configs/benchmarks/l2_token_regression/README.md) explains why. To test whether the current engine
-learns, use the [learning check](learning_check/PROTOCOL.md). To compare two checkpoints, use `compare_runs.py`.
+learns, use the [learning check](learning_check/PROTOCOL.md). To compare two policies, use `compare_runs.py`.
 
 ---
 

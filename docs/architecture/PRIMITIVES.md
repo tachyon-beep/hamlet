@@ -183,9 +183,10 @@ recordings and the scheduler’s separate ability to delay work.
 **Extending the example.** A worker's eight-hour shift starting at 22
 continues through midnight and ends at 06:00. A machine can use the
 same [window predicate](VFS.md#one-clock-and-two-workers) for maintenance.
-A library should take the period, phase, start and length as typed
-inputs. This exposes a current gap. An item representing the machine
-cannot declare a computed member or store an integer deadline.
+A pack can already declare the predicate as a [function](../config-schemas/functions.md)
+that takes the phase, start, length and period as typed inputs. A gap
+remains. An item representing the machine cannot declare a computed
+member or store an integer deadline.
 
 ### Which settings belong in VFS?
 
@@ -263,10 +264,12 @@ needed to implement it remains open (§5).
 | State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive** ([11 December 2026](DECISIONS.md#primitives-and-value-add)) |
 | State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS ([21 December 2026](DECISIONS.md#what-belongs-in-a-vfs-library)). |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
+| Expressions | [Authored functions](../config-schemas/functions.md): a named calculation with typed parameters | Built. An expression can call a pure function wherever it may read what the function reads. A function that writes runs where a declaration attaches it. | Composition. A call means its expansion. |
 | Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
 | Change | action writes, legality (`when` and `available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
 | Change | [Timed effects](UAC.md#55-values-at-request-and-delivery) | Scoped effects with fixed reapplication modes and budgets | General scheduling, identity, cancellation and capacity enforcement support authored VFS policies. |
 | Change | [Affordance](UAC.md#46-affordances) on a brainless group | Instant or fixed-duration interaction with commands | A template uses general commitment and exactly-once settlement. The author defines progress, interruption and refunds in VFS (q13). |
+| Change | [Move functions](STRATA.md#61-move-functions): the function each action attaches to decide its move ([`movement`](../config-schemas/movement.md)) | Built | Primitive |
 | Endings | events and ordered stops ([UAC](UAC.md#47-facts-and-stopping)). Measures express success or failure | Built | Primitive |
 | Reward | [BAC](BAC.md) binds the drive. VFS defines delivery and the learner configures novelty | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
@@ -287,7 +290,7 @@ group (an agent's `bag`). An object array as its own group with an owner referen
 
 **Bars** ([q12](DECISIONS.md#q12), 12 December 2026). Needs with decay and cascades become a template over
 rules, not a primitive. They are the most-used surface in the demonstration pack, so they are the
-largest test of the template layer. The specialised `bars` family was removed in #121 (00f971ec).
+largest test of the template layer. The specialised `bars` family was removed in #121.
 
 **Affordances** ([q13](DECISIONS.md#q13), 12 December 2026). An affordance is a template over a brainless
 group, custom actions and legality. Multi-tick progress (commitment over several ticks) is the
@@ -304,7 +307,13 @@ current strength or pause it when a relay loses power.
 ## 4. Libraries and templates (target, not built)
 
 This section states what a library and a template owe. Templates,
-their expansion and opt-ins are not built yet.
+their expansion and opt-ins are not built yet. A pack's own
+[functions](../config-schemas/functions.md) are built and already have some
+of the properties below: typed parameters, local names, an expansion that
+`inspect` shows and an identity taken from what they do. They have no
+version or namespace and cannot be imported from another pack. A function
+holds calculations and writes to the acting agent. It cannot supply groups,
+actions or rules.
 
 A **library** packages reusable declarations. A **template** is one
 named expansion in it. An inventory library can supply groups, actions

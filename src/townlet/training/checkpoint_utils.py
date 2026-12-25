@@ -1,4 +1,4 @@
-"""Helpers for checkpoint metadata and secure loading."""
+"""Checkpoint metadata, publication and admission."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import hashlib
 import logging
 import math
 import os
-import pickle
 import shutil
 import stat
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -18,7 +17,7 @@ from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import IO, TYPE_CHECKING, Any, Literal, TypedDict
 
 import torch
 
@@ -39,6 +38,7 @@ from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.accounting import validate_training_evidence
 from townlet.training.candidate import CandidateState
+from townlet.training.execution_profile import validate_profile_history
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
     CHECKPOINT_STAGING_PREFIX,
@@ -56,6 +56,7 @@ from townlet.training.load_modes import (
     recording_root_locator,
     run_directory,
 )
+from townlet.training.save_reader import UnreadableSaveError, read_save, recorded_version, require_plain_save
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto.token_spec import IdentityKey, degraded_lines
 from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
@@ -69,6 +70,7 @@ if TYPE_CHECKING:
 
 _DIGEST_SUFFIX = ".sha256"
 _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
+_DIGEST_LIMIT = "A digest shows whether the file is intact. It does not show who made it."
 
 # The single source of truth for the checkpoint payload format.
 # Previously hardcoded as a magic `3` at two sites in demo/runner.py.
@@ -97,7 +99,10 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 40: the expression semantics are recorded, so a refusal can name the ones that changed.
 # 41: the position in the practice plan and the selected candidates with their weights. A save and its candidate cannot disagree.
 # 42: each level stamps `movement_hash`, null without space, and resume compares it.
-CHECKPOINT_FORMAT_VERSION = 42
+# 43: a save holds only plain values, tensors and uint32 vectors, and flat prioritised replay saves tensors.
+#     A brain with no hidden layers in its `q` head or flat encoder also has another `brain_hash`.
+#     It records the execution profiles that the run was trained under.
+CHECKPOINT_FORMAT_VERSION = 43
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -135,6 +140,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "practice_state",
         "candidate_state",
         "training_evidence",
+        "execution_profiles",
         "transfer_report_digest",
         "run_identity",
         "sink_envelope",
@@ -230,21 +236,32 @@ def stamp_checkpoint_boundary(
     )
 
 
+def _unsupported_version(version: object, *, semantics: str) -> ValueError:
+    return ValueError(
+        f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
+        "The current format is read as data. It holds only plain values and tensors, and flat prioritized replay saves its priorities "
+        "and unit IDs as tensors. It records the execution profiles that the run was trained under. "
+        "It also requires event-scoped command draws and consumer-snapshot VFS expressions. "
+        f"{semantics}"
+        f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
+        "and one random replacement tries one position. "
+        f"Effects now follow {EFFECT_SEMANTICS_VERSION!r}: within each scope a world's effects tick oldest first. "
+        "Use the matching version to inspect the original run. Please retrain from scratch."
+    )
+
+
 def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
     if not isinstance(checkpoint, Mapping):
         raise ValueError(f"Demo checkpoint payload must be a mapping; got {type(checkpoint).__name__}.")
     version = checkpoint.get("version")
     if type(version) is not int or version != CHECKPOINT_FORMAT_VERSION:
-        raise ValueError(
-            f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
-            "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
-            f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
-            "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
-            "`elapsed_ticks` and `duration_remaining` as exact ints, and `agent_id` is a reference and not a number. "
-            f"Item appearance rules now follow {SPAWN_SEMANTICS_VERSION!r}: a refused periodic replacement waits a whole period "
-            "and one random replacement tries one position. "
-            f"Effects now follow {EFFECT_SEMANTICS_VERSION!r}: within each scope a world's effects tick oldest first. "
-            "Use the matching version to inspect the original run. Please retrain from scratch."
+        raise _unsupported_version(
+            version,
+            semantics=(
+                f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
+                "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
+                "`elapsed_ticks` and `duration_remaining` as exact ints, and `agent_id` is a reference and not a number. "
+            ),
         )
 
 
@@ -317,6 +334,7 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires a nonempty diagnosis.")
     elif verdict.keys() != {"status"}:
         raise ValueError("Demo checkpoint declared_horizon_verdict only allows a diagnosis with status failed.")
+    validate_profile_history(checkpoint["execution_profiles"], completed_batches=checkpoint["episode"])
     if (checkpoint["practice_state"] is None) != (checkpoint["practice_hash"] is None):
         raise ValueError("Demo checkpoint practice_state must be present exactly when the level declares practice")
     boundary = CheckpointBoundary.validate(checkpoint)
@@ -1262,7 +1280,7 @@ def _demo_checkpoint_lock(directory: Path, *, operation: int) -> Iterator[None]:
 
 
 def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
-    """Keep the verified generation pinned while loading trusted training state."""
+    """Keep the verified generation pinned while its training state is read."""
     _, checkpoint = load_checkpoint_publication(checkpoint_path, source_run_id=None, requested_mode="learned_fresh_episode")
     return checkpoint
 
@@ -1360,7 +1378,7 @@ def read_publication_digest(path: Path) -> str:
     try:
         return digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
     except FileNotFoundError as error:
-        raise ValueError(f"Missing checksum file for {path}. Expected {_digest_path(path)}.") from error
+        raise ValueError(f"Missing checksum file for {path}. Expected {_digest_path(path)}. {_DIGEST_LIMIT}") from error
     except (OSError, ValueError) as error:
         raise ValueError(f"Invalid checkpoint {path}: cannot read its digest sidecar: {error}") from error
 
@@ -1373,21 +1391,18 @@ def recorded_device(checkpoint: Mapping[str, Any]) -> str:
     return device
 
 
-def _restore_onto(device: torch.device) -> Callable[[Any, str], Any]:
-    """Map storages saved on another accelerator onto ``device``; keep the rest where they were saved.
+def read_checkpoint(source: Path | IO[bytes], *, device: torch.device) -> Any:
+    """Read a save as data, or refuse it and name what it holds.
 
-    A same-device load is exactly the unmapped load, and CPU storages (RNG states, serialized
-    replay) stay on the CPU. Only an accelerator location this process does not use moves, so a
-    checkpoint reaches the engine's device-profile check instead of a raw deserialize error.
+    An older format can hold content that the decoder refuses, so its refusal names the version.
     """
-    target = str(device)
-
-    def restore(storage: Any, location: str) -> Any:
-        if location in ("cpu", target):
-            return None
-        return torch.serialization.default_restore_location(storage, target)
-
-    return restore
+    try:
+        return read_save(source, device=device)
+    except UnreadableSaveError as error:
+        version = recorded_version(source)
+        if version is None or version == CHECKPOINT_FORMAT_VERSION:
+            raise
+        raise _unsupported_version(version, semantics=f"In addition, {error}. ") from error
 
 
 def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[CheckpointRef, dict[str, Any]]:
@@ -1395,8 +1410,8 @@ def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[Checkpo
         sequence, next_episode = filename_boundary(path)
         digest = read_publication_digest(path)
         if _compute_sha256(path) != digest:
-            raise ValueError("checkpoint digest mismatch")
-        checkpoint = safe_torch_load(path, map_location=_restore_onto(process_device()), allow_unsafe_pickle=True)
+            raise ValueError(f"checkpoint digest mismatch. {_DIGEST_LIMIT}")
+        checkpoint = read_checkpoint(path, device=process_device())
         if source_run_id is None:
             source_run_id = check_run_id(checkpoint["run_id"])
         boundary = _validate_source(checkpoint, run_id=source_run_id)
@@ -1405,7 +1420,7 @@ def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[Checkpo
         if boundary.next_episode != next_episode:
             raise ValueError("checkpoint filename next episode disagrees with publication boundary")
         device = recorded_device(checkpoint)
-    except (OSError, ValueError, EOFError, RuntimeError, pickle.UnpicklingError, AttributeError, ImportError, KeyError, TypeError) as error:
+    except (OSError, ValueError, RuntimeError, AttributeError, KeyError, TypeError) as error:
         raise ValueError(f"Invalid checkpoint {path}: {error}") from error
     return CheckpointRef(path, source_run_id, boundary.checkpoint_sequence, boundary.next_episode, digest, device), checkpoint
 
@@ -1583,6 +1598,8 @@ def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id:
             checkpoint_sequence=sequence,
             save_reason=save_reason,
         )
+        # A save that no reader admits would only be discovered at the next resume.
+        require_plain_save(payload, device=process_device())
         with TemporaryDirectory(dir=folder, prefix=CHECKPOINT_STAGING_PREFIX) as staging:
             staged = Path(staging) / dest.name
             torch.save(payload, staged)
@@ -1617,7 +1634,7 @@ def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) ->
         if required:
             raise FileNotFoundError(
                 f"Missing checksum file for {checkpoint_path}. Expected {digest_path}. "
-                "Untrusted checkpoints must ship with a SHA256 digest. "
+                f"{_DIGEST_LIMIT} "
                 "Regenerate the checkpoint with the current Townlet version, or pass required=False "
                 "if this is an explicit local-dev path."
             )
@@ -1630,75 +1647,6 @@ def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) ->
     if actual != expected:
         raise ValueError(
             f"Checkpoint digest mismatch for {checkpoint_path}. Expected {expected} but computed {actual}. "
-            "The file may be corrupted or tampered."
+            f"The file has changed since the digest was written. {_DIGEST_LIMIT}"
         )
     return True
-
-
-def safe_torch_load(
-    checkpoint_path: Path | str,
-    *,
-    map_location: torch.device | str | Callable[[Any, str], Any] | None = None,
-    allow_unsafe_pickle: bool = False,
-) -> Any:
-    """Load a checkpoint under the PyTorch weights-only safety guard.
-
-    By default this loads with ``weights_only=True``: pickled Python objects
-    inside the checkpoint cannot execute arbitrary code, and only the
-    allowlisted tensor / numpy types are deserialised. This is the only path
-    that is safe for checkpoints whose origin is not fully trusted.
-
-    Args:
-        checkpoint_path: Path to checkpoint file.
-        map_location: Device to map tensors to.
-        allow_unsafe_pickle: Explicit opt-in for ``weights_only=False``.
-            **Use only for trusted, locally-produced checkpoints** that
-            embed custom Python objects (curriculum state, replay buffers,
-            etc.). When True, ``torch.load`` will deserialise arbitrary
-            pickle payloads, which is equivalent to executing whatever code
-            is in the file. A loud WARN is logged for audit visibility.
-
-    Raises:
-        RuntimeError: If a checkpoint contains custom Python objects but
-            ``allow_unsafe_pickle`` is False (the safe default).
-
-    Note:
-        PyTorch 2.6+ requires explicit allowlisting of numpy types when
-        ``weights_only=True``. Those types are registered here.
-    """
-    if allow_unsafe_pickle:
-        logger.warning(
-            "Loading %s with allow_unsafe_pickle=True (weights_only=False). "
-            "This deserialises arbitrary Python objects from the checkpoint and is "
-            "ONLY safe for trusted, locally-produced files.",
-            checkpoint_path,
-        )
-        return torch.load(checkpoint_path, map_location=map_location, weights_only=False)
-
-    try:
-        # PyTorch 2.6+ requires explicit allowlisting of numpy types
-        # Register NumPy types required by PyTorch 2.6+ safe loading.
-
-        import numpy as np
-        from numpy._core.multiarray import scalar as np_scalar
-
-        torch.serialization.add_safe_globals([np.dtype, np_scalar])
-
-        return torch.load(checkpoint_path, map_location=map_location, weights_only=True)
-    except (pickle.UnpicklingError, ModuleNotFoundError, AttributeError) as exc:
-        raise RuntimeError(
-            f"Weights-only load failed for {checkpoint_path}: {type(exc).__name__}: {exc}. "
-            "The checkpoint contains custom Python objects that cannot be safely deserialised. "
-            "If this checkpoint is trusted and locally produced, pass allow_unsafe_pickle=True "
-            "explicitly. Otherwise, regenerate it as a weights-only checkpoint."
-        ) from exc
-    except RuntimeError as exc:
-        message = str(exc)
-        if "weights_only" in message or "Weights only" in message:
-            raise RuntimeError(
-                f"Weights-only load failed for {checkpoint_path}: {message}. "
-                "The checkpoint contains custom Python objects. "
-                "If this checkpoint is trusted and locally produced, pass allow_unsafe_pickle=True "
-                "explicitly. Otherwise, regenerate it as a weights-only checkpoint."
-            ) from exc
-        raise

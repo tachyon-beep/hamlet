@@ -45,7 +45,7 @@ def rollout_stem(level: str, tag: str, seed: int, round_: int, cohort: str, firs
 
 def _teacher_data(folder: Path, level: str, cohort: str, episodes: tuple[int, int]) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
     name = clone_data.stem(level, cohort, *episodes)
-    return torch.load(folder / f"{name}.pt"), json.loads((folder / f"{name}.json").read_text())
+    return torch.load(folder / f"{name}.pt", weights_only=True), json.loads((folder / f"{name}.json").read_text())
 
 
 def main() -> int:
@@ -97,7 +97,7 @@ def main() -> int:
         raise SystemExit("Give one correction range for each earlier round")
     for earlier in range(a.round):
         name = rollout_stem(a.level, a.tag, a.seed, earlier, "dev", *a.correction_episodes[earlier], 0.0)
-        extra = torch.load(a.out / f"{name}.pt")
+        extra = torch.load(a.out / f"{name}.pt", weights_only=True)
         correction_states.append(int(extra["label"].shape[0]))
         obs = torch.cat([obs, extra["obs"]])
         mask = torch.cat([mask, extra["mask"]])

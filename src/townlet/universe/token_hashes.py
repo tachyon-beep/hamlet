@@ -118,7 +118,7 @@ def canonical_observation_schema(spec: TokenSpec) -> dict[str, Any]:
 
 
 def compute_observation_schema_hash(spec: TokenSpec) -> str:
-    """SHA-256 of the canonical observation-schema payload (type schema + slot content).
+    """SHA-256 of the canonical observation-schema payload (compact layout and slot content, not the type schema).
 
     This is the value that enters slot 2 of ``compute_vfs_hash``'s five-term composition
     (see vfs/schema_hashes.py).

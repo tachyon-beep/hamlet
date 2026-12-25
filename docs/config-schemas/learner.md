@@ -89,6 +89,12 @@ The provider output is multiplied by runtime scale, `base_weight` and
 `weight`. Final `drive.delivery` consumes that realised payment once. The
 [brain](brain.md#bind-a-reward) names the effective drive by ID.
 
+### Changing curiosity
+
+A [transfer](brain.md#read-the-plan-before-installation) accepts any change
+to these settings and reports it. The new run's curiosity starts untrained.
+To resume a run, keep the settings as they are.
+
 ### Curiosity under partial vision
 
 Providers read the whole observation, including which rows are present. Under partial vision, an object
@@ -191,11 +197,10 @@ begin the new scale. Only `retain_compatible` keeps the receiver’s
 scale across transfer. `fresh_target` and direct token-weight transfers
 start a new scale. The donor’s statistics stay with the donor.
 
-Head transfer checks the target transform and the reward inputs used by
-the level. These include the discount for potential shaping, the day length
-for clock-dependent expressions and the progress measure for adaptive RND.
-The donor checkpoint must agree with its compiled transform. A change to a
-reporting-only measure leaves the transfer comparison unchanged.
+A [transfer](brain.md#transfer-a-trainable-policy-inside-hamlet) refuses a
+changed target transform. It also refuses a changed discount where the drive
+pays a potential, and a changed day length where a drive term depends on it.
+The donor checkpoint must agree with its compiled transform.
 
 For example, a first batch containing only `−7` gives target rewards of `−7`,
 `−2` and `−1` under the three policies above. Nonlinear clipping can change the

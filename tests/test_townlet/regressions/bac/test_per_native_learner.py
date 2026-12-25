@@ -166,7 +166,7 @@ def _observe_update(
     # Gamma is zero in both admitted declarations, so this independent TD bound
     # needs neither the learner's bootstrap implementation nor post-update Q.
     td = np.abs(rows["rewards"].double().numpy() - selected_q)
-    priorities = rows["priorities"][:2].astype(np.float64)
+    priorities = rows["priorities"][:2].double().numpy()
     assert np.isfinite(td).all() and np.isfinite(priorities).all() and (priorities > 0).all()
     np.testing.assert_allclose(priorities, td + 1e-6, rtol=2e-6, atol=1e-6)
     scores = priorities**alpha

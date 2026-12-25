@@ -4,6 +4,8 @@ The unified server starts a training thread and a separate live inference proces
 
 ## Start a run
 
+Training and the live server [need Linux](../architecture/DECISIONS.md#where-hamlet-runs).
+
 From the repository root, choose a configuration pack and level. Keep port 8766 if you want to
 use the supplied viewer, which connects to no other.
 The compiler gives each training lane an ID using the level's
@@ -32,7 +34,8 @@ subdirectory.
 
 On a CPU, the number of threads can change the last digits of the trained weights. When you
 compare two runs, give both the same number, for example by setting `OMP_NUM_THREADS=4`
-for each launch.
+and `MKL_NUM_THREADS=4` for each launch. A resume that finds another number, or another version of a library,
+[says so and continues](../config-schemas/run.md#continue-with-another-version-or-machine).
 
 ## Record episodes for replay and video
 
@@ -125,7 +128,8 @@ A checkpoint filename records a positive save sequence and the next zero-based
 batch episode. For example, `checkpoint_save00001_next05000.pt` is save 1
 after 5,000 completed episodes. The runner selects the greatest numeric save
 sequence in the run and verifies the digest, source and both numbers against
-the payload. A periodic save and a final save can share an episode boundary.
+the payload. The digest shows that the file is intact, not who made it. The runner
+[reads it as data](../../SECURITY.md#trust-boundaries). A periodic save and a final save can share an episode boundary.
 
 **Rewinding deletes data.** `--rewind-to-sequence N` resumes from save N and permanently removes
 every later checkpoint, metrics row, recording and TensorBoard event. It does not create a
@@ -164,6 +168,12 @@ Each writer lock sits at its normal path when its directory already exists. Othe
 - **It reports no checkpoints.** Check the selected metrics database and checkpoint root, and
   confirm that training has published a file with its sidecar.
 
+## Log what happens to items
+
+Set `HAMLET_DEBUG_ITEMS=1` and pass `--debug` to print a line in the terminal each time an item
+of the training worlds spawns or is removed, or a replacement is refused. The line gives the time, the
+event (`spawn_item`, `despawn_item` or `replacement_refused`), the item and its world. These lines do not go to `training.log`.
+
 ## Stop training
 
 Press Ctrl+C once in the supervisor terminal and wait for it to save.
@@ -171,6 +181,25 @@ Press Ctrl+C once in the supervisor terminal and wait for it to save.
 The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
 what is already known, within two seconds. To watch checkpoints or recordings afterwards, start
 `uv run python -m townlet.demo.live_inference` with the same database and checkpoint directory.
+
+### Options of the standalone viewer
+
+Only the standalone viewer has these options. The others that begin with `--viewer-` replace one setting of the
+level's [`evaluation`](../config-schemas/evaluation.md#running-a-policy) declaration for this viewer. They change what
+it plays and never the run.
+
+| Option | Effect |
+| --- | --- |
+| `--port N` | Listen on another port, 8766 by default. The supplied frontend connects only to 8766. |
+| `--step-delay SECONDS` | Set the time between decisions at speed 1, 0.2 by default. 0 plays without a wait. Each connection's speed setting divides it. |
+| `--viewer-seed N` | Replace `seed`. It seeds `mc_dropout` and fresh curiosity. It does not change the worlds, and a `greedy_eval` policy makes the same choices with any value. To name the seed the run trained on, use `--run-seed`. |
+| `--viewer-episode-cap N` | End a played episode after N decisions. The default is the level's time limit. |
+| `--viewer-epsilon X` | Replace `epsilon`, the chance from 0 to 1 of a random legal action. |
+| `--viewer-policy-mode MODE` | Replace `policy_mode`: `greedy_eval` or `mc_dropout`. |
+| `--viewer-reward-metric METRIC` | Replace `reward_metric`, the reward total that the viewer reports: `extrinsic`, `intrinsic`, `shaping` or `total`. |
+| `--viewer-curiosity-initialization KIND` | Replace `curiosity_initialization`: `fresh` or `source_snapshot`. |
+| `--viewer-curiosity-update-policy POLICY` | Replace `curiosity_update_policy`: `reward_statistics_only`, `read_only` or `local_learning`. |
+| `--viewer-curiosity-source-world-ids ID ...` | Name one training world for each viewer world, in order, when each world has its own curiosity and it starts from a `source_snapshot`. |
 
 ## Security
 

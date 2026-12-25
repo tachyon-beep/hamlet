@@ -343,6 +343,12 @@ On a grid the cells must match. On a continuous substrate the item must
 be within `interaction_radius`, using the shortest displacement across
 a wrapping seam. On an aspatial substrate every placed item is in reach.
 
+Placement and timing share one random sequence within a world. These draw from it: a rule with
+`random` placement, a `normal` or `poisson` schedule, and an item program or effect that runs `spawn_item`
+or `place` with `position: random`. One more draw changes the later ones, so moving a rule from `grid` to `random`
+placement can also change when another item returns. To see what draws from it, use
+`uv run python -m townlet.universe inspect PACK --level LEVEL`. The JSON field is `item_sequence`.
+
 ### Validation Rules
 
 1. **Item Type Exists**: `item_type` must reference existing catalog item

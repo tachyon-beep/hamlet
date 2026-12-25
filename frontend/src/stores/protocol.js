@@ -1,5 +1,5 @@
 /**
- * Viewer protocol 7.0.0. The one place the viewer states what crosses the WebSocket.
+ * Viewer protocol 7.1.0. The one place the viewer states what crosses the WebSocket.
  *
  * Every message is JSON with `type` and `protocol`. The viewer refuses any other version and any
  * message without its required fields before it changes what is on screen. A restricted view can
@@ -49,10 +49,14 @@
  * gap           decisions this connection will not receive. Null cursors: earlier withdrawn attempts exist
  *               that no status message lists.
  * refused       a command the server did not carry out.
+ * save_refused  the latest save cannot be served, so policy play keeps the policy it has. Sent once for each
+ *               such save, and to a new connection while it stands. A model_loaded ends it.
+ *   model, episode                                          as in model_loaded. Null when the file's name does not say.
+ *   reason                                                  null in a restricted view, which gets no model either
  *
  * A server that stops closes the connection with one of STOP_CODES.
  */
-export const VIEWER_PROTOCOL = '7.0.0'
+export const VIEWER_PROTOCOL = '7.1.0'
 
 export const SOURCE_KINDS = {
   training: 'Training',
@@ -94,6 +98,7 @@ export const REQUIRED_FIELDS = {
   status: ['source_id', 'attempt', 'status', 'world_episode', 'reason', 'first_cursor', 'last_cursor', 'totals'],
   gap: ['source_id', 'first_cursor', 'last_cursor', 'reason'],
   refused: ['command', 'reason'],
+  save_refused: ['episode', 'reason'],
   // Messages kept from 5.0.0.
   connected: ['meters', 'presentation', 'action_labels', 'day_length'],
   episode_start: ['source_id'],
@@ -130,8 +135,7 @@ export function attemptKey(decision) {
 }
 
 /**
- * Commands. Each affects only this connection, except the three kept from 5.0.0:
- * list_recordings, refresh_checkpoint and toggle_auto_checkpoint.
+ * Commands. Each affects only this connection, except refresh_checkpoint and toggle_auto_checkpoint.
  */
 export const commands = {
   follow: target => ({ command: 'follow', ...target }), // { kind, world_id }, and episode for a recording

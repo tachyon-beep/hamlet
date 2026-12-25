@@ -358,7 +358,7 @@ merge and which ones a resumed run must match.
 These pages are not about one declaration.
 
 - [Expressions](expressions.md): the language inside quoted fields, with a table of every function
-- [Compare two runs](comparison.md)
+- [Compare two policies](comparison.md)
 - [Query the compiler from Python](authoring.md), for editors and tools
 - [Compiler diagnostics](../compiler-diagnostics.md)
 - [Concept index](../concepts-index.md): how to write what an older version called something else

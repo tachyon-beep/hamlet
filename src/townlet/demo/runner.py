@@ -57,7 +57,6 @@ from townlet.demo.run_lock import run_writer_lock
 from townlet.demo.training_feed import FeedRequest, TrainingFeed, discard_feed
 from townlet.determinism import seed_all
 from townlet.device import process_device
-from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.interaction import interaction_record
 from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition, reward_inputs_for_lane
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
@@ -99,6 +98,7 @@ from townlet.training.episode import (
     RunnerCompletionReason,
     freeze_lane_outcome,
 )
+from townlet.training.execution_profile import EXECUTION_PROFILES_KEY, current_profile, profile_changes
 from townlet.training.load_modes import (
     CheckpointRef,
     SaveReason,
@@ -121,7 +121,6 @@ from townlet.training.telemetry import (
     episode_scalars,
 )
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
-from townlet.training.transfer import describe_changes
 from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.terminals import event_record
@@ -362,6 +361,7 @@ class DemoRunner:
         self.db_path = Path(db_path)
         self.checkpoint_dir = Path(checkpoint_dir)
         self._resume_checkpoint: CheckpointRef | None = None
+        self._resume_selected = False
         self._published_checkpoint: CheckpointRef | None = None
         self._starting = ClockLedger()
         self._published = self._captured = WorkBoundary(self._starting, 0, 0, None)
@@ -403,6 +403,8 @@ class DemoRunner:
         if self._level.practice_program is not None:
             self._practice = PracticeState.initial(self._level.practice_program)
         self._candidates = CandidateState.initial(candidate_rule_hash(self._level))
+        #: The execution profiles the retained work was trained under, oldest first (``townlet.training.execution_profile``).
+        self._execution_profiles: list[dict[str, Any]] = []
         self._last_owned_batch_episode: int | None = None
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
@@ -1192,6 +1194,7 @@ class DemoRunner:
             "declared_horizon_verdict": dict(self._declared_horizon_verdict),
             "practice_state": None if self._practice is None else self._practice.to_state(),
             "candidate_state": self._candidates.to_state(),
+            "execution_profiles": copy.deepcopy(self._execution_profiles),
             "transfer_report_digest": self._transfer_report_digest,
         }
 
@@ -1419,6 +1422,7 @@ class DemoRunner:
         self.completed_live_agent_steps = completed_live_agent_steps
         self._declared_horizon_verdict = checkpoint["declared_horizon_verdict"]
         self._practice, self._candidates = practice, candidates
+        self._execution_profiles = checkpoint["execution_profiles"]
         self._install_practice()
         self._transfer_report_digest = transfer_digest
         if self.max_environment_steps is not None:
@@ -1598,6 +1602,25 @@ class DemoRunner:
         )
         require_storage(self.compiled, self.level_name, needs, device)
 
+    def _note_failure(self, error: BaseException) -> None:
+        """Add the run, the batch and the save that a resume would use to an error that stops this launch."""
+        batch, ref = self.current_episode, self._published_checkpoint
+        transitions = f" transitions={self._published.clocks.eligible_transitions}"
+        if ref is None and self._resume_checkpoint is not None:
+            # The selected save was not restored, so this launch has no counters of its own yet.
+            ref, transitions = self._resume_checkpoint, ""
+            batch = ref.next_episode
+        if ref is not None:
+            save = f"{ref.path} sequence={ref.sequence}{transitions}"
+        elif self._resume_selected:
+            save = f"none{transitions}"
+        else:
+            save = "not selected (the saves of this run could not be read or did not match it)"
+        error.add_note(
+            f"run={self.training_run.run_id} experiment={self.compiled.metadata.config_hash} level={self.level_name} "
+            f"batch={batch} safe save={save}"
+        )
+
     def run(self):
         """Own the training outputs until the run has a durable termination outcome."""
         with self._lifecycle_lock:
@@ -1612,6 +1635,7 @@ class DemoRunner:
                     self._run_lock_held = True
                     try:
                         self._resume_checkpoint = self._select_resume_checkpoint()
+                        self._resume_selected = True
                         self._run_training()
                         verdict = self._declared_horizon_verdict
                         if verdict["status"] == "failed":
@@ -1624,16 +1648,7 @@ class DemoRunner:
                                 episodes_reached=self.current_episode >= self.max_episodes,
                             )
                     except BaseException as error:
-                        if isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError, NoLegalActionError)):
-                            ref = self._published_checkpoint
-                            location = "none"
-                            if ref is not None:
-                                location = f"{ref.path} sequence={ref.sequence}"
-                            error.add_note(
-                                f"run={self.training_run.run_id} experiment={self.compiled.metadata.config_hash} level={self.level_name} "
-                                f"batch={self.current_episode} safe save={location} "
-                                f"transitions={self._published.clocks.eligible_transitions}"
-                            )
+                        self._note_failure(error)
                         if isinstance(error, KeyboardInterrupt):
                             self._terminal_status = "interrupted"
                         else:
@@ -1641,7 +1656,12 @@ class DemoRunner:
                         self._cleanup_after_error(error)
                         raise
                     else:
-                        self._cleanup()
+                        try:
+                            self._cleanup()
+                        except BaseException as error:
+                            # A failed recording can surface here, after training itself finished.
+                            self._note_failure(error)
+                            raise
             finally:
                 self._run_lock_held = False
                 self._restore_signal_handlers()
@@ -1809,7 +1829,7 @@ class DemoRunner:
         for event in prefix.native_outcomes:
             agent_id = self.population.agent_ids[event.outcome.agent_idx]
             # The softmax entropy of the policy's Q at the lane's last eligible predecessor.
-            scalars.by_episode[f"{agent_id}/Episode/Policy_Entropy"] = event.policy_entropy
+            scalars.by_episode[f"{agent_id}/Episode/Normalised_Score_Entropy"] = event.policy_entropy
         self._last_offer_counts = prefix.interactions.read()
         for agent_id, offers in zip(self.population.agent_ids, self._last_offer_counts, strict=True):
             for offer, counts in offers.items():
@@ -2073,6 +2093,9 @@ class DemoRunner:
 
         # Initialize training components
         device = process_device()
+        # Read on the thread that trains. A restored save replaces this with the profiles it records.
+        profile = current_profile(device)
+        self._execution_profiles = [{"from_episode": 0, "profile": profile}]
 
         settings = level.settings
         episode_time_limit = settings.episode.time_limit
@@ -2201,7 +2224,7 @@ class DemoRunner:
                 transfer = self.transfer.install(self.population)
                 transfer_report = transfer.encode()
                 report_path = transfer_report_path(self.db_path)
-                transfer_summary = f"{report_path}\n{describe_changes(transfer.meaning_changes, full=str(report_path))}"
+                transfer_summary = f"{report_path}\n{transfer.describe(full=str(report_path))}"
                 self._transfer_report_digest = canonical_hash(json.loads(transfer_report))
             self.population.sync_exploration_metrics()
             self._capture_native_boundary()
@@ -2255,6 +2278,13 @@ class DemoRunner:
         # Logged here, after admission, so the run's own log holds it.
         self.db.set_system_state(LAUNCH_OVERRIDES_KEY, launch_overrides)
         logger.info("Launch overrides: %s", launch_overrides)
+        # Compared here, after admission and before the first new batch, so the run's own log holds the lines.
+        changes = profile_changes(self._execution_profiles[-1]["profile"], profile)
+        for change in changes:
+            logger.warning("%s since the save. Exact continuation is not promised from episode %d.", change, self.current_episode)
+        if changes:
+            self._execution_profiles = [*self._execution_profiles, {"from_episode": self.current_episode, "profile": profile}]
+        self.db.set_system_state(EXECUTION_PROFILES_KEY, json.dumps(self._execution_profiles, sort_keys=True))
         # What this level's brain cannot bind: recorded on every run, `[]` when nothing.
         degraded = degraded_lines(level.binding_degradations)
         self.db.set_system_state("binding_degradations", json.dumps(list(degraded)))

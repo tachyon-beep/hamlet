@@ -58,7 +58,7 @@ tick. A gap in coverage should stay visible.
 
 Make it possible to stay with the exact checkpoint behind a result.
 Show a fresh model, declared baseline, pending load, failed load or
-older save accurately. Pending and failed loads are not shown yet.
+older save accurately. A failed load is shown. A pending one is not yet.
 A display of training progress beside checkpoint
 play does not establish that these actions trained the learner.
 

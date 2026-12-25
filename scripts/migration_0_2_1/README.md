@@ -17,7 +17,7 @@ uv run python -m townlet.universe compile path/to/new-pack
 
 The command ends with a list of what you still have to settle in each pack, by file,
 line and field. A pack does not compile until you have done so. A 0.3.0 pack usually
-needs [one edit](#what-changes-in-a-030-pack), which the tool makes. A 0.2.1 pack keeps its files, and one with
+needs [one or two edits](#what-changes-in-a-030-pack), which the tool makes. A 0.2.1 pack keeps its files, and one with
 space gains a `movement.yaml`. A 0.2.0 pack also gains files such as `groups.yaml`.
 
 The migration edits a private copy and publishes it only after all stages
@@ -55,7 +55,7 @@ arguments are `pathlib.Path` objects.
 Some fields are new since 0.2.1, but only one value does what 0.2.0 and 0.2.1 did.
 The full conversion writes that value where you can see it and change it.
 A value you have already written stays. In a 0.2.1 pack these and the
-[removal of `experiment_name`](#what-changes-in-a-030-pack) are the only edits.
+[two removals](#what-changes-in-a-030-pack) are the only edits.
 
 | Field | Written value | What 0.2.0 and 0.2.1 did |
 | --- | --- | --- |
@@ -96,7 +96,13 @@ and report selections for your experiment.
 
 ## What changes in a 0.3.0 pack
 
-The tool removes `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
+The tool makes two edits.
+
+- It removes `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
+- It removes `activation`, `layer_norm` and `dropout` from a `q` head or `flat_mlp` encoder with
+  [`hidden: []`](../../docs/config-schemas/brain.md#head). No layer used them, so the network stays the same.
+  Brains with hidden layers and `dueling_q` heads keep their settings.
+
 It changes nothing else. The settings and commands below had no effect, a wrong one or failed during play, and are now refused. The tool
 leaves them to you. `validate` names the file and line of each one.
 
@@ -106,8 +112,8 @@ leaves them to you. `validate` names the file and line of each one.
 - A write to `item.<member>` in a loop or an item effect, when a group it can reach has `writable_by: []`.
 
 The [changelog](../../CHANGELOG.md) says what to write instead. It also explains the new
-[order of effects](../../docs/config-schemas/effects.md#tick-order), which needs no edit but stops an old run of a pack
-with effects from resuming.
+[order of effects](../../docs/config-schemas/effects.md#tick-order), which needs no edit. Start a new training run,
+because checkpoints from 0.3.0 are refused.
 
 ## What changes in a 0.2.0 pack
 
@@ -117,7 +123,7 @@ the tool also makes these changes. Check them before training.
 ### Levels, brains and walls
 
 The tool materializes inherited level settings in each `level.yaml`,
-replaces null action lists with `{custom: []}`, declares the former Q-head settings
+replaces null action lists with `{custom: []}`, declares the former settings of a Q head with hidden layers
 and sets each grid's structure limit to its existing connected region count.
 Review that limit if you plan to add walls.
 

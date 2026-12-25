@@ -162,6 +162,22 @@ def test_family_schemas_follow_the_registry_and_keep_references_local():
         assert family_schema(family.key)["payload"]
 
 
+@pytest.mark.parametrize("slot,kind", [("encoder", "flat_mlp"), ("head", "q")])
+def test_the_brain_schema_shows_a_stack_with_and_without_layers(slot, kind):
+    payload = family_schema("brain")["payload"]
+    pending, shapes = [payload["properties"][slot]], {}
+    while pending:
+        node = pending.pop()
+        pending.extend(node.get("oneOf", ()))
+        if "$ref" in node:
+            shape = payload["$defs"][node["$ref"].split("/")[-1]]
+            if shape["properties"]["type"]["const"] == kind:
+                hidden = shape["properties"]["hidden"]
+                shapes[hidden.get("minItems"), hidden.get("maxItems")] = set(shape["required"])
+                assert set(shape["properties"]) == set(shape["required"]) and shape["additionalProperties"] is False
+    assert shapes == {(1, None): {"type", "hidden", "activation", "dropout", "layer_norm"}, (None, 0): {"type", "hidden"}}
+
+
 def test_schema_query_uses_the_current_registrations(monkeypatch):
     from dataclasses import replace
 

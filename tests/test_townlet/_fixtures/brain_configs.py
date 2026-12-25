@@ -39,9 +39,6 @@ brain:
     type: none
   head:
     type: q
-    activation: relu
-    layer_norm: true
-    dropout: 0.0
     hidden: []
 
 
@@ -57,7 +54,7 @@ def flat_brain(*, hidden, activation, dropout, layer_norm, head=None):
             "description": "Flat Q-network fixture",
             "encoder": {"type": "flat_mlp", "hidden": hidden, "activation": activation, "dropout": dropout, "layer_norm": layer_norm},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0} if head is None else head,
+            "head": {"type": "q", "hidden": []} if head is None else head,
         }
     )
 

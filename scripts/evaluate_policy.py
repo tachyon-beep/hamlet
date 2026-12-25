@@ -28,6 +28,11 @@ from tempfile import TemporaryDirectory
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from townlet.supported_system import SUPPORTED, UNSUPPORTED_SYSTEM  # noqa: E402
+
+if not SUPPORTED:
+    sys.exit(UNSUPPORTED_SYSTEM)
+
 from townlet.demo.policy_evaluation import evaluate_policy  # noqa: E402
 from townlet.training.load_modes import is_checkpoint_member, is_reserved_checkpoint_name  # noqa: E402
 from townlet.universe.errors import CompilationError  # noqa: E402

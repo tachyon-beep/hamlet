@@ -769,7 +769,7 @@ def test_viewer_follows_latest_during_training_and_after_rewind(tmp_path, monkey
         pytest.fail("An unchanged viewer poll decoded the checkpoint")
 
     with monkeypatch.context() as patch:
-        patch.setattr(checkpoint_utils, "safe_torch_load", no_decode)
+        patch.setattr(checkpoint_utils, "read_checkpoint", no_decode)
         assert not asyncio.run(viewer._check_and_load_checkpoint())
 
     # Replaying to the same boundary reuses both numbers. A different sink

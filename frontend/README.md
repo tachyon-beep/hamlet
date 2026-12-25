@@ -96,7 +96,7 @@ There is no lint script.
 
 ## Protocol
 
-The viewer speaks protocol `7.0.0` and refuses every other version. `src/stores/protocol.js` is the
+The viewer speaks protocol `7.1.0` and refuses every other version. `src/stores/protocol.js` is the
 one place that states the messages, their required fields and the commands. `src/stores/fixtures.js`
 builds the same shapes for tests.
 
@@ -120,6 +120,9 @@ already shown can still change.
 Training discards an episode when it crashes, fails, is stopped or goes back to an earlier save. The
 panel names each discarded episode, or each run of them, and says whether it is being played again.
 This includes episodes discarded before you connected. A participant is not told the reason.
+
+If a new save cannot be served, the page names it and gives the reason until a newer save loads. The
+earlier policy plays on. A participant is not told the reason.
 
 An operator also sees the practice stage each decision was collected in. It can change between batches.
 

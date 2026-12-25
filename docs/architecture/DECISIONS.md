@@ -389,12 +389,16 @@ in CI, as the project's yardstick. An A-against-B pair is added.
 
 - **Why:** they define what "done" means, so they set what is worked on first.
 - **Status:** Zyjkl and the Dispatch pair are [reference
-  packs](../../configs/reference/README.md). Schoolyard and the competing
+  packs](../../configs/reference/README.md). So are
+  [Lunchbox](../../configs/reference/lunchbox/) and
+  [Workshop](../../configs/reference/workshop/), which exercise items,
+  collections and effects. CI compiles all of them. Schoolyard and the competing
   empires are planned in A20.
 - **Amended:** 20–21 December 2026, [scope and timing](#later-amendments): keep
   the full rivalry example in scope.
 - **Proposed, not decided:** [an items-and-effects reference
-  experiment](#proposals-not-decided).
+  experiment](#proposals-not-decided). Lunchbox and Workshop cover those
+  mechanics.
 
 <a id="q23"></a>
 
@@ -503,6 +507,9 @@ vary presence, not exposure.
   stays at experiment scope, with a labelled comparison across experiments. 21
   December 2026, [level overrides](#experiment-values-and-level-overrides) do
   not change this.
+- **Note:** what a level shows of its walls
+  ([`arena.structure_disclosure`](STRATA.md#74-walls-and-the-structure-token))
+  stays a level setting. It follows [q62](#q62), as vision does.
 
 ### Space and time
 
@@ -515,7 +522,10 @@ region (a wall run), up to a declared cap. Walls for continuous arenas come
 later.
 
 - **Status:** built for grids in 0.2.1. Continuous walls are [later
-  work](../roadmap.md#space).
+  work](../roadmap.md#space). A grid level chooses one of [two
+  modes](STRATA.md#74-walls-and-the-structure-token). `whole_region` gives one
+  token per blocked region, as decided here. `local` gives one token per
+  connected group of visible wall cells, up to the declared cap.
 - **Amended:** 13 December 2026, [the decision
   stands](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) over a
   merged version with one token per cell and no cap. 20–21 December 2026,
@@ -880,7 +890,10 @@ declared CAC step, with four guards:
   judge progress.
 - **Status:** the declared schedule is [planned](CAC.md#scheduled-reward-changes)
   in A49. A weight cannot be scheduled today. It can read a practice setting, as
-  the amendment of 23–24 December allows.
+  the amendment of 23–24 December allows. The evidence for guard 1 is stored:
+  each replay row keeps every term's [condition result, value, weight and
+  payment](../../src/townlet/training/reward_evidence.py), novelty and the
+  delivered reward. Rescoring and the ramp are not built.
 - **Amended:** 20–21 December 2026, [execution](#later-amendments): a continuing
   world can advance the ramp by ticks or VFS-defined events. The fixed terms,
   rescoring evidence and independent measure stay.
@@ -925,8 +938,8 @@ Decided 12 December 2026. The `q` head declares `activation`, `layer_norm` and
 - **Amended:** 13 December 2026, [it shares one schema
   change](#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec) with
   q30, the item slot field and the remaining hidden defaults. 21 December 2026,
-  [direct Q projection](#later-learning-choices): the next head schema refuses
-  the three fields when the head has no hidden layers.
+  [direct Q projection](#later-learning-choices): the schema refuses the three
+  fields when the head has no hidden layers.
 
 <a id="q58"></a>
 
@@ -955,6 +968,13 @@ stays part of the run's identity.
   [`learner.intrinsic`](../config-schemas/learner.md#curiosity).
 - **Amended:** 20–21 December 2026, [world, payment and
   judgement](#later-amendments): keep novelty with the learner.
+- **Transfer:** decided 23 December 2026. A curiosity change is reported and
+  does not block a [transfer](BAC.md#210-transfer). Until then the reward check
+  still included curiosity. The donor's scores contain the novelty it was
+  paid, so the report says that too. Exact resume still checks curiosity.
+- **Day length:** a transfer to another day length is refused where a drive
+  term depends on it, because the drive then pays for different ticks. Where
+  only the curiosity weight reads it, both lengths are reported.
 
 ### Libraries
 
@@ -1453,6 +1473,11 @@ Define in VFS what happens to applicable priorities and scaling history.
 Permission to retain an example and permission to sample it are distinct. Recheck
 rights, lifetime and compatibility when using it.
 
+**Status:** the rule is [built](../config-schemas/practice.md#replay-after-a-change).
+It reads two numbers, the stage that collected the example (`collected_stage`)
+and the stage in progress (`active_stage`). It cannot yet read other evidence,
+such as a payment, an ending or an example's age.
+
 In the [fixed-reward example](CAC.md#two-tasks-in-one-run), keep
 compatible, permitted examples from both tasks with their priorities
 and scale. An author can instead select only examples from the active
@@ -1493,13 +1518,16 @@ eligibility, timing, weights and freezes. [Update ownership](BAC.md#43-binding-a
 must remain unambiguous. Independent writers to the same live weights
 are outside this first design.
 
-**6. Direct Q projection · next head schema revision.** Reject
+**6. Layer settings need a layer.** Reject
 `activation`, `layer_norm` and `dropout` on a `q` head with `hidden: []`.
 Require them independently of the encoder when the head has hidden
-layers (q57). [Today](BAC.md#22-brain-slots) the direct variant requires
-and hashes all three. [Version the change](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
-and reject obsolete declarations. VFS inputs remain subject to the
-same applicability rules as literals.
+layers (q57). [Reject obsolete declarations](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built).
+VFS inputs remain subject to the same applicability rules as literals.
+
+- **Widened:** 23 December 2026. The rule also covers a `flat_mlp` encoder
+  with `hidden: []`, which had the same fault.
+- **Status:** [built](BAC.md#22-brain-slots) with configuration schema 9.0.0.
+  The `dueling_q` contract is unchanged.
 
 #### Later product scope
 
@@ -1604,9 +1632,9 @@ rule](#proposals-not-decided) are proposed and not decided.
 **23 December 2026 · extends q36.** There are two ways to share a result.
 
 - **The recipe.** Share the config and the seed, and let the other person train
-  their own. A recipe also names the Hamlet version, the device and the number
-  of episodes, because identical results are promised only on the [same execution
-  profile](RUNTIME.md#81-what-is-promised).
+  their own. A recipe also names the number of episodes and the [execution
+  profile](RUNTIME.md#81-what-is-promised), which includes the Hamlet version and
+  the device. Identical results are promised only on the same one.
 - **The finished brain.** One [export](EXPORT.md#one-export-three-uses) holds the
   weights in a format that cannot carry code, the config, and a description of
   what the brain reads and can do. Hamlet supports playing it as exported.
@@ -1639,7 +1667,69 @@ Interrupts, delayed work and collections already used creation order.
 later change to this order needs a new version of the effect semantics, so that an
 older save is refused instead of continuing under other rules.
 
+### Saves are read as data
+
+**23 December 2026.** Hamlet always opens a save with the restricted reader. No
+option, setting or argument loads one in a way that can run code.
+
+- **Why:** a save is a file that people copy and pass on, and nothing in it needs
+  code. If some state does not fit the reader, the state is stored in another way.
+  The reader is not widened.
+- **Limits:** the file's digest shows damage and not who made it. PyTorch's
+  restricted loading can have faults. [SECURITY.md](../../SECURITY.md#trust-boundaries)
+  therefore still says to open only files you trust.
+- **Later:** the [dangerous mode](#proposals-not-decided) is still only a proposal.
+
+**Status:** built. See [restore and its refusals](RUNTIME.md#84-restore-and-its-refusals).
+
 ## 24 Dec 2026
+
+### A failed recording stops training
+
+**24 December 2026.** A recording that cannot be kept stops the run, as before. The
+error says that recording failed, and names the cause, the setting and the last safe
+save.
+
+- **Why:** a run that asked for recordings should not finish without them and say
+  nothing.
+- **Cost:** a full disk or a queue that is too small can end a training run. It
+  continues from the last safe save.
+- **Not included:** the live view never stops training.
+
+**Status:** built. See [recording settings](../config-schemas/run.md#recording-settings).
+
+### Where Hamlet runs
+
+**24 December 2026.** Training, evaluation and the live server run on Linux. On any
+other system each command refuses at the start with one plain message.
+
+| System | Decision |
+| --- | --- |
+| Windows | Not supported now. A [port](../roadmap.md#authoring-and-compiler) is later work. |
+| macOS | Not supported. |
+
+- **Why:** runs and saves rely on Linux file locks, folder handles and extended
+  attributes. Without the check a command failed with an import error, or after its
+  first save.
+- **Not affected:** `python -m townlet.universe` still checks a pack on the other
+  systems.
+
+**Status:** built. See [purpose and boundaries](RUNTIME.md#2-purpose-and-boundaries).
+
+### A changed execution profile is a warning
+
+**24 December 2026.** A resume continues when its [execution
+profile](RUNTIME.md#81-what-is-promised) differs from the one in the save. It names
+each difference first, and the run records where the change happened. Another device
+is still refused.
+
+- **Why:** a new library version or thread count can change the last digits, and an
+  operator may accept that to finish a run. Curiosity state is bound to its device,
+  so that check stays a refusal.
+- **Limits:** the profile covers what is known to matter. It carries a version, so
+  that a part added later is visible.
+
+**Status:** built.
 
 ### Feature complete and full scope
 
@@ -1676,7 +1766,7 @@ them is required.
 | [q15](#q15) | Treat `learner`, `brain`, `evaluation` and `run.envelope` as operator config, and `run.identity` (seed, worlds and episodes) as user settings. |
 | [q18](#q18) | Bring in compiler enforcement together with starters, so beginners are not shut out. |
 | [q19](#q19) | Refuse, at compile, any annealing that names no measure. The compiler already refuses `adaptive_rnd` without a progress measure. |
-| [q22](#q22) | Add a reference experiment for items and effects. |
+| [q22](#q22) | Add a reference experiment for items and effects. [Lunchbox and Workshop](REFERENCE_EXPERIMENTS.md#what-can-i-run) now exercise both. Whether they are that experiment is not decided. |
 | [q25](#q25) | Build `rank_scaled` normalisation once several agents share a world. The [roadmap](../roadmap.md#brains) lists it. |
 | [q61](#q61) | Where shared libraries live and who may publish one. |
 | [Templates](#templates-are-made-only-of-primitives) | Call a primitive an "atom" and a template a "molecule". The documents keep "primitive" and "template". |
@@ -1696,6 +1786,8 @@ them is required.
   says that they know the risk.
   The setting would live on the operator's machine and never in a pack, so that
   a downloaded pack cannot turn it on.
+  [Saves are read as data](#saves-are-read-as-data) and no unsafe loading is left, so
+  this mode would have to add it back and amend that decision.
 
 **Described in a chapter**
 

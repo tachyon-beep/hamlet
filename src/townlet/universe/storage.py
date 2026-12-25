@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.config.brain_config import BrainConfig
+from townlet.config.brain_config import BrainConfig, FlatMLPConfig, QHeadConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy
 from townlet.config.learner_config import OptimizerConfig
 from townlet.exploration.scoped_curiosity import predictor_bytes
@@ -178,8 +178,9 @@ def parameter_count(brain: BrainConfig, spec: TokenSpec, actions: int) -> int:
 
     encoder, head = brain.encoder, brain.head
     if encoder.type == "flat_mlp":
-        width = spec.flat_input_dims
-        total, width = layers(width, encoder.hidden, norm=encoder.layer_norm)
+        total, width = 0, spec.flat_input_dims
+        if isinstance(encoder, FlatMLPConfig):
+            total, width = layers(width, encoder.hidden, norm=encoder.layer_norm)
     else:
         width = encoder.token_embed_dim
         inner = []
@@ -201,7 +202,9 @@ def parameter_count(brain: BrainConfig, spec: TokenSpec, actions: int) -> int:
         total += 4 * size * (width + size + 2) + (brain.memory.num_layers - 1) * 4 * size * (2 * size + 2)
         width = size
     if head.type == "q":
-        return total + layers(width, head.hidden, norm=head.layer_norm)[0] + _output(width, head.hidden, actions)
+        if isinstance(head, QHeadConfig):
+            total += layers(width, head.hidden, norm=head.layer_norm)[0]
+        return total + _output(width, head.hidden, actions)
     for stream, outputs in ((head.value_stream, 1), (head.advantage_stream, actions)):
         total += layers(width, stream.hidden, norm=head.layer_norm)[0] + _output(width, stream.hidden, outputs)
     return total

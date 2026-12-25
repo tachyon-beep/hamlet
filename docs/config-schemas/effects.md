@@ -1346,9 +1346,10 @@ Neither accepts `self`, `target`, `agent_ref` or `item_ref` for an affordance.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
   compile as `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`. A row is one world's
   entity (an agent row is its world, an item row belongs to one world), so a constant is
-  another world's entity in every world but one. In an affordance interaction
-  `target` selects the interacting agent. To select an affordance instead, use
-  an integer variable holding the offer index.
+  another world's entity in every world but one. An affordance index means the same
+  in every world, but a constant is refused there too. Hold the index in an integer
+  variable and use that as the target. In an affordance interaction, `target` selects
+  the interacting agent.
 
 **Use Cases**:
 - **Chained Effects**: Poisoned → spawn "nauseous" after 5 ticks

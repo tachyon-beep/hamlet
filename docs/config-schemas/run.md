@@ -204,7 +204,7 @@ Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is r
 The [evaluation report](evaluation.md#report-identity) records the training
 seed in `seeds.training` and includes it in `run_hash`. Use
 `evaluate_policy.py --seed` to choose the evaluation seed. In
-`policy-evaluation-v15`, `randomness` records which seed each simulation
+`policy-evaluation-v16`, `randomness` records which seed each simulation
 and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the
@@ -217,13 +217,13 @@ Everything else still gates against the pack: the run's `worlds` and
 `scripts/compare_runs.py` evaluates each side this way. A checkpoint given for a
 pack that differs from its own only in the declared seed is read on the
 checkpoint's seed. The declared seed therefore no longer tells two runs apart,
-so the comparison refuses one checkpoint given for both sides and names its run
+so the comparison refuses one policy given for both sides and names its run
 and training seed. Each side's `training_seed` and `source_run_id` in the
 comparison report name the run that was measured.
 
 The seed is trusted only after the checkpoint has been verified:
 
-- the SHA-256 sidecar matches the file;
+- the SHA-256 sidecar matches the file, which shows that it is intact but not who made it;
 - `run_hash` is the hash of the checkpoint's `run_identity`;
 - the saved world's `training_seed` equals `run_identity.seed`;
 - the saved world's execution identity is the one computed from the
@@ -250,12 +250,15 @@ episodes. Resume starts at episode 14. Episodes are numbered from zero, so
 the last completed episode was 13. An initial save has `next00000`.
 Several saves can capture the same boundary. For `--rewind-to-sequence`,
 use the save number. Keep the matching `.pt.sha256` digest with each file.
+Every command [reads a save as data](../../SECURITY.md#trust-boundaries) and
+runs no code from it. The digest shows that the file is intact. It does not
+show who made it.
 The loader checks both numbers against the saved state. If a save stops
 after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 42 saves at the initial boundary or after a completed
+Checkpoint format 43 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.
@@ -265,6 +268,82 @@ the rules by which commands read state, and names both versions if they differ. 
 are local to the episode. A clean shutdown during an episode discards that
 open episode. Resume replays it from the accepted boundary. Use the matching
 software version to inspect earlier saves.
+
+### What saves cost
+
+Hamlet keeps every save. No setting limits their number, and only
+[`--rewind-to-sequence`](../manual/UNIFIED_SERVER_USAGE.md#resume-or-rewind)
+removes any: those after the save it returns to. A run publishes a save every
+`checkpoint_interval` batch episodes, and usually another each time it stops
+between two of them. Plan the disk space for all of them.
+
+The replay buffer makes a save grow. Each save holds every transition in the
+buffer, up to `learner.replay.capacity`. Each transition holds two compact
+observations, the legal actions, the evidence for its reward and a few small
+fields. The rest of the save is mainly the networks and their optimisers. It stays
+about the same size once learning has started.
+
+| `L0_0_minimal` of the default curriculum | Transitions held | Size of one save |
+| --- | --- | --- |
+| Before the first | 0 | 5.8 MB, measured |
+| After 10 batch episodes | 4,538 | 18.2 MB, measured |
+| After 20 | 9,592 | 23.2 MB, measured |
+| After 30 | 15,019 | 28.2 MB, measured |
+| After 43 | 22,829 | 35.4 MB, measured |
+| Full buffer | 100,000 | About 107 MB, computed |
+
+The measured saves come from one run on a CPU, stopped and resumed at each size, with
+the declared seed 42 and eight worlds.
+The computed size is 14.3 MB for the rest of the save plus 928 bytes for each
+transition. This level declares 10,000 batch episodes with a save every 1,000. If the buffer
+is full at each of those ten saves, a whole run needs about 1.1 GB. A megabyte
+here is 1,000,000 bytes. A level with wider observations or a larger buffer needs more.
+
+Publishing a save also reads the previous one in full to check it, so larger
+saves take longer to write.
+
+### Continue with another version or machine
+
+Exact continuation is promised only on the same [execution profile](../architecture/RUNTIME.md#81-what-is-promised):
+the versions of Hamlet and its libraries, the device, and the CPU's instruction set and
+thread count. A resume that differs in one of these still runs. It first prints a line for
+each difference, once per launch:
+
+```text
+CPU thread count changed from 4 to 1 since the save. Exact continuation is not promised from episode 14.
+```
+
+To keep the promise, stop the run, restore the old value and rewind to a save from before
+the change. For the thread count, set `OMP_NUM_THREADS` and `MKL_NUM_THREADS` to it before the launch.
+Where they differ, PyTorch follows `MKL_NUM_THREADS`.
+A save from another device is refused.
+
+The save's `execution_profiles` and the same key of the database's `system_state` list each
+profile with the first batch episode that used it. A second entry marks the change.
+
+```bash
+python -m sqlite3 path/to/metrics.db "SELECT value FROM system_state WHERE key='execution_profiles'"
+```
+
+A metrics database from 0.3.0 has no such key. Its format is the same, so it still opens. Its run
+cannot continue, because saves from 0.3.0 are refused.
+
+### Find where a run stopped
+
+Every error that stops training ends with a line that names the run, the
+experiment, the level, the batch and the last safe save:
+
+```text
+run=run-6f0c experiment=9a41 level=L0_0_minimal batch=1 safe save=/runs/demo/checkpoints/run-51de/checkpoint_save00001_next00001.pt sequence=1 transitions=32
+```
+
+`batch` counts from zero. Start the run again to continue from that save.
+
+| `safe save` | Meaning |
+| --- | --- |
+| A path | A resume starts here. `transitions` is the experience that the save holds. It is missing when the save itself could not be restored. |
+| `none` | The run stopped before its first save |
+| `not selected` | The launch could not accept a save of this run. The error says why. |
 
 ### Diagnosing a failed decision
 
@@ -285,7 +364,6 @@ points to the publication after 32 transitions. Inspect its matching
 digest and the failed launch's receipt. The latter includes the 30
 additional completed decisions as attempted work. The incomplete batch
 contributes no episode score, replay in the save or public recording.
-If the diagnostic says `safe save=none`, no recovery point was published.
 
 Keep diagnostic traces private. They can include engine-only inputs and
 paths. Keep the original pack snapshot, metrics database, checkpoint root,
@@ -320,6 +398,26 @@ The recorder selects episodes whose ID is a multiple of the positive integer
 for `compression`. The old `recording.enabled` field is rejected. The
 [pack migration](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 removes a true switch and replaces a disabled block with `recording: null`.
+
+`max_queue_size` is the number of frames and episode ends that can wait for
+the writer. A separate thread writes the files, so that training does not wait
+for the disk. The next episode's frames collect in the queue while an episode
+is written. Allow for at least one whole episode. A larger queue uses more memory
+and changes nothing else.
+
+**A recording that fails stops training.** The error starts with `Recording
+failed` and names the cause and the setting involved. It also names the
+[last safe save](#find-where-a-run-stopped).
+
+| Cause | Setting | What to do |
+| --- | --- | --- |
+| The queue is full | `max_queue_size` | Raise it, or write to a faster disk |
+| A file could not be written or indexed | `output_dir` | Free some space or repair the folder |
+
+A write can fail after the last episode, so a run can finish training and still
+end with this error. Correct the setting and start the run again. It continues
+from the last safe save. The [live view](../manual/UNIFIED_SERVER_USAGE.md#choose-what-the-viewer-shows)
+never stops training.
 
 `lane` is required. It selects one world by index in the run's roster
 (`0 <= lane < identity.worlds`). The recording index and files under

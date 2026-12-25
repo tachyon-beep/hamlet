@@ -720,11 +720,6 @@ class UniverseCompiler:
                 cache_dir = self._cache_directory_for(experiment_dir)
                 self._prepare_cache_directory(cache_dir)
                 compiled.save_to_cache(cache_path)
-                # One artifact per pack: every superseded one, including the per-level
-                # files of earlier compilers, is removed so `inspect` has one to read.
-                for superseded in cache_dir.glob("universe-*.msgpack"):
-                    if superseded != cache_path:
-                        superseded.unlink()
             except Exception as exc:
                 raise CompilationError(
                     stage=CompilationStage.EMIT.label,
@@ -738,6 +733,7 @@ class UniverseCompiler:
                     hints=["Pass --no-cache to compile without persisting an artifact."],
                 ) from exc
             logger.info("Saved compiled universe cache to %s", cache_path)
+            self._remove_superseded(cache_path)
 
         return compiled
 
@@ -887,6 +883,12 @@ class UniverseCompiler:
 
         return self._cache_directory_for(config_dir) / f"universe-{provenance_id[:16]}.msgpack"
 
+    def current_artifact_path(self, config_dir: Path) -> Path:
+        """Where the artifact of the pack as it stands belongs, whether or not it has been compiled."""
+        declarations = DeclarationStore.discover(Path(config_dir).resolve())
+        _, provenance_id = self._build_cache_fingerprint(declarations)
+        return self.cache_artifact_path(declarations.experiment_dir, provenance_id)
+
     def _prepare_cache_directory(self, cache_dir: Path) -> None:
         """Ensure the cache directory exists and is writable."""
 
@@ -900,6 +902,21 @@ class UniverseCompiler:
 
         if not os.access(cache_dir, os.W_OK):
             raise RuntimeError(f"Cache directory {cache_dir} is not writable")
+
+    @staticmethod
+    def _remove_superseded(published: Path) -> None:
+        """Keep one artifact per pack, which also clears the per-level files of earlier compilers.
+
+        The new artifact is in place by now, so a file that stays behind is only a warning.
+        """
+        for superseded in published.parent.glob("universe-*.msgpack"):
+            if superseded == published:
+                continue
+            try:
+                # Another compile can have removed it first.
+                superseded.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("The compile succeeded, but the old artifact %s could not be removed: %s", superseded, exc.strerror)
 
     @staticmethod
     def _package_root() -> Path:

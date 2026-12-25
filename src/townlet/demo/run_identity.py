@@ -10,6 +10,8 @@ from uuid import uuid4
 from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes, canonical_hash
 from townlet.training.load_modes import check_run_id, run_directory
 
+TRANSFER_REPORT_SCHEMA = "policy-transfer-v3"
+
 
 @dataclass(frozen=True, slots=True)
 class TrainingRun:
@@ -35,7 +37,7 @@ def publish_transfer_report(db_path: Path, run: TrainingRun, report: str) -> Non
     """Record the transfer before publishing a run that must never restart from a seed."""
     path = transfer_report_path(db_path)
     contents = json.loads(report)
-    record = {"schema": "policy-transfer-v2", "run_id": run.run_id, "report": contents, "report_hash": canonical_hash(contents)}
+    record = {"schema": TRANSFER_REPORT_SCHEMA, "run_id": run.run_id, "report": contents, "report_hash": canonical_hash(contents)}
     if not _publish_new_file(path, canonical_bytes(record) + b"\n"):
         raise ValueError(f"Policy transfer report already exists at {path}. Use an unused metrics database.")
 
@@ -54,10 +56,12 @@ def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: b
         raise ValueError(f"Invalid policy transfer report at {path}")
     try:
         record = json.loads(path.read_bytes())
+        if type(record) is dict and record.get("schema") != TRANSFER_REPORT_SCHEMA:
+            found = record.get("schema")
+            raise ValueError(f"It is {found!r} and this version reads {TRANSFER_REPORT_SCHEMA!r}. Repeat the transfer in a new run.")
         if (
             type(record) is not dict
             or record.keys() != {"schema", "run_id", "report", "report_hash"}
-            or record["schema"] != "policy-transfer-v2"
             or record["run_id"] != run_id
             or type(record["report"]) is not dict
             or record["report_hash"] != canonical_hash(record["report"])
@@ -65,7 +69,7 @@ def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: b
             raise ValueError("Transfer report does not identify the receiver")
         return str(record["report_hash"])
     except (ValueError, OSError) as error:
-        raise ValueError(f"Invalid or mismatched policy transfer report at {path}") from error
+        raise ValueError(f"Invalid or mismatched policy transfer report at {path}. {error}") from error
 
 
 def training_event_directory(db_path: Path, *, run_id: str) -> Path:

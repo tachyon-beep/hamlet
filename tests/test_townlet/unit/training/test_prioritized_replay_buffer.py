@@ -626,14 +626,14 @@ class TestCompactPrioritizedReplayCheckpointABI:
             "state": np.random.default_rng(10).bit_generator.state,
         }
         unit_ids = state["unit_ids"]
-        assert isinstance(unit_ids, np.ndarray)
-        assert unit_ids.dtype == np.int64 and unit_ids.shape == (10,)
+        assert type(unit_ids) is torch.Tensor and type(state["priorities"]) is torch.Tensor
+        assert unit_ids.dtype == torch.int64 and unit_ids.shape == (10,)
         assert unit_ids.tolist() == expected_ids
         assert type(state["next_unit_id"]) is int and state["next_unit_id"] == expected_next_id
         live_ids = unit_ids[: state["size_current"]]
-        assert np.all(live_ids >= 0) and np.all(live_ids < state["next_unit_id"])
+        assert bool((live_ids >= 0).all()) and bool((live_ids < state["next_unit_id"]).all())
         assert len(np.unique(live_ids)) == state["size_current"]
-        assert np.all(unit_ids[state["size_current"] :] == -1)
+        assert bool((unit_ids[state["size_current"] :] == -1).all())
 
     @pytest.mark.parametrize("invalid_version", (5.0, 6.0, 7.0, float(PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION), True))
     def test_format_version_requires_an_exact_integer(self, invalid_version: object):
@@ -779,8 +779,9 @@ class TestCompactPrioritizedReplayCheckpointABI:
         ("field", "replacement", "message"),
         (
             pytest.param("observations", lambda tensor: tensor.to(torch.float64), "observations.*dtype", id="observation-dtype"),
-            pytest.param("priorities", lambda array: array.astype(np.float64), "priorities.*dtype", id="priority-dtype"),
-            pytest.param("priorities", lambda array: np.full_like(array, np.nan), "priorities.*finite", id="priority-finite"),
+            pytest.param("priorities", lambda tensor: tensor.double(), "priorities.*dtype", id="priority-dtype"),
+            pytest.param("priorities", lambda tensor: tensor.numpy(), "priorities must be a tensor", id="priority-array"),
+            pytest.param("priorities", lambda tensor: torch.full_like(tensor, float("nan")), "priorities.*finite", id="priority-finite"),
             pytest.param("max_priority", lambda value: float("inf"), "max_priority.*finite", id="max-priority-finite"),
         ),
     )

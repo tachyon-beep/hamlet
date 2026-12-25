@@ -16,6 +16,7 @@ from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
 
 PRACTICE = f"{LEVEL_FILES}/practice.yaml"
+LATEST = ("--a-policy", "latest", "--b-policy", "latest")
 NEAR_ONLY = (
     "practice:\n  initial: near\n  stages:\n    - {name: near, set: {open_counter: 0}}\n"
     "  window: {size: 10, on_change: clear}\n  transitions: []\n"
@@ -59,12 +60,19 @@ def runs(tmp_path_factory):
         edit(pack, PRACTICE, "{name: near, set: {open_counter: 0}}", "{name: near, set: {open_counter: 1}}")
         edit(pack, PRACTICE, "{name: far, set: {open_counter: 1}}", "{name: far, set: {open_counter: 0}}")
 
-    changes = {
-        "plan": lambda pack: None,
-        "near_only": lambda pack: (pack / PRACTICE).write_text(NEAR_ONLY),
-        "swapped": swap,
-        "none": lambda pack: (pack / PRACTICE).unlink(),
-    }
+    def near_only(pack):
+        (pack / PRACTICE).write_text(NEAR_ONLY)
+        reseed(pack)
+
+    def none(pack):
+        (pack / PRACTICE).unlink()
+        reseed(pack)
+
+    def reseed(pack):
+        # Two short runs from one seed can end with equal parameters, which a comparison refuses.
+        edit(pack, f"{LEVEL_FILES}/run.yaml", "seed: 42", "seed: 53")
+
+    changes = {"plan": lambda pack: None, "near_only": near_only, "swapped": swap, "none": none}
     found = SimpleNamespace()
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("CUDA_VISIBLE_DEVICES", "")
@@ -126,7 +134,7 @@ def test_the_plan_stays_out_of_the_held_out_worlds_and_the_world_rules_stay_in(t
 def _compare(capsys, a, b, *stage):
     capsys.readouterr()
     sides = [text for side, run in (("--a", a), ("--b", b)) for text in (side, str(run.pack), LEVEL, str(run.checkpoint))]
-    assert compare_runs.main([*sides, "--measure", "goal_rate", "--episodes", "1", *stage]) == 0
+    assert compare_runs.main([*sides, "--measure", "goal_rate", "--episodes", "1", *LATEST, *stage]) == 0
     return json.loads(capsys.readouterr().out)
 
 
@@ -134,7 +142,7 @@ def test_two_plans_compare_on_one_stage(runs, capsys):
     report = _compare(capsys, runs.plan, runs.near_only, "--practice-stage", "near")
     assert report["paired"] and report["mismatches"] == [] and report["mean_a_minus_b"] is not None
     assert report["protocol"]["practice"] == {"stage": "near", "settings": {"open_counter": 0}}
-    assert set(report["family_differences"]) == {"practice_hash"}
+    assert set(report["family_differences"]) == {"practice_hash", "run_hash"}
 
 
 def test_one_name_for_two_tasks_does_not_compare(runs, capsys):
@@ -169,5 +177,5 @@ def test_both_scripts_need_the_stage(runs, tmp_path, capsys):
     assert json.loads(output.read_text())["practice_stage"] == "far"
     sides = [text for side in ("--a", "--b") for text in (side, str(run.pack), LEVEL, str(run.checkpoint))]
     with pytest.raises(SystemExit):
-        compare_runs.main([*sides, "--measure", "goal_rate", "--episodes", "1"])
+        compare_runs.main([*sides, "--measure", "goal_rate", "--episodes", "1", *LATEST])
     assert "Name the stage to evaluate" in capsys.readouterr().err

@@ -54,7 +54,7 @@ configs/<pack>/
   document, so adding the declaration invalidates a compile cache — a transport-cache effect, not
   an execution-semantic change.
 - Read by the live-inference server from the compiled universe it already holds
-  (`LiveInferenceServer._build_observer_metadata`, `_affordance_icon`); nothing re-opens a file.
+  (`LiveInferenceServer._build_observer_metadata`, `ViewedLevel.icon`); nothing re-opens a file.
 - Forwarded to the frontend on the `connected` message as `presentation` (or `null`), next to
   `meters` (the bars: name, agent-state column and declared bounds — see "Payload").
 

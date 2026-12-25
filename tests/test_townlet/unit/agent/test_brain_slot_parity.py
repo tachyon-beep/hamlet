@@ -220,7 +220,7 @@ _DUELING = {
 @pytest.mark.parametrize(
     "case,encoder,memory,head",
     [
-        ("flat_q", _FLAT, _NONE, {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0}),
+        ("flat_q", _FLAT, _NONE, {"type": "q", "hidden": []}),
         ("flat_dueling", _FLAT, _NONE, _DUELING),
         ("token_q", _TOKEN, _NONE, {"type": "q", "hidden": [2], "activation": "relu", "layer_norm": True, "dropout": 0.0}),
         ("token_lstm_q", _TOKEN, _LSTM, {"type": "q", "hidden": [2], "activation": "relu", "layer_norm": True, "dropout": 0.0}),

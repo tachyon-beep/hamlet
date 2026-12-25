@@ -20,9 +20,9 @@ def test_item_manager_debug_logging(monkeypatch, caplog):
             device="cpu",
             scheduler=Scheduler(time_enabled=True, limits=declared_limits()),
         )
-        manager._log_items("debug_spawn", instance_id=1)
+        manager._log_items("debug_spawn", instance_id=1, world=0)
 
-    assert any("debug_spawn" in rec.message for rec in caplog.records)
+    assert "debug_spawn instance_id=1 world=0" in [rec.message for rec in caplog.records]
 
 
 def test_item_manager_debug_disabled_by_default(caplog):

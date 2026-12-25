@@ -152,10 +152,10 @@ def test_native_per_data_owns_priority_ids_and_sampler(per_compiled: Any) -> Non
     data = stage(target, plan, state)
     # The source-owned payload is inspected only as an assertion oracle.
     material = replay._native_replay_payload(data, parent_plan=plan).material
-    assert not np.shares_memory(material.priorities, state["priorities"])
-    assert not np.shares_memory(material.unit_ids, state["unit_ids"])
-    state["priorities"].fill(777)
-    state["unit_ids"].fill(777)
+    assert not np.shares_memory(material.priorities, state["priorities"].numpy())
+    assert not np.shares_memory(material.unit_ids, state["unit_ids"].numpy())
+    state["priorities"].fill_(777)
+    state["unit_ids"].fill_(777)
     state["sampling_rng"]["state"].clear()
     np.testing.assert_array_equal(material.priorities, expected["priorities"])
     np.testing.assert_array_equal(material.unit_ids, expected["unit_ids"])

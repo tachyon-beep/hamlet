@@ -1897,17 +1897,14 @@ before launching, comparing or taking it into a game. The change can be valid.
 3. [Checkpoint admission](../../src/townlet/training/checkpoint_utils.py)
    (`surface_brain_lineage`) logs a warning when the saved brain differs
    from the pack brain. Use the [selected level](../architecture/BAC.md#212-provenance)
-   to decide compatibility. Even an [identity-only setting](../architecture/BAC.md#22-brain-slots)
-   can change admission without changing the forward calculation.
+   to decide compatibility.
 
-**Next head schema (not built), [approved 21 December](../architecture/DECISIONS.md#later-learning-choices).**
-For a direct `q` projection with `hidden: []`, reject `head.activation`,
-`head.layer_norm` and `head.dropout` at their source. Preserve the
-projection without these fields. Require all three when hidden layers
-exist, independently of settings in the encoder. For a head supplied by
-a library, show the use and definition responsible for any invalid field.
-Version the declaration and identity change. Do not discard old fields
-silently or reinterpret earlier hashes.
+**[Layer settings need a layer](../architecture/BAC.md#22-brain-slots) (built).**
+A `q` head or `flat_mlp` encoder with `hidden: []` refuses `activation`,
+`layer_norm` and `dropout` at their source. All three are required when
+hidden layers exist, for the head independently of the encoder. When a
+library supplies a head, show the use and definition responsible for any
+invalid field.
 
 ### Keep distinct ways of sharing · AG1, BR2, BR4–6, EX3
 
@@ -2035,10 +2032,11 @@ declared horizon is a separate issue from a short launch.
 evaluated. [Visualisation](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching)
 and [Replay](../manual/REPLAY_USAGE.md#sources) distinguish live
 refresh from recordings. A newer save is [a new source](../architecture/VISUALISATION.md#1-know-which-run-you-are-watching),
-so results stay with the model that produced them. Pending and failed loads
-are not shown yet. If a report names save 5 and training has reached save 9,
-can the viewer revisit the policy and worlds behind that result? What should
-remain visible if refresh fails? Both questions are open.
+so results stay with the model that produced them. If a save cannot be
+served, the earlier policy plays on and the viewer says why. A pending load
+is not shown yet. If a report names save 5 and training has reached save 9,
+can the viewer revisit the policy and worlds behind that result? That question
+is open.
 The earlier viewing protocol was dropped (`6530a73502d:docs/remediation/bac/findings.md:37,157`).
 
 ### What survives a retry? · TR1, EX3

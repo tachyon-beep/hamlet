@@ -39,11 +39,18 @@ also need a [bound item](#item-bindings).
 | Item, affordance or custom action command | No | Yes | Yes | No | Yes |
 | Effect duration or hook | No | Yes | Yes | No | Yes |
 | Action write | No | No | Yes | No | No |
+| [Move function](movement.md) | No | Yes | No | No | No |
 | Transition rule | No | No | Yes | From `resolve_affordance_access_and_occupancy` onward | No |
 | Appearance rule `when` | No | No | No | No | No |
 | Terminal predicate or reward | No | No | No | No | No |
+| [Measure](measures.md) | No | No | No | No | No |
 | Drive term or intrinsic weight | No | Yes | Yes | Yes | No |
 | Drive potential | No | Yes | No | No | No |
+
+A [practice](practice.md) condition, a replay or reward scale rule and a
+[candidate](candidate.md) rule read only the named facts that their pages list.
+They cannot read a variable or the clock. A [function](functions.md) can read
+what the expression that calls it can read.
 
 Position functions such as `in_range` also need a spatial substrate.
 Vector functions such as `distance` and `gather` only need their arguments.

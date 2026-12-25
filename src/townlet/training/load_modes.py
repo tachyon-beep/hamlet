@@ -5,7 +5,8 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from contextlib import suppress
+from dataclasses import asdict, dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -231,26 +232,73 @@ def select_latest_checkpoint(directory: Path, *, run_id: str) -> CheckpointRef |
         return _latest_publication(publications(folder), run_id)
 
 
+@dataclass(frozen=True, slots=True)
+class RefusedSave:
+    """The latest save, which could not be served. Two are equal when they say the same about the same save."""
+
+    path: Path | None
+    """None when the store does not say which save is its latest."""
+    digest: str | None
+    """The digest that the save was published under. None when it cannot be read."""
+    reason: str
+    file_state: tuple[int, ...] | None = field(compare=False)
+    """The file's inode, size and time when its bytes may not match the digest, and otherwise None.
+
+    A copy that is completed or repaired keeps its digest, so only these say that the file has changed.
+    """
+
+    def still(self, path: Path, digest: str | None) -> bool:
+        """Whether the latest save is this one, with nothing about it that is new."""
+        return (path, digest) == (self.path, self.digest) and self.file_state in (None, _file_state(path))
+
+
+class CheckpointRefusedError(ValueError):
+    """The latest save cannot be served. The fault lies with the save, and not with the reader."""
+
+    def __init__(self, save: RefusedSave) -> None:
+        super().__init__(save.reason)
+        self.save = save
+
+
+def _file_state(path: Path) -> tuple[int, ...]:
+    try:
+        found = path.stat()
+    except OSError:
+        return ()
+    return found.st_ino, found.st_size, found.st_mtime_ns
+
+
 def load_changed_checkpoint(
-    directory: Path, *, run_id: str, current: tuple[Path | None, str | None]
+    directory: Path, *, run_id: str, current: tuple[Path | None, str | None], refused: RefusedSave | None
 ) -> tuple[CheckpointRef, dict[str, Any]] | None:
-    """Peek at the latest path and digest, then decode only a changed publication.
+    """Peek at the latest path and digest, then decode only a publication that is neither ``current`` nor ``refused``.
 
     Peek and load use the same shared lock, so a rewind cannot swap the file
-    between the digest comparison and the verified load.
+    between the digest comparison and the verified load. A save that cannot be read
+    raises ``CheckpointRefusedError``.
     """
     import fcntl
 
     from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _load_publication, read_publication_digest
 
-    folder = _publication_namespace(directory, run_id)
-    if folder is None:
-        return None
-    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
-        found = publications(folder)
-        if not found:
+    path: Path | None = None
+    digest: str | None = None
+    state: tuple[int, ...] = ()
+    try:
+        folder = _publication_namespace(directory, run_id)
+        if folder is None:
             return None
-        path = found[max(found)]
-        if (path, read_publication_digest(path)) == current:
-            return None
-        return _load_publication(path, source_run_id=run_id)
+        with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
+            found = publications(folder)
+            if not found:
+                return None
+            path = found[max(found)]
+            # Before the read, so that bytes arriving during it count as a change.
+            state = _file_state(path)
+            with suppress(ValueError):  # The load below says what is wrong with it.
+                digest = read_publication_digest(path)
+            if (path, digest) == current or (refused is not None and refused.still(path, digest)):
+                return None
+            return _load_publication(path, source_run_id=run_id)
+    except ValueError as error:
+        raise CheckpointRefusedError(RefusedSave(path, digest, str(error), state)) from error

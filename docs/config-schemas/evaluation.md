@@ -44,6 +44,10 @@ evaluate=(uv run scripts/evaluate_policy.py --config configs/default_curriculum
 "${evaluate[@]}" --baseline wait --output wait.json
 ```
 
+The command [reads the checkpoint as data](../../SECURITY.md#trust-boundaries) and runs
+no code from it. The checkpoint digest in a report identifies the file. It does
+not show who made it.
+
 The CLI can replace an existing report. It refuses checkpoint or digest paths
 and aliases of any publication in the source checkpoint directory. In that
 directory it also protects `writer.lock` and the `.checkpoint-*` staging
@@ -145,6 +149,11 @@ Different learned snapshots can have identical configuration hashes and pay
 different bonuses. To compare bonuses or total rewards under `source_snapshot`,
 also match `policy.checkpoint.sha256` and the source-world mapping.
 
+`execution_profile` is the [execution profile](../architecture/RUNTIME.md#81-what-is-promised)
+of the evaluation itself. `policy.checkpoint.execution_profiles` lists the profiles that the
+checkpoint was trained under, with the first batch episode of each. They are records. Neither
+enters an identity hash, and a difference refuses nothing.
+
 `policy.baseline`
 names the selected declaration or is null for a checkpoint policy. Baselines
 report null network fields and epsilon. Per-world `action_counts` count only
@@ -160,6 +169,8 @@ describes its reference checkpoint.
 
 For [comparisons](comparison.md), `comparison_contract` identifies the
 published inputs, physical declarations, execution limits and external sources.
+Its `policy_contract` identifies the observation, the actions and the network that
+give saved parameters their meaning.
 Each entry of `sources` gives the draw's `site`, its `reading` (`variable`,
 `availability`, `spawn`, `placement` or `items`), the `name` that is read and its
 `timing`: before every `decision`, before the first of each `episode`, or before
@@ -186,7 +197,7 @@ learner never share one.
 
 ## Episode results
 
-In `policy-evaluation-v15`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v16`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without

@@ -18,10 +18,14 @@ the drafts linked here.
 | [Orbital Foundry](../../configs/reference/orbital_foundry/) | Solitaire economy | Running independent galaxies demonstrates isolation. The competing-empires reference needs rivals in the same world. |
 | [Lunchbox](../../configs/reference/lunchbox/) and [Workshop](../../configs/reference/workshop/) | Collections, effects and other mechanics | Use these to examine both the desired behaviour and the conditions that block it. |
 | [Transaction alerts](../../examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
+| [Side view](../../examples/side_view/README.md) | Draft that falls and glides through move functions | Shows falling, drag and lift written in YAML. The numbers are not tuned and nothing has been trained on it. |
+| [Collections](../../examples/collections/README.md) | Inventory, watchlist and ageing files to lay over a copy of Lunchbox | Shows three uses of a collection. These are examples of behaviour, not training results. |
+| [Model pack](../../configs/reference/model_pack/README.md) | A complete pack that runs | Shows how the declaration files fit together. It asks no experimental question. |
 
 [CI discovery](../../scripts/validate_compiler_cli.py) starts under
 `configs/`. Drafts under `examples/` sit outside that
-discovery. **q22 is partly delivered.** The two-worker and competing
+discovery. The [test suite in CI](../../.github/workflows/tests.yml) compiles
+them instead. **q22 is partly delivered.** The two-worker and competing
 examples remain open. The 20-minute authoring goal is a target. The
 line counts and illustrative strategies in the [original audit](#original-audit)
 provide no timing or learning evidence for the current examples.

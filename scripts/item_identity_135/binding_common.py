@@ -43,7 +43,7 @@ def appearance(cells, signs, order):
 def set_head(path, hidden):
     p = path / "brain.yaml"
     b = yaml.safe_load(p.read_text())
-    b["brain"]["head"]["hidden"] = list(hidden)
+    b["brain"]["head"] = {"type": "q", "hidden": list(hidden), "activation": "relu", "layer_norm": True, "dropout": 0.0}
     p.write_text(yaml.safe_dump(b, sort_keys=False))
 
 

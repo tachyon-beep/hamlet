@@ -6,22 +6,28 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Hamlet now refuses five kinds of setting that compiled and then did nothing, or did something else. It also refuses a
+Hamlet now refuses six kinds of setting that compiled and then did nothing, or did something else. It also refuses a
 write to a protected object member that used to stop the run when it was reached. Effects now tick in the order they
-were created.
+were created. Opening a save no longer runs code from it, and the viewer keeps playing the policy it has when a new
+save cannot be served.
 
 ### Breaking changes
 
-**Every 0.3.0 pack needs one edit.** Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name`
-names the pack. The [migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) does it in a copy.
+**Every 0.3.0 pack needs an edit, and many need two.** The
+[migration tool](scripts/migration_0_2_1/README.md#what-changes-in-a-030-pack) makes both in a copy.
+
+- Remove `experiment_name` from `experiment`. Nothing read it, and `metadata.name` names the pack.
+- Remove `activation`, `layer_norm` and `dropout` from a `q` [head](docs/config-schemas/brain.md#head) or `flat_mlp`
+  encoder with `hidden: []`. No layer used them. They stay required when there are hidden layers, and on a `dueling_q`
+  head.
 
 ```bash
 uv run python -m scripts.migration_0_2_1 path/to/old-pack path/to/new-pack
 uv run python -m townlet.universe validate path/to/new-pack
 ```
 
-No pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate` names
-the file and line of each.
+No 0.3.0 pack in `configs/` or `examples/` needs any of the edits below. The tool leaves them to you, and `validate`
+names the file and line of each.
 
 | Refused | Write instead |
 | --- | --- |
@@ -35,32 +41,82 @@ the file and line of each.
   is not finite. A `rate` of 0 used to become 0.00000001.
 - A valid `sample` command keeps its place in the random sequence. A `uniform` draw can differ in its last digits.
 - The current formats are configuration schema `9.0.0` and compiled schema `1.106`. In 0.3.0 they were `8.0.0` and
-  `1.105`. Compile your packs again. Checkpoint format `42`, recording format `11`, metrics database `12` and viewer
-  protocol `7.0.0` stay.
+  `1.105`. Compile your packs again. Checkpoint format `43` replaces `42`, and viewer protocol `7.1.0` replaces `7.0.0`.
+  Recording format `11` and metrics database `12` stay.
+- **Start new training runs.** Checkpoints from 0.3.0 are refused, and the message names both formats. To evaluate, serve
+  or transfer one, use 0.3.0.
+- Every command now [reads a checkpoint as data](SECURITY.md#trust-boundaries) and runs no code from it. Checkpoints that
+  hold anything else are refused, and the message names the content. In Python, `safe_torch_load` and its
+  `allow_unsafe_pickle` argument are gone. Use `read_checkpoint`.
+- The viewer protocol adds the message [`save_refused`](docs/manual/REPLAY_USAGE.md#websocket-protocol-710). Update the
+  server and the page together.
+- The TensorBoard tag `<agent>/Episode/Policy_Entropy` is now
+  [`<agent>/Episode/Normalised_Score_Entropy`](docs/manual/TENSORBOARD_INTEGRATION.md#per-lane-per-batch-episode), which
+  is what it measures. The values stay.
+- Training, evaluation and the live server [refuse any system but Linux](docs/architecture/DECISIONS.md#where-hamlet-runs)
+  at once, with one plain message. They used to fail with an import error, or on macOS after the first save. Checking a
+  pack with `python -m townlet.universe` still works there.
 - [Effects tick oldest first](docs/config-schemas/effects.md#tick-order) within each scope of a world, across all its
   targets. They used to tick newest first on one target, and the target that first had an effect went first. Results
   change only where the order of two effects matters. No shipped pack gives a different result.
-- A 0.3.0 run of a pack that defines effects cannot resume, because its effects would continue under other rules. Start
-  a new run. `effects_hash` moves in those packs.
-- `experiment_hash` moves in every pack. It does not gate resume, so a 0.3.0 run of a pack without effects continues
-  after you remove `experiment_name`. Any other edit above changes the experiment, and may need a new run.
+- `compare_runs.py` needs `--a-policy` and `--b-policy`. Pass `latest` to both for the comparison that 0.3.0 made.
+- `compare_runs.py` refuses two sides that play the same policy, even from two runs. It used to look for a copied save,
+  or one learner saved twice, and reported a difference of 0 for two runs that ended with the same model. Reports are
+  now `run-comparison-v6` and `policy-evaluation-v16`.
+- `experiment_hash` moves in every pack, and `effects_hash` in packs that define effects. `brain_hash` moves in packs
+  with a `q` head or `flat_mlp` encoder that has no hidden layers. The network, its first weights and its random draws
+  stay the same.
+- `inspect --level` no longer prints `Identity only` settings, and its JSON has no `brain.identity_only`. Every layer
+  setting that a `q` head or `flat_mlp` encoder still accepts is used.
+- The transfer report is now [`policy-transfer-v3`](docs/config-schemas/brain.md#read-the-plan-before-installation). Its
+  `reward_identity` values no longer cover curiosity, so do not compare them with those in older reports. The
+  `reward_identity` that evaluation reports is a different value and stays.
+- A transfer to another day length is refused when a drive term depends on it through a named formula or a terminal
+  condition. Only a direct call to `time_in_window` was found before.
 
 ### Added
 
+- [Policy transfer](docs/config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet) accepts a donor with any replay
+  type. It used to refuse flat `prioritized` replay.
+- [Policy transfer](docs/config-schemas/learner.md#changing-curiosity) accepts any change of curiosity, from one setting to the
+  whole kind. It used to refuse with `reward_mismatch`. The report names each changed setting with both values, says when
+  the inherited scores include past novelty payments, and shows both day lengths.
+- Saves, the metrics database and evaluation reports record the [execution profile](docs/architecture/RUNTIME.md#81-what-is-promised):
+  the versions of Hamlet and its libraries, the device and the CPU threads that identical results depend on.
+- A resume [names each part of the profile that changed](docs/config-schemas/run.md#continue-with-another-version-or-machine)
+  since the save, marks the change in the run's record and continues. A metrics database from 0.3.0 has no profile. Its
+  format is the same, so it still opens.
+- Every error that stops training ends with the run, the level, the batch and the
+  [last safe save](docs/config-schemas/run.md#find-where-a-run-stopped). Only four kinds of error did before.
+- A [recording that fails](docs/config-schemas/run.md#recording-settings) says so. The error names the cause and the setting,
+  such as `max_queue_size` when the queue is full, even when training has already finished.
 - The compiler warns about a claim on a numeric slot that can never be empty. A slot is empty only while its value is
   below zero, so start it at `-1`.
 - The compiler and the launch warn when a change of [practice](docs/config-schemas/practice.md) stage can change a
   reward, the curiosity weight or movement. The warning shows the path and says that examples already in replay keep
   their original payments.
 - They also warn about a practice transition whose condition can never hold, such as ten samples from a window of five.
+- `inspect --level` says that [item placement and timing share one random sequence](docs/config-schemas/items.md#placement-and-substrates)
+  in each world, and lists the rules, item programs and effects that draw from it.
+- [`compare_runs.py`](docs/config-schemas/comparison.md#choose-what-each-side-plays) compares any two of a save's latest
+  learner, its [candidate](docs/config-schemas/candidate.md) and the declared baselines. One save can supply both sides.
+  The report says what each side played, the training behind it and how it chose its actions.
 
 ### Fixed
 
+- The standalone viewer starts with `--step-delay 0`, which plays without a wait. It refuses a negative delay.
+- `HAMLET_DEBUG_ITEMS` lines name the item and its world. They used to give only the event.
 - A mistake in `fraction()` inside one of your own [`functions`](docs/config-schemas/functions.md) is reported at its line
   in the function. It used to be an unclassified error at the pack folder.
 - A mistake in a command inside an effect is reported at the command's own line. It used to point at the start of the list.
 - `inspect` lists every reader of a practice setting. Rewards, the curiosity weight, movement functions and measures
   that name a variable used to be missing.
+- A new save that is damaged, incomplete, in another format or from another experiment no longer stops policy play. The
+  viewer says once which save it is and why, and loads the next good one. A manual refresh checks the save before it
+  ends the open episode.
+- A compile no longer fails because an old artifact could not be removed. It warns and names the file, and `inspect PACK`
+  reads the artifact that matches the pack.
+- The dashboard of a world without space colours a meter as the side panel does. It used another rule.
 
 ## [0.3.0] - 2026-12-23
 
@@ -119,7 +175,7 @@ The tool does not check expressions. `validate` does, and each refusal names the
 - Hashes move. `effects_hash` covers the execution limits, `items_appearance_hash` the spawn attempt
   rules, and action and transition identities the source of each read.
 - Update `frontend/` together with the engine. The viewer refuses a server that speaks another
-  [protocol version](docs/manual/REPLAY_USAGE.md#websocket-protocol-700).
+  [protocol version](docs/manual/REPLAY_USAGE.md).
 - [Evaluation reports](docs/config-schemas/evaluation.md) replace `survival_steps` with `live_transitions`, and success
   and failure rates with the measures you declare.
 

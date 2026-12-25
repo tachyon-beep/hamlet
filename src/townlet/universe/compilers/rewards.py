@@ -73,6 +73,11 @@ class RewardTerm:
     """Folded unit weight, including the fixed potential coefficient, is represented by None."""
     uses_draws: bool
 
+    @property
+    def expressions(self) -> tuple[Expr, ...]:
+        """What the term works out, in evaluation order. A folded part has no expression."""
+        return tuple(expr for expr in (self.when, self.value, self.weight) if expr is not None)
+
 
 @dataclass(frozen=True)
 class CompiledRewards:
@@ -130,11 +135,7 @@ class CompiledRewards:
 
     def _exprs(self) -> Iterator[Expr]:
         for term in self.terms:
-            if term.when is not None:
-                yield term.when
-            yield term.value
-            if term.weight is not None:
-                yield term.weight
+            yield from term.expressions
         if self.weight is not None:
             yield self.weight
 

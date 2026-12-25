@@ -462,7 +462,7 @@ def test_shared_runner_checkpoint_still_roundtrips(
     import shutil
 
     from townlet.demo.runner import DemoRunner
-    from townlet.training.checkpoint_utils import safe_torch_load
+    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint
 
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
@@ -497,7 +497,7 @@ def test_shared_runner_checkpoint_still_roundtrips(
         artifact = episode_publication(directory, completed_episodes)
         digest = artifact.with_suffix(".pt.sha256")
         assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
-        payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+        payload = load_verified_demo_checkpoint(artifact)
         assert payload["episode"] == completed_episodes
         assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
         return payload

@@ -305,7 +305,8 @@ same decisions again. A completion that fails and is retried keeps its first ans
 
 An [evaluation](../config-schemas/evaluation.md) records the
 stage it played with its settings, and the candidate if one played. A [comparison](../config-schemas/comparison.md) pairs
-two results only when both match.
+two results only when the stage and its settings match. It does not match the candidate. Each side plays the
+latest learner, the candidate or a baseline, and the report names it.
 
 **What does not.** Manual interventions, scheduled reward changes, rescoring and saves
 inside an episode are not built. The rest of this section includes that target.

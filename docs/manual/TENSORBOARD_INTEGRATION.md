@@ -41,7 +41,7 @@ the port can read the run. Use `--bind_all` only on a network you trust.
 | `<agent>/Episode/Total_Reward` | Delivered reward for the episode |
 | `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Adjustment_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
 | `<agent>/Episode/Intrinsic_Ratio` | Share of the reward that came from the intrinsic term |
-| `<agent>/Episode/Policy_Entropy` | Softmax entropy of the policy's Q at the lane's last eligible step |
+| `<agent>/Episode/Normalised_Score_Entropy` | How evenly the Q-values are spread at the lane's last eligible step: the entropy of their softmax over every action, divided by its maximum. It ignores legality and exploration, so it [does not say how sure the choice was](../architecture/RUNTIME.md#9-telemetry-metrics-and-recording). |
 | `<agent>/Curriculum/Stage` | Curriculum stage |
 | `<agent>/Exploration/Epsilon`, `<agent>/Exploration/Intrinsic_Weight` | Exploration schedule and the effective intrinsic weight |
 | `<agent>/Affordances/<name>` | Effort: successful interaction ticks at the affordance. Absent if there were none. |
@@ -49,6 +49,8 @@ the port can read the run. Use `--bind_all` only on a network you trust.
 | `<agent>/CustomActions/<name>` | Times the lane chose the custom action |
 | `Batch/Vector_Ticks`, `Batch/Live_Agent_Transitions` | Environment steps per batch and the live transitions they produced |
 | `Owned/*` | Per-world episode and learner records, including TD error and terminal status |
+
+A run made with 0.3.0 has the score entropy under `<agent>/Episode/Policy_Entropy`. The values mean the same.
 
 ### Effort, interruptions and completions
 

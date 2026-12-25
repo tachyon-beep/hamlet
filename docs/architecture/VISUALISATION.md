@@ -1,7 +1,7 @@
 # Visualisation
 
 The training feed, server and viewer described below use viewer
-protocol 7.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
+protocol 7.1.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
 The wider design rests on
 [six commitments](../design/visualisation.md#decisions-from-this-review).
 Parts marked as later work are not built. The [roadmap](../roadmap.md) covers what comes next.
@@ -32,7 +32,17 @@ automatic checks between episodes. With fresh curiosity it can also play
 before any save exists. A newer save is a new source, so results stay
 with the model that produced them. A checkpoint progress bar reports training work
 at a publication. It says nothing about whether the actions on screen
-trained that model. Pending and failed loads are not shown yet.
+trained that model.
+
+A save is checked before it replaces the policy on screen. It can be damaged,
+still arriving, in another format or from another experiment. The viewer then
+says which save cannot be served and why, and goes on with the policy and the
+episode it has. It says so once for each such save, and leaves the message up
+until a newer save loads. It reads that file again only when the file changes.
+A file still being copied therefore loads when it is complete. A viewer that is
+only starting has nothing to go on with, so it reports the fault and stops. An
+error in the engine itself still stops the command or the policy play.
+A save on its way is not shown yet.
 
 ### The training feed
 
@@ -217,7 +227,7 @@ The protocol calls steps divided by the evaluation episode cap
 Keep authored age and training progress separate.
 
 The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
-`7.0.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
+`7.1.0`. [Recording format 11](../../src/townlet/recording/data_structures.py)
 is a separate contract. Training, policy play and recordings are described by
 [one frame builder](../../src/townlet/demo/viewer_frames.py). Null marks a reading
 that the source does not hold. Playback of a recording sends its entire recorded
@@ -240,8 +250,9 @@ reading holds up only itself. `follow` changes the source, `pause`, `resume`, `s
 When the server itself changes the source, for example after a change of world, the
 connection starts at the new one's first decision. Whatever it will not receive is a gap. A step is exactly one decision in every kind of source.
 Policy play takes a decision only when somebody asks for one that has not been shown,
-and everyone who follows the same world shares it. `list_recordings`,
-`refresh_checkpoint` and `toggle_auto_checkpoint` concern the whole server. A command that
+and everyone who follows the same world shares it. `refresh_checkpoint` and
+`toggle_auto_checkpoint` concern the whole server. `list_recordings` answers only the
+connection that asks. A command that
 cannot be carried out is answered with a reason.
 
 When training completes, each connection is told what is already known, with the
@@ -265,12 +276,12 @@ Select eligible capture rows and intervals before preparing optional display dat
 Bound preparation work, bytes per frame, queued frames and retained
 history separately. Preserve the numerical inference batch.
 
-Live totals and [replay seeks](../../src/townlet/recording/replay.py)
-sum a prefix through the current frame. One seek costs work linear
-in that prefix. Watching T frames in order visits
-T × (T + 1) / 2 contributions per accumulated channel. A faster path must
-match [ledger arithmetic](../../src/townlet/environment/reward_ledger.py)
-on random seeks and cancellation as well as forward playback. Include
+Live totals grow by one decision at a time. Opening a recording adds up its
+decisions [once, in order](../../src/townlet/demo/viewer_sessions.py), and a seek
+reads the total stored for its frame. `RunningTotal` in the
+[ledger](../../src/townlet/environment/reward_ledger.py) equals a fresh sum
+over the same decisions to the bit, on random seeks and cancellation as well as
+forward playback. Include
 capture and storage in estimates before enabling richer traces.
 
 **Editing comes later.** The [authoring design](../design/visualisation.md#make-an-edit-and-check-it)

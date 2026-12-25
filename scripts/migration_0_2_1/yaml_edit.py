@@ -119,7 +119,8 @@ def remove_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, value: 
         separators = [token.start_mark.index for token in yaml.scan(text, Loader=yaml.SafeLoader) if isinstance(token, yaml.FlowEntryToken)]
         if key is row.value[0][0]:
             separator = next(index for index in separators if index >= end)
-            return text[:start] + text[end:separator] + text[separator + 1 :]
+            # The next key takes this one's place. A comment needs the space in front of it.
+            return text[:start] + text[end:separator] + re.sub(r"\A[ \t]+(?![ \t#])", "", text[separator + 1 :])
         separator = max(index for index in separators if index < start)
         return text[:separator] + text[separator + 1 : start].rstrip(" \t") + text[end:]
 

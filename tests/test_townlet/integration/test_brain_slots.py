@@ -250,11 +250,11 @@ def test_checkpoint_observation_and_transfer_require_the_right_encoder(tmp_path,
         TransferIdentity.from_universe(universe, _LEVEL)
 
 
-def test_compiler_names_missing_q_head_fields_on_old_pack(tmp_path):
+def test_compiler_names_missing_q_head_fields(tmp_path):
     pack = _pack(tmp_path, encoder="flat_mlp", memory="none", head="q", sequential=False)
     path = pack / "brain.yaml"
     data = yaml.safe_load(path.read_text())
-    data["brain"]["head"] = {"type": "q", "hidden": []}
+    data["brain"]["head"] = {"type": "q", "hidden": [4]}
     path.write_text(yaml.safe_dump(data))
     with pytest.raises(CompilationError) as exc:
         _compile(pack)

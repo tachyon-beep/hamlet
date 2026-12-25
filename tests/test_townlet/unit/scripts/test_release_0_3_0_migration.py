@@ -1,4 +1,4 @@
-"""A 0.3.0 pack loses the experiment name that nothing read. The tool leaves the rest of it alone."""
+"""A 0.3.0 pack loses the settings that nothing read. The tool leaves the rest of it alone."""
 
 import shutil
 import subprocess
@@ -71,6 +71,26 @@ def test_a_0_3_0_pack_loses_only_the_experiment_name(tmp_path: Path, form: str) 
 
     migrate(target, tmp_path / "again")
     assert _files(tmp_path / "again") == _files(target)
+
+
+def test_a_0_3_0_pack_with_a_direct_head_becomes_the_shipped_pack(tmp_path: Path) -> None:
+    shipped, source, target = CONFIGS_ROOT / "test/model_config", tmp_path / "old", tmp_path / "new"
+    shutil.copytree(shipped, source, ignore=shutil.ignore_patterns(".compiled"))
+    current = _files(source)
+    for name, line, retired in (
+        ("experiment.yaml", "experiment:\n", "  experiment_name: Model config\n"),
+        ("brain.yaml", "  head:\n", "    activation: relu\n    layer_norm: true\n    dropout: 0.0\n"),
+    ):
+        text = (source / name).read_text()
+        assert text.count(line) == 1
+        (source / name).write_text(text.replace(line, line + retired))
+    with pytest.raises(CompilationError, match="No layer would use it") as refused:
+        UniverseCompiler().compile(source, use_cache=False, write_cache=False)
+    assert len(refused.value.issues) == 4
+    migrate(source, target)
+    assert _files(target) == current
+    assert remaining(target) == {}
+    UniverseCompiler().compile(target, use_cache=False, write_cache=False)
 
 
 def test_a_name_that_another_field_borrows_is_refused(tmp_path: Path) -> None:

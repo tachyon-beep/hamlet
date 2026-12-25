@@ -16,6 +16,8 @@ from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
+from townlet.training.checkpoint_utils import persist_checkpoint_digest
+from townlet.training.save_reader import require_plain_save
 from townlet.training.transfer import TransferArtifact
 
 LEVEL = "L0_transfer"
@@ -125,16 +127,14 @@ def test_concurrent_native_loads_preserve_process_registrations(selected, monkey
     assert frozenset(torch.serialization.get_safe_globals()) == before
 
 
-def test_selected_numeric_dtype_outside_native_contract_refuses(tmp_path, monkeypatch):
-    stamp = DemoRunner._stamp_capture
-
-    def unsupported(owner, checkpoint):
-        stamp(owner, checkpoint)
-        rms = checkpoint["population_state"]["exploration_state"]["bank"]["shared_backend"]["native"]["rnd_state"]
-        rms["reward_rms_mean"] = np.float64(rms["reward_rms_mean"])
-
-    monkeypatch.setattr(DemoRunner, "_stamp_capture", unsupported)
+def test_selected_numeric_dtype_outside_native_contract_refuses(tmp_path):
     runner, path, _, _ = _publish(tmp_path, "shared")
+    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+    rms = checkpoint["population_state"]["exploration_state"]["bank"]["shared_backend"]["native"]["rnd_state"]
+    rms["reward_rms_mean"] = np.float64(rms["reward_rms_mean"])
+    # The publisher refuses this value, so write the file as another program could.
+    torch.save(checkpoint, path)
+    persist_checkpoint_digest(path)
     with pytest.raises(ValueError, match="restricted checkpoint decoding failed"):
         _artifact(runner, path)
 
@@ -142,11 +142,11 @@ def test_selected_numeric_dtype_outside_native_contract_refuses(tmp_path, monkey
 def test_native_tree_contract_handles_supported_containers_and_exact_leaves():
     from collections import OrderedDict
 
-    from townlet.training.transfer import _validate_native_tree
-
     state = OrderedDict(weights=torch.ones(2), indices=np.arange(4, dtype=np.uint32))
     state._metadata = {"": {"version": 1}}
-    _validate_native_tree({"state": state, "other": [state, (None, False, 1, 1.5, "label", b"native", np.float32(2))]})
+    require_plain_save(
+        {"state": state, "other": [state, (None, False, 1, 1.5, "label", b"native", np.float32(2))]}, device=torch.device("cpu")
+    )
 
 
 @pytest.mark.parametrize(
@@ -154,7 +154,5 @@ def test_native_tree_contract_handles_supported_containers_and_exact_leaves():
     [range(3), complex(1, 2), torch.nn.Parameter(torch.ones(2)), np.int32(1), torch.ones(2).to_sparse(), np.zeros((2, 2), dtype=np.uint32)],
 )
 def test_native_tree_refuses_values_outside_current_source_contract(value):
-    from townlet.training.transfer import _validate_native_tree
-
-    with pytest.raises(ValueError, match="unsupported native"):
-        _validate_native_tree({"state": [value]})
+    with pytest.raises(ValueError, match="unsupported content"):
+        require_plain_save({"state": [value]}, device=torch.device("cpu"))

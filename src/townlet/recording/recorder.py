@@ -27,8 +27,10 @@ from townlet.recording.data_structures import (
 from townlet.recording.receipts import (
     RecordingDrainError,
     RecordingPublicationError,
+    RecordingQueueFullError,
     RecordingReceipt,
     RecordingTicket,
+    RecordingWriteError,
     StorageMode,
 )
 
@@ -108,7 +110,14 @@ class EpisodeRecorder:
         if self._closing:
             raise RuntimeError("Recording admission is closed")
         if self.writer.errors:
-            raise RuntimeError("Recording writer has failed") from self.writer.errors[0]
+            error = self.writer.errors[0]
+            raise RecordingWriteError(error=error, output_dir=self.config.output_dir) from error
+
+    def _admit(self, item: _Capture | _Boundary, episode: int) -> None:
+        try:
+            self.queue.put_nowait(item)
+        except queue.Full as error:
+            raise RecordingQueueFullError(episode=episode, max_queue_size=self.config.max_queue_size) from error
 
     def begin_episode(self, episode, *, start: torch.Tensor, position_dtype: torch.dtype):
         """Bind the next frames to ``episode``. ``start`` is where the recorded world's actor stood before its first decision."""
@@ -239,7 +248,7 @@ class EpisodeRecorder:
                 interaction_progress=interaction_progress,
             )
             ticket = RecordingTicket(self._sequence, self._active_episode, self.lane)
-            self.queue.put_nowait(_Capture(frame, self._sequence, ticket))
+            self._admit(_Capture(frame, self._sequence, ticket), ticket.episode)
             self._sequence += 1
             self._open_frames += 1
             return ticket
@@ -256,7 +265,7 @@ class EpisodeRecorder:
             if episode != self._active_episode:
                 raise ValueError("Episode end conflicts with the bound recording episode")
             ticket = RecordingTicket(self._sequence, episode, self.lane)
-            self.queue.put_nowait(_Boundary(EpisodeEndMarker(metadata=frozen), ticket, self._open_frames, self._start))
+            self._admit(_Boundary(EpisodeEndMarker(metadata=frozen), ticket, self._open_frames, self._start), episode)
             self._sequence += 1
             self._active_episode = None
             self._open_frames = 0
@@ -287,7 +296,7 @@ class EpisodeRecorder:
         self.queue.join()
         if self.writer.errors:
             errors = tuple(self.writer.errors)
-            raise RecordingDrainError(self.run_id, tuple(self.writer.receipts), errors) from errors[0]
+            raise RecordingDrainError(self.run_id, tuple(self.writer.receipts), errors, output_dir=self.config.output_dir) from errors[0]
 
     def shutdown(self):
         """Close admission, drain accepted work in order and join the writer."""
@@ -308,7 +317,7 @@ class EpisodeRecorder:
             if empty_binding:
                 errors.append(ValueError(f"Bound episode {self._active_episode} has no end marker"))
             if errors:
-                self._shutdown_error = RecordingDrainError(self.run_id, receipts, errors)
+                self._shutdown_error = RecordingDrainError(self.run_id, receipts, errors, output_dir=self.config.output_dir)
                 raise self._shutdown_error from errors[0]
             self._shutdown_result = receipts
             return receipts

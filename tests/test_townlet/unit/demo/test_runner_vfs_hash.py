@@ -97,10 +97,10 @@ async def test_both_checkpoint_consumers_call_the_shared_identity_guard(complete
     await server.shutdown()
 
 
-def test_runner_requires_checkpoint_digest_before_pickle_load(completed_runner):
+def test_runner_requires_checkpoint_digest_before_reading_the_file(completed_runner):
     runner, path = completed_runner
     Path(str(path) + ".sha256").unlink()
-    with patch.object(checkpoint_utils, "safe_torch_load") as loader:
+    with patch.object(checkpoint_utils, "read_checkpoint") as loader:
         with pytest.raises(ValueError, match="Missing checksum file"):
             runner.load_checkpoint()
         loader.assert_not_called()

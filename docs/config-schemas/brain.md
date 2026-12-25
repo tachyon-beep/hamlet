@@ -10,7 +10,7 @@ brain:
   description: Flat Q-network
   encoder: {type: flat_mlp, hidden: [256, 128], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
-  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
+  head: {type: q, hidden: []}
 ```
 
 ## Bind a reward
@@ -31,11 +31,16 @@ Changing a reward leaves event predicates, stopping rules and reported
 ## Encoder
 
 `flat_mlp` reads the compact observation in compiled slot order. `hidden` is a
-list of positive widths. With `[]` the memory or head reads the observation
-itself. Each hidden layer uses the declared
+list of positive widths. Each hidden layer uses the declared
 `activation` (`relu`, `gelu`, `swish`, `tanh` or `elu`), `dropout` in
 `[0, 1)` and boolean `layer_norm`. Normalization precedes activation and
 dropout follows it.
+
+With `hidden: []` the memory or head reads the observation itself. Write
+`encoder: {type: flat_mlp, hidden: []}`. The compiler refuses `activation`,
+`dropout` and `layer_norm` here, even when they are `0.0` or `false`,
+because no layer would use them. It requires all three when there are
+hidden layers. The [`q` head](#head) follows the same rule.
 
 With an [item selector catalog](groups.md#choose-what-the-brain-can-distinguish),
 the flat network replaces each item row's index with one lane per catalog
@@ -214,8 +219,10 @@ Moving a trained brain to a second ship pack: its `fuel` embedding is carried to
 `fuel`. A gauge the new pack adds starts cold. A gauge you renamed starts cold. And the carry is
 only as good as the match: if the new pack's `fuel` runs 0 to 100 where the old one ran 0 to 1,
 the brain meets a token it never trained on. Transfer also checks that each value head means the
-same thing in both packs: the same action, and the same reward, which is the level's drive
-(`drive_hash`) together with its exploration's reward settings. A drive names terminals by id, so two
+same thing in both packs: the same action, and the same reward. That means the level's drive
+(`drive_hash`), its target transform and, where the drive pays a potential, the discount. A different day length
+counts only where the drive depends on it. A curiosity change is [reported](#read-the-plan-before-installation) and
+does not block. A drive names terminals by id, so two
 ships whose drives pay on differently named terminals (`hull_breached` in one, `breached` in the
 other) are refused with `reward_mismatch`. Name them alike.
 
@@ -276,11 +283,19 @@ every hidden layer. Each layer applies a linear projection, then LayerNorm if
 encoder. Dropout runs during training and `mc_dropout` evaluation.
 
 The final linear projection emits one value per compiled action. With
-`hidden: []`, it is the only layer. All three settings are still required and
-contribute to `brain_hash`. To preserve the behaviour of a pre-0.2.1 pack,
-declare `activation: relu`, `layer_norm: true` and `dropout: 0.0`. Retrain
-after migration. Resume and transfer check the declared brain even when the
-weight shapes match.
+`hidden: []`, it is the only layer:
+
+```yaml
+head: {type: q, hidden: []}
+```
+
+The compiler then refuses the three settings, each at its own line, because
+no layer would use them. With hidden layers it requires all three. To preserve
+the behaviour of a pre-0.2.1 head with hidden layers, declare
+`activation: relu`, `layer_norm: true` and `dropout: 0.0`. The
+[migration tool](../../scripts/migration_0_2_1/README.md) removes the settings
+from an older direct head. Retrain after migration. Resume and transfer check
+the declared brain even when the weight shapes match.
 
 ```yaml
 head:
@@ -293,22 +308,25 @@ head:
 `dueling_q` combines a scalar value and per-action advantages as
 `Q = V + (A - mean(A))`. Each stream declares a list of positive
 `hidden` widths and its own activation. With `[]` the stream is linear. The head's `layer_norm` applies to
-both streams' hidden layers independently of the encoder.
+both streams' hidden layers independently of the encoder. Both settings are always required here.
 
 All eight encoder, memory and head combinations are supported. A level's
 `brain.yaml` replaces the entire pack brain. `brain_hash` tracks the selected
 declaration without its description, and `pack_brain_hash` retains the pack
 brain's identity. Use `inspect <pack> --level <level>` after compilation to see
-the two hashes, encoder widths and source files together. For a `q` head
-with `hidden: []`, inspection labels the three unused hidden-layer settings
-as identity only.
+the two hashes, encoder widths and source files together.
 
 ## Transfer a trainable policy inside Hamlet
 
 A transfer uses a published donor to start a new learner in another
-metrics database. Keep the trusted local checkpoint, SHA-256 sidecar, donor
-experiment, metrics database and its run declaration together. If you
-already have a recipient, use its own [resume path](run.md#checkpoints-and-recordings).
+metrics database. Keep the checkpoint, SHA-256 sidecar, donor experiment,
+metrics database and its run declaration together. If you already have a
+recipient, use its own [resume path](run.md#checkpoints-and-recordings).
+
+The donor can use any of the four replay types. Its replay stays behind and
+its file does not change. A separate process
+[reads the file as data](../../SECURITY.md#trust-boundaries). The digest does
+not show who made it.
 
 For example, run this Bash sequence at the repository root to train the
 [token example](../../configs/test/token_transfer_a/) for 16 decisions on
@@ -343,10 +361,11 @@ this experiment and seed. Other declarations can change them.
 Hamlet checks the source publication against its compiled donor, validates
 the recipient and stages the copy. The log prints `Transfer plan before
 installation` with a short list of the changed meanings: each field with its
-value before and after, at most 20 of them and a count of the rest. It says so
+value before and after, at most 20 of them and a count of the rest. Curiosity
+settings and the day length come first. It says so
 when nothing changed. A refusal prints the same list. A successful
 installation records the whole plan under `report` in
-`metrics.db.transfer.json` with schema `policy-transfer-v2`, and the log line
+`metrics.db.transfer.json` with schema `policy-transfer-v3`, and the log line
 `Transfer report` gives the path of that file and repeats the list.
 Keep that file for training resume. A recipient checkpoint records its
 digest, so a changed or missing report stops recovery before the sinks
@@ -367,7 +386,22 @@ transfer by digest without the donor or the report.
 - `meaning_changes` leaves out what no world depends on: the experiment's
   name, wording and presentation, `run`, the evaluation declarations, measures
   other than the progress measure and the `candidate` rule.
-- `heads` compares the meaning of each action and its reward. The
+- `curiosity_changes` repeats the changed [curiosity](learner.md#curiosity)
+  settings from that list. They never block a transfer, whichever kinds the two
+  levels use.
+- `inherits_novelty` is true when the donor's settings could pay it for novelty.
+  The log then says that the inherited scores include past novelty payments,
+  so expect them to be too high at first where the new run pays less. It
+  describes the donor's own level, not an earlier donor that it started from.
+- `source` and `target` each give the level's `day_length`, the drive terms
+  that depend on it in `clocked_terms`, and `pays_novelty`. A different day
+  length is refused only if one of the two lists names a term. A term depends
+  on it through `time_in_window`, called directly, in a named formula or in
+  the terminal condition that the term names.
+- `heads` compares the meaning of each action and its reward. The reward
+  part covers the drive, the [target transform](learner.md#reward-transforms)
+  and, where the drive pays a potential, the discount. A `reward_mismatch`
+  means that one of these or the day length differs. The
   [movement functions](movement.md) attached to an action are part of its
   meaning, with every function they call. Doubling a move, freezing it or
   charging energy for it makes a different action. A fifth

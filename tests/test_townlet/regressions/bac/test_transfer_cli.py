@@ -413,7 +413,7 @@ def test_transfer_discloses_changes_and_starts_trainable_independent_history(don
     plans = [entry.getMessage() for entry in caplog.records if entry.getMessage().startswith("Transfer plan before installation: ")]
     assert plans == ["Transfer plan before installation: " + "\n".join(announced)]
     record = json.loads((tmp_path / "split" / "metrics.db.transfer.json").read_text())
-    assert record["schema"] == "policy-transfer-v2"
+    assert record["schema"] == "policy-transfer-v3"
     report = record["report"]
     assert report["meaning_changes"] == expected
     assert set(report["parameters"]["loaded_parameters"]) == set(source_parameters)

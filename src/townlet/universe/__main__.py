@@ -371,18 +371,22 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     artifact_path = Path(args.artifact).resolve()
     source_pack: Path | None = None
 
-    # A config directory resolves to its one artifact.
+    # A config directory resolves to its one artifact. A compile can leave an old one behind,
+    # and then the pack itself says which is its own.
     if artifact_path.is_dir():
         source_pack = artifact_path
         artifacts = sorted((artifact_path / ".compiled").glob("universe-*.msgpack"))
         if len(artifacts) > 1:
-            raise _refusal(
-                INSPECT_STAGE,
-                ErrorCode.ARTIFACT_LOAD_REFUSED,
-                artifact_path / ".compiled",
-                f"Expected one compiled artifact, found {len(artifacts)}: {[path.name for path in artifacts]}. "
-                "Run `python -m townlet.universe compile`, which keeps only the current one.",
-            )
+            current = UniverseCompiler().current_artifact_path(artifact_path)
+            if current not in artifacts:
+                raise _refusal(
+                    INSPECT_STAGE,
+                    ErrorCode.ARTIFACT_LOAD_REFUSED,
+                    artifact_path / ".compiled",
+                    f"None of the {len(artifacts)} compiled artifacts matches the pack: {[path.name for path in artifacts]}. "
+                    "Run `python -m townlet.universe compile`.",
+                )
+            artifacts = [current]
         artifact_path = artifacts[0] if artifacts else artifact_path / ".compiled"
 
     if not artifact_path.is_file():

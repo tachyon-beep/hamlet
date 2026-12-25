@@ -11,8 +11,7 @@ geometry. Moving a label in the viewer cannot change a distance or a legal move.
 
 The [four Strata decisions](../design/space.md#what-belongs-in-the-design)
 distinguish the core design from extensions. The table separates both from
-the current implementation. File and line citations refer to the source
-at `07b865072` or `00f971ec`.
+the current implementation.
 
 ---
 
@@ -20,13 +19,13 @@ at `07b865072` or `00f971ec`.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
-| Pack `stratum` (kind of space) and per-level `arena` (extent, edges, walls, zones, placement, spawn) | Built | `config/stratum_config.py:114-176`, `config/arena_config.py:115-186` |
-| Five substrate families: `grid`, `gridnd`, `continuous`, `continuousnd`, `aspatial` | Built | `stratum_config.py:121`, `substrate/factory.py:16` |
-| Boundary modes `clamp`, `wrap`, `bounce`, `sticky`, per axis on grids | Built | `arena_config.py:9`, per-substrate `apply_movement` |
-| Blocked cells and character maps (grids only) | Built | `arena_config.py:78-105, 115-118`; `substrate/grid_geometry.py:89-93, 117-127` |
+| Pack `stratum` (kind of space) and per-level `arena` (extent, edges, walls, zones, placement, spawn) | Built | [`SubstrateConfig`](../../src/townlet/config/stratum_config.py), [`GridArena`, `ContinuousArena`](../../src/townlet/config/arena_config.py) |
+| Five substrate families: `grid`, `gridnd`, `continuous`, `continuousnd`, `aspatial` | Built | [`SubstrateConfig.type`](../../src/townlet/config/stratum_config.py), [`SubstrateFactory.build`](../../src/townlet/substrate/factory.py) |
+| Boundary modes `clamp`, `wrap`, `bounce`, `sticky`, per axis on grids | Built | [`Boundary`](../../src/townlet/config/arena_config.py), per-substrate [`resolve_move`](../../src/townlet/substrate/base.py) |
+| Blocked cells and character maps (grids only) | Built | [`GridMap`, `GridArena.blocked`](../../src/townlet/config/arena_config.py), [`resolve_move`, `mask_blocked_moves`](../../src/townlet/substrate/grid_geometry.py) |
 | Zones for placement and spawn | Built | [Current arena](../../src/townlet/config/arena_config.py). Expressions cannot yet read a zone. |
 | Spatial queries, weighted starts and per-actor reach and sensing rules in VFS | Target | [Experiment values](VFS.md#experiment-values), §§2, 6 and 7.3 |
-| Partial visibility on every spatial family | Built | `SpatialSubstrate.visible` (`substrate/base.py:419`) |
+| Partial visibility on every spatial family | Built | [`SpatialSubstrate.visible`](../../src/townlet/substrate/base.py) |
 | 0-D (`aspatial`) stratum | Built | `substrate/aspatial.py`; runnable pack `configs/aspatial_test` |
 | `temporal_support` | Current switch | Separately permits delayed commands and participates in the legacy clock wiring (§9). |
 | Time of day and dates | Authored with VFS | Current window and display consumers still depend on the level period (§9). |
@@ -45,7 +44,7 @@ at `07b865072` or `00f971ec`.
 
 | pillar | question | authored in | doc |
 | --- | --- | --- | --- |
-| **Strata** | *Where can things be?* Geometry, movement and reach | `stratum` (pack) + `arena` (level) | this document |
+| **Strata** | *Where can things be?* Geometry, movement and reach | `stratum` (pack) + `arena` (level) + [`movement`](../config-schemas/movement.md) (level or pack) | this document |
 | **UAC**, Universe as Code | *What exists, and how does it change?* | the rest of the world declarations | `UAC.md` |
 | **VFS** | *What is the typed state and what does the agent see?* | Compiled from `variables`, `groups` and other declarations | `VFS.md` |
 | **BAC**, Brain as Code | *How does a brain decide and learn?* | `brain`, `drive`, `learner` | `BAC.md` |
@@ -129,9 +128,11 @@ arena:
 - **Placement** puts each deployed affordance at a `fixed` position or `random` in a zone, and
   `resample` says whether that happens every episode or once. **Spawn** is `fixed` or `random`
   in a zone, optionally avoiding affordance cells.
-- **Walls** are enforced by movement and the action mask: a move into a blocked cell leaves the
-  agent where it was (`grid_geometry.py:89-93`) and is masked (`grid_geometry.py:117-127`, called
-  from `environment/action_mask_builder.py:137`). A `structure` row describes the whole
+- **Walls** are enforced by movement and the action mask: a one-cell move into a blocked cell leaves
+  the agent where it was, and a longer one stops in the last free cell before the wall
+  ([`resolve_move`](../../src/townlet/substrate/grid_geometry.py), §6.1). An action whose own move ends in a
+  blocked cell is masked (`mask_blocked_moves` in the same file, called from
+  [`ActionMaskBuilder`](../../src/townlet/environment/action_mask_builder.py)). A `structure` row describes the whole
   region or a visible fragment as declared in §7.4.
 - **Zones** currently serve placement and spawn only. A rule cannot
   directly query whether the actor is inside a named region.
@@ -195,8 +196,8 @@ inside the yard from crossing into it during a move.
 
 ## 3. Substrate families
 
-`SubstrateConfig.type` is a closed literal (`stratum_config.py:121`), with exactly one matching
-sub-block required and more than one refused (`stratum_config.py:129-169`).
+[`SubstrateConfig.type`](../../src/townlet/config/stratum_config.py) is a closed literal, with exactly one matching
+sub-block required and more than one refused (`SubstrateConfig.validate_substrate`).
 
 | type | sub-block | implementation | position |
 | --- | --- | --- | --- |
@@ -226,15 +227,15 @@ coordinates, without flattening this space to an integer cell ID.
   translated interval. For example, at `2**53` a five-unit step toward
   `2**53 + 8` would travel four units. Move the origin closer to zero.
 - `continuous.action_discretization` is required for 2-D continuous space and refused for every
-  other rank (`stratum_config.py:101-104`).
+  other rank ([`ContinuousConfig.validate_movement`](../../src/townlet/config/stratum_config.py)).
 
 **There is no `grid3d` type.** Use `type: grid` with `topology: cubic` and three arena axes.
 Square grids require exactly two axes.
 
-`SubstrateFactory.build` (`substrate/factory.py:16`) builds one device-independent instance per
+[`SubstrateFactory.build`](../../src/townlet/substrate/factory.py) builds one device-independent instance per
 level from the stratum and arena. Compilation and runtime share that level's instance; loading an
-artifact reconstitutes it from the stored declarations. `SpatialSubstrate`
-(`substrate/base.py:170`) exposes position shape and dtype, movement and masks, distance and
+artifact reconstitutes it from the stored declarations. [`SpatialSubstrate`](../../src/townlet/substrate/base.py)
+exposes position shape and dtype, movement and masks, distance and
 co-location, sampling and capacity, visibility and normalisation.
 
 ---
@@ -301,8 +302,8 @@ Evaluate sparse local exits without requiring every pair of places.
 Route algorithms, graph syntax and particular topologies remain open.
 
 **Boundary modes**, on every spatial family (`Literal["clamp", "wrap", "bounce", "sticky"]`,
-`arena_config.py:9`): hard walls, toroidal wrap, elastic bounce, sticky edges. Handling is
-per-substrate inside `apply_movement`. Grids can combine modes on different axes; continuous
+[`Boundary`](../../src/townlet/config/arena_config.py)): hard walls, toroidal wrap, elastic bounce, sticky edges. Each
+substrate applies them to an agent's move in `resolve_move`. Grids can combine modes on different axes; continuous
 arenas declare one mode.
 
 - **Clamp.** The action mask blocks any move with a component pointing outward on that axis,
@@ -333,7 +334,7 @@ half-period ties go negative. On a four-cell wrap axis, 0 to 2 and
 **Distance metrics** (`Literal["manhattan", "euclidean", "chebyshev"]`): L1, L2, L∞. The field is
 required on every spatial family; there is no default. On grids, `manhattan` matches
 4-/6-/2N-connected movement. (The continuous literal happens to list `euclidean` first,
-`stratum_config.py:95`; order means nothing.)
+[`ContinuousConfig.distance_metric`](../../src/townlet/config/stratum_config.py); order means nothing.)
 
 Grid approach rewards use the same distance as grid visibility: on a wrapped five-cell axis a
 target at cell 0 rewards cells 1 and 4 equally. Continuous interaction reach uses the same
@@ -366,20 +367,20 @@ The action space is composed, not a per-substrate constant. The substrate contri
 and `INTERACT`; `actions` contributes custom actions; the compiled action metadata is the only
 authority on the result.
 
-The durable part is the **canonical ordering contract** (`SpatialSubstrate.get_default_actions`,
-`substrate/base.py:248`): every substrate emits its movement actions first and `INTERACT` last.
-The composed space (`ActionCompiler.build_action_space_metadata`,
-`universe/compilers/actions.py:22`) is, in order:
+The durable part is the **canonical ordering contract**
+([`SpatialSubstrate.get_default_actions`](../../src/townlet/substrate/base.py)): every substrate emits its movement
+actions first and `INTERACT` last. The composed space
+([`ActionCompiler.build_action_space_metadata`](../../src/townlet/universe/compilers/actions.py)) is, in order:
 
-1. substrate actions: movement, then `INTERACT` (`actions.py:81`);
+1. substrate actions: movement, then `INTERACT`;
 2. custom actions from the pack's `actions` declaration, in authored order;
 3. object actions in the order declared by [`items.actions`](../config-schemas/items.md#actions).
 
 `WAIT` is a custom action when the pack declares it. Aspatial has no movement actions.
 
 **The movement set is a function of substrate type plus declared parameters.** `GridConfig`
-requires `diagonals: bool`; `Grid2DSubstrate.get_default_actions` (`substrate/grid2d.py:94`)
-emits `UP_LEFT`/`UP_RIGHT`/`DOWN_LEFT`/`DOWN_RIGHT` only when it is true (`grid2d.py:154`).
+requires `diagonals: bool`; [`Grid2DSubstrate.get_default_actions`](../../src/townlet/substrate/grid2d.py)
+emits `UP_LEFT`/`UP_RIGHT`/`DOWN_LEFT`/`DOWN_RIGHT` only when it is true.
 Continuous 2-D emits `num_directions × (num_magnitudes − 1)` moves. The
 zero magnitude adds no action. Other continuous ranks use paired axis moves. The runtime
 applies `movement_delta` once to the direction at the selected magnitude. GridND emits
@@ -460,9 +461,9 @@ ordinary rule. Reach is judged where the agent ended up.
 Spatial observation is a token-publisher concern, not an observation-width API. The compiler
 builds one `TokenSpec`; at runtime the publishers ask the substrate two questions:
 
-- `visible(self_pos, entity_pos, vision_range)` (`substrate/base.py:419`) returns the
+- [`visible(self_pos, entity_pos, vision_range)`](../../src/townlet/substrate/base.py) returns the
   `[observer, entity]` presence mask;
-- `egocentric_delta(self_pos, entity_pos)` (`substrate/base.py:456`) returns normalised
+- [`egocentric_delta(self_pos, entity_pos)`](../../src/townlet/substrate/base.py) returns normalised
   entity-minus-observer offsets.
 
 No substrate emits a grid raster or local window, and no network derives an input width from a

@@ -5,9 +5,16 @@ shared: a decision is played when a connection asks for one that nobody has seen
 launch, limits what any connection receives (``townlet.demo.viewer_frames``).
 """
 
+from townlet.supported_system import SUPPORTED, UNSUPPORTED_SYSTEM
+
+if __name__ == "__main__" and not SUPPORTED:
+    raise SystemExit(UNSUPPORTED_SYSTEM)
+
+import argparse
 import asyncio
 import json
 import logging
+import math
 import os
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
@@ -83,7 +90,15 @@ from townlet.training.checkpoint_utils import (
     validate_demo_world_boundary,
 )
 from townlet.training.episode import CompletionReason
-from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint, run_directory
+from townlet.training.load_modes import (
+    CheckpointRef,
+    CheckpointRefusedError,
+    RefusedSave,
+    check_run_id,
+    filename_boundary,
+    load_changed_checkpoint,
+    run_directory,
+)
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -182,6 +197,19 @@ class _ServedEpisode:
     reasons: dict[int, CompletionReason]
     offers: dict[int, list[Any]]
     steps: int
+
+
+@dataclass(frozen=True, slots=True)
+class _CheckedSave:
+    """What the checks of a save read or built, before anything of it is served."""
+
+    boundary: Mapping[str, Any]
+    world: Mapping[str, Any]
+    #: The practice stage it was saved in, on a level that declares practice.
+    stage: str | None
+    curriculum: CurriculumManager
+    #: None for held-out worlds, whose curiosity is built with them.
+    curiosity: ServingCuriosity | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,6 +350,8 @@ class LiveInferenceServer:
         # Current checkpoint tracking
         self.current_checkpoint_path: Path | None = None
         self.current_checkpoint_episode: int = 0
+        #: A newer save that could not take the place of the current one. It is not tried again.
+        self._refused_save: RefusedSave | None = None
         self.current_epsilon: float = 0.0
         #: Learner updates behind the served policy. A fresh one has none.
         self.current_optimizer_updates = 0
@@ -566,7 +596,7 @@ class LiveInferenceServer:
         return self.serving_curiosity
 
     async def _check_and_load_checkpoint(self) -> bool:
-        """Check for new checkpoints and load if available.
+        """Check for new checkpoints and load if available. Raise if the latest cannot be served.
 
         Returns:
             True if a new checkpoint was loaded
@@ -576,15 +606,39 @@ class LiveInferenceServer:
 
     async def _load_latest_checkpoint(self) -> bool:
         changed = load_changed_checkpoint(
-            self.checkpoint_dir, run_id=self.source_run_id, current=(self.current_checkpoint_path, self.current_checkpoint_sha256)
+            self.checkpoint_dir,
+            run_id=self.source_run_id,
+            current=(self.current_checkpoint_path, self.current_checkpoint_sha256),
+            refused=self._refused_save,
         )
         if changed is None:
             return False
         latest, checkpoint = changed
-        # The new model takes over at once. An episode that the old one was playing ends where it is.
-        self._abandon_served_episode()
-        await self._broadcast_to_clients(self._install_checkpoint(latest, checkpoint=checkpoint, held_out=False))
+        loaded = self._install_checkpoint(latest, checkpoint=checkpoint, held_out=False)
+        self._refused_save = None
+        await self._broadcast_to_clients(loaded)
         return True
+
+    async def _load_next_checkpoint(self) -> bool:
+        """Load a newer save if there is one. If it cannot be served, say so once and keep the policy in use.
+
+        Only a fault of the save is dealt with here. Any other error is the caller's.
+        """
+        try:
+            return await self._load_latest_checkpoint()
+        except CheckpointRefusedError as error:
+            told, self._refused_save = self._refused_save, error.save
+            if error.save != told:
+                logger.warning("The latest save cannot be served, so the earlier policy stays in use: %s", error)
+                await self._broadcast_to_clients(self._refused_save_message(error.save))
+            return False
+
+    @staticmethod
+    def _refused_save_message(save: RefusedSave) -> Message:
+        named: Message = {"model": None, "episode": None}
+        if save.path is not None:
+            named = {"model": save.path.stem, "episode": filename_boundary(save.path)[1]}
+        return {"type": "save_refused", **named, "reason": save.reason}
 
     def _start_held_out_worlds(self) -> None:
         """Start the declared experiment worlds from their own initial values and episode zero."""
@@ -607,9 +661,18 @@ class LiveInferenceServer:
         self._initialize_population()
 
     def _install_checkpoint(self, latest: CheckpointRef, *, checkpoint: dict[str, Any], held_out: bool) -> dict[str, Any]:
-        """Validate the verified publication before replacing the served policy."""
-        episode_num, latest_checkpoint = latest.next_episode, latest.path
-        logger.info("Loading checkpoint %s (next episode %d)", latest_checkpoint.name, episode_num)
+        """Replace the served policy with the verified publication, or raise and change nothing if it does not fit."""
+        logger.info("Loading checkpoint %s (next episode %d)", latest.path.name, latest.next_episode)
+        try:
+            checked = self._check_checkpoint(latest, checkpoint=checkpoint, held_out=held_out)
+        except ValueError as error:
+            raise CheckpointRefusedError(RefusedSave(latest.path, latest.sha256, str(error), None)) from error
+        # The new model takes over at once. An episode that the old one was playing ends where it is.
+        self._abandon_served_episode()
+        return self._serve_checkpoint(latest, checked, checkpoint=checkpoint, held_out=held_out)
+
+    def _check_checkpoint(self, latest: CheckpointRef, *, checkpoint: dict[str, Any], held_out: bool) -> _CheckedSave:
+        """Compare the publication with this experiment. This reads the served worlds and policy and changes neither."""
         publication = checkpoint["checkpoint_boundary"]
         if publication["next_episode"] != latest.next_episode or publication["checkpoint_sequence"] != latest.sequence:
             raise ValueError("Checkpoint boundary disagrees with the selected publication")
@@ -638,7 +701,7 @@ class LiveInferenceServer:
             overridden=self.run_seed is not None,
         )
         if refusal is not None:
-            raise ValueError(f"Cannot serve {latest_checkpoint.name}: {refusal} when starting the viewer.")
+            raise ValueError(f"Cannot serve {latest.path.name}: {refusal} when starting the viewer.")
         assert_checkpoint_identity(checkpoint, self.compiled_universe, self.level_name)
 
         # Validate every outer and nested runtime-bound value before the serving
@@ -669,22 +732,33 @@ class LiveInferenceServer:
         viewer_curriculum: CurriculumManager = build_curriculum()
         viewer_curriculum.initialize_population(self.population.num_agents)
         viewer_curriculum.validate_checkpoint_state(checkpoint["curriculum_state"])
-        if held_out:
-            # Check the persistent rows in their source shape. Neither the rows nor the
-            # checkpoint's episode cursors belong to the experiment's held-out worlds.
-            self.env.vfs_registry.project_persistent_rows(
-                checkpoint["vfs_persistent_state"], producer_rows=tuple(range(self.env.num_agents))
-            )
-            self._start_held_out_worlds()
-            assert self.curriculum is not None and self.env is not None and self.population is not None
-            viewer_curriculum = self.curriculum
-        # Built off-side from the loaded publication; training state is only read.
-        serving_curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
+        # Check the persistent rows in their source shape.
+        self.env.vfs_registry.project_persistent_rows(checkpoint["vfs_persistent_state"], producer_rows=tuple(range(self.env.num_agents)))
+        curiosity = None
         if not held_out:
-            self.env.install_view(kind=boundary["kind"], world=world, persistent=checkpoint["vfs_persistent_state"])
+            # Built off-side from the loaded publication; training state is only read.
+            curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
+        return _CheckedSave(boundary, world, stage, viewer_curriculum, curiosity)
+
+    def _serve_checkpoint(
+        self, latest: CheckpointRef, checked: _CheckedSave, *, checkpoint: dict[str, Any], held_out: bool
+    ) -> dict[str, Any]:
+        """Put a checked publication in use. Anything that fails from here on is a fault of the server."""
+        population_state = checkpoint["population_state"]
+        viewer_curriculum, serving_curiosity = checked.curriculum, checked.curiosity
+        if held_out:
+            # Neither the persistent rows nor the checkpoint's episode cursors belong to
+            # the experiment's held-out worlds.
+            self._start_held_out_worlds()
+            assert self.curriculum is not None
+            viewer_curriculum = self.curriculum
+            serving_curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
+        assert self.env is not None and self.population is not None and serving_curiosity is not None
+        if not held_out:
+            self.env.install_view(kind=checked.boundary["kind"], world=checked.world, persistent=checkpoint["vfs_persistent_state"])
             # Held-out worlds have no stage until the evaluation names one.
-            if stage is not None:
-                self.env.select_practice_stage(stage)
+            if checked.stage is not None:
+                self.env.select_practice_stage(checked.stage)
         self._bind_serving_curiosity(serving_curiosity)
         self.population.q_network.load_state_dict(population_state["q_network"])
 
@@ -697,8 +771,8 @@ class LiveInferenceServer:
         logger.info("Loaded canonical checkpoint epsilon: %.3f", epsilon)
 
         # Update tracking
-        self.current_checkpoint_path = latest_checkpoint
-        self.current_checkpoint_episode = episode_num
+        self.current_checkpoint_path = latest.path
+        self.current_checkpoint_episode = latest.next_episode
         self.current_epsilon = epsilon
         self.current_optimizer_updates = population_state["clock_ledger"]["optimizer_updates"]
         for log in self._logs.values():
@@ -707,13 +781,13 @@ class LiveInferenceServer:
 
         return {
             "type": "model_loaded",
-            "model": latest_checkpoint.stem,
-            "episode": episode_num,
+            "model": latest.path.stem,
+            "episode": latest.next_episode,
             "checkpoint_sequence": latest.sequence,
             "source_run_id": self.source_run_id,
             "total_episodes": self.total_episodes,
             "epsilon": epsilon,
-            "message": f"Loaded model from episode {episode_num}",
+            "message": f"Loaded model from episode {latest.next_episode}",
         }
 
     async def websocket_endpoint(self, websocket: WebSocket):
@@ -750,6 +824,8 @@ class LiveInferenceServer:
         if first is not None:
             session.follow(first[0], *first[1])
         session.post(self._connected_message())
+        if self._refused_save is not None:
+            session.post(self._refused_save_message(self._refused_save))
         if self._stopping is not None:
             session.finish(self._stopping)
         tasks = {asyncio.create_task(session.run()), asyncio.create_task(self._receive(websocket, session))}
@@ -836,7 +912,7 @@ class LiveInferenceServer:
         return {"type": "refused", "command": command, "reason": reason}
 
     async def _handle_command(self, session: ViewerSession, data: dict[str, Any]) -> None:
-        """Carry out one command. All but the last three change only this connection."""
+        """Carry out one command. All but the last two change only this connection."""
         command = data.get("command")
         if not isinstance(command, str) or not command:
             raise CommandRefusedError(command, "WebSocket payload requires a non-empty string 'command' field.", private=False)
@@ -861,7 +937,8 @@ class LiveInferenceServer:
         elif command == "list_recordings":
             session.post(await asyncio.to_thread(self._recordings_message, data))
         elif command == "refresh_checkpoint":
-            loaded = await self._check_and_load_checkpoint()
+            async with self._episode_lock:
+                loaded = await self._load_next_checkpoint()
             logger.info("New checkpoint loaded" if loaded else "No new checkpoint available")
             if isinstance(session.source, RecordingSource):
                 session.follow(self._play_log(session.source.world_id))
@@ -999,12 +1076,15 @@ class LiveInferenceServer:
         else:
             if kind == "checkpoint" and self.current_checkpoint_path is None:
                 # Policy play looks for a save only between its own episodes, and nobody may be watching any.
-                await self._check_and_load_checkpoint()
+                async with self._episode_lock:
+                    await self._load_next_checkpoint()
             served = self._play_kind()
             if kind != served:
                 reason = "The viewer has loaded a save and no longer has the fresh policy."
                 if served == "fresh_policy":
                     reason = "No save has been published yet. The viewer plays the fresh policy."
+                    if self._refused_save is not None:
+                        reason = "The latest save cannot be served. The viewer plays the fresh policy."
                 raise CommandRefusedError("follow", reason, private=False)
             source = self._play_log(world_id)
         session.chosen = True
@@ -1066,7 +1146,7 @@ class LiveInferenceServer:
             while not log.superseded and log.range()[1] < cursor:
                 try:
                     if self._served is None:
-                        if self.auto_checkpoint_mode and await self._load_latest_checkpoint():
+                        if self.auto_checkpoint_mode and await self._load_next_checkpoint():
                             return
                         self._begin_served_episode(self._watched_lanes() | {log.lane})
                     self._advance_served_episode()
@@ -1488,7 +1568,7 @@ def run_server(
     logger.info("Starting live inference server on %s:%s", host, port)
     logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
     logger.info(f"Checkpoint directory: {checkpoint_dir}")
-    logger.info(f"Step delay: {step_delay}s ({1 / step_delay:.1f} steps/sec)")
+    logger.info("Step delay: %ss", step_delay)
     if config_dir:
         logger.info(f"Config directory: {config_dir}")
     logger.info(f"Connect Vue frontend to: ws://localhost:{port}/ws")
@@ -1496,9 +1576,15 @@ def run_server(
     uvicorn.run(server.app, host=host, port=port)
 
 
+def _delay(text: str) -> float:
+    seconds = float(text)
+    if not 0 <= seconds < math.inf:
+        raise argparse.ArgumentTypeError(f"{text} is not a number of seconds from 0 up")
+    return seconds
+
+
 def main(argv: Sequence[str] | None) -> None:
     """Command-line entry point: ``python -m townlet.demo.live_inference``."""
-    import argparse
 
     parser = argparse.ArgumentParser(description="Watch checkpoints from a selected training run.")
     parser.add_argument("--checkpoint-dir", required=True)
@@ -1525,7 +1611,9 @@ def main(argv: Sequence[str] | None) -> None:
         metavar="ORIGIN",
         help=f"Add a browser origin to the CORS allow-list (repeatable). Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
     )
-    parser.add_argument("--step-delay", type=float, default=0.2)
+    parser.add_argument(
+        "--step-delay", type=_delay, default=0.2, metavar="SECONDS", help="time between decisions at speed 1 (default 0.2, 0 for no wait)"
+    )
     parser.add_argument(
         "--view",
         choices=VIEWS,

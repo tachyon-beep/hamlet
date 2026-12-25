@@ -9,7 +9,7 @@ import io
 import json
 import subprocess
 import sys
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from itertools import zip_longest
@@ -17,7 +17,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
-import numpy as np
 import torch
 
 from townlet.config.groups_config import GroupIdentity, GroupKind
@@ -25,6 +24,7 @@ from townlet.config.world_roster import canonical_hash, world_execution_identity
 from townlet.demo.run_identity import read_training_run
 from townlet.identity import identity, resolve_values
 from townlet.training.checkpoint_utils import (
+    _DIGEST_LIMIT,
     TokenRosterReport,
     _demo_checkpoint_lock,
     _digest_path,
@@ -33,9 +33,10 @@ from townlet.training.checkpoint_utils import (
     attach_universe_metadata,
     follow_checkpoint_seed,
     load_token_network_state_by_type_with_policy,
+    read_checkpoint,
 )
 from townlet.training.load_modes import checkpoint_path, digest_identity, filename_boundary
-from townlet.training.reward_identity import learner_reward_parameters
+from townlet.training.reward_identity import clocked_terms, pays_novelty, transferred_reward_identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import observable_effect_ids, published_trait_carriers
 from townlet.universe.dto.token_spec import IdentityKey, identity_table_keys, published_trait_names, trait_entity
@@ -247,6 +248,10 @@ def _changes(source: TransferIdentity, target: TransferIdentity) -> tuple[Meanin
     )
 
 
+#: Where the plan holds each curiosity setting.
+_CURIOSITY = "learner.intrinsic."
+#: These never decide a transfer by themselves, so a long list must not hide them from the operator.
+_LISTED_FIRST = (_CURIOSITY, "timing.day_length")
 _LISTED_CHANGES = 20
 _LISTED_WIDTH = 100
 
@@ -263,7 +268,10 @@ def describe_changes(changes: tuple[MeaningChange, ...], *, full: str | None) ->
         return text
 
     lines = [f"{len(changes)} declared meaning{'s' if len(changes) > 1 else ''} changed between the donor and the recipient:"]
-    for entry in changes[:_LISTED_CHANGES]:
+    first = [entry for entry in changes if entry.field.startswith(_LISTED_FIRST)]
+    rest = [entry for entry in changes if not entry.field.startswith(_LISTED_FIRST)]
+    listed = [*first, *rest][: max(_LISTED_CHANGES, len(first))]
+    for entry in listed:
         if entry.change == "added":
             lines.append(f"  {entry.field}: added as {shown(entry.after)}")
         elif entry.change == "removed":
@@ -273,8 +281,8 @@ def describe_changes(changes: tuple[MeaningChange, ...], *, full: str | None) ->
             lines.append(f"  {entry.field}: {before} -> {after}")
             if before == after:
                 lines[-1] += " (they differ beyond this point)"
-    if len(changes) > _LISTED_CHANGES:
-        lines.append(f"  and {len(changes) - _LISTED_CHANGES} more")
+    if len(changes) > len(listed):
+        lines.append(f"  and {len(changes) - len(listed)} more")
         if full is not None:
             lines[-1] += f", all listed under meaning_changes in {full}"
     return "\n".join(lines)
@@ -297,6 +305,12 @@ class TransferIdentity:
     trait_names: tuple[tuple[str, tuple[str, ...]], ...]
     groups: tuple[tuple[GroupKind, str, GroupIdentity], ...]
     trait_memberships: tuple[TraitMembership, ...]
+    #: The level's day in ticks, None without a clock.
+    day_length: int | None
+    #: The drive terms that read it, by id. Without one, another day length says nothing about the scores.
+    clocked_terms: tuple[str, ...]
+    #: Whether curiosity could add to what this level paid.
+    pays_novelty: bool
     meanings: Meanings
 
     @classmethod
@@ -315,14 +329,7 @@ class TransferIdentity:
         brain = selected.brain
         if brain.encoder.type != "token_set":
             raise ValueError(f"transfer requires brain.encoder.type='token_set', got {brain.encoder.type!r}")
-        reward = canonical_hash(
-            {
-                "drive": level["drive_hash"],
-                **learner_reward_parameters(universe, name),
-                "reward_transform": level["learner"]["reward_transform"],
-            }
-        )
-        heads = _head_meanings(universe, name, reward)
+        heads = _head_meanings(universe, name, transferred_reward_identity(selected))
         spec = level["token_spec"]
         token_spec = selected.token_spec
         calls = {site: text for site, (text, _) in function_calls(universe, selected).items()}
@@ -342,6 +349,9 @@ class TransferIdentity:
             tuple(sorted(published_trait_names(token_spec).items())),
             tuple(sorted((g.kind, g.name, g.identity) for g in universe.group_table(name).groups)),
             _memberships(universe, name),
+            selected.settings.day_length,
+            clocked_terms(universe, selected),
+            pays_novelty(selected),
             _meanings(payload, level, calls, _movement_meanings(selected)),
         )
         return identity, universe
@@ -370,56 +380,12 @@ def parameter_digest(state: Mapping[str, torch.Tensor]) -> str:
     return canonical_hash(entries)
 
 
-def _validate_native_tree(checkpoint: Any) -> None:
-    """Validate every mapping entry, sequence item and state-dict metadata value."""
-    pending = [checkpoint]
-    seen: set[int] = set()
-    while pending:
-        value = pending.pop()
-        if id(value) in seen:
-            continue
-        seen.add(id(value))
-        kind = type(value)
-        if kind in (dict, OrderedDict):
-            pending.extend(value.keys())
-            pending.extend(value.values())
-            if kind is OrderedDict:
-                attrs = vars(value)
-                if attrs.keys() - {"_metadata"}:
-                    raise ValueError("unsupported native state-dict attributes")
-                pending.extend(attrs.values())
-        elif kind in (tuple, list):
-            pending.extend(value)
-        elif kind in (type(None), str, bytes, bool, int, float, np.float32):
-            continue
-        elif kind is torch.Tensor:
-            if vars(value) or value.layout != torch.strided or value.is_nested or value.is_quantized or value.device.type != "cpu":
-                raise ValueError("unsupported native tensor representation")
-        elif kind is not np.ndarray or value.dtype != np.uint32 or value.dtype.metadata is not None or value.ndim != 1:
-            raise ValueError(f"unsupported native checkpoint value: {kind.__qualname__}")
-
-
 def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
     """Decode one authenticated input in an isolated interpreter with a private torch registry."""
-    from numpy._core.multiarray import _reconstruct, scalar
-
     snapshot = io.BytesIO(sys.stdin.buffer.read())
     if hashlib.sha256(snapshot.getbuffer()).hexdigest() != expected_digest:
         raise ValueError("worker received different bytes from the selected publication")
-    torch.serialization.clear_safe_globals()
-    native = {f"{x.__module__}.{x.__name__}": x for x in (np.dtype, np.ndarray, scalar, _reconstruct)}
-    needed = set(torch.serialization.get_unsafe_globals_in_checkpoint(snapshot))
-    if needed - native.keys():
-        raise ValueError(f"unsupported native checkpoint globals: {sorted(needed - native.keys())}")
-    allow: list[Any] = [native[name] for name in needed]
-    if scalar in allow:
-        allow.append(type(np.dtype(np.float32)))
-    if _reconstruct in allow:
-        allow.append(type(np.dtype(np.uint32)))
-    snapshot.seek(0)
-    with torch.serialization.safe_globals(allow):
-        checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
-    _validate_native_tree(checkpoint)
+    checkpoint = read_checkpoint(snapshot, device=torch.device("cpu"))
     boundary = _validate_source(checkpoint, run_id=run_id)
     # The parent checks the full execution contract against the compiled donor.
     fields = {"level_name", "action_dim", "agent_state_names", "run_identity", "command_draw_domain", "expression_semantics"}
@@ -463,7 +429,7 @@ class TransferArtifact:
             publication_digest = digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
             snapshot = path.read_bytes()
             if hashlib.sha256(snapshot).hexdigest() != publication_digest:
-                raise ValueError(f"transfer publication digest disagrees with checkpoint bytes: {path}")
+                raise ValueError(f"transfer publication digest disagrees with checkpoint bytes: {path}. {_DIGEST_LIMIT}")
         package_root = str(Path(__file__).resolve().parents[2])
         entry = "import runpy,sys\nsys.path.insert(0,sys.argv.pop(1))\nrunpy.run_module('townlet.training.transfer', run_name='__main__')"
         command = [sys.executable, "-I", "-c", entry, package_root, run.run_id, publication_digest]
@@ -588,6 +554,10 @@ class TransferReport:
     state_policy: StatePolicy
     state: tuple[StateDisposition, ...]
     meaning_changes: tuple[MeaningChange, ...] = field(init=False)
+    #: The changed settings of ``learner.intrinsic``, which ``meaning_changes`` holds among the others.
+    curiosity_changes: tuple[MeaningChange, ...] = field(init=False)
+    #: Whether the donor's own payments could include novelty, so that its scores do.
+    inherits_novelty: bool = field(init=False)
     group_changes: tuple[GroupChange, ...] = field(init=False)
     trait_changes: tuple[TraitChange, ...] = field(init=False)
 
@@ -595,8 +565,18 @@ class TransferReport:
         """Serialise the verified plan for inspection before installation and recording after it."""
         return json.dumps(self, cls=_ReportEncoder, allow_nan=False)
 
+    def describe(self, *, full: str) -> str:
+        """The plan as an operator reads it. ``full`` says where the whole report is."""
+        text = describe_changes(self.meaning_changes, full=full)
+        if self.inherits_novelty:
+            text += "\nThe donor was paid for novelty, so the inherited scores include past novelty payments."
+        return text
+
     def __post_init__(self) -> None:
-        object.__setattr__(self, "meaning_changes", _changes(self.source, self.target))
+        changed = _changes(self.source, self.target)
+        object.__setattr__(self, "meaning_changes", changed)
+        object.__setattr__(self, "curiosity_changes", tuple(entry for entry in changed if entry.field.startswith(_CURIOSITY)))
+        object.__setattr__(self, "inherits_novelty", self.source.pays_novelty)
         # A shared selector or a trait vector can carry intact while the declarations
         # it represents change. These differences do not change strict_complete.
         before = {(kind, name): mode for kind, name, mode in self.source.groups}
@@ -618,14 +598,22 @@ class TransferReport:
         object.__setattr__(self, "trait_changes", tuple(traits))
 
 
+def _clock_readers(source: TransferIdentity, target: TransferIdentity) -> tuple[str, ...]:
+    """The drive terms of either side that a different day length changes, or none when the day is the same."""
+    if source.day_length == target.day_length:
+        return ()
+    return tuple(dict.fromkeys((*source.clocked_terms, *target.clocked_terms)))
+
+
 def _heads(source: TransferIdentity, target: TransferIdentity) -> tuple[HeadDisposition, ...]:
     result = []
+    clocked = bool(_clock_readers(source, target))
     for index, (left, right) in enumerate(zip_longest(source.heads, target.heads)):
         if left is None or right is None:
             result.append(HeadDisposition(index, left, right, "action_mismatch"))
             continue
         action = left.action_identity != right.action_identity
-        reward = left.reward_identity != right.reward_identity
+        reward = any((clocked, left.reward_identity != right.reward_identity))
         outcome: Literal["matched", "action_mismatch", "reward_mismatch", "action_and_reward_mismatch"]
         if action and reward:
             outcome = "action_and_reward_mismatch"
@@ -662,7 +650,13 @@ def prepare_transfer(
             for h in heads
             if h.disposition != "matched"
         )
-        raise TransferCompatibilityError(f"incompatible action/reward head semantics: {differences}", heads, changes)
+        message = f"incompatible action/reward head semantics: {differences}"
+        if readers := _clock_readers(origin, target):
+            message += (
+                f". The day length changed from {origin.day_length} to {target.day_length}, "
+                f"and these drive terms read it: {', '.join(readers)}"
+            )
+        raise TransferCompatibilityError(message, heads, changes)
     # Clone first so a subsequent change to artifact tensors cannot race the checked copy.
     weights = {k: v.detach().clone() for k, v in source._parameters.items()}
     if parameter_digest(weights) != source.provenance.parameter_digest:
@@ -697,4 +691,8 @@ def transfer_artifact(
 
 
 if __name__ == "__main__":
-    _emit_transfer_projection(sys.argv[1], sys.argv[2])
+    try:
+        _emit_transfer_projection(sys.argv[1], sys.argv[2])
+    except ValueError as refusal:
+        # The parent shows this text. A refused file needs its reason, not this process's traceback.
+        sys.exit(str(refusal))

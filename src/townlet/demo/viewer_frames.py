@@ -1,4 +1,4 @@
-"""Viewer protocol 7.0.0: what the server says, and what each audience may read.
+"""Viewer protocol 7.1.0: what the server says, and what each audience may read.
 
 ``ViewedLevel`` turns a decision into the operator's message, whichever source it came from. The operator sees
 everything. ``ParticipantView`` rebuilds each message from the fields a participant may have: what the agent
@@ -21,7 +21,7 @@ from townlet.universe.dto.token_spec import TokenSpec, identity_keys
 from townlet.universe.inspection import possible_writers
 from townlet.vfs.schema import VariableScope
 
-VIEWER_PROTOCOL = "7.0.0"
+VIEWER_PROTOCOL = "7.1.0"
 
 View = Literal["operator", "participant"]
 VIEWS: tuple[View, ...] = get_args(View)
@@ -271,6 +271,8 @@ class ParticipantView:
             "episode_start": lambda message: _only(message, "source_id", "episode"),
             "episode_end": self._episode_end,
             "model_loaded": lambda message: _only(message, "episode", "total_episodes"),
+            # The reason can name what the agent does not know.
+            "save_refused": lambda message: {**_only(message, "episode"), "reason": None},
             "auto_checkpoint_mode": lambda message: _only(message, "enabled"),
             "recordings_list": self._recordings,
         }
